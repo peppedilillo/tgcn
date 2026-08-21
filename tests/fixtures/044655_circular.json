@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "editedBy": "Vidushi Sharma at NASA GSFC/UMBC <vidushi.sharma@nasa.gov> on behalf of V. Swain at IIT Bombay <vishwajeet.s@iitb.ac.in>",
+  "submittedHow": "web",
+  "subject": "GRB 260516D: GROWTH-India Telescope optical detection",
+  "format": "text/plain",
+  "createdOn": 1778981589237,
+  "submitter": "V. Swain at IIT Bombay <vishwajeet.s@iitb.ac.in>",
+  "bibcode": "2026GCN.44655....1M",
+  "editedOn": 1779199799216,
+  "eventId": "GRB 260516D",
+  "body": "T. Mohan (IITB), V. Swain (IITB), A.P. Saikia (IITB), S. Patil (IITB), V. Bhalerao (IITB), G.C. Anupama (IIA), S. Barway (IIA) and R. Norbu (IAO) report on behalf of the GIT team:\n\nWe observed the field of GRB 260516D (Brunet et al., GCN 44649), with 0.7m GROWTH-India Telescope (GIT). We started the observation at 2026-05-16 22:19:57 (UTC), i.e., 1.67 hours after the trigger, and obtained multiple exposures in the r' filter. The observations were carried out at relatively high airmass (~2). We report the detection of the possible counterpart whose coordinates are RA, Dec = 233.827989 (deg), 6.529308 (deg). No known minor planet was found at the source position during the time of observation. The photometric results are as follows:\n\n| MJD (mid)    | Filter | tmid-t0 (minutes) | Exposure Time (sec) | Magnitude (AB) |\n| ------------ | ------ | ----------------- | ------------------- | -------------- |\n| 61176.93225  | r'     | 102.62            | 1x300               | 19.17 +- 0.10  |\n| 61176.94497  | r'     | 120.93            | 1x420               | 19.45 +- 0.09  |\n\nThe measurement is calibrated against PanSTARRS DR1 (Chambers et al., 2016) and not corrected for Galactic extinction.\n\nOur results are consistent with other optical detection (Brunet et al., GCN 44649) and upper limits (Jelinek et al., GCN 44653)\n\nThe GROWTH India Telescope (GIT; Kumar et al. 2022) is a 70-cm telescope with a 0.7-degree field of view, set up by the Indian Institute of Astrophysics (IIA) and the Indian Institute of Technology Bombay (IITB) with funding from DST-SERB and IUSSTF. It is located at the Indian Astronomical Observatory (Hanle), operated by IIA. We acknowledge funding by the IITB alumni batch of 1994, which partially supports the operations of the telescope. Telescope technical details are available at https://sites.google.com/view/growthindia/.",
+  "circularId": 44655
+}

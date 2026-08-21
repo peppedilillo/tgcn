@@ -1,0 +1,13 @@
+{
+  "createdOn": 1786061922856,
+  "submitter": "EP Team at NAOC/CAS <ep_ta@bao.ac.cn>",
+  "subject": "EP260806a: Einstein Probe detection of an X-ray transient",
+  "eventId": "EP260806a",
+  "format": "text/plain",
+  "circularId": 45299,
+  "eventType": [
+    "X-ray Transient"
+  ],
+  "body": "R.-Z. Li (YNAO, CAS), Y.-H. Cheng (YNU), G.-J. Yang and W.-D. Zhang (NAOC) on behalf of the Einstein Probe (EP) team:\n\nWe report on the detection of an X-ray transient by the Wide-field X-ray Telescope (WXT) on board the Einstein Probe (EP) mission, designated EP260806a. The transient triggered EP-WXT (ID: 01709277716) at 2026-08-06T23:02:28 (UTC). The WXT position of the source is R.A. = 12.278 deg, DEC = 35.588 deg (J2000) with an uncertainty of 3 arcmin in radius (90% C.L. statistical and systematic).\n\nA follow-up observation with the Follow-up X-ray Telescope (FXT) was performed automatically. Within the WXT error circle, an uncatalogued X-ray source was detected at R.A. = 12.3098 deg, DEC = 35.5614 deg (J2000) with an uncertainty of 20 arcsec in radius (90% C.L. statistical and systematic).\n\nFurther information will be updated when the telemetry data is received.\n\nLaunched on January 9, 2024, EP is a space X-ray observatory to monitor the soft X-ray sky with X-ray follow-up capability (Yuan et al. 2022, Handbook of X-ray and Gamma-ray Astrophysics).\n",
+  "submittedHow": "web"
+}

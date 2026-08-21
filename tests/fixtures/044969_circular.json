@@ -1,0 +1,10 @@
+{
+  "createdOn": 1781732950730,
+  "subject": "GRB 260617A: Fermi GBM Final Real-time Localization",
+  "submittedHow": "email",
+  "submitter": "Fermi GBM Team at MSFC/Fermi-GBM <do_not_reply@GIOC.nsstc.nasa.gov>",
+  "eventId": "GRB 260617A",
+  "circularId": 44969,
+  "bibcode": "2026GCN.44969....1F",
+  "body": "The Fermi GBM team reports the detection of a likely SHORT GRB\n\nAt 21:36:43 UT on 17 Jun 2026, the Fermi Gamma-ray Burst Monitor (GBM) triggered and located GRB 260617A (trigger 803425008.678884 / 260617900).\n\nThe on-ground calculated location, using the Fermi GBM trigger data, is RA = 236.9, Dec = -16.7 (J2000 degrees, equivalent to J2000 15h 47m, -16d 41'), with a statistical uncertainty of 12.7 degrees.\n\nThe angle from the Fermi LAT boresight is 100.0 degrees.\n\nThe skymap can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260617900/quicklook/glg_skymap_all_bn260617900.png\n\nThe HEALPix FITS file, including the estimated localization systematic, can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260617900/quicklook/glg_healpix_all_bn260617900.fit\n\nThe GBM light curve can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260617900/quicklook/glg_lc_medres34_bn260617900.gif\n"
+}

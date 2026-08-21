@@ -1,0 +1,10 @@
+{
+  "format": "text/plain",
+  "bibcode": "2026GCN.44750....1M",
+  "body": "B. Mailyan (Florida Tech), E. Palafox (INAOE, Mexico) report on behalf of the Fermi Gamma-ray Burst Monitor Team:\n\n\"The Fermi Gamma-ray Burst Monitor (GBM) trigger 801900520/260531256 at 06:08:35.57 UT\non 31 May 2026, tentatively classified as a GRB, is in fact not due\nto a GRB. This trigger is likely due to particle activity.\"\n",
+  "circularId": 44750,
+  "createdOn": 1780262784760,
+  "submitter": "Eva M. Palafox at INAOE <eva.palafox@gmail.com>",
+  "submittedHow": "web",
+  "subject": "Fermi Gamma-ray Burst Monitor trigger 801900520/260531256 is not a GRB"
+}

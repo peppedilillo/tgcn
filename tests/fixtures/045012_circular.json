@@ -1,0 +1,14 @@
+{
+  "editedOn": 1781965465933,
+  "submitter": "L. B. He at NAOC <helb@bao.ac.cn>",
+  "createdOn": 1781935979911,
+  "body": "L.B. He, S.Q. Jiang, J. An, X. Liu, Z.P. Zhu, D. Xu (NAOC), S.Y. Fu, A.D. Zhu, L. Lei (HUST), J.Z. Liu (XAO) report:\n\nWe observed the field of EP260618a detected by EP/WXT (Yang et al., GCN 44978; Jiang et al., GCN 44991), possibly associated with GRB 260618A (Fermi GBM Team, GCN 44973) using the JinShan 100C telescope located at Altay, Xinjiang, China.\n\nThe previously reported optical counterpart (Becerra et al., GCN 44988; Malesani et al., GCN 44990; Amram et al., GCN 44994) is detected in our stacked images with a brightness of r ~ 22.4 mag at a median time of 1.429 days since the EP trigger, i.e. 1.504 days since the Fermi GBM trigger, calibrated with Pan-STARRS DR2 stars in the field and not corrected for Galactic extinction.",
+  "circularId": 45012,
+  "editedBy": "Judith Racusin at NASA/GSFC <judith.racusin@nasa.gov> on behalf of L. B. He at NAOC <helb@bao.ac.cn>",
+  "bibcode": "2026GCN.45012....1H",
+  "subject": "EP260618a: JinShan optical observations",
+  "format": "text/plain",
+  "eventId": "EP260618a",
+  "version": 2,
+  "submittedHow": "web"
+}

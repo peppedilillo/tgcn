@@ -1,0 +1,11 @@
+{
+  "circularId": 45217,
+  "subject": "IceCube-260722A: Classification of ZTF26abjbxfs/SN 2026vts as a Type Ia Supernova",
+  "body": "Robert Stein (UMD/JSI/NASA GSFC), Avinash Singh (Stockholm), and Jesper Sollerman (Stockholm) report:\n\nWe observed ZTF26abjbxfs / SN 2026vts, reported as a possible counterpart (Necker et al., GCN 45198) to IceCube-260722A (Zilleruelo Cañas et. al, GCN 45194). \n\nWe obtained spectroscopic observations using the Alhambra Faint Object Spectrograph and Camera (ALFOSC) on the Nordic Optical Telescope (NOT), beginning at 2026-07-24 21:14:1 UTC. Data were reduced using PypeIt (Prochaska et al. 2020). \n\nThe spectrum matches well to templates of a Type Ia supernova, and the transient is therefore unrelated to the neutrino. The spectrum is available on TNS.\n\nThe data presented here were obtained with ALFOSC, which is provided by the Instituto de Astrofisica de Andalucia (IAA) under a joint agreement with the University of Copenhagen and NOT.",
+  "submitter": "Robert David Stein at JSI <rdstein@umd.edu>",
+  "bibcode": "2026GCN.45217....1S",
+  "createdOn": 1785081488984,
+  "eventId": "IceCube-260722A",
+  "submittedHow": "web",
+  "format": "text/plain"
+}

@@ -1,0 +1,10 @@
+{
+  "bibcode": "2026GCN.45110....1S",
+  "subject": "EP260707a: LCOGT Optical Upper Limit",
+  "submittedHow": "email",
+  "body": "R. Strausbaugh (Eastern Illinois University), A. Cucchiara (NASA) report on behalf of a larger collaboration:\n\nWe observed the EP260707a field (Zhou et al., GCN 45107)  with the LCOGT 1-meter Sinistro instrument at the South African Astronomical Observatory site, on July 7, from 20:02 to 20:35 UT (corresponding to 3.28 to 3.83 hours after the trigger time) with the SDSS r and i filters.\n\nWe performed a series of 3x300s exposures in i-band and r-band.  We do not detect an uncatalogued source in the FXT error region, consistent with other optical upper limits (Liu et al., GCN 45109).\n\nThe following magnitudes are calculated using the PanSTARRS catalog as reference:\n\nr > 22.1\ni > 21.6\n\nThese magnitudes are not corrected for galactic extinction.\n",
+  "circularId": 45110,
+  "createdOn": 1783458742589,
+  "eventId": "EP260707a",
+  "submitter": "Robert Strausbaugh at Eastern Illinois University <rstrausbaugh@eiu.edu>"
+}

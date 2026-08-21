@@ -1,0 +1,11 @@
+{
+  "format": "text/plain",
+  "bibcode": "2026GCN.44763....1C",
+  "body": "C.C. Cheung, R. Woolf, M. Kerr, J.E. Grove (NRL), A. Goldstein (USRA), C.A. Wilson-Hodge, D. Kocevski (MSFC), and M.S. Briggs (UAH) report:\n\nThe Glowbug gamma-ray telescope [1,2,3], operating on the International Space Station, reports the detection of GRB 260601A, which was also detected by Fermi/GBM (GCN 44755, 44760) and CALET (Trigger ID Num 1464346716).\n\nUsing an adaptive window with a resolution of 32-ms, the burst onset is determined to be 2026-06-01 11:00:11.408 with a duration of 0.26 s and a total significance of about 77 sigma.  The light curve comprises a triple-peaked structure.\n\nThe analysis results presented here are preliminary and use a response function that lacks a detailed characterization of the surrounding passive structure of the ISS. Glowbug is a NASA-funded technology demonstrator for sensitive, low-cost gamma-ray transient telescopes developed, built, and operated by the U.S. Naval Research Laboratory (NRL) with support from the University of Alabama in Huntsville, USRA, and NASA MSFC.  It was launched on 2023 March 15 aboard the Department of Defense Space Test Program’s STP-H9 to the ISS and operated until 2024 April when it was put in safe storage on orbit. Glowbug was removed from storage and resumed operation on 2025 September 12. \n\n[1] Grove, J.E. et al. 2020, Proc. Yamada Conf. LXXI, arXiv:2009.11959 \n[2] Woolf, R.S. et al. 2022, Proc. SPIE, 12181, id. 121811O \n[3] Woolf, R.S. et al. 2024, Proc. SPIE, 13151, id. 1315108 \n\nDistribution Statement A: Approved for public release.  Distribution is unlimited.",
+  "eventId": "GRB 260601A",
+  "circularId": 44763,
+  "submitter": "C.C. Cheung at Naval Research Lab <Teddy.Cheung@nrl.navy.mil>",
+  "subject": "GRB 260601A: Glowbug gamma-ray detection of a short burst",
+  "submittedHow": "web",
+  "createdOn": 1780362267829
+}

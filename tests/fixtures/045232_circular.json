@@ -1,0 +1,11 @@
+{
+  "body": "Tanishk Mohan (IITB), Geoffrey Mo (Caltech/Carnegie), Viraj Karambelkar (Columbia), Benjamin Schneider (LAM), Tomas Ahumada (NOIRLab), Robert Stein (UMD), Danielle Frostig (CfA), Nathan Lourie (MIT), Robert Simcoe (MIT), and Mansi Kasliwal (Caltech) report:\n\nWe observed the field of GRB 260726A (Fermi GBM, GCN 45218; Liang et al., GCN 45219) in the near-infrared J band with the Palomar 1-m telescope, equipped with the 1.2-square degree WINTER camera (Lourie et al. 2020, Frostig et al. 2024).\nObservations began at 2026-07-27T04:50:12.365 UTC in the J band (5.09 hr after the Fermi trigger), consisting of 15*120 sec exposures. The images were processed using the WINTER data reduction pipeline implemented with mirar (https://github.com/winter-telescope/mirar, https://doi.org/10.5281/zenodo.13352565).\n\nWe do not detect any new source at the position of SVOM/VT optical candidate (Li et al., GCN 45230) in our stacked image. We obtain the following 5-sigma upper limit: J = 18.92 mag (AB).\n\nWINTER (Wide-field INfrared Transient ExploreR) is a partnership between MIT and Caltech, housed at Palomar Observatory, and funded by NSF MRI, NSF AAG, the David and Lucile Packard Foundation, and the MIT Kavli Institute for Astrophysics and Space Research.",
+  "eventId": "GRB 260726A",
+  "bibcode": "2026GCN.45232....1M",
+  "circularId": 45232,
+  "createdOn": 1785179969470,
+  "format": "text/markdown",
+  "submitter": "tanishk.mohan@iitb.ac.in",
+  "subject": "GRB 260726A: J-band upper limit with WINTER",
+  "submittedHow": "web"
+}

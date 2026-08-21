@@ -1,0 +1,14 @@
+{
+  "format": "text/plain",
+  "submitter": "Daniele Bjørn Malesani at Cosmic Dawn Center, Niels Bohr Institute <daniele.malesani@nbi.ku.dk>",
+  "eventId": "GRB 260515A",
+  "body": "L. B. He (NAOC), D. B. Malesani (DAWN/NBI and Radboud), A. Martin-Carrillo (UCD), A. Saccardi (CEA/Irfu), B. Schneider (LAM), L. Fuglsang (NOT), A. S. Mårtensson (NOT and DTU), report on behalf of a larger collaboration:\n\nWe observed the optical counterpart (He et al., GCN 44623; Saccardi et al., GCN 44624; Sosnovskij et al., GCN 44625) of the SVOM/ECLAIRs GRB 260515A (Brunet et al., GCN 44622) using the Nordic Optical Telescope (NOT) equipped with the ALFOSC instrument.\n\nIn a single 300-s exposure commencing on May 15.8696 UT (1.73 hr after trigger), the optical afterglow is well detected in our images, with an AB magnitude of r = 20.22 +- 0.04 (calibrated against the Pan-STARRS catalog, and not corrected for Galactic extinction).\n\n",
+  "circularId": 44626,
+  "bibcode": "2026GCN.44626....1H",
+  "submittedHow": "web",
+  "editedOn": 1779057897324,
+  "subject": "GRB 260515A: NOT optical observations.",
+  "createdOn": 1778880683663,
+  "version": 2,
+  "editedBy": "Vidushi Sharma at NASA GSFC/UMBC <vidushi.sharma@nasa.gov> on behalf of Daniele Bjørn Malesani at Cosmic Dawn Center, Niels Bohr Institute <daniele.malesani@nbi.ku.dk>"
+}

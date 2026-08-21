@@ -1,0 +1,9 @@
+{
+  "circularId": 45087,
+  "submittedHow": "email",
+  "bibcode": "2026GCN.45087....1Z",
+  "createdOn": 1783348765710,
+  "subject": "The EP-WXT trigger 01709274014: KAIT confirmation of a stellar flare",
+  "body": "WeiKang Zheng (UCB), Xuhui Han (NAOC), Pinpin Zhang (NAOC) and\n\nAlexei V. Filippenko (UCB) report on behalf of the KAIT GRB team:\n\n\nThe 0.76-m Katzman Automatic Imaging Telescope (KAIT), located at\n\nLick Observatory, automatically responded to the EP-WXT trigger\n\n01709274014 (Jiang et al. GCN 45086) starting at 09:52 UT, about\n\n8 minutes after the trigger. A set of B, V, R, I and clear (roughly\n\nR) filter images were obtained and lasted for ~1.2 hours. We\n\nperformed the photometry on the suggested flare star HD 183870B\n\nand see its brightness decreased in all bands, especially in B band\n\ndecayed from ~13.6 mag to ~14.8 mag in about 1.2 hours, thus\n\nconfirming the EP X-ray trigger is related to the stellar flare.\n",
+  "submitter": "Weikang Zheng at UC Berkeley <weikang@berkeley.edu>"
+}

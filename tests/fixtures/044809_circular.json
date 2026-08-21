@@ -1,0 +1,11 @@
+{
+  "createdOn": 1780512303048,
+  "eventId": "EP260602b",
+  "bibcode": "2026GCN.44809....1E",
+  "circularId": 44809,
+  "body": "R. A. J. Eyles-Ferris (Leicester), D. B. Malesani (DAWN/NBI and Radboud), J. N. D. van Dalen (Radboud), J. Chacón (PUC), F. E. Bauer (SSI and UTA),  R. L. C. Starling (Leicester), P. G. Jonker (Radboud), A. J. Levan (Radboud & Warwick), report on behalf of a larger collaboration:\n\nWe observed the field of EP260602b (Hu et al., GCNs 44786, 44802) with the 2m Liverpool Telescope (LT) on La Palma using the IO:O instrument and an LCO 1m telescope located at Cerro Tololo Interamerican Observatory (Chile) and equipped with the SINISTRO instrument. We obtained exposures in the Sloan r and g filters. We detect the optical counterpart (He et al., GCN 44780) in our LT and LCO r band stacked images.\n\nWe obtain the following photometry for the counterpart calibrated to Pan-STARRS and not corrected for Galactic extinction:\n\n| t_mid - t_0 (hours) | Telescope/Instrument | Filter | Exposure (s) | AB magnitude |\n| --- | --- | --- | --- | --- |\n| 8.2 | LT/IO:O | r | 6x150 | 21.61 +/- 0.28 |\n| 8.5 | LT/IO:O | g | 6x150 | >21.80 |\n| 8.8 | LCO/SINISTRO | r | 5x300 | 21.68 +/- 0.23 |",
+  "format": "text/markdown",
+  "submitter": "Rob Eyles-Ferris at U of Leicester <raje1@leicester.ac.uk>",
+  "subject": "EP260602b: Liverpool Telescope and LCO observations",
+  "submittedHow": "web"
+}

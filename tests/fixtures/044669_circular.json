@@ -1,0 +1,11 @@
+{
+  "body": "The Fermi GBM team reports the detection of a likely LONG GRB\n\n\"At 10:56:45.51 UT on 19 May 2026, the Fermi Gamma-ray Burst Monitor (GBM) triggered and located GRB 260519A (trigger 800881010/260519456).\n\nThe on-ground calculated location, using the Fermi GBM trigger data, is RA = 273.75, Dec = 14.25 (J2000 degrees, equivalent to J2000 18h 15m, +14d 15'), with a statistical uncertainty of 17 degrees.\n\nThe angle from the Fermi LAT boresight is 83 degrees.\n\nThe skymap can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260519456/quicklook/glg_skymap_all_bn260519456.png\n\nThe HEALPix FITS file, including the estimated localization systematic, can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260519456/quicklook/glg_healpix_all_bn260519456.fit\n\nThe GBM light curve can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260519456/quicklook/glg_lc_medres34_bn260519456.gif\"",
+  "format": "text/plain",
+  "subject": "GRB 260519A: Fermi GBM Final Localization",
+  "circularId": 44669,
+  "eventId": "GRB 260519A",
+  "submittedHow": "web",
+  "bibcode": "2026GCN.44669....1F",
+  "submitter": "rhamburg@usra.edu",
+  "createdOn": 1779213832738
+}

@@ -1,0 +1,9 @@
+{
+  "submittedHow": "email",
+  "createdOn": 1786535725199,
+  "eventId": "GRB 260808B",
+  "submitter": "Alexander Moskvitin at SAO RAS <mosk@sao.ru>",
+  "body": "A. Moskvitin (SAO RAS), O. Spiridonova (SAO RAS), A. Pozanenko (IKI),\nA. Volnova (IKI), N. Pankov (IKI) report on behalf of GRB follow-up team\n\nWe observed the field of the GRB 260808B discovered by the SVOM\n(Bouchet et al., GCN 45316; Brunet et al., GCN 45333), also detected\nby EP-FXT (Wang et al., GCN 45322) with the Zeiss-1000, SAO RAS 1-m\ntelescope + CCD photometer. The observations were carried out on August 9,\n00:11:49--00:38:47 UT. We obtained 5 x 300 sec images in Rc band.\n\nThe OT (Turpin et al., GCNs 45317; 45318; Li et al. GCN 45320;\nAdami et al., GCN 45323; Saccardi et al., GCN 45328; Schneider et al.,\nGCN 45329; Bochenek and Perley, GCN 45330; Basa et al., GCN 45341;\nBurkhonov et al., GCN 45352; Li et al. GCN 45359) is clearly detected\nin our stacked image. Details of the observation are the following.\n\nDate,      UTstart, t-T0,   Exp., Filter, Mag,     Err.,     UL\n                    (mid,d) (n*s)                          (3-sigma)\n2026-08-09 00:11:49 0.41968 5*300 Rc     22.44 +/- 0.13    23.2\n\nThis preliminary photometry (Vega) is based on nearby SDSS stars\n(Lupton 2005 transformation) and not corrected for Galactic extinction.\n",
+  "circularId": 45360,
+  "subject": "GRB 260808B: SAO RAS optical observations"
+}

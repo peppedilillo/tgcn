@@ -1,0 +1,11 @@
+{
+  "subject": "GRB 260509A: LCO optical counterpart detection",
+  "circularId": 44506,
+  "format": "text/plain",
+  "submittedHow": "web",
+  "createdOn": 1778374845191,
+  "body": "A. Saccardi (CEA/Irfu), C. Wu (NAOC), D. Adrien (CEA/Irfu), L. Zhang (IHEP), Y. H. Cheng (YNU), report on behalf of the SVOM mission team:\n\nWe observed the field of GRB 260509A detected by SVOM (Götz et al., GCN 44504) with the LCO 1m telescope at Cerro Tololo Observatory equipped with the Sinistro instrument.\n\nOur observation started on 2026-05-09 at 23:41:26 UT (about 1.84 hr after the trigger) and we obtained 3x200 s exposures in the SDSS r and 3x200 s exposures in the Pan-STARRS z filters.\n\nThe optical candidate reported by O'Neill et al. (GCN 44505) is clearly detected in our images. We measure the following magnitudes calibrated against the Pan-STARRS DR1 catalog, and not corrected for Galactic extinction:\n\nr = 19.79 +/- 0.05 AB (mid-time 1.92 hr after the trigger);\nz = 19.76 +/- 0.15 AB (mid-time 2.65 hr after the trigger).\n\nThis project is funded by the SVOM collaboration.",
+  "submitter": "SVOM_group <svomgroup@bao.ac.cn>",
+  "bibcode": "2026GCN.44506....1S",
+  "eventId": "GRB 260509A"
+}

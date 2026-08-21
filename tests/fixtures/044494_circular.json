@@ -1,0 +1,11 @@
+{
+  "body": "A. Bochenek, D. A. Perley (LJMU), report:\n\nWe observed the field of EP260507a (Fu et al., GCN 44488) using the IO:O optical camera on the 2m robotic Liverpool Telescope. We obtained 5x100s exposures in SDSS g, r, and i filters, starting at 2026-05-07 22:20:09 UT, approximately 8.54 hours after trigger.\n \nWe do not detect any sources at the position of the optical counterpart (Corcoran et al., GCN 44489; Sankar et al., GCN 44490; Jiang et al., GCN 44491, Kumar et al., GCN 44492) down to the 3-sigma limiting magnitude of g > 22.05, r > 21.92 and i > 22.07. \n\nFurther observations are planned. The photometry is in the AB magnitude system, was calibrated using nearby PanSTARRS secondary standards and was not corrected for extinction.",
+  "circularId": 44494,
+  "eventId": "EP260507a",
+  "submitter": "A. Bochenek at Liverpool John Moores University <a.m.bochenek@2023.ljmu.ac.uk>",
+  "createdOn": 1778196875550,
+  "submittedHow": "web",
+  "format": "text/plain",
+  "subject": "EP260507a: Liverpool Telescope optical upper limits",
+  "bibcode": "2026GCN.44494....1B"
+}

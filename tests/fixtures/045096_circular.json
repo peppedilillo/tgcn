@@ -1,0 +1,10 @@
+{
+  "submitter": "Fermi GBM Team at MSFC/Fermi-GBM <do_not_reply@GIOC.nsstc.nasa.gov>",
+  "eventId": "GRB 260707A",
+  "subject": "GRB 260707A: Fermi GBM Final Real-time Localization",
+  "submittedHow": "email",
+  "body": "The Fermi GBM team reports the detection of a likely SHORT GRB\n\nAt 03:25:09 UT on 7 Jul 2026, the Fermi Gamma-ray Burst Monitor (GBM) triggered and located GRB 260707A (trigger 805087514.330134 / 260707142).\n\nThe on-ground calculated location, using the Fermi GBM trigger data, is RA = 283.4, Dec = -54.7 (J2000 degrees, equivalent to J2000 18h 53m, -54d 42'), with a statistical uncertainty of 13.3 degrees.\n\nThe angle from the Fermi LAT boresight is 165.0 degrees.\n\nThe skymap can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260707142/quicklook/glg_skymap_all_bn260707142.png\n\nThe HEALPix FITS file, including the estimated localization systematic, can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260707142/quicklook/glg_healpix_all_bn260707142.fit\n\nThe GBM light curve can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260707142/quicklook/glg_lc_medres34_bn260707142.gif\n",
+  "circularId": 45096,
+  "bibcode": "2026GCN.45096....1F",
+  "createdOn": 1783395384650
+}

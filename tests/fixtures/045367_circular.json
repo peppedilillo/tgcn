@@ -1,0 +1,14 @@
+{
+  "body": "D. B. Malesani (DAWN/NBI and Radboud), G. Corcoran (UCD), J. Chacon (PUC), P. G. Jonker (Radboud), V. Vuolteenaho (NOT / University of Oulu), K. Kisielowski (ING / University of Groningen), R. Vieliute (ING / University of St Andrews), report on behalf of a larger collaboration:\n\nWe observed the field of the EP/WXT trigger #01709278129 (likely EP260812b) with the Nordic Optical Telescope (NOT) equipped with the ALFOSC camera. Several observations were taken in the r filter, starting on 2026 Aug 12.98964 UT, that is 9.4 min after the EP/WXT trigger. Observations were carried out in “rapid-response mode”, with both triggering and observations carried out robotically and with minimal intervention of the telescope operator.\n\nIn our images, a new object, not visible in the Legacy survey archival images, is detected at coordinates:\n\nRA(J2000) = 20:31:10.26\nDec(J2000) = -09:51:42.3\n\nCalibrated against nearby stars from the Pan-STARRS catalog, we measure for this target preliminary magnitudes (not corrected for Galactic extinction):\n\nr = 20.56 +- 0.03  (t_mean = 10.9 min after trigger);\nr = 20.26 +- 0.03  (t_mean = 24.7 min after trigger).\n\nThis source is thus observed to rebrighten over the course of our observations. This variability, coupled with the lack of any counterpart in deeper archival imaging, suggest that this is in fact the afterglow of the EP trigger #01709278129. Further observations are encouraged.\n",
+  "circularId": 45367,
+  "createdOn": 1786582559038,
+  "format": "text/plain",
+  "eventType": [
+    "X-ray Transient",
+    "Optical Transient"
+  ],
+  "submittedHow": "web",
+  "subject": "EP trigger #01709278129 (EP260812b?): NOT optical counterpart",
+  "submitter": "Daniele Bjørn Malesani at Cosmic Dawn Center, Niels Bohr Institute <daniele.malesani@nbi.ku.dk>",
+  "eventId": "EP260812b"
+}

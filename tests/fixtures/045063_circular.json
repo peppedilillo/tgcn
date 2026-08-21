@@ -1,0 +1,11 @@
+{
+  "createdOn": 1782915262077,
+  "submitter": "Sarah Chastain at Texas Tech University <sarahichastain@gmail.com>",
+  "subject": "GRB 260614B: ATCA Radio Upper Limits",
+  "circularId": 45063,
+  "format": "text/plain",
+  "submittedHow": "web",
+  "body": "\nS. I. Chastain (TTU), G. E. Anderson (CSIRO), S. Ryder (Macquarie), A. Gulati (USyd), A. J. van der Horst (GWU), J. K. Leung (UofT/HUJI), and L. Rhodes (TSI/McGill) on behalf of the ATCA PanRadio GRB collaboration:\n\nWe observed the long GRB 260614B detected by SVOM (SVOM Team, GCN 44938) and Fermi-GBM (Fermi GBM Team, GCN 44937) with the Australia Telescope Compact Array (ATCA) 6.4 and 11.5 days post-burst.\n\nNo radio source was detected within the SVOM VT localization region (SVOM Team, 44939). At 8 GHz we find 3-sigma upper limits of 27 and 48 microJy/beam, at 6.4 and 11.5 days post-burst respectively.\n\nWe thank the CSIRO Space and Astronomy staff for supporting these observations.\nWe acknowledge the Gomeroi people as the traditional owners of the Observatory site. The Australia Telescope Compact Array is part of the Australia Telescope National Facility (https://ror.org/05qajvd42) which is funded by the Australian Government for operation as a National Facility managed by CSIRO.",
+  "bibcode": "2026GCN.45063....1C",
+  "eventId": "GRB 260614B"
+}

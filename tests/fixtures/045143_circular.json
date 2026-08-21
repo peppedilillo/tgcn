@@ -1,0 +1,11 @@
+{
+  "submitter": "Leo Pfeiffer at University of Würzburg <pfeiffer.leo@gmail.com>",
+  "subject": "Fermi-LAT Gamma-ray Observations of IceCube-260704A",
+  "body": "S. Garrappa (Weizmann Institute of Science), L. Pfeiffer (Univ. of Wuerzburg), S. Buson (DESY, Univ. of Wuerzburg), J. Valverde (Marquette University) and C. Bartolini (University of Trento, INFN Bari) on behalf of the Fermi-LAT collaboration:\n\nWe report an analysis of observations of the vicinity of the high-energy IC260704A neutrino event (GCN 45075) with all-sky survey data from the Large Area Telescope (LAT), on board the Fermi Gamma-ray Space Telescope. The IceCube event was detected on 2026-07-04 at 07:16:58.19 UTC (T0) with J2000 position RA = 320.67 (+0.57, -0.55) deg, Decl. = +34.14 (+0.45, -0.47) deg, 90% PSF containment. No cataloged >100 MeV gamma-ray sources are located within the 90% IC260704A localization error (4FGL-DR4; The Fourth Fermi-LAT catalog Data Release 4, The Fermi-LAT collaboration 2023, arXiv:2307.12546).  \n\nWe searched for the existence of intermediate (days to years) timescale emission from a new gamma-ray transient source. Preliminary analysis indicates no significant (>5sigma) new excess emission (> 100 MeV) within the IC260704A 90% confidence localization. Assuming a power-law spectrum (photon index = 2.0 fixed) for a point source at the IC260704A best-fit position, the >100 MeV flux upper limit (95% confidence) is < 3.4e-10 ph cm^-2 s^-1 for ~18-years (2008-08-04 / T0), <1.9e-08 (<1.2e-07) ph cm^-2 s^-1 for a 1-month (1-day) integration time before T0.\n\nSince Fermi normally operates in an all-sky scanning mode, regular monitoring of this source will continue. For this source the Fermi-LAT contact person is Simone Garrappa (simone.garrappa at weizmann.ac.il).\n\nThe Fermi LAT is a pair conversion telescope designed to cover the energy band from 20 MeV to greater than 300 GeV. It is the product of an international collaboration between NASA and DOE in the U.S. and many scientific institutions across France, Italy, Japan and Sweden.",
+  "bibcode": "2026GCN.45143....1G",
+  "submittedHow": "web",
+  "eventId": "IceCube-260704A",
+  "createdOn": 1783924517587,
+  "format": "text/plain",
+  "circularId": 45143
+}

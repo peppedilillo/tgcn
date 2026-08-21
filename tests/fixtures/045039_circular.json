@@ -1,0 +1,10 @@
+{
+  "format": "text/plain",
+  "body": "R. Hamburg (USRA) reports report on behalf of the Fermi Gamma-ray Burst Monitor Team:\n\n\"The Fermi Gamma-ray Burst Monitor (GBM) trigger 804010507/260624677 at 16:15:02.91 UT on 24 June 2026, tentatively classified as a GRB, is in fact not due to a GRB. This trigger is likely due to particle activity.\"",
+  "circularId": 45039,
+  "createdOn": 1782323088594,
+  "bibcode": "2026GCN.45039....1H",
+  "submitter": "rhamburg@usra.edu",
+  "subject": "Fermi GBM trigger 804010507/260624677 is not a GRB",
+  "submittedHow": "web"
+}

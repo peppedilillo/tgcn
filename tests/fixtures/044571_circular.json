@@ -1,0 +1,14 @@
+{
+  "eventId": "GRB 260511B",
+  "createdOn": 1778572507209,
+  "version": 2,
+  "submittedHow": "web",
+  "format": "text/plain",
+  "bibcode": "2026GCN.44571....1W",
+  "circularId": 44571,
+  "editedBy": "Judith Racusin at NASA/GSFC <judith.racusin@nasa.gov> on behalf of Liping Xin at NAOC, SVOM <xlp@nao.cas.cn>",
+  "editedOn": 1778593349210,
+  "submitter": "Liping Xin at NAOC, SVOM <xlp@nao.cas.cn>",
+  "subject": "GRB 260511B: Xinglong 2.16m/BEFOSC redshift confirmation",
+  "body": "J. Wang, L. P. Xin, J. Zheng,  H. L. Li, C. Wu, Y. L. Qiu, X. H. Han, Y. Xu, P. P. Zhang, W. J. Xie, Y. J. Xiao, J. Y. Wei (NAOC) reports on behalf of SVOM follow-up team\n\nThe follow-up for the optical counterpart (Wu et al. GCN 44547; Sasada et al. GCN 44549; Jiang et al. GCN 44551; Wu et al. GCN 44552; Li et al. GCN 44557; Vijaykumar et al. GCN 44561) of GRB 260511B (Fermi GBM team GCN 44542; Godet et al. GCN 44543; Roberts et al. GCN 44544; Waratkar et al. GCN 44556; Arya et al. GCN 44560; de Ugarte Postigo et al., GCN 44565; Lee et al, GCN 44567; Li et al., GCN 44568) within the errorbox of X-ray counterpart (Godet et al. GCN 44543; Li et al., GCN 44566;) was performed at 2026-05-11T12:46:21 UTC, about 1.76 hours after the trigger, using the NAOC 2.16m telescope at Xinglong observatory, China. \n\nA total of 2*1800s exposure was performed by BEFOSC spectrograph in our spectroscopic observation. The wavelength ranges from 4000-8800A in the obsever frame. After combining the two frames, absorption features of multiple ions: CIV, FeII and MgII can be identified at a common redshift of ~2.006. In addition, there is a feature possibly due to MgII double let resulted from an intervening system at redshift of 1.435. Our results are consistent with the report of redshift (de Ugarte Postigo et al., GCN 44565). The analysis of this spectrum was carried out with the help of the zHunter tool (https://doi.org/10.5281/zenodo.15189495).\n"
+}

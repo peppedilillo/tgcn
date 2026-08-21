@@ -1,0 +1,14 @@
+{
+  "editedBy": "Judith Racusin at NASA/GSFC <judith.racusin@nasa.gov> on behalf of Paul Kuin at MSSL <npkuin@gmail.com>",
+  "editedOn": 1783449630531,
+  "createdOn": 1783443966975,
+  "submitter": "Paul Kuin at MSSL <npkuin@gmail.com>",
+  "bibcode": "2026GCN.45106....1K",
+  "version": 2,
+  "circularId": 45106,
+  "format": "text/plain",
+  "body": "\nN Paul Kuin (MSSL/UCL) reports: \n\nThe  LMC nova AT2026oyp (ASASSN-26dt) was observed by Swift UVOT\nin the UVW1 filter on 2017-11-14 in a 54. s exposure. That\npredated the eruption reported in ATEL #17878 (Chomiuk et al.)\nand the nova was reported to have peaked at g=10.5 mag on 2026\nJune 11.\n\nThe quescent magnitude in the UVOT UVW1 filter was UVW1 =\n19.56 +/- 0.26 (stat) +/- 0.03 (sys) (AB) mag consistent with\nthe other reported quiescent values, at a position\nRA = 00h 50m 45.11s, Dec = -71d 38m 38.51s (J2000) with\nuncertainty =  +/- 1.05\" (90% confidence) marginally consistent\nwith the reported position at RA=01:50:45.142, Dec= -71:38:36.96.\n",
+  "subject": "Nova AT2026oyp (ASASSN-26dt): Pre-outburst Swift UVOT observation",
+  "eventId": "AT2026oyp",
+  "submittedHow": "email"
+}

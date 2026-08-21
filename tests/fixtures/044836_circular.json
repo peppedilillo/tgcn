@@ -1,0 +1,11 @@
+{
+  "subject": "GRB 260604C: Correction to GCN 44828",
+  "format": "text/markdown",
+  "submittedHow": "web",
+  "createdOn": 1780649175532,
+  "submitter": "Ruslan Konno at Weizmann Institute of Science <ruslankonno@gmail.com>",
+  "body": "R. Konno (WIS), S. Garrappa (WIS), E. A. Zimmerman (WIS), A. Horowicz (WIS), E. O. Ofek (WIS), S. Ben-Ami (WIS), D. Polishook (WIS), O. Yaron (WIS), S. Fainer (WIS), A. Krassilchtchikov (WIS), Y. M. Shani (WIS), E. Segre (WIS), A. Gal-Yam (WIS), and S. Spitzer (WIS) report on behalf of the LAST Collaboration.\n\nThis is a correction to the GCN Circular \"GRB 260604C: LAST detection of optical counterpart candidate\" (GCN 44828). The photometry within the circular was erroneously listed in the reverse order. The correct photometry is\n\n\n| Tmid-T0 (h)    | Mag (AB)    |\n| ------------ | ------------ |\n| 0.33 | 16.42 +/- 0.02 |\n| 0.45 | 16.63 +/- 0.02 |\n| 0.57 | 16.85 +/- 0.02 |\n| 0.75 | 17.12 +/- 0.02 |\n\nA correction of the archival circular has been requested, apologies for any confusion.\n",
+  "circularId": 44836,
+  "eventId": "GRB 260604C",
+  "bibcode": "2026GCN.44836....1K"
+}

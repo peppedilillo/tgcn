@@ -1,0 +1,15 @@
+{
+  "format": "text/plain",
+  "createdOn": 1787073059352,
+  "subject": "SVOM trigger sb26081806 is not a GRB",
+  "submitter": "Diego Gotz at CEA <diego.gotz@cea.fr>",
+  "eventId": "sb26081806",
+  "circularId": 45397,
+  "eventType": [
+    "Retraction",
+    "GRB",
+    "X-ray Transient"
+  ],
+  "submittedHow": "web",
+  "body": "B. Cordier, D. Götz (CEA Saclay) report on behalf of the SVOM mission team:\nAt 2026-08-18T14:46:57 SVOM issued an alert with burst-id: sb26081806.\n\nThis event is not a GRB but most likely an outburst from V* V934 Her.\n\nWe apologize for any inconvenience this may have caused.\n\nThe Burst Advocate (BA) on shift for this alert is Bertrand Cordier: bcordier@cea.fr.\nPlease contact the BA by email if you require additional information.\n\n"
+}

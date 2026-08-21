@@ -1,0 +1,14 @@
+{
+  "editedOn": 1778593336070,
+  "submittedHow": "web",
+  "eventId": "GRB 260510B",
+  "editedBy": "Judith Racusin at NASA/GSFC <judith.racusin@nasa.gov> on behalf of SVOM_group <svomgroup@bao.ac.cn>",
+  "body": "N. Dagoneau (CEA), A. Saccardi (CEA), B. Cordier (CEA), report on behalf of the SVOM/ECLAIRs team:\n\nUsing the event-by-event data downloaded through the X-band ground station, we report further analysis of ECLAIRs observations of GRB 260510B (SVOM burst-id sb26051001). \n\nThe burst that triggered ECLAIRs onboard (GCN 44515) consists of a multiple peaks lightcurve with a duration of T90 = 12.05 -3.49 / +2.22 s in the 4-120 keV energy band. \n\nThe time-averaged spectrum (from T0-4.87 to T0+7.16s) in the energy range 5-120 keV is best fitted by a simple power-law model with a photon index -1.43 +/- 0.12. With this model,the 4-120 keV fluence is (4.604 ± 0.481)E-7 erg/cm² and the 4-120 keV photon flux is 0.93 ± 0.09 ph/cm²/s.\n\nAll the quoted errors are at the 68% confidence level.\n\nThe Space-based multi-band astronomical Variable Objects Monitor (SVOM) is a China-France joint mission led by the Chinese National Space Administration (CNSA), French Space Agency (CNES), and the Chinese Academy of Sciences (CAS), which is dedicated to observing gamma-ray bursts and other transient phenomena in the energetic universe.\n\nThe SVOM/ECLAIRs point of contact for this burst is: Nicolas Dagoneau (CEA) (nicolas.dagoneau at cea.fr)\n",
+  "subject": "GRB 260510B: SVOM/ECLAIRs refined analysis",
+  "createdOn": 1778508720559,
+  "format": "text/plain",
+  "submitter": "SVOM_group <svomgroup@bao.ac.cn>",
+  "version": 2,
+  "bibcode": "2026GCN.44550....1D",
+  "circularId": 44550
+}

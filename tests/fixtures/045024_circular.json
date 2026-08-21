@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "editedOn": 1782205676007,
+  "subject": "EP 260623a: COLIBRÍ optical observations",
+  "createdOn": 1782198130788,
+  "bibcode": "2026GCN.45024....1A",
+  "body": "Camila Angulo (UNAM), Francis Fortin (IRAP), Stéphane Basa (UAR Pytheas), William H. Lee (UNAM), Edilberto Aguilar-Ruiz (UNAM), Jean-Luc Atteia (IRAP), Dalya Akl (NYUAD), Sarah Antier (IJCLAB), Rosa L. Becerra (UNAM),  Nathaniel R. Butler (ASU), Damien Dornic (CPPM), Jean-Grégoire Ducoin (CPPM), Leonardo García García (UNAM), Ramandeep Gill (UNAM), Noémie Globus (UNAM), Marion Guelfand (CPPM), Asuka Kuwata (UNAM), Massimiliano Lincetto (CPPM), Nikos Mandarakas (LAM), Diego López-Cámara (UNAM), Francesco Magnani (CPPM), Enrique Moreno Méndez (UNAM), Margarita Pereyra (UNAM), Ny Avo Rakotondrainibe (LAM), Fredd Sánchez Álvarez (UNAM), Benjamin Schneider (LAM), Antonio de Ugarte Postigo (LAM), and Alan M. Watson (UNAM) report:\n\nWe imaged the field of the EP 260623a (Wang et al., GCN Circ. 45020) using the DDRAGO two-channel wide-field imager on the COLIBRÍ telescope. We observed from 2026-06-23T06:23:26 to 06:37:31 UTC (from 3.49 to 3.69 hours after the trigger) and obtained 4 minutes of exposure in the g, r, i, z, filters and 8 minutes in the y filter.\n\nThe data were reduced and coadded with the ASU COLIBRÍ pipeline. The photometry was calibrated using nearby stars from the PanSTARRS DR1 catalog, is in the AB system, and is not corrected for Galactic extinction.\n\nWe detected the optical counterpart reported by Las Cumbres (Li et al., GCN Circ. 45021), at preliminary magnitudes of:\n\ng = 18.73 +/- 0.04\nr = 18.30 +/- 0.01\ni = 18.00 +/- 0.01\nz = 17.78 +/- 0.03\ny = 17.55 +/- 0.03\n\nGiven the g-band detection and without the presence of a break in our grizy SED, we conclude that this event is likely located at z < 3. This would be consistent with the redshift derived with GTC/OSIRIS+ of z = 0.703 (Izzo et al., GCN Circ. 45022).\n\nWe also note that the source is located near the southern edge of the Sh 2-113 (the Flying Dragon Nebula), which may contribute to the moderate extinction observed at its position.\n\nFurther observations and analysis are ongoing.\n\nWe thank the staff of the Observatorio Astronómico Nacional at Sierra de San Pedro Mártir, as well as the technical and engineering teams at CEA, CPPM, IRAP, LAM, OHP, OSU Pytheas, and UNAM.\n\nCOLIBRÍ is an astronomical observatory developed and operated jointly by France (AMU, CNES and CNRS) and Mexico (UNAM and SECIHTI). It is located at the Observatorio Astronómico Nacional on the Sierra de San Pedro Mártir, Baja California, Mexico.\n",
+  "format": "text/plain",
+  "circularId": 45024,
+  "submitter": "F. Fortin at IRAP <ffortin.sci.edu@gmail.com>",
+  "editedBy": "Judith Racusin at NASA/GSFC <judith.racusin@nasa.gov> on behalf of F. Fortin at IRAP <ffortin.sci.edu@gmail.com>",
+  "eventId": "EP260623a",
+  "submittedHow": "web"
+}

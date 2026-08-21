@@ -1,0 +1,11 @@
+{
+  "createdOn": 1780663647444,
+  "submitter": "EP Team at NAOC/CAS <ep_ta@bao.ac.cn>",
+  "eventId": "EP260602d",
+  "format": "text/plain",
+  "body": "J.Y. Cao, Z. X. Li, G. L. Huang, (IHEP, CAS), J. W. Hu, Y. Liu (NAO, CAS) on behalf of the Einstein Probe (EP) team:\n \nThe X-ray transient EP260602d was detected by the Wide-field X-ray Telescope (WXT) on board the Einstein Probe (EP) mission (Cao et al., GCN 44796) at 2026-06-02T21:13:25 (UTC). \n \nFollow-up observation by the Follow-up X-ray Telescope (FXT) on board EP was performed at 2026-06-04T04:27:19(UTC), ~31 hours after the WXT detection. The exposure time of the observation is around 4 ks. The on-ground analysis of the FXT data found a source within the error circle of WXT at R.A. = 267.9681 deg, DEC = 18.1658 deg (J2000) with an uncertainty of 10 arcsec (radius, 90% C.L. statistical and systematic) which have no historical X-ray source within 10 arcsec. The average FXT 0.5-10 keV spectrum can be fitted with an absorbed power law with a fixed Galactic hydrogen column density of 6.7×10^20 cm^-2, and a photon index of 0.8 (-0.3, +0.4). The derived average unabsorbed 0.5-10 keV flux is 3.2 (-1.2, +1.8) ×10^(-14) erg/s/cm^2. The uncertainties are at the 90% confidence level for the above parameters. \n\nSince this source is below the RASS upper limit and shows no significant fading, we cannot identify it as the counterpart of EP260602d at present.\n\nThe optical and infrared follow-up observations were performed by A. Aryan et al. (GCN 44813) and Tanishk Mohan et al. (GCN 44830) without detection.\n\nLaunched on January 9, 2024, EP is a space X-ray observatory to monitor the soft X-ray sky with X-ray follow-up capability (Yuan et al. 2022, Handbook of X-ray and Gamma-ray Astrophysics).",
+  "subject": "EP260602d: EP-FXT follow-up observation",
+  "bibcode": "2026GCN.44841....1C",
+  "circularId": 44841,
+  "submittedHow": "web"
+}

@@ -1,0 +1,10 @@
+{
+  "subject": "EP260530a/AT 2026nwl: KAIT optical observations",
+  "createdOn": 1780426079526,
+  "submittedHow": "email",
+  "body": "WeiKang Zheng (UCB), Xuhui Han (NAOC), Pinpin Zhang (NAOC) and\n\nAlexei V. Filippenko (UCB) report on behalf of the KAIT GRB team:\n\n\nThe 0.76-m Katzman Automatic Imaging Telescope (KAIT), located at\n\nLick Observatory, observed the field of EP260530a (Wu et al.,\n\nATel #17824) on May 31 and again on Jun 02 UT. A set of clear\n\n(roughly R) filter images were obtained. We clearly detected the\n\nbright CV outburst associated with AT 2026nwl (TNS Astronomical\n\nTransient Report 306622, 306654; TNS Classification Reports 23885;\n\nGlobus et al., GCN 44759).  We measure its brightness decayed from\n\n14.4 +/- 0.1 mag (Vega) at 0.98d after the burst, to 15.6 +/- 0.1\n\nmag at 2.95d after the burst.\n",
+  "eventId": "EP260530a",
+  "bibcode": "2026GCN.44775....1Z",
+  "circularId": 44775,
+  "submitter": "Weikang Zheng at UC Berkeley <weikang@berkeley.edu>"
+}

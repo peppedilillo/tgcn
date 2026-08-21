@@ -1,0 +1,11 @@
+{
+  "format": "text/plain",
+  "body": "Hatsune Goto (RIKEN), Jun Yang (ZZU), Kuan Liu (GXU), Zhiyong Liu (GZNU) report on behalf of the SVOM mission team:\nAt 2026-06-19T02:12:40 UTC (T0), SVOM/ECLAIRs triggered and located the gamma-ray burst GRB 260619A (SVOM burst-id sb26061901).\n\nThe following trigger information was received on the ground with low latency by the SVOM VHF Alert Network.\n\nThe burst was only detected by the Image Trigger (IMT), which produced a sequence of 1 alert. IMT provided the alert with the best signal-to-noise-ratio in the image (SNR) of 6.90 in the [8-50] keV energy band over a time window of 40.96 seconds starting at 2026-06-19T02:11:59.\n\nThe localization of the best alert is R.A., Dec. 359.0538, -15.3917 degrees:\nR.A. (J2000) = 23h56m12.91s\nDec. (J2000) = -15d23m30.15s\n with a 90% confidence level (C.L.) radius of 11.33 arcmin (including systematic error of 2 arcmin added in quadrature).\n\nThere’re 3 High Proper Motion Stars in the ECLAIRs error box:\n\nLP 764-29\nGR* 276\nBD-16 6388\n\nThese sources may cause this trigger.\n\nDue to the detection significance being below the slew threshold, no immediate slew was performed on this burst.\n\nThe Space-based multi-band astronomical Variable Objects Monitor (SVOM) is a China-France joint mission led by the Chinese National Space Administration (CNSA), French Space Agency (CNES), and the Chinese Academy of Sciences (CAS), which is dedicated to observing gamma-ray bursts and other transient phenomena in the energetic universe. SVOM/ECLAIRs was developed jointly by CNES, CEA-IRFU, CNRS-IRAP, CNRS-APC. SVOM/GRM was developed by the Institute of High Energy Physics (IHEP) of CAS. SVOM/MXT was developed jointly by CNES, CEA-IRFU, CNRS-IJCLab, University of Leicester, MPE.\n\nThe Burst Advocate (BA) on shift for this alert is Kuan Liu: liuk@st.gxu.edu.cn.\nPlease contact the BA by email if you require additional information.\n",
+  "createdOn": 1781838653033,
+  "eventId": "GRB 260619A",
+  "bibcode": "2026GCN.44985....1G",
+  "submitter": "SVOM_group <svomgroup@bao.ac.cn>",
+  "subject": "GRB 260619A: SVOM possible detection of a faint burst",
+  "circularId": 44985,
+  "submittedHow": "web"
+}

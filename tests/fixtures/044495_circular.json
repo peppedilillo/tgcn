@@ -1,0 +1,14 @@
+{
+  "createdOn": 1778203237107,
+  "version": 2,
+  "submitter": "Rob Eyles-Ferris at U of Leicester <raje1@leicester.ac.uk>",
+  "submittedHow": "web",
+  "subject": "EP260507a: further Liverpool Telescope observations",
+  "bibcode": "2026GCN.44495....1E",
+  "eventId": "EP260507a",
+  "format": "text/plain",
+  "editedBy": "Vidushi Sharma at NASA GSFC/UMBC <vidushi.sharma@nasa.gov> on behalf of Rob Eyles-Ferris at U of Leicester <raje1@leicester.ac.uk>",
+  "body": "R. A. J. Eyles-Ferris (Leicester) reports on behalf of a larger collaboration:\n\nWe observed the field of EP260507a (Fu et al., GCN 44488) with the 2m Liverpool Telescope on La Palma using the IO:O instrument. We obtained 6x200s exposures in each of the SDSS r’ and z’ filters starting at 2026-05-07 22:51:45 UT, approximately 9.06 hours after the X-ray detection.\n\nWe detect the optical counterpart (Corcoran et al., GCN 44489; Sankar et al., GCN 44490; Jiang et al., GCN 44491; Kumar et al., GCN 44492; Bochenek et al., GCN 44494) in both the r’ z’ bands and measure the following magnitudes:\n\nr’ = 22.76 +/- 0.21\nz’ = 21.98 +/- 0.30\n\nOur photometry is calibrated to Pan-STARRS and not corrected for Galactic extinction.",
+  "circularId": 44495,
+  "editedOn": 1778457732075
+}

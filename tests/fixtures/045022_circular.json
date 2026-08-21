@@ -1,0 +1,10 @@
+{
+  "circularId": 45022,
+  "body": "L. Izzo (INAF/OACN and DARK/NBI), A. de Ugarte Postigo (LAM),  D. B. Malesani (DAWN/NBI and Radboud), S. Geier (GTC), C. C. Thoene (AbAO), M. A. Aloy (UV), J. P. U. Fynbo (DAWN/NBI), L. Galbany (IEEC-CSIC), G. Lombardi (GTC), A. Martin-Carrillo (UCD), N. A. Rakotondrainibe (LAM), B. Schneider (LAM), N. R. Tanvir (Univ. Leicester), F. Pérez Toledo (GTC) and A. Pérez (GTC) report:\n\nWe observed the optical counterpart (Li et al. GCN 45021) of EP260623a (Wang et al, GCN 45020) using the Gran Telescopio Canarias (GTC) equipped with the OSIRIS+ instrument.\n\nIn the 10-s acquisition image (beginning on 2026-06-23 at 04:44:12 UT, that is 1.83 hr after trigger), the optical afterglow is well detected with a magnitude 17.01 ± 0.05 (AB), calibrated against nearby LS objects, and not corrected for Galactic extinction.\n\nA total of 2 spectra of 600 s were secured, starting on 2026-06-23 at 04:49:58 UT (1.93 hr after EP trigger), using grism R1000B. Continuum is visible over the wavelength range 3615-7800 AA. A number of metal absorption features are detected, which we interpret as due to FeII, MnII, MgII, MgI, as well as multiple FeII fine structure transitions all at a common redshift z = 0.703, which we suggest to be the redshift of EP 260623a.\n\nThis work has used the GRBspec database at http://grbspec.eu (de Ugarte Postigo et al. 2014, doi:10.1117/12.2055774).\n\n",
+  "submittedHow": "email",
+  "submitter": "Antonio de Ugarte Postigo at LAM, CNRS <adeugartepostigo@gmail.com>",
+  "createdOn": 1782193668701,
+  "bibcode": "2026GCN.45022....1I",
+  "eventId": "EP260623a",
+  "subject": "EP260623a: OSIRIS+/GTC redshift z = 0.703"
+}

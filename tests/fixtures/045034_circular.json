@@ -1,0 +1,11 @@
+{
+  "bibcode": "2026GCN.45034....1P",
+  "circularId": 45034,
+  "format": "text/markdown",
+  "createdOn": 1782254226570,
+  "subject": "EP260623a: WINTER J-band observations",
+  "submitter": "Geoffrey Mo at Caltech / Carnegie Observatories <gmo@mit.edu>",
+  "body": "Aditya Pawan Saikia (IITB), Geoffrey Mo (Caltech/Carnegie), Tomas Ahumada (NOIRLab), Benjamin Schneider (LAM), Robert Stein (UMD), Viraj Karambelkar (Columbia), Danielle Frostig (CfA), Nathan Lourie (MIT), Robert Simcoe (MIT), and Mansi Kasliwal (Caltech) report:\n\nWe observed the field of EP260623a (Wang et al., GCN 45020) in the near-infrared J band with the Palomar 1-m telescope, equipped with the 1.2-square degree WINTER camera (Lourie et al. 2020, Frostig et al. 2024).\nObservations began at 2026-06-23T07:00:29 UTC in the J band (4.1 hr after the EP trigger), consisting of 30*120 sec exposures. The images were processed using the WINTER data reduction pipeline implemented with MIRAR (https://github.com/winter-telescope/mirar, https://doi.org/10.5281/zenodo.13352565).\n\nWe detect a source at the optical counterpart location (Li et al., GCN 45021; Izzo et al., GCN 45022; Angulo et al., GCN 45024; Brivio et al., GCN 45025; Jiang et al., GCN 45026; Li et al., GCN 45027; Jelinek et al., GCN 45029; Lee et al., GCN 45030), with magnitude J = 17.9 ± 0.1 mag (AB).\n\nWINTER (Wide-field INfrared Transient ExploreR) is a partnership between MIT and Caltech, housed at Palomar Observatory, and funded by NSF MRI, NSF AAG, the David and Lucile Packard Foundation, and the MIT Kavli Institute for Astrophysics and Space Research.",
+  "submittedHow": "web",
+  "eventId": "EP260623a"
+}

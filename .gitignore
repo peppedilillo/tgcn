@@ -1,0 +1,27 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# OS files
+.DS_Store
+
+# docs
+site/
+
+# IDE & LLM
+.idea
+prompt.md
+
+# Secrets and env vars
+.secrets
+.env
+
+# Live evaluation call ledger and responses
+.eval-artifacts/

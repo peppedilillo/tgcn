@@ -1,0 +1,11 @@
+{
+  "bibcode": "2026GCN.45015....1M",
+  "submitter": "Daniele Bjørn Malesani at Cosmic Dawn Center, Niels Bohr Institute <daniele.malesani@nbi.ku.dk>",
+  "createdOn": 1781962577100,
+  "format": "text/plain",
+  "circularId": 45015,
+  "subject": "GRB 260619A: NOT optical observations",
+  "body": "D. B. Malesani (DAWN/NBI and Radboud), A. Martin-Carrillo (UCD), A. Saccardi (CEA/Irfu), G. Corcoran (UCD), B. Schneider (LAM), report on behalf of a larger collaboration:\n\nWe observed the optical afterglow (Ducoin et al., GCN 44999; Li et al., GCN 45003; He et al., GCN 45008) of the SVOM GRB 260619A (Goto et al., GCN 44985) using the Nordic Optical Telescope (NOT) equipped with the ALFOSC camera. Observations were carried out in the SDSS i band and consisted of 4x300 s exposures.\n\nThe optical afterglow is detected with an AB magnitude i = 22.26 +- 0.08 at the mean epoch Jun 20.207 UT (1.114 days after trigger), calibrated against nearby stars from the Pan-STARRS catalog, and not corrected for Galactic extinction.\n\nWe note that our measurement indicates little evolution of the counterpart brightness compared to previously reported flux values. We encourage further follow-up to better understand the nature of this object.\n",
+  "eventId": "GRB 260619A",
+  "submittedHow": "web"
+}

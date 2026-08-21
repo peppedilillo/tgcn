@@ -1,0 +1,11 @@
+{
+  "subject": "EP260623a: TNG NIR afterglow detection",
+  "submitter": "Riccardo Brivio at INAF-OAB <riccardo.brivio@inaf.it>",
+  "bibcode": "2026GCN.45045....1B",
+  "body": "R. Brivio (INAF-OAB), M. Ferro (INAF-OAB), L. Izzo (INAF-OACN and DARK/NBI), D. B. Malesani (DAWN/NBI and Radboud), A. Melandri (INAF-OAR), V. Lorenzi (INAF-TNG), A. G. de Gurtubai Escudero (INAF-TNG) report on behalf of the CIBO collaboration:\n\nWe observed the field of EP260623a detected by EP/WXT (Wang et al., GCN 45020) with the Italian 3.6m TNG telescope equipped with the near-infrared camera NICS to follow up its afterglow. A series of images were obtained with the K filter starting on 2026-06-25 at 01:29:13 UT (i.e. 1.94 days after the trigger). \n\nThe afterglow (Li et al., GCN 45021; Izzo et al., GCN 45022; Angulo et al., GCN 45024; Brivio et al., GCN 45025; Jiang et al., GCN 45026; Li et al., GCN 45027; Jelinek et al., GCN 45029; Lee et al., GCN 45030; Saikia et al., GCN 45034; Bochenek & Perley, GCN 45040; Busmann et al., GCN 45042) is detected in the co-added image with a preliminary magnitude of \n\nK = 19.9 +/- 0.2 mag (Vega; calibrated against the 2MASS catalogue),\n at a mid-time of 1.96 days after the trigger.",
+  "eventId": "EP260623a",
+  "circularId": 45045,
+  "createdOn": 1782402624852,
+  "submittedHow": "web",
+  "format": "text/plain"
+}

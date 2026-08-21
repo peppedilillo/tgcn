@@ -1,0 +1,14 @@
+{
+  "createdOn": 1787153179147,
+  "subject": "GRB 260810A: SVOM/GRM observation",
+  "eventId": "GRB 260810A",
+  "eventType": [
+    "GRB",
+    "X-ray Transient"
+  ],
+  "submitter": "guohx@ihep.ac.cn",
+  "body": "SVOM/GRM team: Hao-Xuan Guo, Yue Wang, Chen-Wei Wang, Chao Zheng, Shi-Jie Zheng, Yue Huang, Shao-Lin Xiong, Shuang-Nan Zhang (IHEP)\n\nSVOM/ECLAIRs team: Oliver Godet (IRAP)\nReport on behalf of the SVOM team:\n\nSVOM/GRM was triggered on-ground by GRB 260810A at 2026-08-10T19:09:43.050 UTC (T0), which is also detected by AstroSat CZTI (Arya et al., GCN #45363), Glowbug (Cheung et al., GCN #45365) and Insight-HXMT/HE (Yu et al. GCN #45392).\n\nWith the event-by-event data downloaded through the X-band ground station, the GRM light curve shows that this burst consists of a pulse with a T90 of 18.0 +5.5/-2.5 s in the 15-5000 keV band.\n\nThe SVOM/GRM light curve can be found here:\nhttps://www.bursthub.cn/gcn/2026/svgrb260810A.png\n\nIn addition, the position of this burst, as determined by SVOM/GRM (RA = 234.55 deg, Dec = 2.02 deg, Err = 1.64 deg, 90% C. L., statistical only), is located at about 105 degrees from the SVOM optical axis, which is outside the ECLAIRs field of view. But the burst emission has been detected by ECLAIRs through reflection onto the Earth atmosphere, and GRM may also detected through atmosphere reflection.\n\nWith this localization, the time-averaged spectrum from T0-0.55 to T0+20.95 s is best fitted by a power law function with an exponential high-energy cutoff. The power law index is -1.60 +/-0.03 and the cutoff energy, parameterized as Epeak, is 974 +281/-193 keV. The event fluence (10-1000 keV) in this time interval is (4.84 +0.07/-0.06)E-05 erg/cm^2.\n\nThe 1s peak spectrum, measured from T0+0.45 to T0+1.45 s, if fitted by a power law function with an exponential high-energy cutoff, the power law index is -1.04 +0.08/-0.07 and the cutoff energy, parameterized as Epeak, is 835 +152/-115 keV. The flux (10-1000 keV) in this time interval is (9.99 +0.21/-0.22)E-06 erg/cm^2/s.\n\nThe localization of GRB 260810A in the 'Amati' relation diagram is shown at:\nhttps://www.bursthub.cn/gcn/2026/svgrb260810A_amati.png\nThe localization of GRB 260810A in the 'Yonetoku' relation diagram is shown at:\nhttps://www.bursthub.cn/gcn/2026/svgrb260810A_yonetoku.png\n\nThe Space Variable Objects Monitor (SVOM) is a China-France joint mission led by the Chinese National Space Administration (CNSA, China), National Center for Space Studies (CNES, France) and the Chinese Academy of Sciences (CAS, China), which is dedicated to observing gamma-ray bursts and other transient phenomena in the energetic universe. GRM is developed by the Institute of High Energy Physics (IHEP) of CAS.\n\nThe SVOM point of contact for this burst is: Hao-Xuan Guo (IHEP)(guohx@ihep.ac.cn)",
+  "submittedHow": "web",
+  "circularId": 45402,
+  "format": "text/plain"
+}

@@ -1,0 +1,11 @@
+{
+  "circularId": 44863,
+  "submitter": "yzh807926@163.com",
+  "subject": "GRB 260604A: SVOM/GRM detection",
+  "body": "SVOM/GRM team: Zheng-Hang Yu, Chen-Wei Wang, Shi-Jie Zheng, Yue Huang, Shao-Lin Xiong, Shuang-Nan Zhang (IHEP)\n\nSVOM/ECLAIRs team: Olivier GODET (IRAP)\n\nReport on behalf of the SVOM team:\n\nSVOM/GRM was triggered on-ground by a burst GRB 260604A at 2026-06-04T02:24:27.200 UTC (T0), which is also detected by Fermi/GBM (Fermi GBM Team, GCN #44812).\n\nWith the event-by-event data downloaded through the X-band ground station, the GRM light curve shows that this burst mainly consists of multiple pulses with a T90 of 4.0 +4.2/-2.2 s in the 15-5000 keV band.\n\nThe SVOM/GRM light curve can be found here:\nhttps://www.bursthub.cn//admin/static/svgrb260604A.png\n\nIn addition, the position of this burst, according to Fermi/GBM localization (RA = 60.4 deg, Dec = -12.8 deg, Err = 9.8 deg, Fermi GBM Team, GCN #44812), is located at about 71 degrees from the SVOM optical axis, which is outside the ECLAIRs field of view.\n\nWith this localization, the time-averaged spectrum from T0+0 to T0+4 s is fitted by a power law function. The power law index is -1.69 +0.12/-0.11. The event fluence (10-1000 keV) in this time interval is (1.01 +0.17/-0.16)E-06 erg/cm^2.\n\nThe Space Variable Objects Monitor (SVOM) is a China-France joint mission led by the Chinese National Space Administration (CNSA, China), National Center for Space Studies (CNES, France) and the Chinese Academy of Sciences (CAS, China), which is dedicated to observing gamma-ray bursts and other transient phenomena in the energetic universe. GRM is developed by the Institute of High Energy Physics (IHEP) of CAS.\n\nThe SVOM/GRM point of contact for this burst is: Zheng-Hang Yu (IHEP) (zhyu@ihep.ac.cn)",
+  "eventId": "GRB 260604A",
+  "bibcode": "2026GCN.44863....1S",
+  "submittedHow": "web",
+  "createdOn": 1780909637305,
+  "format": "text/plain"
+}

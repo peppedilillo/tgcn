@@ -1,0 +1,11 @@
+{
+  "format": "text/plain",
+  "body": "N. Pankov (IKI), A. Pozanenko (IKI), A. Novichonok (KIAM), A. Volnova (IKI) report on behalf of IKI-GRB-FuN\n\nWe observed the field of GRB 260603A (Zhao et al., GCN 44787; Li et al., GCN 44805) with the Zeiss-1000 1-meter telescope of Simeiz Observatory starting on 2026-06-03 UT 19:38:36 (~0.6 days since trigger). A series of 20x180 sec exposures was acquired in the R-filter using a CCD-photometer. We do not detect the optical afterglow (Guelfand et al., GCN 44791, 44797; Li et al., GCN 44799; Freeberg et al., GCN 44800). The preliminary upper limit and the observation details are summarized below:\n\nDate       UTstart  t-T0       Exp.   Filter Mag Err. UL \n                    (mid,days) (n*s)                  (3-sigma)     \n2026-06-03 19:38:36 0.60443    20*180 R      n/d n/d  22.3\n\nThe photometry is based on nearby USNO-B1.0 stars and is not corrected for the Galactic extinction.",
+  "createdOn": 1780566383648,
+  "eventId": "GRB 260603A",
+  "bibcode": "2026GCN.44819....1P",
+  "circularId": 44819,
+  "subject": "GRB 260603A: Simeiz Zeiss-1000 optical upper limit",
+  "submittedHow": "web",
+  "submitter": "Nicolai Pankov at IKI <colinsergesen@gmail.com>"
+}

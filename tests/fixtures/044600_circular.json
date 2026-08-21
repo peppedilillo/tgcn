@@ -1,0 +1,11 @@
+{
+  "body": "A. Moskvitin, O. Spiridonova (SAO RAS) and A. Pozanenko (IKI),\nreport on behalf of GRB the follow-up team.\n\nWe observed the field of the GRB 260511B discovered by Fermi\n(The Fermi GBM team, GCN 44542; Roberts, GCN 44554), SVOM\n(Godet et al., GCN 44543), NuSTAR (Waratkar and Grefenstette,\nGCN 44556), AstroSat CZTI (Arya et al., GCN 44560),\nEP-FXT (Fu et al., GCN 44578), Konus-Wind (Ridnaia et al. GCN 44597)\nwith the Zeiss-1000, 1m telescope of the SAO RAS\nequipped with the CCD photometer. The observations were performed\nin Rc band on May 12 and 13 under moderate weather conditions.\n\nThe OT (Wu et al., GCN 44547; Sasada et al., GCN 44549;\nJiang et al., GCN 44551; Wu et al., GCN 44552; Vijaykumar et al.,\nGCN 44561; de Ugarte Postigo et al., GCN 44565; Lee et al., GCN 44567;\nLi et al., GCN 44568; Wang et al., GCN 44571; Belkin et al.,\nGCN 44572; Adami et al., GCN 44573; Saccardi et al., GCN 44574;\nRajabov et al., GCN 44576; Pérez-Fournon et al., GCN 44577;\nNovotný et al., GCN 44580; Moskvitin and Pozanenko, GCN 44582;\nCalapai, GCN 44592; also detected in NIR by Li et al.,\nGCN 44557; GCN 44593) is clearly detected in the stacked frames\nwith the following brightness.\n\nDate       T_start   T_end     t_mid-T0, exp, filter mag   +/- err   UL\n           UT        UT        days      s    \n2026-05-12T18:57:30--20:17:50  1.35912   2760 Rc     20.93 +/- 0.05  23.1\n2026-05-13T19:12:53--21:21:03  2.38641   4800 Rc     21.49 +/- 0.07  23.3\n\nThis preliminary photometry is based on nearby SDSS stars\n(using Lupton 2005 transformation equations)\nand is not corrected for Galactic extinction.",
+  "circularId": 44600,
+  "createdOn": 1778711396371,
+  "format": "text/plain",
+  "subject": "GRB 260511B: further SAO RAS optical observations",
+  "submittedHow": "web",
+  "submitter": "Alexander Moskvitin at SAO RAS <mosk@sao.ru>",
+  "eventId": "GRB 260511B",
+  "bibcode": "2026GCN.44600....1M"
+}

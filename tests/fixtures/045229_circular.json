@@ -1,0 +1,11 @@
+{
+  "body": "M. Brunet (IRAP), P. Maggi (ObAS),  D. Götz, D. Turpin (CEA), Ruizhi Li (YNAO), Ziming Wang (BNU), on behalf of the SVOM/ ECLAIRs & MXT team report:\n\nUsing the full X band dataset a corrected ECLAIRs position could be derived for GRB 260726A/sb27062614 (Liang et al., GCN 45219). \n\nThe improved ECLAIRs position is RA=356.770, Dec=52.851 with a 90% c.l. of 3.7 arcmin.\n\nThe burst appeared very close to the Earth limb and only part of the burst signal was considered by the onboard processing, explaining the localization error.\n\nSVOM MXT observed the ECLAIRs error region starting at T0 = 2026-07-26T23:47:09 (106s after trigger time ECLAIRs T0). \n\nUsing the full X band dataset, a faint fading source is recovered in the first orbit. Removing the first 150s affected by straylight, the best position is RA=356.903, Dec=52.870 corresponding to:\nRA (J2000) = 23h47m36.59s. \nDec (J2000) = +52d52m11.7s\nwith a statistical 90% C.L. radius of 75.4”.\n\nThis detection remains tentative due to the presence of straylight possibly remaining in the MXT data.\n\nThis position is 4.95 arcmin from the ECLAIRs position.\n\nThis position corrects and supersedes the one reported by (Liang et al., GCN 45219).\n\nThe Space Variable Objects Monitor (SVOM) is a China-France joint mission led by the Chinese National Space Administration (CNSA), French Space Agency (CNES), and the Chinese Academy of Sciences (CAS), which is dedicated to observing gamma-ray bursts and other transient phenomena in the energetic universe. MXT was developed jointly by CEA, CNES, University of Leicester, IJCLab and MPE. ECLAIRs was developed jointly by CNES, IRAP, APC and CEA.\n\nThe Burst Advocate (BA) on shift for this burst is Rui-Zhi Li: liruizhi@ynao.ac.cn .\nPlease contact the BA by email if you require additional information regarding the SVOM follow-up of this burst.\n\n",
+  "eventId": "GRB 260726A",
+  "format": "text/plain",
+  "subject": "GRB 260726A: SVOM ECLAIRs improved position and MXT possible detection of a counterpart",
+  "bibcode": "2026GCN.45229....1B",
+  "submitter": "SVOM_group <svomgroup@bao.ac.cn>",
+  "circularId": 45229,
+  "createdOn": 1785171901809,
+  "submittedHow": "web"
+}

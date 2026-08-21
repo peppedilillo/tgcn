@@ -1,0 +1,15 @@
+{
+  "eventType": [
+    "X-ray Transient",
+    "Optical Transient"
+  ],
+  "format": "text/plain",
+  "createdOn": 1785234191036,
+  "submitter": "Rob Eyles-Ferris at U of Leicester <raje1@leicester.ac.uk>",
+  "body": "R. A. J. Eyles-Ferris (Leicester), G. Corcoran (UCD), P. G. Jonker (Radboud), D. B. Malesani (DAWN/NBIA and Radboud) and P. T. O’Brien (Leicester) report on behalf of a larger collaboration:\n\nWe observed the field of the Einstein Probe fast X-ray transient EP260727a (Hu et al., GCN 45235) with the 2m Liverpool Telescope on La Palma using the IO:O instrument. We obtained 6x150 s and 6x150 s exposures in each of the SDSS r’ and z’ filters starting at 2026-07-28 02:34:17 UT, approximately 5.9 hours after the X-ray detection.\n\nWe detect the optical counterpart (identified by He et al. (GCN 45234) in the r band) in the z band at an AB magnitude of z = 21.66 +/- 0.17. This is significantly brighter than the historical magnitude for the underlying source of z = 23.46 +/- 0.08 derived from archival HSC imaging. This underlying source was also identified by He et al. in the r band.\n\nIn the r band, we obtain an upper limit of r > 22.85. As this upper limit is less deep than the detection reported in He et al. (GCN 45234), we cannot assess if the source is fading. \n\nOur photometry is calibrated to PanSTARRS and not corrected for Galactic extinction.",
+  "eventId": "EP260727a",
+  "bibcode": "2026GCN.45239....1E",
+  "submittedHow": "web",
+  "circularId": 45239,
+  "subject": "EP260727a: Liverpool Telescope confirmation of optical counterpart"
+}

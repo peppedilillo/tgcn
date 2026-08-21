@@ -1,0 +1,14 @@
+{
+  "format": "text/plain",
+  "submitter": "L. B. He at NAOC <helb@bao.ac.cn>",
+  "eventId": "EP260806a",
+  "body": "L.B. He, J. An, S.Q. Jiang, X. Liu, Z.P. Zhu, Z. Fan, W.X. Li, D. Xu(NAOC), S.Y. Fu (HUST), Y.L. Hua (PMO) report:\n\nWe observed the field of EP260806a detected by EP (Li et al., GCN 45299), using an LCO 1m telescope located at the Teide Observatory (Spain) equipped with the SINISTRO instrument. We obtained 6x200 s exposures in the SDSS-r filter at the mid time on 2026-08-07 at 01:06:30.678 UT (2.04 hr after the trigger).\n\nAfter subtracting the archival Pan-STARRS image, we found a point source lie in a brightened known galaxy, which has a redshift of ~0.136 in REGALADE (Hugo et al. 2026), within the EP/FXT error circle. The coordinates of the optical counterpart are as follows:\n\nR.A. (J2000) = 00:49:13.554 (12.30647 deg)\nDec. (J2000) = +35:33:39.72 (35.56103 deg)\n\nwith an uncertainty of ~ 0.5 arcsec. The source had r = 19.32 +/- 0.03 mag (background subtracted), calibrated with Pan-STARRS DR2 and not corrected for Galactic extinction.\n\nWe thus think the source is likely the optical counterpart.",
+  "circularId": 45300,
+  "createdOn": 1786069710676,
+  "subject": "EP260806a: LCO likely optical counterpart",
+  "submittedHow": "web",
+  "eventType": [
+    "X-ray Transient",
+    "Optical Transient"
+  ]
+}

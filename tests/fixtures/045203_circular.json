@@ -1,0 +1,14 @@
+{
+  "format": "text/plain",
+  "body": "L.B. He, Z.P. Zhu, J. An, X. Liu, S.Q. Jiang, D. Xu (NAOC), S.Y. Fu (HUST), J.P.U. Fynbo (DAWN/NBI), V. Vuolteenaho (NOT) report:\n\nWe observed the field of EP260723a detected by EP (Zhang et al., GCN 45201) using the 2.56m Nordic Optical Telescope (NOT) equipped with the ALFOSC camera.\n\nAn uncatalogued source is detected within the EP-WXT error circle at coordinates:\n\nR.A. (J2000): 00:11:54.04 (2.97518)\nDec. (J2000): -12:05:54.6 (-12.09851)\n\nwith an uncertainty of ~ 0.5 arcsec . The source had r = 22.10 +/- 0.05 at a median time of 10.18 hr post-trigger, calibrated with Pan-STARRS DR2 and not corrected for Galactic extinction.\n\nThis position is consistent with the previously reported optical conterpart (Eyles-Ferris et al., GCN 45202). We thus think this is the optical counterpart of EP260723a.",
+  "submitter": "L. B. He at NAOC <helb@bao.ac.cn>",
+  "circularId": 45203,
+  "editedBy": "Vidushi Sharma at NASA GSFC/UMBC <vidushi.sharma@nasa.gov> on behalf of L. B. He at NAOC <helb@bao.ac.cn>",
+  "editedOn": 1784899105174,
+  "submittedHow": "web",
+  "bibcode": "2026GCN.45203....1H",
+  "eventId": "EP260723a",
+  "createdOn": 1784879437239,
+  "version": 2,
+  "subject": "EP260723a: NOT optical conterpart confirmation"
+}

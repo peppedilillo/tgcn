@@ -1,0 +1,11 @@
+{
+  "bibcode": "2026GCN.44546....1E",
+  "format": "text/plain",
+  "subject": "EP260509a: LCO optical upper limits",
+  "submitter": "Rob Eyles-Ferris at U of Leicester <raje1@leicester.ac.uk>",
+  "submittedHow": "web",
+  "createdOn": 1778503033642,
+  "body": "R. A. J. Eyles-Ferris (Leicester), G. Corcoran (UCD), P. G. Jonker (Radboud), J. A. Chácon (PUC), F. E. Bauer (SSI and UTA), report on behalf of a larger collaboration:\n\nWe observed the field of the X-ray transient EP260509a (Wang et al., GCN 44517; Fu et al., GCN 44539) using LCO 1m telescopes located at the Cerro Tololo Inter-American Observatory (Chile) and McDonald Observatory (USA) equipped with SINISTRO instruments. A series of 6x300 s exposures were taken in each of the SDSS-r and SDSS-z filters, starting at 2026-05-10 08:04:39 UT and 2026-05-10 06:53:47 UT respectively (~17.2 and 18.3 hr after the first X-ray detection).\n\nNo new source is detected within or at the border of the EP/WXT uncertainty region (Wang et al., GCN 44517) nor do we identify any significant residuals in subtractions using PanSTARRS DR1 templates. From the stacked images, we obtain the following 3-sigma upper limits: \n\nr > 22.8\nz > 21.4\n\nThese upper limits are in AB magnitudes, calibrated using nearby stars from the PanSTARRS catalogue, and are not corrected for Galactic extinction.",
+  "circularId": 44546,
+  "eventId": "EP260509a"
+}

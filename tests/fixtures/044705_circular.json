@@ -1,0 +1,10 @@
+{
+  "format": "text/plain",
+  "subject": "EP-WXT 01709266106: NOT optical upper limits",
+  "circularId": 44705,
+  "createdOn": 1779835456393,
+  "submitter": "Agnes van Hoof at Radboud University <agnes.vanhoof@ru.nl>",
+  "body": "A. P. C. van Hoof (Radboud), G. Corcoran (UCD),  R. A. J. Eyles-Ferris (Leicester), J. Chacón (PUC), J. N. D. van Dalen (Radboud), P. G. Jonker (Radboud), report on behalf of a larger collaboration:\n\nWe observed the field of the Einstein Probe trigger WXT 01709266106, using the Nordic Optical Telescope (NOT) equipped with the ALFOSC camera. Observations were obtained in the SDSS r (3x300 s) and z (5x200 s) bands, starting on 2026-05-26 at 21:01:29 UT (~3.4 hours after the WXT trigger).\n\nWe do not find any new, uncatalogued sources within the EP-WXT uncertainty region compared to Hyper Suprime-Cam and Legacy Survey images (DR10). From the stacked images we obtain the following 3-sigma upper limits:\n\nr > 20.17\nz > 19.40\n\nThese limits are in the AB system, were calibrated using nearby stars from the Pan-STARRS catalog and are not corrected for Galactic extinction. \n",
+  "bibcode": "2026GCN.44705....1V",
+  "submittedHow": "web"
+}

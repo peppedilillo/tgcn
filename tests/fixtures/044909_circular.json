@@ -1,0 +1,11 @@
+{
+  "format": "text/plain",
+  "circularId": 44909,
+  "createdOn": 1781169228943,
+  "body": "Z.-P. Zhu (NAOC), K. Noysena, K. Chanchaiworawit, S. Tinyanont (NARIT), J. An (NAOC), X. Liu, S.-Q. Jiang, L.-B. He, D. Xu (NAOC), S.-Y. Fu (HUST) report:\n\nWe observed the field of GRB260610B detected by Fermi (Fermi GBM team, GCN 44901) , using the 0.7-m telescope of the Thai Robotic Telescope network (TRT), located at Fresno, California, U.S.A (SRO). Observation started at 2026-06-11 08:22:08 UT, i.e., ~ 0.36 days post-burst, and a series of R-band frames were obtained.\n\nThe previously reported optical counterpart (O'Neill et al., GCN 44903; Watson et al., GCN 44905) is clearly detected in our stacked images with a brightness of R = 18.92 +/- 0.05, calibrated with Pan-STARRS DR2 stars in the field and not corrected for Galactic extinction.",
+  "subject": "GRB 260610B: TRT optical observation",
+  "submittedHow": "web",
+  "eventId": "GRB 260610B",
+  "submitter": "Zipei Zhu at NAOC <zpzhu@nao.cas.cn>",
+  "bibcode": "2026GCN.44909....1Z"
+}

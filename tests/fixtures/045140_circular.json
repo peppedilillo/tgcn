@@ -1,0 +1,11 @@
+{
+  "format": "text/plain",
+  "bibcode": "2026GCN.45140....1S",
+  "circularId": 45140,
+  "body": "Y.Y. Shi (GXU), C. Wu, L.P. Xin (NAOC), A. Saccardi, D. Turpin(CEA/Irfu) report on behalf of the SVOM mission team:\n\n\nWe observed the field of the GRB 260708A detected by Fermi/GBM(Fermi GBM team, GCN 45115; GCN 45124) and Fermi/LAT (Holzmann Airasca et al., GCN 45117) with the LCO 1m telescope at Cerro Tololo Inter-American Observatory equipped with the Sinistro instrument.\n\nOur observation started on 2026-07-11 at 23:37:53 UT (about 3.56 day after the trigger) and we obtained 3x200 s exposures in the SDSS g, r and i filters.\n\nThe optical counterpart (Shilova et al., GCN 45123; Freeberg et al., GCN 45127) is clearly detected in our images. We measure the following magnitudes calibrated against the UCAC4 catalog, and not corrected for Galactic extinction:\n\ng = 19.56 +/- 0.02 AB (mid-time 3.56 day after the trigger);\nr = 19.21 +/- 0.02 AB (mid-time 3.60 day after the trigger);\ni = 19.17 +/- 0.03 AB (mid-time 3.59 day after the trigger).\n\nIt appears to be fading compared with the results reported by Shilova et al. (GCN 45123) and  Freeberg et al.(GCN 45127).\n\nThis project is funded by the SVOM collaboration.\n",
+  "createdOn": 1783833753898,
+  "subject": "GRB 260708A: LCO optical observations",
+  "submitter": "SVOM_group <svomgroup@bao.ac.cn>",
+  "submittedHow": "web",
+  "eventId": "GRB 260708A"
+}

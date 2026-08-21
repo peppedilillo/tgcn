@@ -1,0 +1,14 @@
+{
+  "eventType": [
+    "GRB",
+    "X-ray Transient"
+  ],
+  "format": "text/plain",
+  "eventId": "GRB 260808B",
+  "submitter": "SVOM_group <svomgroup@bao.ac.cn>",
+  "body": "Laurent Bouchet (IRAP), Sebastien Guillot (IRAP), Michela Dinatolo (U. Milano), Diego Götz (CEA)  report on behalf of the SVOM mission team:\n\nAt 2026-08-08T14:20:58 UTC (T0), SVOM/ECLAIRs triggered and located the gamma-ray burst GRB 260808# (SVOM burst-id sb26080812).\n\nThe following trigger information was received on the ground with low latency by the SVOM VHF Alert Network.\n\nThe burst was only detected by the Image Trigger (IMT), which produced a sequence of 5 alerts. IMT provided the alert with the best signal-to-noise-ratio in the image (SNR) of 7.52 in the [5-20] keV energy band over a time window of 40.96 seconds starting at 2026-08-08T14:20:18.\n\nThe localization of the best alert is R.A., Dec. 345.2202, 8.4310 degrees (J2000) with a 90% confidence level (C.L.) radius of 10.44 arcmin (including systematic error of 2 arcmin added in quadrature).\n\nSVOM slewed to the burst.\n\nSVOM/MXT began observing the field at 2026-08-08T14:23:30 UTC, 152 seconds after T0. Using onboard processed data we found an uncatalogued X-ray source located at R.A., Dec. 345.239, 8.467 degrees:\nR.A. (J2000) = 23h00m57.38s\nDec. (J2000) = 8d28m00.34s\nwith a 90% C.L. radius of 48 arcseconds.\n\nThis location is 2.42 arcminutes from the ECLAIRs onboard position. This position may be improved as more data is received.\n\nVT began observing the field after the slew. The analysis of the data will be published in a future circular.\n\nThe Space-based multi-band astronomical Variable Objects Monitor (SVOM) is a China-France joint mission led by the Chinese National Space Administration (CNSA), French Space Agency (CNES), and the Chinese Academy of Sciences (CAS), which is dedicated to observing gamma-ray bursts and other transient phenomena in the energetic universe. SVOM/ECLAIRs was developed jointly by CNES, CEA-IRFU, CNRS-IRAP, CNRS-APC. SVOM/GRM was developed by the Institute of High Energy Physics (IHEP) of CAS. SVOM/MXT was developed jointly by CNES, CEA-IRFU, CNRS-IJCLab, University of Leicester, MPE.\n\nThe Burst Advocate (BA) on shift for this alert is Michela Maria Dinatolo: michela.dinatolo@unimi.it.\nPlease contact the BA by email if you require additional information.\n",
+  "circularId": 45316,
+  "subject": "GRB 260808B: SVOM detection of a faint burst",
+  "submittedHow": "web",
+  "createdOn": 1786201937980
+}

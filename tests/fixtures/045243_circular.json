@@ -1,0 +1,15 @@
+{
+  "format": "text/plain",
+  "bibcode": "2026GCN.45243....1A",
+  "subject": "EP260727a: OHP/T193 optical observations",
+  "submitter": "Christophe Adami at LAM <christophe.adami@lam.fr>",
+  "eventId": "EP260727a",
+  "circularId": 45243,
+  "createdOn": 1785247008090,
+  "submittedHow": "web",
+  "body": "C. Adami (LAM/Pytheas/AMU), E. Le Floc'h (CEA/Irfu), B. Schneider (LAM),  A. Saccardi (CEA/Irfu)  report on behalf of a larger collaboration:\n\nWe observed the field of EP260727a (Hu et al., GCN45235) using the T193cm telescope at Observatoire de Haute-Provence (France) with the MISTRAL spectro-imager. We obtained 14x4 + 1x5 + 1x2 minutes of exposure in the r-band under a 2.1arcsec seeing, starting at 20260728_005726UT (4.3 hr after the Hu et al. trigger) and ending at 20260728_024425UT (6.1 hr after the Hu et al. trigger).\n\nIn the preliminary stacked images, we detect two potential optical counterparts. \n\nThe first one is barely detected and consistent with the position of He et al. (GCN 45234), and Eyles-Ferris et al. (GCN 45239). See also Maksut et al. (GCN 45238). We detect it at a preliminar magnitude of: \nr = 22.82 +/- 0.28 mag\n\nWe also detect another candidate not present in PanStarrs images at:\nRA (J2000): 23:05:48.7\nDEC (J2000): +03:15:27.4\n\nwith preliminary magnitude of:\n\nr = 20.49 +/- 0.06 mag\n\nThe photometric calibration was performed using nearby stars from the PanSTARRS catalog and the STDWeb/STDPipe tools (Karpov 2025), is in the AB system, and is not corrected for Galactic extinction.\n\nWe acknowledge the excellent support from Observatoire de Haute-Provence and in particular Yoann Degot-Longhi Larralde Erasun. We also thank the SOPHIE observer:  Deepanshi Singh.\n",
+  "eventType": [
+    "X-ray Transient",
+    "Optical Transient"
+  ]
+}

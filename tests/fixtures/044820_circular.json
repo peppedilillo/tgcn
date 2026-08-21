@@ -1,0 +1,11 @@
+{
+  "body": "D. B. Malesani (DAWN/NBI and Radboud), L. Izzo (INAF/OACN and DARK/NBI), G. Corcoran (UCD), A. Martin-Carrillo (UCD), N. Pyykkinen (NOT), A. S. Mårtensson (NOT) report on behalf of a larger collaboration:\n\nWe observed the optical afterglow (Guelfand et al., GCNs 44791, 44797; Li et al., GCN 44799) of the SVOM GRB 260603A (Zhao et al., GCN 44787) using the Nordic Optical Telescope (NOT) equipped with the ALFOSC camera. Observations were carried out in the SDSS r band.\n\nThe optical afterglow is detected with an AB magnitude r = 23.27 +- 0.21, at a mean epoch of Jun 4.02 UT (0.786 days after trigger). This magnitude is calibrated against nearby stars from the Pan-STARRS catalog, and is not corrected for Galactic extinction.\n",
+  "createdOn": 1780574746702,
+  "submitter": "Daniele Bjørn Malesani at Cosmic Dawn Center, Niels Bohr Institute <daniele.malesani@nbi.ku.dk>",
+  "format": "text/plain",
+  "bibcode": "2026GCN.44820....1M",
+  "eventId": "GRB 260603A",
+  "subject": "GRB 260603A: NOT optical observations",
+  "circularId": 44820,
+  "submittedHow": "web"
+}

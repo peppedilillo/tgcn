@@ -1,0 +1,11 @@
+{
+  "format": "text/plain",
+  "submitter": "Riccardo Brivio at INAF-OAB <riccardo.brivio@inaf.it>",
+  "eventId": "GRB 260706A",
+  "subject": "GRB 260706A: REM optical/NIR observations",
+  "body": "R. Brivio, M. Ferro, P. D'Avanzo, S. Covino, D. Fugazza (INAF-OAB) report on behalf of the REM team:\n\nWe observed the field of GRB 260706A, detected by SVOM/ECLAIRs (Alaux et al., GCN 45089) and Fermi/GBM (Trigg et al., GCN 45093) with the REM 60 cm robotic telescope located at the ESO observatory of La Silla (Chile).                 \nThe observations were carried out in the g,r,i,z, and K bands, started on 2026-07-07 at 04:49:10 UT (i.e. 12.6 hr after the burst) and lasted for about 1 hr.\n\nFrom preliminary photometry, we do not detect any uncatalogued source within the EP/FXT error box (Liang et al., GCN 45097) down to the following 3sigma limits:\nr > 19.4 (AB; calibrated against the SkyMapper catalogue),\n at a mid-time of 13.5 hr after the trigger;\n\nK > 13.6 (Vega; calibrated against the 2MASS catalogue),\n at a mid-time of 13.3 hr after the trigger.",
+  "circularId": 45100,
+  "bibcode": "2026GCN.45100....1B",
+  "createdOn": 1783426485198,
+  "submittedHow": "web"
+}

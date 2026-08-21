@@ -1,0 +1,11 @@
+{
+  "format": "text/plain",
+  "bibcode": "2026GCN.44807....1M",
+  "circularId": 44807,
+  "submitter": "Daniele Bjørn Malesani at Cosmic Dawn Center, Niels Bohr Institute <daniele.malesani@nbi.ku.dk>",
+  "subject": "EP260602a: GTC and Liverpool Telescope optical observations",
+  "eventId": "EP260602a",
+  "createdOn": 1780504878300,
+  "body": "D. B. Malesani (DAWN/NBI and Radboud), R. A. J. Eyles-Ferris (Leicester), J. N. D. van Dalen (Radboud), P. G. Jonker (Radboud), R. L. C. Starling (Leicester), A. J. Levan (Radboud & Warwick), J. Chacón (PUC), I. Yanes (GTC), A. Tejero (GTC), S. Geier (GTC) report on behalf of a larger collaboration:\n\nWe observed the field of EP260602a (Li et al., GCN 44770) with the Gran Telescopio Canarias (GTC) and the Liverpool Telescope (LT), both on the island of La Palma, equipped with the OSIRIS+ and IO:O instruments, respectively. Observations were performed in the Sloan r and z filters. We detect the optical/NIR counterpart (Xu et al., GCN 44781; Watson et al., GCN 44790; Li, GCN 44794; He et al. GCN 44798) in the GTC r and z stacked images, and marginally in the LT r image.\n\nWe obtain the following photometry for the counterpart, calibrated to Pan-STARRS and not corrected for Galactic extinction:\n\n| t_mid - t_0 (hours) | Telescope/instrument | Filter | Exposure (s) | AB magnitude |\n| --- | --- | --- | --- | --- |\n| 16.7 | LT/IO:O | r | 7x150 | 22.62 +/- 0.29 |\n| 17.0 | GTC/OSIRIS+ | r | 10x60 | 23.20 +/- 0.10 |\n| 17.1 | GTC/OSIRIS+ | z | 10x45 | 22.70 +/- 0.10 |\n| 17.4 | LT/IO:O | z | 4x150 | >22.15 |\n",
+  "submittedHow": "web"
+}

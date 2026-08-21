@@ -1,0 +1,11 @@
+{
+  "circularId": 44598,
+  "format": "text/plain",
+  "subject": "GRB 260509A: SVOM/VT optical observations",
+  "createdOn": 1778685456936,
+  "submitter": "Huali Li at at NAOC, SVOM <lhl@nao.cas.cn>",
+  "eventId": "GRB 260509A",
+  "body": "H. L. Li, Y. L. Qiu, C. Wu,  L. P. Xin, Y. N. Ma, Z. H. Yao, J. R. Xu, X. H. Han, J. Wang, Y. Xu, P. P. Zhang, W. J. Xie, Y. J. Xiao, H. B. Cai, L. Lan, J. S. Deng, J. Y. Wei (NAOC), J. Palmerio, D. Götz and D. Adrien (CEA/Irfu) report on behalf of the SVOM/VT team.\n\nSVOM/VT performed ToO observations of GRB260509A triggered by SVOM/ECLAIRs (sb26050905, Götz et al., GCN 44504). The observation started at 2026-05-09T22:12:49 UTC, about 21.66 minutes post trigger in the VT_B (400-650 nm) and VT_R (650-1000 nm) channels simultaneously. \n\nThe afterglow (O’Neill et al., GCN 44505; Saccardi et al., GCN 44506; Wu et al., GCN 44507; Alvarez et al., 44509; Zheng et al., GCN 44510; Lipunov et al., GCN 44512; Belkin et al., GCN 44513; Corcoran et al., GCN 44514; Bochenek et al., GCN 44516; Moskvitin et al., GCN 44563; Mo et al., GCN 44590) was detected clearly in both channels. The following measurements are in the AB magnitude and are not corrected for Galactic extinction:\n\nMid time | Band | Exposure Time | Brightness\n 22.08 m   VT_B        50 s      20.05 +/- 0.07 mag\n 22.08 m   VT_R        50 s      19.47 +/- 0.06 mag    \n  8.17 h   VT_B    16*100 s      21.76 +/- 0.09 mag\n  8.24 h   VT_R    11*100 s      21.48 +/- 0.09 mag\n  \nThe light curves shows fading and brightening at early epochs, followed by a temporal decay with a slope of −1 in the late phase during our observations.\n\nThe Space Variable Objects Monitor (SVOM) is a China-France joint mission led by the Chinese National Space Administration (CNSA, China), National Center for Space Studies (CNES, France) and the Chinese Academy of Sciences (CAS, China), which is dedicated to observing gamma-ray bursts and other transient phenomena in the energetic universe. VT was jointly developed by Xi'an Institute of Optics and Precision Mechanics (XIOPM), CAS and National astronomical observatories (NAOC), CAS.",
+  "submittedHow": "web",
+  "bibcode": "2026GCN.44598....1L"
+}

@@ -1,0 +1,11 @@
+{
+  "subject": "GRB 260522A: Fermi GBM Observation",
+  "circularId": 44697,
+  "bibcode": "2026GCN.44697....1J",
+  "body": "A. Jameson (UAH) reports on behalf of the Fermi Gamma-ray Burst Monitor Team:\n\n\"At 02:15:08.78 UT on 22 May 2026, the Fermi Gamma-ray Burst Monitor (GBM)\ntriggered and located GRB 260522A (trigger 801108913/260522094),\nwhich was also detected by Fermi-LAT ( et al. 2026, GCN 44689).\nThe Fermi GBM on-ground location is consistent with the Fermi-LAT position.\n\nThe angle from the Fermi LAT boresight is 10 degrees.\n\nThe GBM light curve consists of a single emission episode with a duration (T90)\nof about 1.8 s (50-300 keV). The time-averaged spectrum\nfrom T0-0.7 to T0+0.4 s is best fit by\na power law function with an exponential high-energy cutoff.\nThe power law index is -0.48 +/- 0.04 and the cutoff energy,\nparameterized as Epeak, is 1010 +/- 70 keV.\n\nThe event fluence (10-1000 keV) in this time interval is\n(8.1 +/- 0.7)E-07 erg/cm^2. The 64-ms peak photon flux measured\nstarting from T0+0.51 s in the 10-1000 keV band is 3 +/- 1 ph/s/cm^2.\n\nThe spectral analysis results presented above are preliminary;\nfinal results will be published in the GBM GRB Catalog:\nhttps://heasarc.gsfc.nasa.gov/W3Browse/fermi/fermigbrst.html\n\nFor Fermi GBM data and info, please visit the official Fermi GBM Support Page:\nhttps://fermi.gsfc.nasa.gov/ssc/data/access/gbm/\"",
+  "submittedHow": "web",
+  "format": "text/plain",
+  "submitter": "Angus Jameson <abj0023@uah.edu>",
+  "eventId": "GRB 260522A",
+  "createdOn": 1779496360494
+}

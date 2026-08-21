@@ -1,0 +1,14 @@
+{
+  "bibcode": "2026GCN.45197....1L",
+  "circularId": 45197,
+  "submittedHow": "email",
+  "submitter": "Vladimir Lipunov at Moscow State U/Krylov Obs <lipunov@xray.sai.msu.ru>",
+  "createdOn": 1784742006113,
+  "editedOn": 1784814932731,
+  "editedBy": "Judith Racusin at NASA/GSFC <judith.racusin@nasa.gov>",
+  "subject": "IceCube Alert 260722A: Global MASTER-Net observations report",
+  "version": 3,
+  "body": "V.Lipunov, E.Gorbovskoy, A.Kuznetsov, K.Zhirkov, I.Panchenko, N.Tiurina, P.Balanutsa, V.Topolev, D.Vlasenko, \nG.Antipov,  A.Sankovich, Yu.Tselik, Ya.Kechin, V.Senik, A.Chasovnikov, K.Labsina, I. Gorbunov (Lomonosov MSU),\nO.Gress, N.Budnev (ISU),\nM. Segura,  F. Podesta, R.Podesta, E. Gonzalez  (Observatorio Astronomico Felix Aguilar (OAFA),\nA. Tlatov, D. Dormidontov (Kislovodsk Solar Station of the Pulkovo Observatory),\nA.Sosnovskij (CrAO),\nA. Gabovich, V.Yurkov (Blagoveschensk Educational StateUniversity),\nD.Buckley (SAAO),\nR.Rebolo (The Instituto de Astrofisica de Canarias),\nL.Carrasco, J.R.Valdes, V.Chavushyan, V.M.Patino Alvarez, J.Martinez,\nA.R.Corella, L.H.Rodriguez (INAOE, Guillermo Haro Astrophysics Observatory) \n\nMASTER-SAAO robotic telescope  [1]  located in South Africa (South African Astronomical Observatory) was pointed to the IceCube Alert 260722A (trigger No 47091427,12h 42m 12.00s , +31d 00m 00.0s, R=0.81) errorbox  36132 sec after notice time and 36189 sec after trigger time at 2026-07-22 17:01:32 UT, with upper limit up to  17.6 mag. Observations started at twilight.  The observations began at zenith distance = 69 deg. The sun  altitude  is -14.7 deg. \n\nThe galactic latitude b = 86 deg., longitude l = 145 deg.\n\n\nReal time updated cover map and OT discovered available here: \nhttps://master.sai.msu.ru/site/master2/observ.php?id=3438005\n\nWe obtain a following upper limits.  \n\nTmid-T0  |      Date Time      |          Site       |             Coord (J2000)          |Filt.| Expt. | Limit| Comment\n_________|_____________________|_____________________|____________________________________|_____|_______|_______|________\n\n   36220 | 2026-07-22 17:01:32 |         MASTER-SAAO | (12h 41m 27.72s , +31d 36m 07.3s) |   C |    60 | 17.6 |        \nFilter C is a clear (unfiltred) band. \n\n\nThe observation and reduction will continue. \nThe message may be cited.\n\n[1] - V.M. Lipunov, V.G. Kornilov, E.S. Gorbovskoy, N.A. Tiurina & A.S.Kuznetsov, 2023,  Astronomical Robotic Networks and Operative Multichanel Astrophysics, Lomonosov MSU PRESS, 591pp.\nhttp : // www.pereplet.ru/lipunov/625.html\n",
+  "eventId": "IceCube-260722A",
+  "format": "text/plain"
+}

@@ -1,0 +1,11 @@
+{
+  "body": "SVOM/GRM team: Chen-Wei Wang, Shi-Jie Zheng, Yue Huang, Shao-Lin Xiong, Shuang-Nan Zhang (IHEP)\n\nSVOM/ECLAIRs team: Frédéric Piron (LUPM)\n\nReport on behalf of the SVOM team:\n\nSVOM/GRM was triggered in-flight by a short burst GRB 260504C (SVOM trigger reference: sb26050401) at 2026-05-04T07:10:06.60 UTC (T0).\n\nWith the event-by-event data downloaded through the X-band ground station, the GRM light curve shows that this burst consists of multiple spikes with a T90 of 0.26 +0.06/-0.08 s in the 15-5000 keV band. \n\nThe SVOM/GRM light curve can be found here:\nhttps://www.bursthub.cn//admin/static/svgrb260504C.png\n\nThe Space Variable Objects Monitor (SVOM) is a China-France joint mission led by the Chinese National Space Administration (CNSA, China), National Center for Space Studies (CNES, France) and the Chinese Academy of Sciences (CAS, China), which is dedicated to observing gamma-ray bursts and other transient phenomena in the energetic universe. GRM is developed by the Institute of High Energy Physics (IHEP) of CAS.\n\nThe SVOM point of contact for this burst is: Chen-Wei Wang (IHEP)(cwwang@ihep.ac.cn)\n",
+  "bibcode": "2026GCN.44471....1S",
+  "format": "text/plain",
+  "submitter": "Chenwei Wang at IHEP <cwwang@ihep.ac.cn>",
+  "subject": "GRB 260504C: SVOM/GRM observation of short GRB",
+  "submittedHow": "web",
+  "createdOn": 1777984940735,
+  "circularId": 44471,
+  "eventId": "GRB 260504C"
+}

@@ -1,0 +1,11 @@
+{
+  "format": "text/markdown",
+  "body": "M. Freeberg (KNC), D. Turpin (CEA-Saclay/Irfu), C. Andrade(UMN), S. Antier (IJCLab), M. Coughlin (UMN), S. Karpov (FZU), P. Hello (IJCLAB), M. Pillas (IAP) on behalf of the GRANDMA/Kilonova-Catcher collaboration:\n\nWe observed the field of GRB 260627A detected by SVOM/ECLAIRs (Li et al., GCN 45220) with the GRANDMA citizen science project Kilonova-catcher (KNC). Our observations were performed with a TEC 180  telescope operated by M. Freeberg. Our observations started at TGRB+3.12 hours and were taken with the sdssr filter.\n\nIn our stacked frames, subtracted from the PanSTARRS DR2 template image, we do not detect any optical counterpart.\n\nWe report our follow-up results in the table below:\n\n| Tmid-TGRB (hr)| Exp (s)      | Filter         | Magnitude      | Instrument  |\n| ------------  | ------------ |------------    |------------    |------------ |\n| 3.38          | 10 x 180s    | r (AB)         | 19.8 (5 sigma) | TEC180      | \n\nAll the data have been reduced by a single data processing pipeline, STDPipe (Karpov et al., 2022).  Images obtained with the Sloan filters were calibrated using the PanSTARRS DR1 catalog.\n\nWe use the SkyPortal application (skyportal.io) to monitor our observational campaign (Coughlin et al. 2023). \n\nGRANDMA is a worldwide telescope network (grandma.ijclab.in2p3.fr) devoted to the observation of transients in the context of multi-messenger astrophysics (Antier et al. 2020 MNRAS 497, 5518). Kilonova-Catcher (KNC) is the citizen science program of GRANDMA (http://kilonovacatcher.in2p3.fr/).\n",
+  "createdOn": 1785142385532,
+  "circularId": 45224,
+  "submitter": "Damien Turpin at CEA-Saclay <dturpin-astro@hotmail.com>",
+  "eventId": "GRB 260727A",
+  "bibcode": "2026GCN.45224....1F",
+  "subject": "GRB 260727A: Kilonova-Catcher optical upper limit",
+  "submittedHow": "web"
+}

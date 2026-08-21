@@ -1,0 +1,10 @@
+{
+  "createdOn": 1777707801082,
+  "subject": "EP260502a: Las Cumbres upper limit",
+  "submittedHow": "web",
+  "submitter": "Wenxiong Li at NAOC <liwenxiong1992@gmail.com>",
+  "circularId": 44441,
+  "format": "text/plain",
+  "body": "Wenxiong Li (NAOC), Iair Arcavi (TAU), Runduo Liang (NAOC), Ido Keinan (TAU), David Sand (U of Arizona)\nWe observed the position of EP260502a (Liu et al., GCN 44440) with a Las Cumbres 1m telescope at Cerro Tololo Interamerican Observatory, Chile, 19 mins after the Einstein Probe WXT trigger. We took 2x300s exposures in each visit in the broad optical w band.\nWe didn’t detect any uncataloged source within the EP-FXT error circle down to a 3-sigma limiting r-band mag of 20.0 mag.",
+  "eventId": "EP260502a"
+}

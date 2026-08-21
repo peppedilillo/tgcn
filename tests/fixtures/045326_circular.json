@@ -1,0 +1,14 @@
+{
+  "format": "text/plain",
+  "eventType": [
+    "X-ray Transient",
+    "Optical Transient"
+  ],
+  "eventId": "EP260809a",
+  "subject": "EP260809a: COLIBRÍ optical observations",
+  "submittedHow": "web",
+  "circularId": 45326,
+  "submitter": "Stephane Basa at UAR Pytheas/OHP, LAM <stephane.basa@lam.fr>",
+  "createdOn": 1786260471260,
+  "body": "EP260809a: COLIBRÍ optical observations\n\nStéphane Basa (UAR Pytheas), Edilberto Aguilar-Ruiz (UNAM), William H. Lee (UNAM), Jean-Luc Atteia (IRAP), Camila Angulo (UNAM), Dalya Akl (NYUAD), Sarah Antier (IJCLAB), Rosa L. Becerra (UNAM), Nathaniel R. Butler (ASU), Damien Dornic (CPPM), Jean-Grégoire Ducoin (CPPM), Francis Fortin (IRAP),  Leonardo García-García (UNAM), Ramandeep Gill (UNAM), Noémie Globus (UNAM), Marion Guelfand (CPPM), Asuka Kuwata (UNAM), Massimiliano Lincetto (CPPM), Nikos Mandarakas (LAM), Diego López-Cámara (UNAM), Francesco Magnani (CPPM), Enrique Moreno Méndez (UNAM), Margarita Pereyra (UNAM), Fredd Sánchez Álvarez (UNAM), Benjamin Schneider (LAM), Antonio de Ugarte Postigo (LAM) and  Alan M. Watson (UNAM) report:\n\nWe imaged the field of the EP260809a (Sun et al., GCN 45321) using the DDRAGO two-channel wide-field imager on the COLIBRÍ telescope. We observed from 2026-08-09 05:19:54 to 05:49:15  (from 4.683 to 5.172  hours after the trigger) and obtained 20 minutes of exposure in the z filter.\n\nThe data were reduced and coadded with the ASU pipeline. The photometry was calibrated using nearby stars from the PanSTARRS catalog, is in the AB system, and is not corrected for Galactic extinction.\n\nWe clearly detected the optical counterpart (Adami et al., GCN 45324 and Jiang et al., GCN 45325) at a preliminary magnitude of:\n\nz = 22.04 +/- 0.19\n\nFurther observations are ongoing.\n\nWe thank the staff of the Observatorio Astronómico Nacional at Sierra de San Pedro Mártir, as well as the technical and engineering teams at CEA, CPPM, IRAP, LAM, OHP, OSU Pytheas, and UNAM.\n\nCOLIBRÍ is an astronomical observatory developed and operated jointly by France (AMU, CNES and CNRS) and Mexico (UNAM and SECIHTI). It is located at the Observatorio Astronómico Nacional on the Sierra de San Pedro Mártir, Baja California, Mexico.\n"
+}

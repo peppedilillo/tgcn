@@ -1,0 +1,11 @@
+{
+  "bibcode": "2026GCN.44893....1S",
+  "format": "text/plain",
+  "body": "D. Svinkin, D. Frederiks, A. Lysenko, A. Ridnaia,\nand T. Cline on behalf of the Konus-Wind team,\n\nA. Goldstein, M. S. Briggs, C. Wilson-Hodge,\nand E. Burns on behalf of the Fermi-GBM team,\n\nZheng-Hang Yu, Chen-Wei Wang, Shao-Lin Xiong, Chao Zheng,\nCheng-Kui Li (IHEP) on behalf of GECAM team,\n\nC. Wang (IHEP), S. Xiong (IHEP), S. Zhang (IHEP),\nJ. Wei (NAOC),  B. Cordier (CEA) on behalf of the SVOM-GRM team,\n\nK. Yamaoka (Nagoya U), A. Yoshida, T. Sakamoto, S. Sugita,\nY. Kawakubo (AGU), S. Nakahira (JAXA), Y. Asaoka (ICRR), S. Torii,\nY. Akaike, K. Kobayashi (Waseda U), Y. Shimizu, T. Tamura (Kanagawa U),\nN. Cannady (GSFC), M. L. Cherry (LSU), S. Ricciarini (U of Florence),\nP. S. Marrocchesi (U of Siena), on behalf of the CALET collaboration, \nreport:\n\nThe short-duration GRB 260601A\n(Fermi-GBM detection: The Fermi GBM team, GCN 44755;\nHolzmann Airasca, GCN 44760;\nGlowbug detection: Cheung et al., GCN 44763;\nGECAM-B detection: Y. Wang et al., GCN 44778;\nSVOM-GRM detection: Y. Wang et al., GCN 44793;\nCALET-GBM detection: Yamaoka et al., GCN 44817)\nwas detected by Fermi (GBM trigger 802004417), CALET (GBM trigger 1464346716), \nKonus-Wind, Glowbug, SVOM (GRM), and GECAM-B\nat about 39612 s UT (11:00:12).\n\nWe have triangulated it to the 3 sigma localization region\nwhose area is 2.8 sq. deg, and its maximum\ndimension is 73 deg (the minimum one is 2.7 arcmin).\n\nA triangulation map and HEALPix FITS files are posted at\nhttp://www.ioffe.ru/LEA/GRBs/GRB260601_T39609/IPN/\nThe HEALPix triangulation map is the multi-order HEALPix in units of\nprobability density.\n\nThe Konus-Wind time history and spectrum will be given\nin a forthcoming GCN Circular.\n",
+  "submitter": "Dmitry Svinkin at Ioffe Institute <svinkin@mail.ioffe.ru>",
+  "circularId": 44893,
+  "createdOn": 1781096770081,
+  "eventId": "GRB 260601A",
+  "submittedHow": "web",
+  "subject": "IPN triangulation of GRB 260601A (short/hard) "
+}

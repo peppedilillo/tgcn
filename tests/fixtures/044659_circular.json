@@ -1,0 +1,11 @@
+{
+  "format": "text/markdown",
+  "subject": "GRB 260516D: LCO optical observations",
+  "submitter": "SVOM_group <svomgroup@bao.ac.cn>",
+  "body": "\nC. Wu (NAOC), A. Saccardi (CEA/Irfu), L.P. Xin (NAOC)  report on behalf of the SVOM mission team:\n\nWe observed the field of the SVOM/ECLAIRs GRB 260516D (Brunet et al., GCN 44649) with the LCO 1m telescope at McDonald Observatory and Cerro Tololo equipped with the Sinistro instrument.\n\nOur observation started on 2026-05-17 at 06:26:56 UT (about 9.79 hr after the trigger) and we obtained 3x200 s exposures in the SDSS r and 3x200 s exposures in the Pan-STARRS z filters.\n\nThe optical counterpart (Li et al., GCN 44654; Mohan et al., GCN 44655; García et al., GCN 44657) with redshift of 1.801 (Izzo et al., GCN 44656) is faintly detected in our images. We measure the following magnitudes calibrated against the Pan-STARRS DR1 catalog, and not corrected for Galactic extinction:\n\nr = 21.75 +/- 0.10 AB (mid-time 9.88 hr after the trigger);   \nz > 21.2 AB (3-sigma, mid-time 10.00 hr after the trigger).\n\nThis project is funded by the SVOM collaboration.\n\n",
+  "circularId": 44659,
+  "createdOn": 1779006150181,
+  "submittedHow": "web",
+  "bibcode": "2026GCN.44659....1W",
+  "eventId": "GRB 260516D"
+}
