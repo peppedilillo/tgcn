@@ -1,0 +1,120 @@
+"""Tests for the circular segmentation CLI."""
+
+from datetime import datetime
+from datetime import UTC
+import json
+
+from click.testing import CliRunner
+import pytest
+
+from gcn_circular_parser.circulars import CircularSegmented
+from gcn_circular_parser.segmenter import Segment
+from scripts import segment
+
+
+def test_prints_a_segmented_circular(monkeypatch, tmp_path):
+    """The command renders GCN metadata and numbered segments."""
+    source = tmp_path / "circular.json"
+    source.write_text(
+        json.dumps(
+            {
+                "circularId": 44478,
+                "subject": "GRB 260430B: Glowbug gamma-ray detection",
+                "createdOn": 1777997199000,
+                "submitter": "C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
+                "body": "original body",
+            }
+        )
+    )
+    segmented = CircularSegmented(
+        number=44478,
+        subject="GRB 260430B: Glowbug gamma-ray detection",
+        date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),
+        submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
+        body=[
+            Segment(id=0, value="C.C. Cheung reports:", kind="authors"),
+            Segment(id=1, value="First sentence.", kind="other"),
+            Segment(id=2, value="key | value\none | two", kind="table"),
+        ],
+    )
+    monkeypatch.setattr(
+        segment.CircularSegmented,
+        "from_circular",
+        classmethod(lambda cls, circular: segmented),
+    )
+
+    result = CliRunner().invoke(segment.main, [str(source)])
+
+    assert result.exit_code == 0
+    assert result.output == (
+        "TITLE:   GCN CIRCULAR\n"
+        "NUMBER:  44478\n"
+        "SUBJECT: GRB 260430B: Glowbug gamma-ray detection\n"
+        "DATE:    26/05/05 16:06:39 GMT\n"
+        "FROM:    C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>\n"
+        "\n"
+        "[A00] C.C. Cheung reports:\n"
+        "\n"
+        "[S01] First sentence.\n"
+        "\n"
+        "[T02] key | value\n"
+        "one | two\n"
+    )
+
+
+def test_reports_invalid_circular_data(tmp_path):
+    """Invalid circular JSON is shown as a command error."""
+    source = tmp_path / "invalid.json"
+    source.write_text("not json")
+
+    result = CliRunner().invoke(segment.main, [str(source)])
+
+    assert result.exit_code != 0
+    assert "Error: Could not read circular:" in result.output
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [],
+        None,
+        {
+            "circularId": 44478,
+            "subject": "A subject",
+            "createdOn": "not a timestamp",
+            "submitter": "A submitter",
+            "body": "A body",
+        },
+    ],
+)
+def test_reports_malformed_json_data_without_a_traceback(tmp_path, payload):
+    """Parseable JSON with an invalid circular shape is a command error."""
+    source = tmp_path / "invalid.json"
+    source.write_text(json.dumps(payload))
+
+    result = CliRunner().invoke(segment.main, [str(source)])
+
+    assert result.exit_code != 0
+    assert "Error: Could not read circular:" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_colors_segment_identifiers():
+    """The command colors identifiers without styling segment values."""
+    circular = CircularSegmented(
+        number=44478,
+        subject="GRB 260430B: Glowbug gamma-ray detection",
+        date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),
+        submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
+        body=[
+            Segment(id=0, value="C.C. Cheung reports:", kind="authors"),
+            Segment(id=1, value="First sentence.", kind="other"),
+            Segment(id=2, value="key | value", kind="table"),
+        ],
+    )
+
+    output = segment._format_circular(circular)
+
+    assert "\x1b[33m[A00]\x1b[0m C.C. Cheung reports:" in output
+    assert "\x1b[37m[S01]\x1b[0m First sentence." in output
+    assert "\x1b[31m[T02]\x1b[0m key | value" in output
