@@ -8,9 +8,12 @@ from pydantic import BaseModel
 from pydantic import Field
 from pydantic import StrictInt
 
+from .llm import _Segment
 from .llm import annotate_lines
 from .llm import AnnotatedLine
+from .llm import extract_reports
 from .llm import Line
+from .reports import Report
 from .segmenter import annotated_lines_to_segments
 from .segmenter import Segment
 
@@ -88,4 +91,30 @@ class CircularSegment(BaseModel):
             date=annotated.date,
             submitter=annotated.submitter,
             body=annotated_lines_to_segments(annotated.body),
+        )
+
+
+class CircularReport(BaseModel):
+    number: Annotated[StrictInt, Field(ge=0)]
+    subject: str
+    date: AwareDatetime
+    submitter: str
+    body: list[Segment]
+    reports: list[Report]
+
+    @classmethod
+    def from_circular(cls, circular: Circular) -> Self:
+        segments = CircularSegment.from_circular(circular)
+        report_segments = [
+            _Segment(id=segment.id, value=segment.value)
+            for segment in segments.body
+            if segment.kind != "table" or len(segment.value.splitlines()) <= 10
+        ]
+        return cls(
+            number=segments.number,
+            subject=segments.subject,
+            date=segments.date,
+            submitter=segments.submitter,
+            body=segments.body,
+            reports=extract_reports(report_segments),
         )

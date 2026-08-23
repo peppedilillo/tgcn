@@ -1,0 +1,267 @@
+[
+  {
+    "number": 44415,
+    "split": "development",
+    "reports": [
+      {"type": "classification", "subject_type": "event", "value": "long_grb", "anchor": {"start": 0, "end": 0}},
+      {"type": "event_time", "value": "2026-04-28T14:20:35Z", "anchor": {"start": 1, "end": 1}},
+      {"type": "localization", "value": {"kind": "circle", "ra": 277.0, "dec": 1.9, "radius": 2.1, "confidence_level": 0.682689492137086}, "anchor": {"start": 2, "end": 2}}
+    ]
+  },
+  {"number": 44417, "split": "development", "reports": []},
+  {
+    "number": 44426,
+    "split": "development",
+    "reports": [
+      {"type": "classification", "subject_type": "event", "value": "x_ray_transient", "anchor": {"start": 1, "end": 1}},
+      {"type": "event_time", "value": "2026-04-29T14:41:11Z", "anchor": {"start": 3, "end": 3}},
+      {"type": "localization", "value": {"kind": "circle", "ra": 240.629, "dec": -9.588, "radius": 0.03166666666666667, "confidence_level": 0.9}, "anchor": {"start": 4, "end": 4}}
+    ]
+  },
+  {
+    "number": 44438,
+    "split": "development",
+    "reports": [
+      {"type": "classification", "subject_type": "source", "value": "supernova", "anchor": {"start": 5, "end": 5}},
+      {"type": "magnitude", "value": 16.22, "error_plus": 0.02, "error_minus": 0.02, "band": "Luminance", "system": "AB", "time": "2026-04-24T18:04:42Z", "anchor": {"start": 9, "end": 9}},
+      {"type": "magnitude", "value": 16.11, "error_plus": 0.04, "error_minus": 0.04, "band": "Luminance", "system": "AB", "time": "2026-04-26T23:00:24Z", "anchor": {"start": 9, "end": 9}},
+      {"type": "magnitude", "value": 16.16, "error_plus": 0.26, "error_minus": 0.26, "band": "Luminance", "system": "AB", "time": "2026-04-27T20:11:25Z", "anchor": {"start": 9, "end": 9}},
+      {"type": "magnitude", "value": 15.6, "error_plus": 0.16, "error_minus": 0.16, "band": "Red", "system": "AB", "time": "2026-04-27T20:46:12Z", "anchor": {"start": 9, "end": 9}},
+      {"type": "magnitude", "value": 15.42, "error_plus": 0.22, "error_minus": 0.22, "band": "Red", "system": "AB", "time": "2026-04-29T20:18:58Z", "anchor": {"start": 9, "end": 9}}
+    ]
+  },
+  {
+    "number": 44458,
+    "split": "development",
+    "reports": [
+      {"type": "event_time", "value": "2026-04-28T14:20:36Z", "anchor": {"start": 7, "end": 7}},
+      {"type": "classification", "subject_type": "event", "value": "short_grb", "anchor": {"start": 7, "end": 7}},
+      {"type": "localization", "value": null, "anchor": {"start": 8, "end": 10}}
+    ]
+  },
+  {"number": 44514, "split": "development", "reports": []},
+  {
+    "number": 44526,
+    "split": "development",
+    "reports": [
+      {"type": "event_time", "value": "2026-05-10T17:13:42Z", "anchor": {"start": 2, "end": 2}},
+      {"type": "classification", "subject_type": "event", "value": "x_ray_transient", "anchor": {"start": 2, "end": 2}},
+      {"type": "classification", "subject_type": "source", "value": "x_ray_source", "anchor": {"start": 2, "end": 2}},
+      {"type": "localization", "value": {"kind": "elliptical", "ra": 157.881, "dec": 2.824, "semi_major": 0.17, "semi_minor": 0.14, "position_angle": 73.0, "confidence_level": 0.9}, "anchor": {"start": 5, "end": 6}},
+      {"type": "localization", "value": {"kind": "polygon", "vertices": [{"ra": 157.267, "dec": 2.29}, {"ra": 157.477, "dec": 2.117}, {"ra": 158.505, "dec": 3.36}, {"ra": 158.295, "dec": 3.533}], "confidence_level": null}, "anchor": {"start": 8, "end": 8}}
+    ]
+  },
+  {
+    "number": 44565,
+    "split": "development",
+    "reports": [
+      {"type": "classification", "subject_type": "source", "value": "afterglow", "anchor": {"start": 2, "end": 2}},
+      {"type": "magnitude", "value": 19.3, "error_plus": 0.05, "error_minus": 0.05, "band": "r", "system": "AB", "time": "2026-05-11T21:05:13.010Z", "anchor": {"start": 2, "end": 2}},
+      {"type": "redshift", "value": 2.006, "error_plus": 0.001, "error_minus": 0.001, "anchor": {"start": 6, "end": 6}}
+    ]
+  },
+  {
+    "number": 44729,
+    "split": "development",
+    "reports": [
+      {"type": "magnitude", "value": 23.17, "error_plus": 0.15, "error_minus": 0.15, "band": "i", "system": null, "time": "2026-05-28T21:51:50.400Z", "anchor": {"start": 3, "end": 4}},
+      {"type": "magnitude", "value": 23.25, "error_plus": 0.31, "error_minus": 0.31, "band": "z", "system": null, "time": "2026-05-28T22:42:14.400Z", "anchor": {"start": 3, "end": 4}}
+    ]
+  },
+  {
+    "number": 44876,
+    "split": "development",
+    "reports": [
+      {"type": "magnitude", "value": 19.49, "error_plus": 0.03, "error_minus": 0.03, "band": "r", "system": "AB", "time": "2026-06-08T09:36:00Z", "anchor": {"start": 3, "end": 4}},
+      {"type": "redshift", "value": 0.111, "error_plus": null, "error_minus": null, "anchor": {"start": 6, "end": 6}},
+      {"type": "classification", "subject_type": "source", "value": "supernova", "anchor": {"start": 8, "end": 8}}
+    ]
+  },
+  {"number": 45061, "split": "development", "reports": []},
+  {
+    "number": 45189,
+    "split": "development",
+    "reports": [
+      {"type": "redshift", "value": 0.184, "error_plus": 0.0005, "error_minus": 0.0005, "anchor": {"start": 10, "end": 10}},
+      {"type": "classification", "subject_type": "source", "value": "spurious", "anchor": {"start": 14, "end": 14}}
+    ]
+  },
+  {
+    "number": 45349,
+    "split": "development",
+    "reports": [
+      {"type": "magnitude", "value": 22.44, "error_plus": 0.04, "error_minus": 0.04, "band": "r", "system": null, "time": "2026-08-09T07:35:56Z", "anchor": {"start": 2, "end": 2}},
+      {"type": "classification", "subject_type": "source", "value": "afterglow", "anchor": {"start": 5, "end": 5}},
+      {"type": "redshift", "value": 3.07, "error_plus": null, "error_minus": null, "anchor": {"start": 6, "end": 6}}
+    ]
+  },
+  {"number": 45406, "split": "development", "reports": []},
+  {
+    "number": 45414,
+    "split": "development",
+    "reports": [
+      {"type": "event_time", "value": "2026-08-21T09:06:36Z", "anchor": {"start": 1, "end": 1}},
+      {"type": "classification", "subject_type": "event", "value": "stellar_flare", "anchor": {"start": 1, "end": 1}}
+    ]
+  },
+  {
+    "number": 44464,
+    "split": "development",
+    "reports": [
+      {"type": "event_time", "value": "2026-05-04T21:11:20.900Z", "anchor": {"start": 1, "end": 1}},
+      {"type": "classification", "subject_type": "event", "value": "astrophysical_neutrino", "anchor": {"start": 1, "end": 1}},
+      {"type": "localization", "value": {"kind": "rectangular", "ra": 246.99, "dec": 54.87, "ra_error_plus": 0.86, "ra_error_minus": 0.8, "dec_error_plus": 0.46, "dec_error_minus": 0.47, "confidence_level": 0.9}, "anchor": {"start": 7, "end": 7}}
+    ]
+  },
+  {
+    "number": 44673,
+    "split": "development",
+    "reports": [
+      {"type": "classification", "subject_type": "event", "value": "long_grb", "anchor": {"start": 0, "end": 0}},
+      {"type": "event_time", "value": "2026-05-19T19:37:23.371Z", "anchor": {"start": 1, "end": 1}},
+      {"type": "localization", "value": {"kind": "circle", "ra": 87.37, "dec": -6.37, "radius": 14.0, "confidence_level": 0.682689492137086}, "anchor": {"start": 3, "end": 3}}
+    ]
+  },
+  {
+    "number": 44794,
+    "split": "development",
+    "reports": [
+      {"type": "magnitude", "value": 22.7, "error_plus": 0.2, "error_minus": 0.2, "band": "VT_B", "system": "AB", "time": "2026-06-02T17:40:44Z", "anchor": {"start": 2, "end": 3}},
+      {"type": "magnitude", "value": 21.5, "error_plus": 0.1, "error_minus": 0.1, "band": "VT_R", "system": "AB", "time": "2026-06-02T17:41:56Z", "anchor": {"start": 2, "end": 3}}
+    ]
+  },
+  {
+    "number": 44915,
+    "split": "development",
+    "reports": [
+      {"type": "magnitude", "value": 23.38, "error_plus": 0.11, "error_minus": 0.11, "band": "r", "system": "AB", "time": "2026-06-11T03:45:53Z", "anchor": {"start": 4, "end": 4}},
+      {"type": "redshift", "value": 1.1, "error_plus": null, "error_minus": null, "anchor": {"start": 8, "end": 9}}
+    ]
+  },
+  {
+    "number": 44922,
+    "split": "development",
+    "reports": [
+      {"type": "classification", "subject_type": "event", "value": "stellar_flare", "anchor": {"start": 3, "end": 3}}
+    ]
+  },
+  {
+    "number": 45111,
+    "split": "development",
+    "reports": [
+      {"type": "classification", "subject_type": "event", "value": "spurious", "anchor": {"start": 2, "end": 2}}
+    ]
+  },
+  {
+    "number": 45193,
+    "split": "development",
+    "reports": [
+      {"type": "event_time", "value": "2026-07-22T03:36:45.350Z", "anchor": {"start": 1, "end": 1}},
+      {"type": "classification", "subject_type": "event", "value": "solar_flare", "anchor": {"start": 1, "end": 1}}
+    ]
+  },
+  {
+    "number": 45270,
+    "split": "development",
+    "reports": [
+      {"type": "event_time", "value": "2026-08-02T09:23:10Z", "anchor": {"start": 1, "end": 1}},
+      {"type": "localization", "value": {"kind": "circle", "ra": 339.4431, "dec": 53.2195, "radius": 0.162, "confidence_level": 0.9}, "anchor": {"start": 5, "end": 5}},
+      {"type": "classification", "subject_type": "event", "value": "magnetar_x_ray_burst", "anchor": {"start": 9, "end": 9}},
+      {"type": "localization", "value": {"kind": "circle", "ra": 339.439, "dec": 53.234, "radius": 0.04472222222222222, "confidence_level": 0.9}, "anchor": {"start": 12, "end": 12}}
+    ]
+  },
+  {
+    "number": 45283,
+    "split": "development",
+    "reports": [
+      {"type": "magnitude", "value": 19.12, "error_plus": 0.09, "error_minus": 0.09, "band": "R", "system": "AB", "time": null, "anchor": {"start": 4, "end": 4}},
+      {"type": "redshift", "value": 0.055, "error_plus": null, "error_minus": null, "anchor": {"start": 6, "end": 6}},
+      {"type": "classification", "subject_type": "source", "value": "supernova", "anchor": {"start": 7, "end": 7}}
+    ]
+  },
+  {
+    "number": 45295,
+    "split": "development",
+    "reports": [
+      {"type": "classification", "subject_type": "source", "value": "afterglow", "anchor": {"start": 3, "end": 3}},
+      {"type": "magnitude", "value": 18.567, "error_plus": 0.106, "error_minus": 0.106, "band": "o", "system": "AB", "time": "2026-07-09T19:49:08.256Z", "anchor": {"start": 3, "end": 7}}
+    ]
+  },
+  {
+    "number": 45302,
+    "split": "development",
+    "reports": [
+      {"type": "magnitude", "value": 19.05, "error_plus": 0.01, "error_minus": 0.01, "band": "r", "system": null, "time": "2026-08-07T03:21:44Z", "anchor": {"start": 2, "end": 4}},
+      {"type": "classification", "subject_type": "source", "value": "active_galactic_nucleus", "anchor": {"start": 6, "end": 6}},
+      {"type": "redshift", "value": 0.089, "error_plus": null, "error_minus": null, "anchor": {"start": 9, "end": 9}}
+    ]
+  },
+  {
+    "number": 45358,
+    "split": "development",
+    "reports": [
+      {"type": "event_time", "value": "2026-03-17T20:01:51.940Z", "anchor": {"start": 2, "end": 2}},
+      {"type": "localization", "value": {"kind": "circle", "ra": 280.383, "dec": -5.301, "radius": 0.23833333333333334, "confidence_level": 0.9}, "anchor": {"start": 7, "end": 9}},
+      {"type": "classification", "subject_type": "event", "value": "magnetar_x_ray_burst", "anchor": {"start": 13, "end": 13}}
+    ]
+  },
+  {
+    "number": 44489,
+    "split": "holdout",
+    "reports": [
+      {"type": "localization", "value": {"kind": "point", "ra": 206.89822, "dec": -22.23566}, "anchor": {"start": 3, "end": 4}},
+      {"type": "magnitude", "value": 21.21, "error_plus": 0.07, "error_minus": 0.07, "band": "r", "system": "AB", "time": null, "anchor": {"start": 5, "end": 5}}
+    ]
+  },
+  {
+    "number": 44656,
+    "split": "holdout",
+    "reports": [
+      {"type": "classification", "subject_type": "source", "value": "afterglow", "anchor": {"start": 2, "end": 2}},
+      {"type": "magnitude", "value": 21.0, "error_plus": 0.1, "error_minus": 0.1, "band": "r", "system": "AB", "time": "2026-05-17T02:54:51Z", "anchor": {"start": 2, "end": 2}},
+      {"type": "redshift", "value": 1.801, "error_plus": null, "error_minus": null, "anchor": {"start": 5, "end": 5}}
+    ]
+  },
+  {
+    "number": 44751,
+    "split": "holdout",
+    "reports": [
+      {"type": "classification", "subject_type": "event", "value": "short_grb", "anchor": {"start": 0, "end": 0}},
+      {"type": "event_time", "value": "2026-05-31T21:14:58.910Z", "anchor": {"start": 1, "end": 1}},
+      {"type": "localization", "value": {"kind": "circle", "ra": 40.6, "dec": 36.2, "radius": 11.6, "confidence_level": 0.682689492137086}, "anchor": {"start": 3, "end": 3}}
+    ]
+  },
+  {"number": 44984, "split": "holdout", "reports": []},
+  {
+    "number": 45022,
+    "split": "holdout",
+    "reports": [
+      {"type": "classification", "subject_type": "source", "value": "afterglow", "anchor": {"start": 2, "end": 2}},
+      {"type": "redshift", "value": 0.703, "error_plus": null, "error_minus": null, "anchor": {"start": 5, "end": 5}}
+    ]
+  },
+  {
+    "number": 45120,
+    "split": "holdout",
+    "reports": [
+      {"type": "event_time", "value": "2026-07-08T17:17:42.550Z", "anchor": {"start": 1, "end": 1}},
+      {"type": "classification", "subject_type": "event", "value": "astrophysical_neutrino", "anchor": {"start": 1, "end": 1}},
+      {"type": "localization", "value": {"kind": "rectangular", "ra": 292.81, "dec": -15.17, "ra_error_plus": 0.48, "ra_error_minus": 0.47, "dec_error_plus": 0.44, "dec_error_minus": 0.48, "confidence_level": 0.9}, "anchor": {"start": 9, "end": 9}}
+    ]
+  },
+  {
+    "number": 45254,
+    "split": "holdout",
+    "reports": [
+      {"type": "classification", "subject_type": "event", "value": "stellar_flare", "anchor": {"start": 6, "end": 6}}
+    ]
+  },
+  {
+    "number": 45381,
+    "split": "holdout",
+    "reports": [
+      {"type": "event_time", "value": "2026-08-05T14:52:21.700Z", "anchor": {"start": 3, "end": 3}},
+      {"type": "classification", "subject_type": "event", "value": "magnetar_x_ray_burst", "anchor": {"start": 8, "end": 8}}
+    ]
+  }
+]

@@ -13,7 +13,10 @@ from gcn_circular_parser import segmenter
 from gcn_circular_parser.circulars import _CircularAnnotatedLine
 from gcn_circular_parser.circulars import _CircularLine
 from gcn_circular_parser.circulars import Circular
+from gcn_circular_parser.circulars import CircularReport
 from gcn_circular_parser.circulars import CircularSegment
+from gcn_circular_parser.reports import Anchor
+from gcn_circular_parser.reports import EventTime
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -126,6 +129,42 @@ def test_blank_other_lines_keep_consecutive_tables_separate():
         {"id": 0, "value": "first | table", "kind": "table"},
         {"id": 1, "value": "second | table", "kind": "table"},
     ]
+
+
+def test_report_extraction_drops_only_tables_longer_than_ten_lines(monkeypatch):
+    """Long tables are omitted without losing their surrounding context."""
+    segmented = CircularSegment(
+        **circular_data(
+            body=[
+                segmenter.Segment(id=0, value="Authors report:", kind="authors"),
+                segmenter.Segment(id=1, value="\n".join(["row"] * 10), kind="table"),
+                segmenter.Segment(id=2, value="Context before the large table.", kind="other"),
+                segmenter.Segment(id=3, value="\n".join(["row"] * 11), kind="table"),
+                segmenter.Segment(id=4, value="Context after the large table.", kind="other"),
+            ]
+        )
+    )
+    monkeypatch.setattr(
+        circulars.CircularSegment,
+        "from_circular",
+        classmethod(lambda cls, circular: segmented),
+    )
+    captured = []
+    report = EventTime(value=None, anchor=Anchor(start=2, end=4))
+
+    def fake_extract(segments):
+        captured.extend(segments)
+        return [report]
+
+    monkeypatch.setattr(circulars, "extract_reports", fake_extract)
+
+    result = CircularReport.from_circular(Circular(**circular_data()))
+
+    assert [segment.id for segment in captured] == [0, 1, 2, 4]
+    assert all(set(segment.model_dump()) == {"id", "value"} for segment in captured)
+    assert result.body == segmented.body
+    assert result.reports == [report]
+    assert result.model_dump(exclude={"body", "reports"}) == segmented.model_dump(exclude={"body"})
 
 
 @pytest.mark.parametrize("fixture", sorted(FIXTURES.glob("044*_circular.json")))
