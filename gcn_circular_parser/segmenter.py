@@ -9,8 +9,8 @@ from pydantic import StrictInt
 import pysbd
 from pysbd.lang.english import English
 
-from gcn_circular_parser.llm import AnnotatedLine
-from gcn_circular_parser.llm import LineKind
+from .llm import AnnotatedLine
+from .llm import LineKind
 
 _COORDINATE_LABEL = re.compile(
     r"\b(?:dec|decl)\.(?=\s*(?:=|\(\s*(?:j?2000(?:\.0)?)\s*\)))",
