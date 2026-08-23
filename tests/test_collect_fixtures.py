@@ -4,7 +4,7 @@ from urllib.error import HTTPError
 
 from click.testing import CliRunner
 
-from scripts import collect_fixtures
+from scripts import collect
 
 
 class Response:
@@ -33,10 +33,10 @@ def test_downloads_json_circulars_with_zero_padded_names(monkeypatch, tmp_path):
         requested_urls.append(url)
         return Response(b'{"id": 42}')
 
-    monkeypatch.setattr(collect_fixtures, "urlopen", fake_urlopen)
+    monkeypatch.setattr(collect, "urlopen", fake_urlopen)
 
     result = CliRunner().invoke(
-        collect_fixtures.main,
+        collect.main,
         ["42", "43", "--output", str(tmp_path)],
     )
 
@@ -53,10 +53,10 @@ def test_downloads_text_circulars(monkeypatch, tmp_path):
         requested_urls.append(url)
         return Response(b"circular content")
 
-    monkeypatch.setattr(collect_fixtures, "urlopen", fake_urlopen)
+    monkeypatch.setattr(collect, "urlopen", fake_urlopen)
 
     result = CliRunner().invoke(
-        collect_fixtures.main,
+        collect.main,
         ["42", "43", "--format", "text", "--output", str(tmp_path)],
     )
 
@@ -73,10 +73,10 @@ def test_skips_existing_circular_without_requesting_it(monkeypatch, tmp_path):
     def unexpected_urlopen(url):
         raise AssertionError(f"Unexpected request for {url}")
 
-    monkeypatch.setattr(collect_fixtures, "urlopen", unexpected_urlopen)
+    monkeypatch.setattr(collect, "urlopen", unexpected_urlopen)
 
     result = CliRunner().invoke(
-        collect_fixtures.main,
+        collect.main,
         ["42", "43", "--output", str(tmp_path)],
     )
 
@@ -87,10 +87,10 @@ def test_skips_existing_circular_without_requesting_it(monkeypatch, tmp_path):
 def test_creates_output_directory(monkeypatch, tmp_path):
     """Missing output directories are created before downloading."""
     output = tmp_path / "nested" / "fixtures"
-    monkeypatch.setattr(collect_fixtures, "urlopen", lambda url: Response(b"content"))
+    monkeypatch.setattr(collect, "urlopen", lambda url: Response(b"content"))
 
     result = CliRunner().invoke(
-        collect_fixtures.main,
+        collect.main,
         ["42", "43", "--output", str(output)],
     )
 
@@ -106,10 +106,10 @@ def test_skips_missing_circular_and_continues(monkeypatch, tmp_path):
             raise HTTPError(url, 404, "Not Found", None, None)
         return Response(b"later circular")
 
-    monkeypatch.setattr(collect_fixtures, "urlopen", fake_urlopen)
+    monkeypatch.setattr(collect, "urlopen", fake_urlopen)
 
     result = CliRunner().invoke(
-        collect_fixtures.main,
+        collect.main,
         ["42", "44", "--output", str(tmp_path)],
     )
 
@@ -123,9 +123,9 @@ def test_rejects_invalid_intervals():
     """Negative starts and empty or descending ranges are rejected."""
     runner = CliRunner()
 
-    negative_start = runner.invoke(collect_fixtures.main, ["--", "-1", "1"])
-    empty_range = runner.invoke(collect_fixtures.main, ["1", "1"])
-    descending_range = runner.invoke(collect_fixtures.main, ["2", "1"])
+    negative_start = runner.invoke(collect.main, ["--", "-1", "1"])
+    empty_range = runner.invoke(collect.main, ["1", "1"])
+    descending_range = runner.invoke(collect.main, ["2", "1"])
 
     assert negative_start.exit_code != 0
     assert "start: must be non-negative" in negative_start.output

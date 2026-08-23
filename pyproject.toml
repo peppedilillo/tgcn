@@ -24,6 +24,12 @@ dev = [
     "pytest>=9.1.1",
 ]
 
+[project.scripts]
+print = 'scripts.print:main'
+report = 'scripts.report:main'
+segment = 'scripts.segment:main'
+collect = 'scripts.collect:main'
+
 [tool.pytest.ini_options]
 pythonpath = ["tests"]
 markers = [

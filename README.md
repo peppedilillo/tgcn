@@ -2,8 +2,10 @@
 
 ```shell
 # download 1000 fixtures from nasa as .json
-uv run scripts/collect_fixtures.py 44415 45416
+uv run collect 44415 45416
 # load the openAi API key
 export $(xargs < .secrets)
-uv run scripts/segment.py path/to/circular.json
+uv run print path/to/circular.json
+uv run report path/to/circular.json
+uv run segment path/to/circular.json
 ```
