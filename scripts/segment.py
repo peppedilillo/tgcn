@@ -8,7 +8,7 @@ import click
 from pydantic import ValidationError
 
 from gcn_circular_parser.circulars import Circular
-from gcn_circular_parser.circulars import CircularSegmented
+from gcn_circular_parser.circulars import CircularSegment
 
 KIND_PREFIX = {
     "authors": "A",
@@ -22,7 +22,7 @@ KIND_COLOR = {
 }
 
 
-def _format_circular(circular: CircularSegmented) -> str:
+def _format_circular(circular: CircularSegment) -> str:
     """Return a segmented circular in GCN's display format."""
     date = circular.date.astimezone(UTC).strftime("%y/%m/%d %H:%M:%S GMT")
     header = [
@@ -60,7 +60,7 @@ def main(circular_path: Path) -> None:
     ) as error:
         raise click.ClickException(f"Could not read circular: {error}") from error
 
-    click.echo(_format_circular(CircularSegmented.from_circular(circular)))
+    click.echo(_format_circular(CircularSegment.from_circular(circular)))
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ from gcn_circular_parser import segmenter
 from gcn_circular_parser.circulars import _CircularAnnotatedLine
 from gcn_circular_parser.circulars import _CircularLine
 from gcn_circular_parser.circulars import Circular
-from gcn_circular_parser.circulars import CircularSegmented
+from gcn_circular_parser.circulars import CircularSegment
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -84,7 +84,7 @@ def test_blank_lines_separate_prose_blocks(monkeypatch):
         classmethod(lambda cls, circular: annotated),
     )
 
-    segmented = CircularSegmented.from_circular(Circular(**circular_data()))
+    segmented = CircularSegment.from_circular(Circular(**circular_data()))
 
     assert [segment.value for segment in segmented.body] == [
         "First block",

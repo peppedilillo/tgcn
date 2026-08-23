@@ -7,7 +7,7 @@ import json
 from click.testing import CliRunner
 import pytest
 
-from gcn_circular_parser.circulars import CircularSegmented
+from gcn_circular_parser.circulars import CircularSegment
 from gcn_circular_parser.segmenter import Segment
 from scripts import segment
 
@@ -26,7 +26,7 @@ def test_prints_a_segmented_circular(monkeypatch, tmp_path):
             }
         )
     )
-    segmented = CircularSegmented(
+    segmented = CircularSegment(
         number=44478,
         subject="GRB 260430B: Glowbug gamma-ray detection",
         date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),
@@ -38,7 +38,7 @@ def test_prints_a_segmented_circular(monkeypatch, tmp_path):
         ],
     )
     monkeypatch.setattr(
-        segment.CircularSegmented,
+        segment.CircularSegment,
         "from_circular",
         classmethod(lambda cls, circular: segmented),
     )
@@ -101,7 +101,7 @@ def test_reports_malformed_json_data_without_a_traceback(tmp_path, payload):
 
 def test_colors_segment_identifiers():
     """The command colors identifiers without styling segment values."""
-    circular = CircularSegmented(
+    circular = CircularSegment(
         number=44478,
         subject="GRB 260430B: Glowbug gamma-ray detection",
         date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),

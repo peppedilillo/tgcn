@@ -72,7 +72,7 @@ class _CircularAnnotatedLine(BaseModel):
         )
 
 
-class CircularSegmented(BaseModel):
+class CircularSegment(BaseModel):
     number: Annotated[StrictInt, Field(ge=0)]
     subject: str
     date: AwareDatetime
