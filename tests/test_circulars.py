@@ -150,7 +150,7 @@ def test_report_extraction_drops_only_tables_longer_than_ten_lines(monkeypatch):
         classmethod(lambda cls, circular: segmented),
     )
     captured = []
-    report = EventTime(value=None, anchor=Anchor(start=2, end=4))
+    report = EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(ids=[2, 4]))
 
     def fake_extract(segments):
         captured.extend(segments)

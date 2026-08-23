@@ -16,16 +16,52 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class Anchor(_Model):
-    """An inclusive range of supporting segment IDs."""
+def _format_datetime(value: AwareDatetime) -> str:
+    """Return VALUE in the display format used by reports."""
+    return value.strftime("%Y-%m-%d %H:%M:%S UTC")
 
-    start: Annotated[StrictInt, Field(ge=0)]
-    end: Annotated[StrictInt, Field(ge=0)]
+
+def _format_number(value: float) -> str:
+    """Return VALUE rounded to three decimal places without trailing zeroes."""
+    formatted = f"{value:.3f}".rstrip("0").rstrip(".")
+    return "0" if formatted == "-0" else formatted
+
+
+def _format_measurement(value: float, error_plus: float | None, error_minus: float | None) -> str:
+    """Return a measurement with its optional uncertainty."""
+    if error_plus is None:
+        return _format_number(value)
+    if error_plus == error_minus:
+        return f"{_format_number(value)} ± {_format_number(error_plus)}"
+    return f"{_format_number(value)} +{_format_number(error_plus)}/-{_format_number(error_minus)}"
+
+
+def _format_confidence_level(value: float | None) -> str:
+    """Return VALUE as a human-readable confidence level."""
+    if value is None:
+        return ""
+    return f"{_format_number(value * 100)}% confidence"
+
+
+def _format_coordinates(ra: float, dec: float) -> str:
+    """Return sky coordinates in degrees."""
+    return f"RA {_format_number(ra)}°, Dec {_format_number(dec)}°"
+
+
+def _format_classification(value: StrEnum) -> str:
+    """Return a classification value in title case."""
+    return str(value).replace("_", " ").title().replace("X Ray", "X-ray").replace("Grb", "GRB")
+
+
+class Anchor(_Model):
+    """Supporting segment IDs for a report."""
+
+    ids: Annotated[list[Annotated[StrictInt, Field(ge=0)]], Field(min_length=1)]
 
     @model_validator(mode="after")
-    def validate_order(self):
-        if self.end < self.start:
-            raise ValueError("anchor end cannot precede anchor start")
+    def validate_ids(self):
+        if len(self.ids) != len(set(self.ids)):
+            raise ValueError("anchor IDs must be unique")
         return self
 
 
@@ -108,15 +144,56 @@ class LocalizationPolygon(_Model):
         return self
 
 
+# fmt: off
 LocalizationGeometry = (
-    LocalizationPoint | LocalizationCircle | LocalizationRectangular | LocalizationElliptical | LocalizationPolygon
+    LocalizationPoint
+    | LocalizationCircle
+    | LocalizationRectangular
+    | LocalizationElliptical
+    | LocalizationPolygon
 )
+# fmt: on
 
 
 class Localization(_Model):
     type: Literal["localization"] = "localization"
-    value: LocalizationGeometry | None = None
+    value: LocalizationGeometry | None
     anchor: Anchor
+
+    def __str__(self) -> str:
+        """Return a human-readable localization."""
+        if self.value is None:
+            return "Localization: not reported"
+
+        value = self.value
+        confidence = _format_confidence_level(value.confidence_level) if hasattr(value, "confidence_level") else ""
+        if isinstance(value, LocalizationPoint):
+            return f"Localization: point at {_format_coordinates(value.ra, value.dec)}"
+        if isinstance(value, LocalizationCircle):
+            details = [f"radius {_format_number(value.radius)}°", confidence]
+            coordinates = _format_coordinates(value.ra, value.dec)
+            return f"Localization: circle at {coordinates} ({'; '.join(filter(None, details))})"
+        if isinstance(value, LocalizationRectangular):
+            details = [
+                f"RA +{_format_number(value.ra_error_plus)}°/-{_format_number(value.ra_error_minus)}°",
+                f"Dec +{_format_number(value.dec_error_plus)}°/-{_format_number(value.dec_error_minus)}°",
+                confidence,
+            ]
+            coordinates = _format_coordinates(value.ra, value.dec)
+            return f"Localization: rectangle at {coordinates} ({'; '.join(filter(None, details))})"
+        if isinstance(value, LocalizationElliptical):
+            details = [
+                f"semi-major {_format_number(value.semi_major)}°",
+                f"semi-minor {_format_number(value.semi_minor)}°",
+                f"position angle {_format_number(value.position_angle)}°" if value.position_angle is not None else "",
+                confidence,
+            ]
+            coordinates = _format_coordinates(value.ra, value.dec)
+            return f"Localization: ellipse at {coordinates} ({'; '.join(filter(None, details))})"
+
+        vertices = "; ".join(_format_coordinates(vertex.ra, vertex.dec) for vertex in value.vertices)
+        details = "; ".join(filter(None, [vertices, confidence]))
+        return f"Localization: polygon ({details})"
 
 
 class ClassificationEvent(StrEnum):
@@ -155,6 +232,10 @@ class EventClassification(_Model):
     value: ClassificationEvent
     anchor: Anchor
 
+    def __str__(self) -> str:
+        """Return a human-readable event classification."""
+        return f"Event classification: {_format_classification(self.value)}"
+
 
 class SourceClassification(_Model):
     """A normalized class or validity conclusion for a source."""
@@ -164,23 +245,29 @@ class SourceClassification(_Model):
     value: ClassificationSource
     anchor: Anchor
 
+    def __str__(self) -> str:
+        """Return a human-readable source classification."""
+        return f"Source classification: {_format_classification(self.value)}"
+
 
 Classification = EventClassification | SourceClassification
 
 
 class EventTime(_Model):
     type: Literal["event_time"] = "event_time"
-    value: AwareDatetime | None = None
+    value: AwareDatetime
     anchor: Anchor
 
     @field_validator("value")
     @classmethod
-    def validate_utc(cls, value: AwareDatetime | None) -> AwareDatetime | None:
-        if value is None:
-            return value
+    def validate_utc(cls, value: AwareDatetime) -> AwareDatetime:
         if value.utcoffset() != timedelta(0):
             raise ValueError("event time must be in UTC")
         return value.astimezone(UTC)
+
+    def __str__(self) -> str:
+        """Return a human-readable event time."""
+        return f"Event time: {_format_datetime(self.value)}"
 
 
 class Magnitude(_Model):
@@ -188,14 +275,16 @@ class Magnitude(_Model):
     value: Annotated[float, Field(allow_inf_nan=False)]
     error_plus: Annotated[float | None, Field(gt=0, allow_inf_nan=False)]
     error_minus: Annotated[float | None, Field(gt=0, allow_inf_nan=False)]
-    band: Annotated[str, Field(min_length=1)]
+    band: Annotated[str | None, Field(min_length=1)]
     system: Literal["AB", "Vega"] | None
-    time: AwareDatetime | None = None
+    time: AwareDatetime | None
     anchor: Anchor
 
     @field_validator("band")
     @classmethod
-    def normalize_band(cls, band: str) -> str:
+    def normalize_band(cls, band: str | None) -> str | None:
+        if band is None:
+            return None
         band = band.strip()
         if not band:
             raise ValueError("magnitude band must not be blank")
@@ -216,21 +305,35 @@ class Magnitude(_Model):
             raise ValueError("magnitude errors must both be set or both be null")
         return self
 
+    def __str__(self) -> str:
+        """Return a human-readable magnitude measurement."""
+        measurement = _format_measurement(self.value, self.error_plus, self.error_minus)
+        if self.band is not None:
+            measurement = f"{self.band} = {measurement}"
+        if self.system is not None:
+            measurement = f"{measurement} {self.system}"
+        if self.time is not None:
+            measurement = f"{measurement} at {_format_datetime(self.time)}"
+        return f"Magnitude: {measurement}"
+
 
 class Redshift(_Model):
     type: Literal["redshift"] = "redshift"
-    value: Annotated[float | None, Field(ge=0, allow_inf_nan=False)] = None
-    error_plus: Annotated[float | None, Field(gt=0, allow_inf_nan=False)] = None
-    error_minus: Annotated[float | None, Field(gt=0, allow_inf_nan=False)] = None
+    value: Annotated[float, Field(ge=0, allow_inf_nan=False)]
+    error_plus: Annotated[float | None, Field(gt=0, allow_inf_nan=False)]
+    error_minus: Annotated[float | None, Field(gt=0, allow_inf_nan=False)]
     anchor: Anchor
 
     @model_validator(mode="after")
     def validate_errors(self):
-        if self.value is None and (self.error_plus is not None or self.error_minus is not None):
-            raise ValueError("redshift errors require a redshift value")
         if (self.error_plus is None) != (self.error_minus is None):
             raise ValueError("redshift errors must both be set or both be null")
         return self
+
+    def __str__(self) -> str:
+        """Return a human-readable redshift measurement."""
+        measurement = _format_measurement(self.value, self.error_plus, self.error_minus)
+        return f"Redshift: z = {measurement}"
 
 
 Report = Localization | EventClassification | SourceClassification | EventTime | Magnitude | Redshift

@@ -31,32 +31,34 @@ def report_circular() -> CircularReport:
             Segment(id=2, value="key | value\none | two", kind="table"),
         ],
         reports=[
-            Localization(value=None, anchor=Anchor(start=0, end=1)),
+            Localization(value=None, anchor=Anchor(ids=[0, 2])),
             Magnitude(
                 value=20.1,
                 error_plus=None,
                 error_minus=None,
                 band="r",
                 system="AB",
-                anchor=Anchor(start=1, end=1),
+                time=None,
+                anchor=Anchor(ids=[1]),
             ),
-            EventClassification(value="long_grb", anchor=Anchor(start=1, end=2)),
-            EventTime(value=None, anchor=Anchor(start=2, end=2)),
-            Redshift(value=0.1, anchor=Anchor(start=2, end=2)),
+            EventClassification(value="long_grb", anchor=Anchor(ids=[1, 2])),
+            EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(ids=[2])),
+            Redshift(value=0.1, error_plus=None, error_minus=None, anchor=Anchor(ids=[2])),
             Magnitude(
                 value=19.9,
                 error_plus=None,
                 error_minus=None,
                 band="i",
                 system=None,
-                anchor=Anchor(start=1, end=1),
+                time=None,
+                anchor=Anchor(ids=[1]),
             ),
         ],
     )
 
 
 def test_prints_a_report_annotated_circular(monkeypatch, tmp_path):
-    """The command adds unique report tags to every anchored segment."""
+    """The command adds indexed tags and references for every report."""
     source = tmp_path / "circular.json"
     source.write_text(
         json.dumps(
@@ -86,12 +88,20 @@ def test_prints_a_report_annotated_circular(monkeypatch, tmp_path):
         "DATE:    26/05/05 16:06:39 GMT\n"
         "FROM:    C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>\n"
         "\n"
-        "[A00] C.C. Cheung reports: [localization]\n"
+        "[A00] C.C. Cheung reports: [LOC01]\n"
         "\n"
-        "[S01] First sentence. [localization] [magnitude] [classification]\n"
+        "[S01] First sentence. [MAG01] [CLS01] [MAG02]\n"
         "\n"
         "[T02] key | value\n"
-        "one | two [classification] [event_time] [redshift]\n"
+        "one | two [LOC01] [CLS01] [TIM01] [RED01]\n"
+        "\n"
+        "REPORTS:\n"
+        f"[LOC01]: {annotated.reports[0]}\n"
+        f"[MAG01]: {annotated.reports[1]}\n"
+        f"[CLS01]: {annotated.reports[2]}\n"
+        f"[TIM01]: {annotated.reports[3]}\n"
+        f"[RED01]: {annotated.reports[4]}\n"
+        f"[MAG02]: {annotated.reports[5]}\n"
     )
 
 
@@ -100,11 +110,12 @@ def test_colors_segment_identifiers_and_report_tags():
     output = report._format_circular(report_circular())
 
     assert "\x1b[33m[A00]\x1b[0m C.C. Cheung reports:" in output
-    assert "\x1b[32m[localization]\x1b[0m" in output
-    assert "\x1b[34m[magnitude]\x1b[0m" in output
-    assert "\x1b[35m[classification]\x1b[0m" in output
-    assert "\x1b[36m[event_time]\x1b[0m" in output
-    assert "\x1b[33m[redshift]\x1b[0m" in output
+    assert "\x1b[32m[LOC01]\x1b[0m" in output
+    assert "\x1b[34m[MAG01]\x1b[0m" in output
+    assert "\x1b[35m[CLS01]\x1b[0m" in output
+    assert "\x1b[36m[TIM01]\x1b[0m" in output
+    assert "\x1b[33m[RED01]\x1b[0m" in output
+    assert "\x1b[34m[MAG02]\x1b[0m" in output
 
 
 @pytest.mark.parametrize(

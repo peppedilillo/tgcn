@@ -17,6 +17,7 @@ from gcn_circular_parser.llm import Line
 from gcn_circular_parser.llm import REPORTS_PROMPT
 from gcn_circular_parser.reports import Anchor
 from gcn_circular_parser.reports import EventTime
+from gcn_circular_parser.reports import Magnitude
 from gcn_circular_parser.reports import Redshift
 
 
@@ -116,7 +117,7 @@ def test_rejects_incomplete_or_invalid_line_annotations(
 
 def test_requests_structured_reports_from_segments(monkeypatch):
     """Report extraction sends segment values without line-kind annotations."""
-    report = EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(start=1, end=1))
+    report = EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(ids=[1]))
     responses = install_openai(monkeypatch, _Reports(reports=[report]))
     segments = [
         _Segment(id=0, value="Authors report:"),
@@ -133,12 +134,6 @@ def test_requests_structured_reports_from_segments(monkeypatch):
             '{"id":1,"value":"The event triggered at 2026-01-02T03:04:05Z."}]}'
         ),
         "text_format": _Reports,
-        "tools": [
-            {
-                "type": "web_search",
-                "filters": {"allowed_domains": ["gcn.nasa.gov"]},
-            }
-        ],
         "max_output_tokens": 16384,
         "store": False,
         "text": {"verbosity": "low"},
@@ -161,8 +156,8 @@ def test_rejects_duplicate_segment_ids():
 
 
 def test_rejects_a_report_anchor_outside_the_input(monkeypatch):
-    """A report must point only to segments supplied to the model."""
-    report = EventTime(value=None, anchor=Anchor(start=2, end=2))
+    """Every report anchor ID must identify a segment supplied to the model."""
+    report = EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(ids=[0, 2]))
     install_openai(monkeypatch, _Reports(reports=[report]))
 
     with pytest.raises(ValueError, match="anchor outside"):
@@ -171,19 +166,35 @@ def test_rejects_a_report_anchor_outside_the_input(monkeypatch):
 
 def test_discards_exact_duplicate_reports(monkeypatch):
     """Repeated identical model output becomes one report."""
-    report = EventTime(value=None, anchor=Anchor(start=0, end=0))
+    report = EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(ids=[0]))
     install_openai(monkeypatch, _Reports(reports=[report, report]))
 
     assert extract_reports([_Segment(id=0, value="An ambiguous trigger time")]) == [report]
 
 
+def test_preserves_a_magnitude_without_time_or_band(monkeypatch):
+    """Incomplete magnitude reports remain available to downstream logic."""
+    report = Magnitude(
+        value=20.1,
+        error_plus=None,
+        error_minus=None,
+        band=None,
+        system=None,
+        time=None,
+        anchor=Anchor(ids=[0]),
+    )
+    install_openai(monkeypatch, _Reports(reports=[report]))
+
+    assert extract_reports([_Segment(id=0, value="The source has magnitude 20.1")]) == [report]
+
+
 def test_preserves_distinct_event_times_and_redshifts(monkeypatch):
     """Extraction does not impose per-type report limits."""
     reports = [
-        EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(start=0, end=0)),
-        EventTime(value="2026-01-03T04:05:06Z", anchor=Anchor(start=1, end=1)),
-        Redshift(value=0.1, anchor=Anchor(start=2, end=2)),
-        Redshift(value=0.2, anchor=Anchor(start=3, end=3)),
+        EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(ids=[0])),
+        EventTime(value="2026-01-03T04:05:06Z", anchor=Anchor(ids=[1])),
+        Redshift(value=0.1, error_plus=None, error_minus=None, anchor=Anchor(ids=[2])),
+        Redshift(value=0.2, error_plus=None, error_minus=None, anchor=Anchor(ids=[3])),
     ]
     install_openai(monkeypatch, _Reports(reports=reports))
     segments = [_Segment(id=id_, value=f"Result {id_}") for id_ in range(4)]

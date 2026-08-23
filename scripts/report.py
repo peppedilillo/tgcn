@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.circulars import CircularReport
+from gcn_circular_parser.reports import Report
 
 KIND_PREFIX = {
     "authors": "A",
@@ -27,15 +28,28 @@ REPORT_COLOR = {
     "event_time": "cyan",
     "redshift": "yellow",
 }
+REPORT_PREFIX = {
+    "localization": "LOC",
+    "magnitude": "MAG",
+    "classification": "CLS",
+    "event_time": "TIM",
+    "redshift": "RED",
+}
 
 
-def _report_types_for_segment(circular: CircularReport, segment_id: int) -> list[str]:
-    """Return report types whose anchors include SEGMENT_ID."""
-    return list(
-        dict.fromkeys(
-            report.type for report in circular.reports if report.anchor.start <= segment_id <= report.anchor.end
-        )
-    )
+def _indexed_reports(circular: CircularReport) -> list[tuple[str, Report]]:
+    """Return reports labeled with a consecutive index for their type."""
+    counts: dict[str, int] = {}
+    indexed_reports = []
+    for report in circular.reports:
+        counts[report.type] = counts.get(report.type, 0) + 1
+        indexed_reports.append((f"{REPORT_PREFIX[report.type]}{counts[report.type]:02d}", report))
+    return indexed_reports
+
+
+def _reports_for_segment(indexed_reports: list[tuple[str, Report]], segment_id: int) -> list[tuple[str, Report]]:
+    """Return indexed reports whose anchors include SEGMENT_ID."""
+    return [(index, report) for index, report in indexed_reports if segment_id in report.anchor.ids]
 
 
 def _format_circular(circular: CircularReport) -> str:
@@ -48,19 +62,26 @@ def _format_circular(circular: CircularReport) -> str:
         f"DATE:    {date}",
         f"FROM:    {circular.submitter}",
     ]
+    indexed_reports = _indexed_reports(circular)
     body = "\n\n".join(
         f"{click.style(f'[{KIND_PREFIX[segment.kind]}{segment.id:02d}]', fg=KIND_COLOR[segment.kind])} "
-        f"{segment.value}{_format_report_tags(_report_types_for_segment(circular, segment.id))}"
+        f"{segment.value}{_format_report_tags(_reports_for_segment(indexed_reports, segment.id))}"
         for segment in circular.body
     )
-    return "\n".join([*header, "", body])
+    if not indexed_reports:
+        return "\n".join([*header, "", body])
+
+    references = "\n".join(
+        f"{click.style(f'[{index}]', fg=REPORT_COLOR[report.type])}: {report}" for index, report in indexed_reports
+    )
+    return "\n".join([*header, "", body, "", "REPORTS:", references])
 
 
-def _format_report_tags(report_types: list[str]) -> str:
+def _format_report_tags(indexed_reports: list[tuple[str, Report]]) -> str:
     """Return colorized report tags prefixed by a separating space."""
-    if not report_types:
+    if not indexed_reports:
         return ""
-    return " " + " ".join(click.style(f"[{report_type}]", fg=REPORT_COLOR[report_type]) for report_type in report_types)
+    return " " + " ".join(click.style(f"[{index}]", fg=REPORT_COLOR[report.type]) for index, report in indexed_reports)
 
 
 @click.command()
