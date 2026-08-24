@@ -1,0 +1,14 @@
+{
+  "eventType": [
+    "GRB",
+    "Gamma-ray Transient"
+  ],
+  "format": "text/plain",
+  "subject": "GRB260822B: Fermi GBM Final Localization",
+  "eventId": "GRB 260822B",
+  "submittedHow": "web",
+  "createdOn": 1787439066624,
+  "submitter": "oindabimukherjee@gmail.com",
+  "circularId": 45425,
+  "body": "The Fermi GBM team reports the detection of a likely SHORT GRB\n\n\"At 20:21:03.83 UT on 22 August 2026, the Fermi Gamma-ray Burst Monitor (GBM)\ntriggered and located GRB260822B (trigger 809122868/260822848).\nThis trigger was initially classified as Below horizon by the flight software,\nbut is in fact a GRB.\n\nThe on-ground calculated location, using the Fermi GBM trigger data,\nis RA = 173.93, Dec = 18.48 (J2000 degrees, equivalent to J2000 11h 35m, +18d 28'),\nwith a statistical uncertainty of 6.94 degrees.\n\nThe angle from the Fermi LAT boresight is 102 degrees.\n\nThe skymap can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260822848/quicklook/glg_skymap_all_bn260822848.png\n\nThe HEALPix FITS file, including the estimated localization systematic, can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260822848/quicklook/glg_healpix_all_bn260822848.fit\n\nThe GBM light curve can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260822848/quicklook/glg_lc_medres34_bn260822848.gif\""
+}

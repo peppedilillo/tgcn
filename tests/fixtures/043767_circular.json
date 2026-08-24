@@ -1,0 +1,11 @@
+{
+  "circularId": 43767,
+  "eventId": "GRB 260213A",
+  "body": "Xing-Hao Luo, Chen-Wei Wang, Shao-Lin Xiong (IHEP) report on behalf of GECAM team:\n\nGECAM-B was triggered on-ground by GRB 260213A, at 2026-02-13T08:23:49.800 UTC (denoted as T0), which is also detected by Fermi/GBM (Fermi GBM team, GCN #43722).\n\nAccording to the GECAM-B light curves in about 70-6000 keV, this burst mainly consists of a single pulse with a duration (T90) of  1.5 +/-0.7 s.\n\nThe GECAM-B light curve can be found here:\nhttps://www.bursthub.cn//admin/static/gecambgrb260213A.png\n\nThe 'Amati' relation diagram of GRB 260213A is shown at:\nhttps://www.bursthub.cn//admin/static/gecambgrb260213A_amati.png\n\nGravitational wave high-energy Electromagnetic Counterpart All-sky Monitor (GECAM) mission originally consists of two micro-satellites (GECAM-A and GECAM-B) launched in Dec. 2020. As the third member of GECAM constellation, GECAM-C was launched onboard SATech-01 experimental satellite in July 2022. GECAM mission is funded by the Chinese Academy of Sciences (CAS).\n",
+  "submitter": "Xinghao Luo at IHEP <2952704891@qq.com>",
+  "format": "text/plain",
+  "subject": "GRB 260213A: GECAM-B observation of a short burst",
+  "bibcode": "2026GCN.43767....1L",
+  "createdOn": 1771317761629,
+  "submittedHow": "web"
+}

@@ -39,6 +39,35 @@ def test_prints_a_circular(tmp_path):
     )
 
 
+def test_reads_a_circular_from_standard_input():
+    """A dash reads one circular JSON object from standard input."""
+    payload = json.dumps(
+        {
+            "circularId": 45423,
+            "subject": "A subject",
+            "createdOn": 1787425398000,
+            "submitter": "A submitter",
+            "body": "A body",
+        }
+    )
+
+    result = CliRunner().invoke(print_circular.main, ["-"], input=payload)
+
+    assert result.exit_code == 0
+    assert "NUMBER:  45423" in result.output
+    assert result.output.endswith("A body\n")
+
+
+@pytest.mark.parametrize("payload", ["", "not json", "{}\n{}"])
+def test_reports_invalid_standard_input(payload):
+    """Standard input must contain exactly one valid circular."""
+    result = CliRunner().invoke(print_circular.main, ["-"], input=payload)
+
+    assert result.exit_code != 0
+    assert "Error: Could not read circular:" in result.output
+    assert "Traceback" not in result.output
+
+
 @pytest.mark.parametrize(
     "payload",
     [

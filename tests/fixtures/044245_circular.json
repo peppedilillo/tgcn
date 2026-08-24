@@ -1,0 +1,11 @@
+{
+  "format": "text/plain",
+  "createdOn": 1775732754648,
+  "subject": "GRB 260407A: Insight-HXMT/HE detection",
+  "submittedHow": "web",
+  "bibcode": "2026GCN.44245....1G",
+  "submitter": "guohx@ihep.ac.cn",
+  "body": "Hao-Xuan Guo, Chen-Wei Wang, Cheng-Kui Li, Shao-Lin Xiong, and Chao Zheng (IHEP) report on behalf of the Insight-HXMT team:\n\nAt 2026-04-07T09:11:07.000 (T0), Insight-HXMT/HE detected a long burst, GRB 260407A, which is also detected by Fermi GBM (GCN #44226), Glowbug (C.C. Cheung et al., GCN #44237) and CALET (M. L. Cherry et al., GCN #44242).\n\nThe Insight-HXMT/HE light curve mainly consists of a single pulse with a total duration (T90) of 23.5 +16/-9 s. The 1s peak rate, measured from T0+0.25 s, is 493 cnts/sec. Insight-HXMT/HE detected a total of 4651 counts from this burst.\n\nThe Insight-HXMT /HE light curve can be found here:\nhttps://www.bursthub.cn//admin/static/hxmtgrb260407A.png\n\nAll measurements above are made with the CsI detectors of Insight-HXMT/HE operating in the regular mode with the energy range of about 60-900 keV (deposited energy). Only gamma-rays with energy greater than about 200 keV can penetrate the spacecraft and leave signals in the CsI detectors installed inside of the telescope.\n\nInsight-HXMT is the first Chinese space X-ray telescope, which was funded jointly by the China National Space Administration (CNSA) and the Chinese Academy of Sciences (CAS). More information about it could be found at: http://hxmten.ihep.ac.cn/\n",
+  "eventId": "GRB 260407A",
+  "circularId": 44245
+}

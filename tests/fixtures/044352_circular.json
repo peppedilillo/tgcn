@@ -1,0 +1,9 @@
+{
+  "submittedHow": "email",
+  "body": "WeiKang Zheng (UCB), Xuhui Han (NAOC), Pinpin Zhang (NAOC) and\n\nAlexei V. Filippenko (UCB) report on behalf of the KAIT GRB team:\n\n\nThe 0.76-m Katzman Automatic Imaging Telescope (KAIT), located at\n\nLick Observatory, automatically responded to the EP-WXT trigger\n\n01709260303 (Yin et al., GCN 44350) starting at 10:53 UT, about\n\n3.5 hours after the trigger. A set of B,V,R,I and clear (roughly R)\n\nfilter images were obtained and lasted for ~0.9 hours. We performed\n\nphotometry on the suggested flare star Gaia DR3 4524306802880186496\n\nand did not find obvious variability on its brightness at 0.1 mag\n\nlevel.\n",
+  "circularId": 44352,
+  "subject": "EP-WXT trigger 01709260303: KAIT optical observations",
+  "createdOn": 1776666781304,
+  "bibcode": "2026GCN.44352....1Z",
+  "submitter": "Weikang Zheng at UC Berkeley <weikang@berkeley.edu>"
+}

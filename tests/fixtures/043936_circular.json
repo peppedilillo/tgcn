@@ -1,0 +1,10 @@
+{
+  "circularId": 43936,
+  "format": "text/plain",
+  "eventId": "GRB 260207A",
+  "submitter": "Sarah Chastain at Texas Tech University <sarahichastain@gmail.com>",
+  "createdOn": 1772822115722,
+  "subject": "GRB 260207A: TESS Detection and Possible VLA Counterpart",
+  "submittedHow": "web",
+  "body": "S. I Chastain (TTU) and M. M. Fausnaugh (TTU) report:\n\nApproximately 93% of the Fermi GBM localization of GRB 260207A (Fermi GBM Team, GCN 43628) fell within the field of view of the Transiting Exoplanet Survey Satellite (TESS; Ricker et al. JATIS 1 2015) during observations of sector 100. \n\nWe identified a counterpart consistent with the counterpart reported by MASTER-OT (C. Francile et al., GCN 43633). \n\nAt around 14 days post-burst, we carried out VLA observations of this counterpart and identified a faint source within the error region with a flux of 24 +/- 4 microJy/BM at 6 GHz. \nThe position of this source is:\n\nRA (J2000): 10:44:11.3314 ± 0.0016 seconds\nDeclination (J2000):  -33:09:36.053 ± 0.067 arcseconds\n\nThis circular includes data collected with the TESS mission, obtained from the MAST data archive at the Space Telescope Science Institute (STScI). Funding for the TESS mission is provided by the NASA Explorer Program. STScI is operated by the Association of Universities for Research in Astronomy, Inc., under NASA contract NAS 5-26555.\n\nThese observations were carried out as part of project SF171128,\napproved in the framework of the Fermi - NRAO joint program agreement."
+}

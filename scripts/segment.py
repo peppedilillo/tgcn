@@ -1,14 +1,12 @@
 """Print a circular with identifiers for its detected segments."""
 
 from datetime import UTC
-import json
-from pathlib import Path
+from typing import BinaryIO
 
 import click
-from pydantic import ValidationError
 
-from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.circulars import CircularSegment
+from scripts._circular import read_circular
 
 KIND_PREFIX = {
     "authors": "A",
@@ -42,24 +40,12 @@ def _format_circular(circular: CircularSegment) -> str:
 
 @click.command()
 @click.argument(
-    "circular_path",
-    type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
+    "source",
+    type=click.File("rb"),
 )
-def main(circular_path: Path) -> None:
-    """Print CIRCULAR_PATH with identifiers for its text segments."""
-    try:
-        circular = Circular.from_json(circular_path.read_bytes())
-    except (
-        OSError,
-        OverflowError,
-        TypeError,
-        ValueError,
-        json.JSONDecodeError,
-        KeyError,
-        ValidationError,
-    ) as error:
-        raise click.ClickException(f"Could not read circular: {error}") from error
-
+def main(source: BinaryIO) -> None:
+    """Print SOURCE with segment identifiers; use - for standard input."""
+    circular = read_circular(source)
     click.echo(_format_circular(CircularSegment.from_circular(circular)))
 
 

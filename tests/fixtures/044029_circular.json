@@ -1,0 +1,14 @@
+{
+  "editedBy": "Judith Racusin at NASA/GSFC <judith.racusin@nasa.gov>",
+  "submittedHow": "web",
+  "subject": "EP260316a / GRB 260316A : Fermi-GBM Sub-Threshold Detection",
+  "editedOn": 1773768193384,
+  "eventId": "GRB 260316A",
+  "submitter": "mariaedvige.ravasio@ru.nl",
+  "version": 2,
+  "createdOn": 1773680767295,
+  "body": "\nM. E. Ravasio (ICE-CSIC and Radboud Univ.), P.G. Jonker (Radboud Univ.) \nand \nE. Burns (LSU), R. Hamburg (USRA), and P. Veres (UAH)\n\nreport on behalf of the Fermi-GBM Team:\n\nFermi-GBM had full spatial and temporal coverage of the transient EP260316a detected by EP-WXT (EP Team GCN 44027). There was no Fermi-GBM onboard trigger around the corrected EP starting time at T0 = 2026-03-16T12:33:13 UTC.\n\nThe GBM Targeted Search [1], the most sensitive, coherent search for GRB-like signals, was run in the time interval [-50;+500] s from T0, seeking signals between 64 ms and 32.768 s in duration. A faint transient signal was found most significantly at ~T0-3.6 s on a 4 s timescale, with a false alarm rate of 6.5e-05 Hz, although there is evidence of an earlier start of the emission at T0-20 s. The localisation is consistent with the EP one, with a spatial association probability of 98.8%. \nAmong the three spectral templates tested, the transient was best-fit with a“soft” spectral template  (Band function with Epeak = 70 keV, alpha = -1.9, beta = -3.7) for a GRB.\n\n[1] Goldstein et al. 2019 arXiv:1903.12597\n",
+  "format": "text/plain",
+  "bibcode": "2026GCN.44029....1R",
+  "circularId": 44029
+}

@@ -1,0 +1,11 @@
+{
+  "createdOn": 1775060441770,
+  "body": "N. Cannady (GSFC), A. Yoshida, T. Sakamoto, S. Sugita, Y. Kawakubo (AGU),\nK. Yamaoka (Nagoya U), S. Nakahira (JAXA), Y. Asaoka (ICRR), S. Torii,\nY. Akaike, K. Kobayashi (Waseda U), Y. Shimizu, T. Tamura (Kanagawa U),\nM. L. Cherry (LSU), S. Ricciarini (U of Florence), P. S. Marrocchesi (U of Siena),\nand the CALET collaboration:\n\nThe long GRB 260401A (Fermi GBM Final Real-time Localization: Fermi GBM team,\nGCN Circ. 44174; BALROG localization: Preis et al., GCN Circ 44175; \nMAXI/GSC detection: Usuki et al., GCN Circ 44176) triggered the CALET Gamma-ray\nBurst Monitor (CGBM) at 10:53:31.52 UTC on 1 April 2026\n(https://cgbm.calet.jp/cgbm_trigger/flight/1459075956/index.html).\nThe burst signal was seen by all CGBM detectors.  \n\nThe burst light curve shows a single pulse that starts\nat T+1.4 sec, peaks at T+2.2 sec, and ends at T+6.3 sec.\nThe T90 and T50 durations measured by the SGM data are 4.4 +/- 0.6 sec\nand 2.0 +/- 0.3 sec (40-1000 keV), respectively.\n\nThe ground-processed light curve is available at\n\nhttps://cgbm.calet.jp/cgbm_trigger/ground/1459075956\n\nThe CALET data used in this analysis are provided by\nthe Waseda CALET Operation Center located at Waseda University.",
+  "format": "text/plain",
+  "circularId": 44177,
+  "submitter": "Yuta Kawakubo at Aoyama Gakuin University <kawakubo@phys.aoyama.ac.jp>",
+  "submittedHow": "web",
+  "bibcode": "2026GCN.44177....1C",
+  "eventId": "GRB 260401A",
+  "subject": "GRB 260401A: CALET Gamma-Ray Burst Monitor detection"
+}

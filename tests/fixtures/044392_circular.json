@@ -1,0 +1,11 @@
+{
+  "format": "text/plain",
+  "bibcode": "2026GCN.44392....1S",
+  "eventId": "EP250512a",
+  "createdOn": 1776872918215,
+  "body": "B. Schneider (LAM), A. Saccardi (CEA/Irfu), G. Corcoran (UCD), S. D. Vergani (LUX-Paris Obs.), D. B. Malesani (DAWN/NBI and Radboud), J.-L. Atteia (IRAP), N. Habeeb (U. Leicester), R. Brivio (INAF/OAB), report on behalf of the Stargate collaboration:\n\nUnderneath the position of the optical/NIR afterglow (Li et al., GCN 40443; Xin et al., GCN 40444; Busmann et al., GCN 40447) of EP250512a / GRB 250512B (EP/WXT: Zhao et al., GCN 40437; Yang et al., GCN 40448; SVOM/ECLAIRs: Maggi et al., GCN 40439; Konus-Wind: Svinkin et al. GCN 40460), an object is well detected in archival imaging taken using the MegaCam instrument on the CFHT in the broad \"gri\" filter (Bannister et al. 2016, doi:10.3847/0004-6256/152/3/70). The object magnitude is about 24.5 AB mag. Given the spatial coincidence, this is likely the host galaxy of EP250512a / GRB 250512B.\n\nStarting at 01:53:33 UT on 2026 April 20, i.e. about 342.6 days after the burst, we obtained four spectra of 1200 s each using the X-shooter instrument installed on the ESO VLT UT3 (Melipal), covering the wavelength range 3000-21000 AA.\n\nOur spectroscopy reveals a single, confidently detected emission line at 13,889 AA. Interpreting this feature as [O III] 5007 at z ~ 1.773, we note the presence of a second, fainter emission corresponding to the expected position of the [O II] doublet. At this redshift, Halpha falls in a region of very poor transparency, and no detection is expected. We note that the precise position of the [O III] emission is also affected by atmospheric opacity, which adds some uncertainty to the redshift (of the order of 0.001).\n\nAlternative interpretations of the line at 13,889 AA are disfavored because we would then expect to see other lines in regions of good atmospheric transparency, which are absent in our spectrum.\n\nWe acknowledge excellent support from the ESO staff in Paranal, in particular Maria del Mar Carretero Castrillo, Francisco Caceres, Luciano Sbordone, and Thomas Rivinius.\n",
+  "submitter": "Nusrin Habeeb at University of Leicester <nh312@leicester.ac.uk>",
+  "circularId": 44392,
+  "subject": "EP250512a / GRB 250512B: VLT/X-shooter host galaxy identification and redshift z = 1.773",
+  "submittedHow": "web"
+}

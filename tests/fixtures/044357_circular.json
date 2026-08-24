@@ -1,0 +1,11 @@
+{
+  "createdOn": 1776722166479,
+  "eventId": "EP260321a",
+  "format": "text/plain",
+  "submitter": "todwyer1@jh.edu",
+  "body": "Tanner O'Dwyer (JHU), Alessandra Corsi (JHU), Gokul Srinivasaragavan (UMD), S. Bradley Cenko (NASA GSFC), Shreya Anand (Stanford.U), Anna Ho (Cornell), Jesper Sollerman (U.Stockholm), Bei Zhou (FemiLab & U.Chicago), Marc Kamionkowski (JHU), Jillian Rastinejad (UMD)\n\nFollowing GCN 44239 we re-observed the field of EP260321a (Huang et al., GCN 44068) with the Karl G. Jansky Very Large Array (VLA) in its A-configuration. Our observations were conducted at about 22 days post trigger at a nominal central frequency of 6 GHz. We report no significant variation of the radio source at a position compatible with that of SN 2026gzf (Corcoran et al., GCN 44105, Rastinejad et al., GCN 44107).",
+  "subject": "EP260321a: VLA radio follow-up",
+  "bibcode": "2026GCN.44357....1O",
+  "submittedHow": "web",
+  "circularId": 44357
+}

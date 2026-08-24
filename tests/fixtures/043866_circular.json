@@ -1,0 +1,10 @@
+{
+  "createdOn": 1772225687441,
+  "format": "text/plain",
+  "subject": " IceCube cascade alert 142200_1517143 retraction",
+  "circularId": 43866,
+  "body": "The IceCube Collaboration (http://icecube.wisc.edu/) reports:\n\nOn 27 Feb 26 01:26:48 UT IceCube issued a cascade alert (https://gcn.gsfc.nasa.gov/notices_amon_icecube_cascade/142200_1517143.amon) reporting the detection of a neutrino candidate event with a high probability of being of astrophysical origin. Upon further examination by the IceCube collaboration, the event was found to be likely due to unintended light emission from detector equipment.  \n\nAt the time of this alert, portions of the detector hardware were found to unintentionally producing light  in the instrumented volume.  Normally, these periods of operation should be  excluded from generating alerts.   We apologize for any confusion this error may have caused.\n\nThe IceCube Neutrino Observatory is a cubic-kilometer neutrino detector operating at the geographic South Pole, Antarctica. The IceCube realtime alert point of contact can be reached at roc@icecube.wisc.edu\n",
+  "bibcode": "2026GCN.43866....1I",
+  "submittedHow": "web",
+  "submitter": "Erik Blaufuss at University of Maryland, College Park <blaufuss@umd.edu>"
+}

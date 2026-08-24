@@ -1,0 +1,11 @@
+{
+  "eventId": "GRB 260226A",
+  "submitter": "Daniele Bjørn Malesani at Cosmic Dawn Center, Niels Bohr Institute <daniele.malesani@nbi.ku.dk>",
+  "format": "text/plain",
+  "createdOn": 1772282586953,
+  "circularId": 43878,
+  "subject": "GRB 260226A: Asiago r-band upper limit",
+  "bibcode": "2026GCN.43878....1R",
+  "body": "A. Reguitti (INAF/OAPd), P. D'Avanzo (INAF/OAB), D. B. Malesani (DAWN/NBI and Radboud), L. Tomasella (INAF/OAPd) report on behalf of the CIBO collaboration:\n\nWe observed the field of the bright GRB 260226A (Depalo et al., GCN 43850; Bissaldi et al., GCN 43851; Harsha et al., GCN 43846; Waratkar & Grefenstette, GCN 43854; Woolf et al.. GCN 43855; Kobayashi et al., GCN 43860; Svinkin et al., GCN 43864; Yu et al., GCN 43865) using the 67/92 Schmidt Telescope located at the Asiago observatory (Italy). Observations consisted of five r-band exposures of 240 s each, with a mid time Feb 26.766 UT (7.77 hr after the Fermi/GBM trigger).\n\nImage subtraction was carried out using the DESI Legacy survey (Dey et al. 2019, doi:10.3847/1538-3881/ab089d) as template. No new source is detected within the revised Fermi/LAT error circle (Depalo et al., GCN 43850) down to a limiting magnitude r > 20.4 AB (calibrated against nearby objects from the Pan-STARRS catalog).\n\nOur non detection is consistent with other reports from the literature (Konno et al., GCN 43852; Saikia et al., GCN 43853; Strausbaugh & Cucchiara, GCN 43858; Angulo et al., GCN 43859).",
+  "submittedHow": "web"
+}

@@ -1,0 +1,11 @@
+{
+  "format": "text/plain",
+  "bibcode": "2026GCN.44372....1Y",
+  "subject": "GRB 260415A: CALET Gamma-Ray Burst Monitor detection",
+  "createdOn": 1776765397172,
+  "eventId": "GRB 260415A",
+  "submitter": "Yuta Kawakubo at Aoyama Gakuin University <kawakubo@phys.aoyama.ac.jp>",
+  "circularId": 44372,
+  "submittedHow": "web",
+  "body": "A. Yoshida, T. Sakamoto, S. Sugita, Y. Kawakubo (AGU),\nK. Yamaoka (Nagoya U), S. Nakahira (JAXA), Y. Asaoka (ICRR), S. Torii,\nY. Akaike, K. Kobayashi (Waseda U), Y. Shimizu, T. Tamura (Kanagawa U),\nN. Cannady (GSFC), M. L. Cherry (LSU), S. Ricciarini (U of Florence),\nP. S. Marrocchesi (U of Siena),\nand the CALET collaboration:\n\nThe CALET Gamma-ray Burst Monitor (CGBM) detected GRB 260415A \n(Fermi GBM Final Real-time Localization: Fermi GBM team, GCN #44299; \nInsight-HXMT/HE detection: Ren et al., GCN #44311) at 04:43:58.34 UTC on 15 April 2026\n(https://cgbm.calet.jp/cgbm_trigger/flight/1460263432/index.html).\nThe burst signal was seen by all CGBM detectors.  \n\nThe burst light curve shows a double-peaked structure starting\nat T-1.5 s, peaking at T+30.1 s, and ending at T+41.1 s.\nThe T90 and T50 durations measured with the SGM data are 36.2 +/- 1.5 s\nand 19.9 +/- 1.9 s (40-1000 keV), respectively.\n\nThe ground-processed light curve is available at\nhttps://cgbm.calet.jp/cgbm_trigger/ground/1460263432/\n\nThe CALET data used in this analysis were provided by\nthe Waseda CALET Operation Center located at Waseda University."
+}

@@ -1,0 +1,11 @@
+{
+  "subject": "EP260214b: SVOM/VT optical observation",
+  "bibcode": "2026GCN.43755....1L",
+  "submittedHow": "web",
+  "format": "text/plain",
+  "body": "H. L. Li, Y. N. Ma, L. P. Xin, Y. L. Qiu, C. Wu, Z. H. Yao, X. H. Han, Y. Xu, J. Wang, P. P. Zhang, W. J. Xie, Y. J. Xiao, H. B. Cai, L. Lan, J. R. Xu, J. S. Deng, J. Y. Wei (NAOC), J. Palmerio (CEA) report on behalf of the SVOM/VT team. \n\nSVOM/VT performed a Target of Opportunity observation of EP260214b detected by Einstein Probe (Yang et al., GCN 43744). The observation started on 2026-02-15T03:52:22 UTC, i.e. 5.81 hours after the trigger, in the VT_B (400nm-650nm) and VT_R (650nm-1000nm) channels simultaneously. \n\nThe optical counterpart (He et al., GCN 43745; Watson et al., GCN 43747; Le Floch et al., GCN 43749; Pérez-Fournon et al., GCN 43750; Russeil et al., GCN 43752) were detected in both channels. The measurements in AB magnitude are derived as follows:\n\nMid time  | Band | Exposure Time | 3 sigma limit magnitude\n6.93 hours   VT_B     80*50 sec      21.29 +/-0.08  mag    \n6.94 hours   VT_R     67*50 sec      20.84 +/- 0.07 mag\n\nThe counterpart show no significant variation during our observation from 5.81 hours to 8.08 hours. \n\nOur photometry was not corrected for Galactic extinction.\n\nThe Space Variable Objects Monitor (SVOM) is a China-France joint mission led by the Chinese National Space Administration (CNSA, China), National Center for Space Studies (CNES, France) and the Chinese Academy of Sciences (CAS, China), which is dedicated to observing gamma-ray bursts and other transient phenomena in the energetic universe. VT was jointly developed by Xi'an Institute of Optics and Precision Mechanics (XIOPM), CAS and National astronomical observatories (NAOC), CAS.",
+  "circularId": 43755,
+  "eventId": "EP260214b",
+  "createdOn": 1771173991410,
+  "submitter": "Huali Li at at NAOC, SVOM <lhl@nao.cas.cn>"
+}

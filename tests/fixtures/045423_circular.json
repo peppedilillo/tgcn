@@ -1,0 +1,14 @@
+{
+  "submitter": "d.s.oneill@bham.ac.uk",
+  "eventType": [
+    "GRB",
+    "Optical Transient"
+  ],
+  "circularId": 45423,
+  "submittedHow": "web",
+  "body": "D. O'Neill, S. Moran, G. Ramsay, R. Starling, B. Gompertz, K. Ackley, M. Dyer, J. Lyman, K. Ulaczyk, D. Steeghs, D. Galloway, V. Dhillon, P. O'Brien, K. Noysena, R. Kotak, R. Breton, J. Casares, L. Nuttall, B. Godson, T. Killestein, A. Kumar, M. Pursiainen, on behalf of GOTO collaboration:\n\nWe report on optical observations with the Gravitational-wave Optical Transient Observer (GOTO; Steeghs et al. 2022, Dyer et al. 2024) in response to the SVOM/ECLAIRS alert for GRB 260822A (Schanne et al.; GCN #45422).\n\nObservations covering the localisation area were taken at 2026-08-22 17:21:22 UT, (+0.51h post trigger). Images consisted of 4x90s exposures in the GOTO L-band (400-700 nm).\n\nImages were processed immediately after acquisition using the GOTO pipeline. Difference imaging was performed using deeper template observations. Source candidates were initially filtered using a classifier (Killestein et al. 2021) and cross-matched against a variety of contextual and minor planet catalogs. Human vetting was carried out in real time on any candidates that passed the above checks (Lyman et al. 2026).\n\nNo new transients that could be credibly associated with GRB 260822A were detected down to an average 5-sigma depth of L >  20.7 AB mag.\n\nGOTO (https://goto-observatory.org) is a network of telescopes that is principally funded by the STFC and operated at the Roque de los Muchachos Observatory on La Palma, Spain, and Siding Spring Observatory in NSW, Australia, on behalf of a consortium including the University of Warwick, Monash University, Armagh Observatory & Planetarium, the University of Leicester, the University of Sheffield, the National Astronomical Research\nInstitute of Thailand (NARIT), the University of Turku, the University of Portsmouth, the University of Manchester, the University of Birmingham and the Instituto de Astrofisica de Canarias (IAC).\n",
+  "createdOn": 1787425398354,
+  "format": "text/plain",
+  "subject": "GRB 260822A: GOTO optical upper limit",
+  "eventId": "GRB 260822A"
+}

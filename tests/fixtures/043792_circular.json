@@ -1,0 +1,11 @@
+{
+  "createdOn": 1771683203776,
+  "circularId": 43792,
+  "submittedHow": "web",
+  "subject": "SVOM alert sb26021801: LCO optical upper limit",
+  "bibcode": "2026GCN.43792....1W",
+  "body": "C. Wu (NAOC), A. Saccardi (CEA/Irfu), D. Turpin (CEA/Irfu), L.P. Xin (NAOC), and X.H. Han (NAOC) report on behalf of the SVOM mission team:\n\nWe observed the field of sb26021801 (TAN et al., GCN 43778) with the LCO 1-m telescope, equipped with the Sinistro instrument, at both the Cerro Tololo Interamerican Observatory and the Teide Observatory (Tenerife).\n\nOur observation started on 2026-02-18 at 06:33:39 UT (about 78.35 min after the trigger) and we obtained 3x200 s exposures in the SDSS r and 3x200 s exposures in the Pan-STARRS z filters. In the stacked image, we do not detect any new source within the SVOM/ECLAIRs error box, in agreement with Fortin et al. (GCN 43783) and Konno et al.(GCN 43784).\n\nWe measure the following upper limit calibrated against the PanSTARSS DR1 catalog, and not corrected for Galactic extinction:\n\nr > 22.1 AB (5-sigma, mid-time 83.35 min after the trigger)   \nz > 20.2 AB (5-sigma, mid-time 85.38 min after the trigger).\n\nThis project is funded by the SVOM collaboration.\n",
+  "submitter": "SVOM_group <svomgroup@bao.ac.cn>",
+  "eventId": "sb26021801",
+  "format": "text/markdown"
+}

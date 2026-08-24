@@ -1,0 +1,14 @@
+{
+  "editedBy": "Judith Racusin at NASA/GSFC <judith.racusin@nasa.gov> on behalf of GRID Student Team at Tsinghua University <grid@tsinghua.edu.cn>",
+  "format": "text/plain",
+  "submitter": "GRID Student Team at Tsinghua University <grid@tsinghua.edu.cn>",
+  "createdOn": 1770885216863,
+  "circularId": 43710,
+  "submittedHow": "web",
+  "subject": "GRID detection of GRB 260207B",
+  "body": "Ming Zeng, Chenyu Wang, Longhao Li, Zirui Yang report on behalf of the GRID Collaboration:\n\nGRID reports the detection of GRB 260207B, which was also observed by Fermi-GBM (Fermi GBM team, GCN 43629; Sonawane & Bala, GCN 43634), GECAM-B (Zao et al., GCN 43644), and AstroSat CZTI (Goyal et al., GCN 43680).\n\nThe event triggered GRID-09B, GRID-10B, and GRID-11B at T0 = 2026-02-07 13:12:10 UTC. This burst was simultaneously detected by three GRID nanosatellites, marking the first event jointly observed by three GRID satellites.\n\nTemporal analysis of the main emission yields a duration of T90 = 0.42 ± 0.08 s in the 30–2000 keV energy range. Although extended emission appears to be present, the limited sensitivity of GRID does not allow for a detailed characterization of this component. At the trigger time, GRID-10B was operating in 1 s bin mode, which prevents a refined localization. Nevertheless, the reconstructed direction is consistent with the position reported by Fermi-GBM.\n\nAt present, only the GRID light curve is available. Spectral analysis is not yet reported. The GRID light curve of this event can be found at https://mirrors.tuna.tsinghua.edu.cn/GRID/data/GRID-GCN/GRB260207B/GRID_GRB260207B_ltcv.pdf\n\nGRID is a student-led project to monitor the transient gamma-ray sky with multiple detectors onboard different nanosatellites in the era of multi-messenger astronomy. For more information about GRID, please refer to: https://doi.org/10.1007/s10686-019-09636-w, https://doi.org/10.1007/s10686-021-09819-4.",
+  "eventId": "GRB 260207B",
+  "bibcode": "2026GCN.43710....1Z",
+  "editedOn": 1770904082361,
+  "version": 2
+}

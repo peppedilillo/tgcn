@@ -1,0 +1,11 @@
+{
+  "format": "text/plain",
+  "createdOn": 1773666042672,
+  "eventId": "EP260314a",
+  "body": "Junbo-Zhang (NAOC),  Junjie-Jin (NAOC), Haiyang-Mu (NAOC), Feng-Xiao (NAOC), Jie-Zheng(NAOC), Zhou-Fan (NAOC), Hong-Wu (NAOC) report on behalf of a large collaboration:\n\nFollowing the detection of EP260314a by EP-WXT (Zhao et al., GCN 44010; Wu et al., GCN 44016), we observed the field of EP260314a using the 2.16-m telescope at Xinglong Observatory, NAOC. We obtained 3x600s clear-band frames with a median time of 2026-03-15 17:58:07 (UT), 19.11 hr after the EP trigger.\n\nNo uncatalogued optical transient is detected in the stacked images within the 3 arcmin EP/WXT error circle  (Zhao et al., GCN 44010; Wu et al., GCN 44016), down to 3-sigma limiting magnitudes of g ~21.5, calibrated with Pan-STARRS sources in the field. Also there is no apparent brightening for the catalogued sources within the error circle.",
+  "submitter": "Xinglong Observatory at National Astronomical Observatories (NAOC), Chinese Academy of Sciences (CAS) <xinglong@nao.cas.cn>",
+  "bibcode": "2026GCN.44025....1J",
+  "circularId": 44025,
+  "subject": "EP260314a: Xinglong optical upper limit",
+  "submittedHow": "web"
+}

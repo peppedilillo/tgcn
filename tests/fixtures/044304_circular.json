@@ -1,0 +1,11 @@
+{
+  "subject": "GOTO26djh/AT2026jpw transient: SAO RAS optical observations ",
+  "submitter": "Alexander Moskvitin at SAO RAS <mosk@sao.ru>",
+  "circularId": 44304,
+  "eventId": "AT2026jpw",
+  "format": "text/plain",
+  "bibcode": "2026GCN.44304....1M",
+  "body": "A. S. Moskvitin and O. I. Spiridonova (SAO RAS)\nreport on behalf of GRB follow-up team.\n\nWe observed the field of the fast-fading transient GOTO26djh/AT2026jpw\n(O'Neill et al., GCN 44301) with the Zeiss-1000 1m telescope\nof the SAO RAS on April 15/16 night. We obtained two series of images\nin Rc band.\n\nThe OT (O'Neill et al., GCN 44301; Corcoran et al., GCN 44303) is clearly\ndetected in the stacked images with the following brightness.\n\nDate        UT start t-T0       Exp.   Filter  OT        Err.  UL      \n                     (mid,days) (n*s)                         (3sigma)\n                     \n2026-04-15T19:30:44  1.87945    8*300  Rc      21.6 +/- 0.1  23.3  \n2026-04-15T22:01:13  1.97747   13*300  Rc      22.0 +/- 0.1  23.8\n\nThis preliminary photometry is based on nearby stars from the USNO-B1\ncatalogue (R2 magnitudes) and is not corrected for the Galactic\nextinction.",
+  "createdOn": 1776299998684,
+  "submittedHow": "web"
+}

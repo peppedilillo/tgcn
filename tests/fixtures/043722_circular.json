@@ -1,0 +1,11 @@
+{
+  "format": "text/plain",
+  "eventId": "GRB 260213A",
+  "circularId": 43722,
+  "subject": "GRB 260213A: Fermi GBM Final Localization",
+  "submitter": "Elisabetta Bissaldi at Politecnico and INFN Bari <elisabetta.bissaldi@ba.infn.it>",
+  "createdOn": 1770992426736,
+  "bibcode": "2026GCN.43722....1F",
+  "body": "The Fermi GBM team reports the detection of a likely SHORT GRB\n\n\"At 08:23:49.89 UT on 13 February 2026, the Fermi Gamma-ray Burst Monitor (GBM)\ntriggered and located GRB 260213A (trigger 792663834/260213350).\n\nThe on-ground calculated location, using the Fermi GBM trigger data,\nis RA = 244.99, Dec = -18.22 (J2000 degrees, equivalent to J2000 16h 19m, -18d 13'),\nwith a statistical uncertainty of 11.02 degrees.\n\nThe angle from the Fermi LAT boresight is 67 degrees.\n\nThe skymap can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260213350/quicklook/glg_skymap_all_bn260213350.png\n\nThe HEALPix FITS file, including the estimated localization systematic, can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260213350/quicklook/glg_healpix_all_bn260213350.fit\n\nThe GBM light curve can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260213350/quicklook/glg_lc_medres34_bn260213350.gif\"",
+  "submittedHow": "web"
+}

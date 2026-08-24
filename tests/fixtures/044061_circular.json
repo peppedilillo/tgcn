@@ -1,0 +1,14 @@
+{
+  "subject": "GRB 260310A / AT 2026fgk: FTW optical and NIR observations show no rebrightening",
+  "version": 2,
+  "createdOn": 1774057354366,
+  "body": "Malte Busmann, Ziyuan Zhu, Mitra Maleki (LMU), Julius Gassert (LMU/CMU), Daniel Gruen (LMU), Xander J. Hall, Brendan O'Connor, Antonella Palmese (CMU) report:\n\nWe observed the optical/NIR counterpart of GRB 260310A (Fermi GBM team, GCN 43951; Salunke et al., GCN 43958), AT 2026fgk (e.g. O'Neill et al. 2026, TNS Discovery Report 294132; Konno et al., GCN 43974; Hinds et al., GCN 43977), with the Three Channel Imager (3KK) at the Fraunhofer Telescope at Wendelstein Observatory (FTW) in the g, r, i, z, J, and Ks band starting at 2026-03-19T23:22:38 (9.77 days after the GRB trigger) and 2026-03-20T22:36:22 (10.74 after the GRB trigger). Unlike suggested by Becerra et al. (CGN 44059) we do not see signs of rebrightening in our observations in any filter (see also Volnova et al., GCN 44060). \n\nWe thank Michael Schmidt and Silona Wilke for obtaining these observations.",
+  "editedOn": 1774114979216,
+  "editedBy": "Judith Racusin at NASA/GSFC <judith.racusin@nasa.gov> on behalf of Malte Busmann at Ludwig-Maximilians-Universität München <m.busmann@physik.lmu.de>",
+  "eventId": "GRB 260310A",
+  "format": "text/plain",
+  "submitter": "Malte Busmann at Ludwig-Maximilians-Universität München <m.busmann@physik.lmu.de>",
+  "circularId": 44061,
+  "bibcode": "2026GCN.44061....1B",
+  "submittedHow": "web"
+}

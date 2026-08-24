@@ -1,0 +1,11 @@
+{
+  "bibcode": "2026GCN.44008....1Z",
+  "format": "text/plain",
+  "subject": "GRB 260314A: GECAM-B observation of a burst",
+  "createdOn": 1773536689669,
+  "eventId": "GRB 260314A",
+  "circularId": 44008,
+  "submitter": "xueyuan zao <zaoxueyuan@gmail.com>",
+  "body": "Xue-Yuan Zao, Chen-Wei Wang, Shao-Lin Xiong (IHEP) report on behalf of GECAM team:\n\nGECAM-B was triggered on-ground by GRB 260314A, at 2026-03-14T00:58:53.100 UTC, which is also detected by Fermi/GBM (Fermi GBM team, GCN #43997).\n\nThe GECAM-B light curve can be found here:\nhttps://www.bursthub.cn//admin/static/gecambgrb260314A.png\n\nGravitational wave high-energy Electromagnetic Counterpart All-sky Monitor (GECAM) mission originally consists of two micro-satellites (GECAM-A and GECAM-B) launched in Dec. 2020. As the third member of GECAM constellation, GECAM-C was launched onboard SATech-01 experimental satellite in July 2022. GECAM mission is funded by the Chinese Academy of Sciences (CAS).\n",
+  "submittedHow": "web"
+}

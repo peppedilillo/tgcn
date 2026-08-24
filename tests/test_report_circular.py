@@ -129,6 +129,31 @@ def test_prints_a_report_annotated_circular(monkeypatch, tmp_path):
     )
 
 
+def test_reads_a_circular_from_standard_input(monkeypatch):
+    """A dash passes standard-input JSON to report extraction."""
+    annotated = report_circular()
+    monkeypatch.setattr(
+        report.CircularReport,
+        "from_circular",
+        classmethod(lambda cls, circular: annotated),
+    )
+    payload = json.dumps(
+        {
+            "circularId": 44478,
+            "subject": "A subject",
+            "createdOn": 1777997199000,
+            "submitter": "A submitter",
+            "body": "A body",
+        }
+    )
+
+    result = CliRunner().invoke(report.main, ["-"], input=payload)
+
+    assert result.exit_code == 0
+    assert "NUMBER:  44478" in result.output
+    assert "REPORTS:" in result.output
+
+
 def test_colors_segment_identifiers_and_report_tags():
     """The formatter colors markers and tags without styling segment values."""
     output = report._format_circular(report_circular())

@@ -1,0 +1,11 @@
+{
+  "eventId": "EP260227a",
+  "submitter": "Rob Eyles-Ferris at U of Leicester <raje1@leicester.ac.uk>",
+  "bibcode": "2026GCN.43875....1E",
+  "body": "R. A. J. Eyles-Ferris and N. R. Tanvir (Leicester) report on behalf of a larger collaboration:\n\nWe observed the field of EP260227a (Wang et al., GCN 43869) with the 2m Liverpool Telescope on La Palma using the IO:O instrument. We obtained 6x150s exposures in each of the SDSS g’ r’ i’ z’ filters starting at 2026-02-28 04:25:03 UT, approximately 8.21 hours after the X-ray detection.\n\nWe detect the optical counterpart (Eyles-Ferris et al., GCN 43867; Li et al., GCN 43868; Fu et al., GCN 43873; Mandarakas et al., GCN 43874) in the r’, i’ and z’ bands. We measure the following magnitudes calibrated to Pan-STARRS and not corrected for Galactic extinction.\n\n| t_mid (hours) | Filter |   AB magnitude   |\n| ------------- | ------ | ---------------- |\n|      8.35     |   g’   | >22.28 (3-sigma) |\n|      8.63     |   i’   |  21.12 +/- 0.08  |\n|      8.92     |   r’   |  21.61 +/- 0.22  |\n|      9.21     |   z’   |  20.74 +/- 0.11  |\n\nCompared to the photometry tabulated by Fu et al. (GCN 43873) and Mandarakas et al. (GCN 43874), our observations suggest the source has not faded significantly between these three epochs.",
+  "circularId": 43875,
+  "submittedHow": "web",
+  "format": "text/markdown",
+  "createdOn": 1772274592308,
+  "subject": "EP260227a: Liverpool Telescope observations"
+}

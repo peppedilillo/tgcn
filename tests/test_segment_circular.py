@@ -62,6 +62,37 @@ def test_prints_a_segmented_circular(monkeypatch, tmp_path):
     )
 
 
+def test_reads_a_circular_from_standard_input(monkeypatch):
+    """A dash passes standard-input JSON to the segmenter."""
+    segmented = CircularSegment(
+        number=44478,
+        subject="A subject",
+        date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),
+        submitter="A submitter",
+        body=[Segment(id=0, value="A segment.", kind="other")],
+    )
+    monkeypatch.setattr(
+        segment.CircularSegment,
+        "from_circular",
+        classmethod(lambda cls, circular: segmented),
+    )
+    payload = json.dumps(
+        {
+            "circularId": 44478,
+            "subject": "A subject",
+            "createdOn": 1777997199000,
+            "submitter": "A submitter",
+            "body": "A body",
+        }
+    )
+
+    result = CliRunner().invoke(segment.main, ["-"], input=payload)
+
+    assert result.exit_code == 0
+    assert "NUMBER:  44478" in result.output
+    assert "[S00] A segment." in result.output
+
+
 def test_reports_invalid_circular_data(tmp_path):
     """Invalid circular JSON is shown as a command error."""
     source = tmp_path / "invalid.json"

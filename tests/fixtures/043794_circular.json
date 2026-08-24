@@ -1,0 +1,11 @@
+{
+  "format": "text/plain",
+  "submitter": "Amit Kumar at The Open University, UK <amitkundu515@gmail.com>",
+  "bibcode": "2026GCN.43794....1K",
+  "createdOn": 1771684885189,
+  "eventId": "EP260221a",
+  "circularId": 43794,
+  "subject": "EP260221a: GOTO optical upper limit",
+  "body": "A. Kumar, G. Ramsay, D. O’Neill, K. Ulaczyk, S. Moran, B. P. Gompertz, R. Starling, M. Wortley, M. Kennedy, K. Ackley, M. Dyer, J. Lyman, D. Steeghs, D. Galloway, V. Dhillon, P. O'Brien, K. Noysena, R. Kotak, R. Breton, J. Casares, L. Nuttall, B. Godson, T. Killestein, M. Pursiainen, on behalf of GOTO collaboration:\n\nWe report on optical observations with the Gravitational-wave Optical Transient Observer (GOTO; Steeghs et al. 2022, Dyer et al. 2024) that serendipitously covered the field of EP/WXT detected EP260221a (WXT01709258521; Zhang et al., GCN 43791). Observations covering the localisation area were taken at 2026-02-21 13:15:35 UT (+1.54h post trigger) utilising GOTO-South. Each observation consisted of 4x45s exposures in the GOTO L-band (400-700 nm).\n\nImages were processed immediately after acquisition using the GOTO pipeline. Difference imaging was performed using deeper template observations. Source candidates were initially filtered using a classifier (Killestein et al. 2021) and cross-matched against a variety of contextual and minor planet catalogs. Human vetting was carried out in real time on any candidates that passed the above checks.\n\nNo new transients that could be credibly associated with EP260221a were detected down to a 3-sigma depth of 20.9 mag (AB); see also Mandarakas et al., GCN 43793.\n\nGOTO (https://goto-observatory.org) is a network of telescopes that is principally funded by the STFC and operated at the Roque de los Muchachos Observatory on La Palma, Spain, and Siding Spring Observatory in NSW, Australia, on behalf of a consortium including the University of Warwick, Monash University, Armagh Observatory & Planetarium, the University of Leicester, the University of Sheffield, the National Astronomical Research Institute of Thailand (NARIT), the University of Turku, the University of Portsmouth, the University of Manchester, the University of Birmingham and the Instituto de Astrofisica de Canarias (IAC).",
+  "submittedHow": "web"
+}

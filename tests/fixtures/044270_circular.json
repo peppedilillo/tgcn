@@ -1,0 +1,11 @@
+{
+  "bibcode": "2026GCN.44270....1S",
+  "body": "SVOM/GRM team: Xue-Yuan Zao, Chen-Wei Wang, Shi-Jie Zheng, Yue Huang, Shao-Lin Xiong, Shuang-Nan Zhang (IHEP)\n\nSVOM/ECLAIRs team: Frédéric Daigne (IAP)\n\nReport on behalf of the SVOM team:\n\nSVOM/GRM detected the burst GRB 260411A at 2026-04-11T06:36:28.200 UTC (T0), which is also detected by Fermi/GBM (Fermi GBM Team, GCN #44261).\n\nWith the event-by-event data downloaded through the X-band ground station, we conducted the standard analysis pipeline of GRB 260411A. The GRM light curve shows that this burst consists of multiple pulses with a T90 of 2.0 +3.2/-1.6 s in the 15-5000 keV band. \n\nThe SVOM/GRM light curve can be found here：\nhttps://www.bursthub.cn//admin/static/svgrb260411A.png\n\nIn addition, the position of this burst, as determined by Fermi/GBM (RA= 153.6, DEC=12.0, GCN#44261), is located at about 69.8 degrees from the SVOM optical axis, which is outside the ECLAIRs field of view.\n\nThe Space Variable Objects Monitor (SVOM) is a China-France joint mission led by the Chinese National Space Administration (CNSA, China), National Center for Space Studies (CNES, France) and the Chinese Academy of Sciences (CAS, China), which is dedicated to observing gamma-ray bursts and other transient phenomena in the energetic universe. GRM is developed by the Institute of High Energy Physics (IHEP) of CAS.\n\nThe SVOM/GRM point of contact for this burst is: Xue-Yuan Zao (IHEP) (zaoxy@ihep.ac.cn)\n",
+  "format": "text/plain",
+  "circularId": 44270,
+  "createdOn": 1775928900751,
+  "eventId": "GRB 260411A",
+  "submitter": "xueyuan zao <zaoxueyuan@gmail.com>",
+  "subject": "GRB 260411A: SVOM/GRM observation",
+  "submittedHow": "web"
+}

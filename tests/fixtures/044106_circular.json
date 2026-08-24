@@ -1,0 +1,10 @@
+{
+  "circularId": 44106,
+  "bibcode": "2026GCN.44106....1T",
+  "createdOn": 1774376515600,
+  "subject": "Fermi Gamma-ray Burst Monitor trigger 796060650/260324665 is not a GRB",
+  "format": "text/plain",
+  "submittedHow": "web",
+  "body": "A. C. Trigg (NPP ORAU, NASA MSFC) reports on behalf of the Fermi Gamma-ray Burst Monitor Team:\n\n\"The Fermi Gamma-ray Burst Monitor (GBM) trigger 796060650/260324665 at 15:57:25.73 UT\non 24 March 2026, tentatively classified as a GRB, is in fact not due\nto a GRB. This trigger is likely due to Local Particles due to SAA Entry.\"",
+  "submitter": "atrigg2@lsu.edu"
+}

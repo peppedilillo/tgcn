@@ -167,14 +167,14 @@ def test_report_extraction_drops_only_tables_longer_than_ten_lines(monkeypatch):
     assert result.model_dump(exclude={"body", "reports"}) == segmented.model_dump(exclude={"body"})
 
 
-@pytest.mark.parametrize("fixture", sorted(FIXTURES.glob("044*_circular.json")))
+@pytest.mark.parametrize("fixture", sorted(FIXTURES.glob("0444*_circular.json")))
 def test_parses_circular_fixture(fixture):
     """Fixture JSON maps to Circular model."""
     source = json.loads(fixture.read_bytes())
     Circular.from_json(fixture.read_bytes())
 
 
-@pytest.mark.parametrize("fixture", sorted(FIXTURES.glob("044*_circular.json")))
+@pytest.mark.parametrize("fixture", sorted(FIXTURES.glob("0444*_circular.json")))
 def test_parses_circularline_fixture(fixture):
     """Fixture JSON maps to CircularLine model."""
     source = json.loads(fixture.read_bytes())

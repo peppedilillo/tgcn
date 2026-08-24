@@ -1,0 +1,9 @@
+{
+  "subject": "GRB 260311B: Fermi GBM Final Real-time Localization",
+  "submittedHow": "email",
+  "circularId": 43964,
+  "createdOn": 1773256111554,
+  "submitter": "Fermi GBM Team at MSFC/Fermi-GBM <do_not_reply@GIOC.nsstc.nasa.gov>",
+  "eventId": "GRB 260311B",
+  "body": "The Fermi GBM team reports the detection of a likely LONG GRB\n\nAt 18:57:55 UT on 11 Mar 2026, the Fermi Gamma-ray Burst Monitor (GBM) triggered and located GRB 260311B (trigger 794948280.422386 / 260311790).\n\nThe on-ground calculated location, using the Fermi GBM trigger data, is RA = 278.5, Dec = 0.4 (J2000 degrees, equivalent to J2000 18h 33m, 0d 24'), with a statistical uncertainty of 11.7 degrees.\n\nThe angle from the Fermi LAT boresight is 54.0 degrees.\n\nThe skymap can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260311790/quicklook/glg_skymap_all_bn260311790.png\n\nThe HEALPix FITS file, including the estimated localization systematic, can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260311790/quicklook/glg_healpix_all_bn260311790.fit\n\nThe GBM light curve can be found here:\nhttps://heasarc.gsfc.nasa.gov/FTP/fermi/data/gbm/triggers/2026/bn260311790/quicklook/glg_lc_medres34_bn260311790.gif\n"
+}

@@ -1,0 +1,11 @@
+{
+  "eventId": "GRB 260225A",
+  "subject": "GRB 260225A: SVOM/VT optical observation",
+  "submittedHow": "web",
+  "bibcode": "2026GCN.43838....1L",
+  "createdOn": 1772076593542,
+  "format": "text/plain",
+  "body": "H. L. Li, Y. N. Ma, L. P. Xin, Y. L. Qiu, C. Wu, Z. H. Yao, X. H. Han, Y. Xu, J. Wang, P. P. Zhang, W. J. Xie, Y. J. Xiao, H. B. Cai, L. Lan, J. R. Xu, J. S. Deng, J. Y. Wei (NAOC), J. Palmerio (CEA), D. Turpin (CEA) and L. Zhang (IHEP) report on behalf of the SVOM/VT team. \n\nFollowing the report of the optical counterpart (Ducoin et al., GCN 43837) by SVOM/COLIBRÍ (Basa et al., GCN 43830), we reanalyzed SVOM/VT Xband data (Li et al., GCN 43834) for GRB 260225A (Ma et al., GCN 43829). The source was detected by SVOM/VT in both channels. The measurements in AB magnitude are derived as follows:\n\n  Mid time | Band | Exposure Time |       Magnitude\n1.13 hours   VT_B     52*50 sec      22.09 +/- 0.16 mag    \n1.07 hours   VT_R     41*50 sec      22.00 +/- 0.20 mag\n\nOur photometry was not corrected for Galactic extinction.\n\nThe Space Variable Objects Monitor (SVOM) is a China-France joint mission led by the Chinese National Space Administration (CNSA, China), National Center for Space Studies (CNES, France) and the Chinese Academy of Sciences (CAS, China), which is dedicated to observing gamma-ray bursts and other transient phenomena in the energetic universe. VT was jointly developed by Xi'an Institute of Optics and Precision Mechanics (XIOPM), CAS and National astronomical observatories (NAOC), CAS.",
+  "circularId": 43838,
+  "submitter": "Huali Li at at NAOC, SVOM <lhl@nao.cas.cn>"
+}

@@ -1,0 +1,11 @@
+{
+  "bibcode": "2026GCN.44209....1Q",
+  "circularId": 44209,
+  "createdOn": 1775228179153,
+  "submittedHow": "web",
+  "subject": "EP260403a: LCO optical observations of the counterpart",
+  "format": "text/plain",
+  "eventId": "EP260403a",
+  "submitter": "Antonio Martin-Carrillo at UCD,Space Science Group <antonio.martin-carrillo@ucd.ie>",
+  "body": "J. Quirola-Vasquez (Radboud), A. Martin-Carrillo (UCD), J. N. D. van Dalen (Radboud), J. Chácon (PUC) and P. G. Jonker (Radboud) report on behalf of a larger collaboration:\n\nWe observed the field of the fast X-ray transient EP260403a (Guo et al., GCN 44204) with the LCO 1m telescope located at Siding Spring Observatory equipped with the SINISTRO instrument. We obtained 6 x 60 exposures in r-band, starting on 2026-04-03 at 12:19:37.245 UT (~1.84 hr post the EP trigger).\n\nIn our stacked images, we detect the optical counterpart reported by Antier et al., GCN 44206 and Pérez-Fournon et al. GCN 44207 with an AB magnitude of r = 19.35 +/- 0.05, calibrated against nearby Pan-STARRS stars and not corrected for Galactic extinction. Our observations confirm that the counterpart is fading rapidly."
+}

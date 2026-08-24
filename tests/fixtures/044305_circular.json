@@ -1,0 +1,11 @@
+{
+  "subject": "GOTO26djh/AT2026jpw: EP-FXT X-ray counterpart detection",
+  "format": "text/plain",
+  "bibcode": "2026GCN.44305....1X",
+  "circularId": 44305,
+  "submittedHow": "web",
+  "body": "D. Xu (NAOC), B. P. Gompertz (U. Birmingham), S.Q. Jiang (NAOC) report on behalf of a large group:\n\nWe performed a ToO observation at the location of GOTO26djh/AT2026jpw, a candidate orphan GRB afterglow (O'Neill et al., GCN 44301) with the Follow-up X-ray Telescope (FXT) onboard the Einstein Probe (EP) mission. The observation started at 18:49:01 on 2026-04-15 UT with a total exposure time of ~3000 s.\n\nAn uncatalogued X-ray source, with a flux of ~ 1.7 x 10^-13 erg/cm^2/s (0.5-10 keV; observed), is detected at coordinates\n\nR.A.(J2000) = 13:22:13.34 \nDec.(J2000) = +37:02:26.88\n\nwith an uncertainty of 15 arcsec, being consistent with the location of GOTO26djh/AT2026jpw, confirming it's the soft X-ray counterpart of GOTO26djh/AT2026jpw. The X-ray counterpart detection at ~ 3 days since the event happening favors its nature of an afterglow of a high-energy burst.\n\nFurther EP-FXT observations are scheduled.",
+  "eventId": "AT2026jpw",
+  "submitter": "Dong Xu at NAOC/CAS <dxu@nao.cas.cn>",
+  "createdOn": 1776304459778
+}

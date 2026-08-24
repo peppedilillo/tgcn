@@ -1,0 +1,14 @@
+{
+  "format": "text/plain",
+  "version": 2,
+  "createdOn": 1776346573839,
+  "subject": "GRB 260411B: Glowbug gamma-ray detection ",
+  "submittedHow": "web",
+  "submitter": "Richard S. Woolf at US Naval Research Laboratory <richard.s.woolf.civ@us.navy.mil>",
+  "editedBy": "Judith Racusin at NASA/GSFC <judith.racusin@nasa.gov> on behalf of Richard S. Woolf at US Naval Research Laboratory <richard.s.woolf.civ@us.navy.mil>",
+  "body": "R. Woolf, C.C. Cheung, M. Kerr, J.E. Grove (NRL), A. Goldstein (USRA), C.A. Wilson-Hodge, D. Kocevski (MSFC), and M.S. Briggs (UAH) report:\n\nThe Glowbug gamma-ray telescope [1,2,3], operating on the International Space Station, reports the detection of GRB 260411B, which was also detected by Fermi GBM (GCN 44262, 44266), SVOM/GRM (GCN 44268), Fermi LAT (GCN 44277), and GECAM (GCN 44285). \u000b\n\nUsing an adaptive window with a resolution of 32-ms, the burst onset is determined to be 2026-04-11 08:04:43.568 with a duration of 3.1 s and a total significance of about 22.6 sigma. At the time of the detection, the ISS was entering a high background region and Glowbug captured the second, brighter peak visible in the GBM lightcurve. The initial, fainter peak near the GBM T0 may be detected by Glowbug at low significance.\n\nThe analysis results presented here are preliminary and use a response function that lacks a detailed characterization of the surrounding passive structure of the ISS.\n\nGlowbug is a NASA-funded technology demonstrator for sensitive, low-cost gamma-ray transient telescopes developed, built, and operated by the U.S. Naval Research Laboratory (NRL) with support from the University of Alabama in Huntsville, USRA, and NASA MSFC.  It was launched on 2023 March 15 aboard the Department of Defense Space Test Program’s STP-H9 to the ISS and operated until 2024 April when it was put in safe storage on orbit. Glowbug was removed from storage and resumed operation on 2025 September 12.\n\n[1] Grove, J.E. et al. 2020, Proc. Yamada Conf. LXXI, arXiv:2009.11959\n[2] Woolf, R.S. et al. 2022, Proc. SPIE, 12181, id. 121811O\n[3] Woolf, R.S. et al. 2024, Proc. SPIE, 13151, id. 1315108\n\nDistribution Statement A: Approved for public release.  Distribution is unlimited.",
+  "editedOn": 1776347164042,
+  "eventId": "GRB 260411B",
+  "bibcode": "2026GCN.44312....1W",
+  "circularId": 44312
+}

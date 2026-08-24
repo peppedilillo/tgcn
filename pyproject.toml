@@ -29,6 +29,7 @@ print = 'scripts.print:main'
 report = 'scripts.report:main'
 segment = 'scripts.segment:main'
 collect = 'scripts.collect:main'
+benchmark = 'scripts.benchmark:main'
 
 [tool.pytest.ini_options]
 pythonpath = ["tests"]

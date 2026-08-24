@@ -1,0 +1,11 @@
+{
+  "body": "J. Quirola-Vasquez (Radboud), J. Sanchez-Sierras (Radboud), A. J. Levan (Radboud & Warwick), P. G. Jonker (Radboud),  A. Martin-Carrillo (UCD), D. B. Malesani (DAWN/NBI and Radboud), G. Corcoran (UCD), R. A. J. Eyles-Ferris (Leicester), F. E. Bauer (SSI and UTA), J. Chácon (PUC), B. Lemaux (Gemini) report on behalf of a larger collaboration:\n\nWe observed the field of the fast X-ray transient EP260409a (Jiang et al. 2026, GCN 44242) using the FLAMINGOS2 instrument mounted on the Gemini-South telescope. Two J-band observations were obtained, one on 2026-04-09 06:52:40 (~0.27 d after the EP trigger, T0, 8x40 s exposures) and one on 2026-04-11 02:13:36 UT (i.e., ~2.08 d after T0, 16x40 s exposures).\nIn our first epoch stacked images, we detect a candidate counterpart at coordinates (J2000):\n\nRA: 11:31:37.985\nDEC: -9:20:43.00\n\nPhotometry yields J = 21.06 +/- 0.10 (Vega) calibrated against nearby stars from the 2MASS catalog (not corrected for Galactic extinction). During the second epoch, the target is no longer detected, with a 3sigma limit of J>22.65 (Vega), implying it faded significantly.\n\nNo source is detected at this location in the Legacy Survey in any band, nor in archival J-, H-, and K-band images from the VISTA Hemisphere Survey. \n\nGiven the lack of optical detection (Globus et al., GCN 44243; Li et al., GCN 44244) and from our Las Cumbres observations we report a 3 sigma limit of r>23.5 and z>21.5 AB mag (obtained at ~1.37  and 3.26 hours, respectively, after T0 with an exposure time of 6x300 s), this candidate counterpart is significantly red, implying EP260409a could be a high-redshift or high extinction Fast X-ray Transient.\n\nWe thank the Gemini-South staff, for their rapid execution of these observations.\n",
+  "subject": "EP260409a: Gemini/FLAMINGOS2 J-band counterpart",
+  "format": "text/plain",
+  "eventId": "EP260409a",
+  "circularId": 44264,
+  "createdOn": 1775899443160,
+  "submitter": "P.G. Jonker at Radboud University <p.jonker@astro.ru.nl>",
+  "bibcode": "2026GCN.44264....1Q",
+  "submittedHow": "web"
+}

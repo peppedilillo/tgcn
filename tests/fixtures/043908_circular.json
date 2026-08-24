@@ -1,0 +1,10 @@
+{
+  "subject": "GRB 260303B: BALROG localization (Fermi Trigger 794237065 / GRB 260303559)",
+  "eventId": "GRB 260303B",
+  "createdOn": 1772546707980,
+  "submittedHow": "email",
+  "circularId": 43908,
+  "body": "T. Preis (University of Innsbruck) & J. Greiner (MPE Garching) report:\n\nThe public trigdat data of the Fermi Gamma-ray Burst Monitor (GBM) trigger\n794237065 at 13:24:20 on 03 March 2026 were automatically fitted for spectrum\nand sky location with BALROG (Burgess et al. 2018, MNRAS 476, 1427;\nBerlato et al. 2019, ApJ 873, 60).\n\nThe best-fit position is:\nRA(2000.0) = 13.0 deg\nDecl.(2000.0) = -27.8 deg\nThe 1 sigma statistical error radius is 1.3 deg.\nWe estimate an additional systematic error of 1 deg.\n\nFurther details are available at:\nhttps://grb.mpe.mpg.de/grb/GRB260303559/\n\nThe Healpix map can be downloaded from:\nhttps://grb.mpe.mpg.de/grb/GRB260303559/healpix\n\nThe location parameters are available as JSON at:\nhttps://grb.mpe.mpg.de/grb/GRB260303559/json\n\n                        \n",
+  "bibcode": "2026GCN.43908....1P",
+  "submitter": "Jochen Greiner at MPE <jcgrog@mpe.mpg.de>"
+}

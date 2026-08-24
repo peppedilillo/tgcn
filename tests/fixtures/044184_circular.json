@@ -1,0 +1,10 @@
+{
+  "circularId": 44184,
+  "subject": "GRB 260402A: MASTER optical observations",
+  "body": "\nL.Carrasco, J.R.Valdes, V.Chavushyan, V.M.Patino Alvarez,J.Martinez, A.R.Corella,\nJ.Tanori, L. Villalobos, L.H.Rodriguez (INAOE, Guillermo Haro Astrophysics Observatory)\nV.Lipunov, A.Kuznetsov, I.Panchenko, P.Balanutsa, G.Antipov, E.Gorbovskoy, N.Tiurina,\nV.Senik, A.Chasovnikov, Ya.Kechin, V.Topolev, D.Vlasenko, A.Sankovich,Yu.Tselik (Lomonosov MSU),\nM.J. Segura, C.Francile,  F. Podesta, R.Podesta, E. Gonzalez (Observatorio Astronomico Felix Aguilar (OAFA),\nA. Tlatov, D. Dormidontov (Kislovodsk Solar Station of the Pulkovo Observatory),\nN.Budnev, O.Gress (ISU),\nA.Sosnovskij (CrAO),\nD.Buckley (SAAO),\nR.Rebolo (The Instituto de Astrofisica de Canarias),\nA. Gabovich, V.Yurkov (Blagoveschensk Educational StateUniversity)\n\nMASTER-OAGH robotic telescope of MASTER Global Robotic Net [1-4]\nstarted SVOM GRB 260302A (Tan et al. GCN 44181, Gotz et al. GCN 44182 Ttrigger=2026-04-02 10:30:17UT)\nat 2026-04-02 10:55:46UT (25min after trigger time) with m_lim=19.1m(unfiltered) at 1st image. We didn't find new object inside error-box at single images.Observations and reduction will be continued.\n\n\nError-box altitude  was 34deg, the sun_alt=-28deg, the FULL moon (0.99) alt=27deg (in 75 deg from erro-box) Cover map is available here\nhttps://master.sai.msu.ru/site/master2/event.php?id=3227188\n\n\n[1] Lipunov et al., 2010, Advances in Astronomy, vol. 2010, 30L\n[2] Lipunov et al. 2022, Universe, Vol. 8(5), id.271\n[3] Lipunov et a. 2019, ARep, vol.63, 293\n[4] Lipunov et al. 2023, Astronomical Robotic Networks and Operative Multichanel\nAstrophysics,Lomonosov MSU PRESS, 591pp.\n http://www.pereplet.ru/lipunov/625.html#625",
+  "createdOn": 1775132524878,
+  "submitter": "Vladimir Lipunov at Moscow State U/Krylov Obs <lipunov@xray.sai.msu.ru>",
+  "bibcode": "2026GCN.44184....1C",
+  "submittedHow": "email",
+  "eventId": "GRB 260402A"
+}

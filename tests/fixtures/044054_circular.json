@@ -1,0 +1,10 @@
+{
+  "format": "text/plain",
+  "createdOn": 1773977633315,
+  "bibcode": "2026GCN.44054....1Z",
+  "circularId": 44054,
+  "subject": "The EP-WXT trigger 01709258989 is likely a flaring star",
+  "submittedHow": "web",
+  "submitter": "EP Team at NAOC/CAS <ep_ta@bao.ac.cn>",
+  "body": "H. Zhou, Y. Wang, Q. J. Huang (PMO, CAS), J. P. Chen (SYSU), H. Sun (NAO, CAS) on behalf of the Einstein Probe (EP) team:\n\nThe EP-WXT trigger 01709258989 at the time of 2026-03-20T02:33:39 UTC, EP-FXT performed an automatic follow-up observation, and detected a source at RA: 112.7520 deg, Dec: 46.0075 deg, is likely a stellar flare associated with 1RXS J073101.9+460030. The estimated flux of the flare is around 1.0 x 10^(-10) erg/s/cm^2 in 0.5-4.0 keV, corresponding to an X-ray luminosity of around 3.6 x 10^31 erg/s. \n\nLaunched on January 9, 2024, EP is a space X-ray observatory to monitor the soft X-ray sky with X-ray follow-up capability (Yuan et al. 2022, Handbook of X-ray and Gamma-ray Astrophysics).\n"
+}

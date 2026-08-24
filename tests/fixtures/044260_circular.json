@@ -1,0 +1,11 @@
+{
+  "circularId": 44260,
+  "createdOn": 1775889610181,
+  "submitter": "a.kuwata@irya.unam.mx",
+  "body": "Asuka Kuwata (UNAM), Damien Dornic (CPPM), Stéphane Basa (UAR Pytheas), William H. Lee (UNAM), Alan M. Watson (UNAM), Edilberto Aguilar-Ruiz (UNAM), Jean-Luc Atteia (IRAP), Camila Angulo (UNAM), Dalya Akl (NYUAD), Sarah Antier (IJCLAB), Rosa L. Becerra (UNAM), Nathaniel R. Butler (ASU), Jean-Grégoire Ducoin (CPPM), Francis Fortin (IRAP), Leonardo García García (UNAM), Ramandeep Gill (UNAM), Noémie Globus (UNAM), Marion Guelfand (CPPM), Massimiliano Lincetto (CPPM), Nikos Mandarakas (LAM), Diego López-Cámara (UNAM), Francesco Magnani (CPPM), Enrique Moreno Méndez (UNAM), Margarita Pereyra (UNAM), Ny Avo Rakotondrainibe (LAM), Fredd Sánchez Álvarez (UNAM), Benjamin Schneider (LAM) and Antonio de Ugarte Postigo (LAM) report:\n\nWe imaged the field of the Fermi GRB 260410A (A. Holzmann Airasca et al., GCN Circ. 44253) using the DDRAGO two-channel wide-field imager on the COLIBRÍ telescope. We observed from 2026-04-11 03:50:46 to 04:47:10 UTC (from 20.7805 to 21.7371 hours after the trigger) and obtained 2460 seconds of simultaneous exposure in the r/z filters.\n\nThe data were reduced, coadded, calibrated, and analyzed with the COLIBRÍ ASU pipeline.\nThe photometry was calibrated using nearby stars from the PanSTARRS DR1 catalog, is in the AB system, and is not corrected for Galactic extinction.\n\nIn the stacked image, we do not detect any new source at the Fermi-LAT source position (A. Holzmann Airasca et al., GCN Circ. 44253) down to the following 5-sigma limit:\n\nr > 23.26\nz > 21.83\n\nWe thank the staff of the Observatorio Astronómico Nacional at Sierra de San Pedro Mártir, as well as the technical and engineering teams at CEA, CPPM, IRAP, LAM, OHP, OSU Pytheas, and UNAM.\n\nCOLIBRÍ is an astronomical observatory developed and operated jointly by France (AMU, CNES and CNRS) and Mexico (UNAM and SECIHTI). It is located at the Observatorio Astronómico Nacional on the Sierra de San Pedro Mártir, Baja California, Mexico.",
+  "submittedHow": "web",
+  "bibcode": "2026GCN.44260....1K",
+  "eventId": "GRB 260410A",
+  "subject": "GRB 260410A: COLIBRÍ optical upper limit",
+  "format": "text/plain"
+}

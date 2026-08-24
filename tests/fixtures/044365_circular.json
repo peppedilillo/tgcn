@@ -1,0 +1,11 @@
+{
+  "createdOn": 1776749537597,
+  "submitter": "SVOM_group <svomgroup@bao.ac.cn>",
+  "eventId": "GRB 260421B",
+  "format": "text/plain",
+  "subject": "GRB 260421B: LCO optical afterglow confirmation",
+  "body": "D. Turpin (CEA/Irfu), D. B. Malesani (DAWN/NBI and Radboud), A. Saccardi (CEA/Irfu), C. Wu (NAOC), J. T. Palmerio (CEA/Irfu), L. P. Xin (NAOC), B. Cordier (CEA/Irfu), W.-L Zhang (PMO), Z.-Y Liu (GZNU), report on behalf of the SVOM mission team:\n\nWe observed the field of GRB 260421B detected by SVOM (Zhao et al., GCN 44362) and Fermi/GBM (The Fermi GBM team, GCN 44360) with the LCO 1m telescope at Cerro Tololo Observatory equipped with the Sinistro instrument.\n\nOur observation started at 2026-04-21T04:29:54.940 about 16.5 min after the SVOM/ECLAIRs trigger time. We obtained 3x200 s exposures in the SDSS r and PanSTARRS-z filters. An uncatalogued bright optical candidate is well detected in our single images at RA, dec (J2000) = 190.00203, -17.74017 (err = 0.5 arcsec). This position is consistent with the optical counterpart reported by the TRT telescope (He et al, GCN 44363) and the SVOM/COLIBRI FM-GFT (Álvarez et al. GCN 43646).\n\nWe measure the following magnitude calibrated against the PanSTARRS DR1 catalog, and not corrected for Galactic extinction:\n\nr = 18.47 +/- 0.01 (AB) (Tmid - T0 = 18.2 min)\nz = 18.92 +/- 0.09 (AB) (Tmid - T0 = 30.7 min)\n\nThis project is funded by the SVOM collaboration. Further observations are scheduled.\n",
+  "circularId": 44365,
+  "bibcode": "2026GCN.44365....1T",
+  "submittedHow": "web"
+}

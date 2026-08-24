@@ -1,0 +1,11 @@
+{
+  "circularId": 44271,
+  "format": "text/plain",
+  "subject": "GRB260411B: 3.6m DOT optical observation",
+  "body": "Anshika Gupta, Aayushi Verma, Pankaj Pawar, Debalina Kar, Dhruv Jain, and Kuntal Misra (ARIES) report:\n\nWe observed the field of GRB260411B detected by Fermi/GBM (Fermi GBM Team, GCN 44262) with the 3.6m Devasthal Optical Telescope (DOT), located at the Devasthal Observatory of the Aryabhatta Research Institute of Observational Sciences (ARIES), India. The observations began on 2026-04-11 at 20:29:45.480 UT, i.e., ~12.41 hours after the Fermi/GBM trigger. We have two frames with an exposure time of 200s in the r filter. We stacked the images after the alignment. We detect an optical counterpart in our stacked image at the position given by O'Neill et al. (GCN 44265). We obtain the following preliminary magnitude in the stacked image:\n\n\nDate Start_UT T_start-T0 (hours) Filter  Exp time (s)  Magnitude\n==================================================================\n2026-04-11  20:29:45.480   ~12.41   r     200s*2    19.74 +/-0.01\n\n\nOur detection is consistent with O'Neill et al. (GCN 44265).\n\nThe magnitude is not corrected for the Galactic extinction in the direction of the burst. Photometric calibration is performed using the standard stars from the Pan-STARRS catalog. ",
+  "createdOn": 1775940036982,
+  "submitter": "ANSHIKA GUPTA at ARIES <anshika05180@gmail.com>",
+  "eventId": "GRB 260411B",
+  "bibcode": "2026GCN.44271....1G",
+  "submittedHow": "web"
+}

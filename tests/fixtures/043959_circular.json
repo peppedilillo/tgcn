@@ -1,0 +1,10 @@
+{
+  "circularId": 43959,
+  "createdOn": 1773225085235,
+  "body": "\nA. Volnova (IKI), E. Klunko (ISTP), N. Pankov (IKI), A. Pozanenko (IKI) report on behalf of IKI-GRB-FuN:\n\nWe observed the field of the fast X-ray transient EP260306a (Huang et al., GCNs 43930, 43937) using the AZT-33IK 1.5m telescope of the Mondy observatory on March 7, 8, and 9 taking several 120-seconds frames in the R band. In the stacked frame of the three epochs we do not detect the optical counterpart reported previously (Li et al., GCN 43929; Globus et al., GCN 43931; Ma et al., GCN 43933; Levan et al., GCN 43934). \nPreliminary photometry of the galaxy and observational details are the following:\n\nDate        UT start  t-T0      Exp.    Filter Obj.   Err.  UL      Site/Telescope\n                     (mid,days) (n*s)                      (3sigma)\n2026-03-07  15:44:24  1.61672   33*120  R      n/d    n/d   22.8    Mondy/AZT-33IK\n2026-03-08  14:30:42  2.57040   40*120  R      n/d    n/d   22.1    Mondy/AZT-33IK\n2026-03-09  16:24:33  3.64947   40*120  R      n/d    n/d   23.2    Mondy/AZT-33IK\n\nThe photometry is based on nearby USNO-B1.0 stars (R2-magnitudes) and is not corrected for Galactic extinction.",
+  "submittedHow": "web",
+  "submitter": "Alina Volnova at IKI RAS <alinusss@gmail.com>",
+  "subject": "EP260306a: Mondy optical upper limit",
+  "eventId": "EP260306a",
+  "format": "text/plain"
+}

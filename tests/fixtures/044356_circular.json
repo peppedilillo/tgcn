@@ -1,0 +1,10 @@
+{
+  "circularId": 44356,
+  "bibcode": "2026GCN.44356....1S",
+  "createdOn": 1776706618117,
+  "submitter": "Robert Strausbaugh at Eastern Illinois University <rstrausbaugh@eiu.edu>",
+  "subject": "GRB 260412A: LCOGT Optical Upper Limits",
+  "eventId": "GRB 260412A",
+  "submittedHow": "email",
+  "body": "R. Strausbaugh (Eastern Illinois University), A. Cucchiara (NASA) report on behalf of a larger collaboration:\n\nWe observed the GRB260412A field (Fermi GBM Team, GCN 44275; Wang et al., GCN 44276) with the LCOGT 1-meter Sinistro instrument at the South African Astronomical Observatory, South Africa site, on April 12, from 17:13 to 17:26 UT (corresponding to 11.0 to 11.2 hours after the trigger time) and with the LCOGT 1-meter Sinistro instrument at the Cerro Tololo Interamerican Observatory, Chile site, from 23:20 to 23:52 (17.1 to 17.7 hours after the trigger time) with the Bessel I and R filters.\n\nWe performed a series of 3x300s exposures in I-band and 1x100s exposure in R-band due to a scheduling interruption, and then 3x300s in I-band and R-band for the second epoch.  We do not detect an uncatalogued source within the SVOM error region (Wang et al., GCN 44276), consistent with other optical upper limits (Lipunov et al., 44280).\n\nThe following 5-sigma upper limits are calculated using the USNO-B1.0 catalog as reference:\n\nEpoch 1:\nI>20.7\nR>17.3\n\nEpoch 2:\nI>21.0\nR>22.6\n\nThese magnitudes are not corrected for galactic extinction.\n"
+}

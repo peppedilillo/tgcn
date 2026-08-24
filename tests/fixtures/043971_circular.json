@@ -1,0 +1,8 @@
+{
+  "submittedHow": "email",
+  "createdOn": 1773312318686,
+  "body": "P. A. Evans (U Leicester), C. Gronwall (PSU), R. Gupta (NASA GSFC),\nA. Y. Lien (U Tampa) and K. L. Page (U Leicester) report on behalf of\nthe Neil Gehrels Swift Observatory Team:\n\nBAT trigger 1500148 is not a GRB, but was caused by a solar flare.\n\nSwift's automatic slews are currently disabled, so there will be no XRT or UVOT data for this trigger.\n\n",
+  "submitter": "K.L. Page at U Leicester <klp5@leicester.ac.uk>",
+  "circularId": 43971,
+  "subject": "Swift BAT trigger 1500148: A solar flare"
+}

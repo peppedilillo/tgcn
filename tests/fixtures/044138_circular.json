@@ -1,0 +1,11 @@
+{
+  "submitter": "GRID Student Team at Tsinghua University <grid@tsinghua.edu.cn>",
+  "subject": "GRID detection of GRB 260326A",
+  "body": "Longhao Li, Xiangyi Wang, Chenyu Wang, Zirui Yang report on behalf of the GRID Collaboration:\nGRID-11B reports the detection of the long-duration GRB 260326A, which was also detected by Fermi-GBM (Fermi GBM team, GCN 44115; Pathak & Bala, GCN 44118).\nThe event was triggered with GRID-11B on 2026-03-26 at 01:18:28 UTC. The measured burst duration (T90) in the 30-2000 keV range is approximately 13.3 +/- 0.6 seconds.\nAt present, only the GRID light curve is available. No spectral analysis is reported at this stage. The GRID light curve of this event can be found at https://mirrors.tuna.tsinghua.edu.cn/GRID/data/GRID-GCN/GRB260326A/GRID_260326A_ltcv.pdf\nGRID is a student-led project to monitor the transient gamma-ray sky with multiple detectors onboard different nanosatellites in the era of multi-messenger astronomy. For more information about GRID, please refer to the following references: https://doi.org/10.1007/s10686-019-09636-w and https://doi.org/10.1007/s10686-021-09819-4.\n",
+  "circularId": 44138,
+  "eventId": "GRB 260326A",
+  "format": "text/plain",
+  "submittedHow": "web",
+  "createdOn": 1774774116248,
+  "bibcode": "2026GCN.44138....1L"
+}

@@ -1,0 +1,10 @@
+{
+  "format": "text/plain",
+  "subject": "Fermi Gamma-ray Burst Monitor trigger 795185313/260314534 is not a GRB",
+  "submitter": "Bagrat Mailyan at Florida Tech <mbagrat@gmail.com>",
+  "circularId": 44007,
+  "createdOn": 1773512375610,
+  "body": "B. Mailyan (Florida Tech) reports on behalf of the Fermi Gamma-ray Burst Monitor Team:\n\n\"The Fermi Gamma-ray Burst Monitor (GBM) trigger 795185313/260314534 at 12:48:28.23 UT\non 14 March 2026, tentatively classified as a GRB, is in fact not due\nto a GRB. This trigger is likely accidental.\"",
+  "submittedHow": "web",
+  "bibcode": "2026GCN.44007....1M"
+}
