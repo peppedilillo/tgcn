@@ -23,6 +23,32 @@ def _format_measurement(value: float, error_plus: float | None, error_minus: flo
     return f"{_format_number(value)} +{_format_number(error_plus)}/-{_format_number(error_minus)}"
 
 
+def _format_scientific_measurement(value: float, error_plus: float | None, error_minus: float | None) -> str:
+    """Return a measurement in scientific notation with optional uncertainty."""
+    if error_plus is None:
+        return _format_scientific_number(value)
+    if error_plus == error_minus:
+        return f"{_format_scientific_number(value)} ± {_format_scientific_number(error_plus)}"
+    return (
+        f"{_format_scientific_number(value)} +{_format_scientific_number(error_plus)}"
+        f"/-{_format_scientific_number(error_minus)}"
+    )
+
+
+def _format_scientific_number(value: float) -> str:
+    """Return VALUE with up to three decimal places in its scientific mantissa."""
+    mantissa, exponent = f"{value:.3e}".split("e")
+    mantissa = mantissa.rstrip("0").rstrip(".")
+    return f"{mantissa}e{int(exponent)}"
+
+
+def _format_duration(value: float) -> str:
+    """Return a duration in the most readable seconds or milliseconds unit."""
+    if value < 1:
+        return f"{_format_number(value * 1000)} ms"
+    return f"{_format_number(value)} s"
+
+
 def _format_confidence_level(value: float | None) -> str:
     """Return VALUE as a human-readable confidence level."""
     if value is None:
