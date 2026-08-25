@@ -48,14 +48,16 @@ def test_annotates_records_and_keeps_event_groups_together(tmp_path):
         "eventId": "event-a",
         "is_devel": True,
         "is_curated": False,
+        "is_split_curated": False,
     }
     assert records[0]["is_devel"] == records[1]["is_devel"] == records[3]["is_devel"]
     assert records[2]["is_devel"] is True
     assert records[4]["is_devel"] is None
     assert records[5]["is_devel"] is None
     assert records[2]["eventId"] is None
-    assert set(records[0]) == {"circularId", "eventId", "is_devel", "is_curated"}
+    assert set(records[0]) == {"circularId", "eventId", "is_devel", "is_curated", "is_split_curated"}
     assert [record["is_curated"] for record in records] == [False, False, False, True, True, True]
+    assert [record["is_split_curated"] for record in records] == [False, False, False, False, True, True]
 
 
 def test_zero_devel_split_assigns_all_randomized_records_to_validation(tmp_path):

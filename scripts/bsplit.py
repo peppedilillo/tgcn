@@ -68,13 +68,16 @@ def is_devel(group_key: str, devel_split: int, seed: int) -> bool:
     return int.from_bytes(digest, "big") < threshold
 
 
-def output_record(record: JsonlRecord, assignment: bool | None, is_curated: bool) -> dict[str, Any]:
+def output_record(
+    record: JsonlRecord, assignment: bool | None, is_curated: bool, is_split_curated: bool
+) -> dict[str, Any]:
     """Return the compact output representation for RECORD."""
     return {
         "circularId": record.content.get("circularId"),
         "eventId": record.content.get("eventId"),
         "is_devel": assignment,
         "is_curated": is_curated,
+        "is_split_curated": is_split_curated,
     }
 
 
@@ -89,7 +92,7 @@ def split_randomized(
         assignment = is_devel(group_key(record, path), devel_split, seed)
         if event_id is not None:
             event_assignments[event_id] = assignment
-        annotated_records.append(output_record(record, assignment, is_curated=False))
+        annotated_records.append(output_record(record, assignment, is_curated=False, is_split_curated=False))
     return annotated_records, event_assignments
 
 
@@ -99,7 +102,9 @@ def split_curated(records: list[JsonlRecord], path: Path, event_assignments: dic
     for record in records:
         event_id = nonempty_event_id(record, path)
         assignment = event_assignments.get(event_id) if event_id is not None else None
-        annotated_records.append(output_record(record, assignment, is_curated=True))
+        annotated_records.append(
+            output_record(record, assignment, is_curated=True, is_split_curated=assignment is None)
+        )
     return annotated_records
 
 

@@ -1,11 +1,10 @@
 # Benchmark corpus
 
-These JSONL files provide circular inputs for accuracy evaluation; they do not
-contain gold outputs.
+These JSONL files provide circular inputs for accuracy evaluation:
 
-- `benchmark.jsonl` is a deterministic, representative sample selected for
+- `data/benchmark.jsonl` is a deterministic, representative sample selected for
   event and submitter diversity.
-- `curated.jsonl` is a disjoint challenge set covering rare and difficult
+- `daat/curated.jsonl` is a disjoint challenge set covering rare and difficult
   extraction behavior.
 
 ## Usage
