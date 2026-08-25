@@ -30,6 +30,7 @@ report = 'scripts.report:main'
 segment = 'scripts.segment:main'
 collect = 'scripts.collect:main'
 benchmark = 'scripts.benchmark:main'
+bsplit = 'scripts.bsplit:main'
 
 [tool.pytest.ini_options]
 pythonpath = ["tests"]
