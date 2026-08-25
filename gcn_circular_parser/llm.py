@@ -178,23 +178,6 @@ T90:
   for both errors.
 - Values are assumed expressed in seconds.
 
-Fluence:
-- Return contributed numerical GRB energy fluence.
-- Preserve a complete symmetric or asymmetric uncertainty; otherwise use null
-  for both errors.
-- Values are assumed expressed in erg/cm^2. 
-- Apply a shared trailing exponent to the value and its uncertainties:
-  `(2.4 ± 0.1)E-6` means `2.4e-6 ± 1e-7`.
-- Set both energy-band bounds when stated, in keV; otherwise use null for both.
-
-Peak flux:
-- Return contributed numerical GRB peak photon flux.
-- Preserve a complete symmetric or asymmetric uncertainty; otherwise use null
-  for both errors.
-- Values are assumed expressed in ph/cm^2/s. Set both energy-band bounds when
-  stated, in keV; otherwise use null for both. Set duration in seconds when
-  the integration window is stated; otherwise use null.
-
 Classification:
 - Return an event or source class when this circular states its own conclusion,
   explicitly confirms a prior class using its own data, or asserts the class in

@@ -20,42 +20,42 @@ jq -c 'select(.circularId == 45035)' benchmarks/*.jsonl | uv run segment -
 
 | Circular | Motivation |
 |---:|---|
-| 43712 | Date-from-name event time, multiple fluences, and an energy-flux peak distractor. |
-| 43740 | Baseline T90, fluence, and duration-tagged photon peak flux. |
+| 43712 | Date-from-name event time with unsupported fluence and energy-flux peak distractors. |
+| 43740 | Baseline T90 with unsupported fluence and photon peak flux. |
 | 43766 | Particle-trigger reclassification of an event initially called a GRB. |
 | 43768 | Neutrino classification with an asymmetric rectangular 90% localization. |
 | 43769 | Four-vertex, 3-sigma IPN error-box polygon and date-from-event-name timing. |
 | 43777 | Stellar-flare classification with precise timing but unsupported energy flux. |
-| 43835 | 39-s T90, fluence with a shared exponent, and 1-s photon peak flux. |
+| 43835 | 39-s T90 with unsupported fluence and photon peak flux. |
 | 43843 | Circular localization with separate statistical and systematic uncertainties. |
 | 43857 | Stellar-flare confirmation supported by approximate evolving magnitudes. |
 | 43875 | Mixed detection/upper-limit table with AB magnitudes and relative epochs. |
 | 43876 | Contributed AB magnitude and spectroscopic redshift tied to a relative epoch. |
-| 43909 | X-ray-flash classification with asymmetric fluence and non-T90 duration. |
+| 43909 | X-ray-flash classification with unsupported fluence and non-T90 duration. |
 | 43966 | Retraction replacing a claimed GRB with a solar-flare classification. |
 | 43985 | Concise negative-GRB and solar-flare classification without usable event timing. |
 | 44027 | Corrected trigger time plus two independently contributed circular localizations. |
-| 44053 | Own-data long-GRB, T90, and fluence results using a cited redshift. |
+| 44053 | Own-data long-GRB and T90 results with unsupported fluence and a cited redshift. |
 | 44062 | Stellar-flare confirmation from approximate time-series photometry. |
 | 44082 | Source redshift and apparent magnitude amid an unsupported absolute magnitude and uncertain class. |
-| 44118 | Baseline T90, fluence, and photon peak flux with symmetric errors. |
+| 44118 | Baseline T90 with unsupported fluence and photon peak flux. |
 | 44120 | Markdown table mixing detections, missing values, limits, and a pre-trigger epoch. |
 | 44257 | Short-GRB classification with a very small asymmetric T90. |
-| 44266 | 33-s T90, fluence with a shared exponent, and 1-s photon peak flux. |
+| 44266 | 33-s T90 with unsupported fluence and photon peak flux. |
 | 44269 | Magnetar X-ray-burst conclusion paired with an asymmetric subsecond T90. |
 | 44301 | Tentative afterglow with calendar, relative, and MJD photometry plus a limit. |
 | 44336 | Tentative spectroscopic redshift that still counts as a point estimate. |
 | 44408 | Own LAT localization and ordinary photon flux beside cited timing and T90. |
-| 44423 | Conflicting long-duration and Type-I language with asymmetric T90 and fluence. |
-| 44424 | Short/Type-I conclusion with extended emission, cited localization, T90, and fluence. |
-| 44430 | Statistical circle with a two-Gaussian systematic-error mixture and a 64-ms photon peak flux. |
+| 44423 | Conflicting long-duration and Type-I language with asymmetric T90 and unsupported fluence. |
+| 44424 | Short/Type-I conclusion with extended emission, cited localization, T90, and unsupported fluence. |
+| 44430 | Statistical circle with a systematic-error mixture and unsupported photon peak flux. |
 | 44448 | Konus–GRM annulus requiring null geometry, plus a magnetar-burst conclusion. |
-| 44475 | Magnetar burst with event time, fluence, and an energy-flux peak distractor. |
+| 44475 | Magnetar burst with event time and unsupported fluence and energy-flux peak. |
 | 44514 | Redshift upper bound that must not become a redshift report. |
 | 44526 | Elliptical localization and rotated rectangular error box represented as a four-vertex polygon. |
 | 44565 | Measured redshift with uncertainty plus an intervening system to ignore. |
 | 44589 | Two near-infrared magnitudes with separate sequence start times. |
-| 44722 | Short-GRB timing, fluence, energy-flux peak, and a possible cross-event association. |
+| 44722 | Short-GRB timing with unsupported fluence and energy-flux peak. |
 | 44737 | Tentative afterglow with detections, a prior limit, and a competing stellar origin. |
 | 44749 | LFBOT classification and localization with a cited, assumed redshift. |
 | 44753 | Conditional X-ray-flash conclusion with own results and an externally assumed redshift. |
@@ -74,6 +74,6 @@ jq -c 'select(.circularId == 45035)' benchmarks/*.jsonl | uv run segment -
 | 45295 | Oversized noisy photometry table, including negative magnitudes, deliberately skipped. |
 | 45302 | Own magnitude/redshift plus a possible AGN interpretation and second-galaxy distractor. |
 | 45318 | Localization correction plus simultaneous two-band magnitudes at one epoch. |
-| 45358 | Tentative magnetar association with own localization, event time, and fluence. |
+| 45358 | Tentative magnetar association with localization, event time, and unsupported fluence. |
 | 45396 | Eight-row multiband table with absolute dates and an AGN-outburst conclusion. |
 | 45406 | Pure upper-limit case with catalog classifications and redshift to ignore. |

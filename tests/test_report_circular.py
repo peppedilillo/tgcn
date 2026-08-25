@@ -11,10 +11,8 @@ from gcn_circular_parser.circulars import CircularReport
 from gcn_circular_parser.reports import Anchor
 from gcn_circular_parser.reports import EventClassification
 from gcn_circular_parser.reports import EventTime
-from gcn_circular_parser.reports import Fluence
 from gcn_circular_parser.reports import Localization
 from gcn_circular_parser.reports import Magnitude
-from gcn_circular_parser.reports import PeakFlux
 from gcn_circular_parser.reports import Redshift
 from gcn_circular_parser.reports import T90
 from gcn_circular_parser.segmenter import Segment
@@ -48,23 +46,6 @@ def report_circular() -> CircularReport:
             EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(ids=[2])),
             Redshift(value=0.1, error_plus=None, error_minus=None, anchor=Anchor(ids=[2])),
             T90(value=18, error_plus=None, error_minus=None, anchor=Anchor(ids=[1])),
-            Fluence(
-                value=2.9e-7,
-                error_plus=None,
-                error_minus=None,
-                band_low=4,
-                band_hi=120,
-                anchor=Anchor(ids=[1, 2]),
-            ),
-            PeakFlux(
-                value=21,
-                error_plus=None,
-                error_minus=None,
-                band_low=10,
-                band_hi=1000,
-                duration=0.064,
-                anchor=Anchor(ids=[2]),
-            ),
             Magnitude(
                 value=19.9,
                 error_plus=None,
@@ -111,10 +92,10 @@ def test_prints_a_report_annotated_circular(monkeypatch, tmp_path):
         "\n"
         "[A00] C.C. Cheung reports: [LOC01]\n"
         "\n"
-        "[S01] First sentence. [MAG01] [CLS01] [T9001] [FLU01] [MAG02]\n"
+        "[S01] First sentence. [MAG01] [CLS01] [T9001] [MAG02]\n"
         "\n"
         "[T02] key | value\n"
-        "one | two [LOC01] [CLS01] [TIM01] [RED01] [FLU01] [PFL01]\n"
+        "one | two [LOC01] [CLS01] [TIM01] [RED01]\n"
         "\n"
         "REPORTS:\n"
         f"[LOC01]: {annotated.reports[0]}\n"
@@ -123,9 +104,7 @@ def test_prints_a_report_annotated_circular(monkeypatch, tmp_path):
         f"[TIM01]: {annotated.reports[3]}\n"
         f"[RED01]: {annotated.reports[4]}\n"
         f"[T9001]: {annotated.reports[5]}\n"
-        f"[FLU01]: {annotated.reports[6]}\n"
-        f"[PFL01]: {annotated.reports[7]}\n"
-        f"[MAG02]: {annotated.reports[8]}\n"
+        f"[MAG02]: {annotated.reports[6]}\n"
     )
 
 
@@ -165,8 +144,6 @@ def test_colors_segment_identifiers_and_report_tags():
     assert "\x1b[36m[TIM01]\x1b[0m" in output
     assert "\x1b[33m[RED01]\x1b[0m" in output
     assert "\x1b[31m[T9001]\x1b[0m" in output
-    assert "\x1b[95m[FLU01]\x1b[0m" in output
-    assert "\x1b[96m[PFL01]\x1b[0m" in output
     assert "\x1b[34m[MAG02]\x1b[0m" in output
 
 

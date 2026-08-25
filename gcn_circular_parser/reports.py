@@ -15,10 +15,8 @@ from .format import _format_classification
 from .format import _format_confidence_level
 from .format import _format_coordinates
 from .format import _format_datetime
-from .format import _format_duration
 from .format import _format_measurement
 from .format import _format_number
-from .format import _format_scientific_measurement
 
 
 class _Model(BaseModel):
@@ -327,66 +325,6 @@ class T90(_Model):
         return f"T90: {measurement} s"
 
 
-class Fluence(_Model):
-    type: Literal["fluence"] = "fluence"
-    value: Annotated[float, Field(gt=0, allow_inf_nan=False)]
-    error_plus: Annotated[float | None, Field(gt=0, allow_inf_nan=False)]
-    error_minus: Annotated[float | None, Field(gt=0, allow_inf_nan=False)]
-    band_low: Annotated[float | None, Field(ge=0, allow_inf_nan=False)]
-    band_hi: Annotated[float | None, Field(ge=0, allow_inf_nan=False)]
-    anchor: Anchor
-
-    @model_validator(mode="after")
-    def validate_measurement(self):
-        if (self.error_plus is None) != (self.error_minus is None):
-            raise ValueError("fluence errors must both be set or both be null")
-        if (self.band_low is None) != (self.band_hi is None):
-            raise ValueError("fluence energy band bounds must both be set or both be null")
-        if self.band_low is not None and self.band_low >= self.band_hi:
-            raise ValueError("fluence energy band lower bound must be below its upper bound")
-        return self
-
-    def __str__(self) -> str:
-        """Return a human-readable fluence measurement."""
-        measurement = _format_scientific_measurement(self.value, self.error_plus, self.error_minus)
-        if self.band_low is None:
-            return f"Fluence: {measurement} erg/cm²"
-        band = f"{_format_number(self.band_low)}–{_format_number(self.band_hi)} keV"
-        return f"Fluence: {measurement} erg/cm² ({band})"
-
-
-class PeakFlux(_Model):
-    type: Literal["peak_flux"] = "peak_flux"
-    value: Annotated[float, Field(gt=0, allow_inf_nan=False)]
-    error_plus: Annotated[float | None, Field(gt=0, allow_inf_nan=False)]
-    error_minus: Annotated[float | None, Field(gt=0, allow_inf_nan=False)]
-    band_low: Annotated[float | None, Field(ge=0, allow_inf_nan=False)]
-    band_hi: Annotated[float | None, Field(ge=0, allow_inf_nan=False)]
-    duration: Annotated[float | None, Field(gt=0, allow_inf_nan=False)]
-    anchor: Anchor
-
-    @model_validator(mode="after")
-    def validate_measurement(self):
-        if (self.error_plus is None) != (self.error_minus is None):
-            raise ValueError("peak flux errors must both be set or both be null")
-        if (self.band_low is None) != (self.band_hi is None):
-            raise ValueError("peak flux energy band bounds must both be set or both be null")
-        if self.band_low is not None and self.band_low >= self.band_hi:
-            raise ValueError("peak flux energy band lower bound must be below its upper bound")
-        return self
-
-    def __str__(self) -> str:
-        """Return a human-readable peak photon flux measurement."""
-        measurement = _format_measurement(self.value, self.error_plus, self.error_minus)
-        details = []
-        if self.band_low is not None:
-            details.append(f"{_format_number(self.band_low)}–{_format_number(self.band_hi)} keV")
-        if self.duration is not None:
-            details.append(_format_duration(self.duration))
-        suffix = f" ({'; '.join(details)})" if details else ""
-        return f"Peak flux: {measurement} ph/cm²/s{suffix}"
-
-
 # fmt: off
 Report = (
     Localization
@@ -396,7 +334,5 @@ Report = (
     | Magnitude
     | Redshift
     | T90
-    | Fluence
-    | PeakFlux
 )
 # fmt: on

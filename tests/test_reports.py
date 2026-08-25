@@ -13,7 +13,6 @@ from gcn_circular_parser.reports import ClassificationEvent
 from gcn_circular_parser.reports import ClassificationSource
 from gcn_circular_parser.reports import EventClassification
 from gcn_circular_parser.reports import EventTime
-from gcn_circular_parser.reports import Fluence
 from gcn_circular_parser.reports import Localization
 from gcn_circular_parser.reports import LocalizationCircle
 from gcn_circular_parser.reports import LocalizationElliptical
@@ -21,7 +20,6 @@ from gcn_circular_parser.reports import LocalizationPoint
 from gcn_circular_parser.reports import LocalizationPolygon
 from gcn_circular_parser.reports import LocalizationRectangular
 from gcn_circular_parser.reports import Magnitude
-from gcn_circular_parser.reports import PeakFlux
 from gcn_circular_parser.reports import Redshift
 from gcn_circular_parser.reports import SourceClassification
 from gcn_circular_parser.reports import T90
@@ -114,66 +112,6 @@ def test_t90_requires_positive_complete_measurements():
         T90(value=0, error_plus=None, error_minus=None, anchor=anchor)
     with pytest.raises(ValidationError, match="both be set"):
         T90(value=1, error_plus=0.1, error_minus=None, anchor=anchor)
-
-
-def test_fluence_requires_a_complete_ordered_energy_band():
-    """Fluence reports require positive errors and complete, ordered bands."""
-    anchor = Anchor(ids=[0])
-
-    with pytest.raises(ValidationError, match="greater than 0"):
-        Fluence(value=0, error_plus=None, error_minus=None, band_low=None, band_hi=None, anchor=anchor)
-    with pytest.raises(ValidationError, match="both be set"):
-        Fluence(value=1e-7, error_plus=1e-8, error_minus=None, band_low=None, band_hi=None, anchor=anchor)
-    with pytest.raises(ValidationError, match="band bounds"):
-        Fluence(value=1e-7, error_plus=None, error_minus=None, band_low=10, band_hi=None, anchor=anchor)
-    with pytest.raises(ValidationError, match="lower bound"):
-        Fluence(value=1e-7, error_plus=None, error_minus=None, band_low=120, band_hi=10, anchor=anchor)
-
-
-def test_peak_flux_requires_valid_measurement_details():
-    """Peak photon fluxes require paired errors, bands, and positive duration."""
-    anchor = Anchor(ids=[0])
-
-    with pytest.raises(ValidationError, match="greater than 0"):
-        PeakFlux(
-            value=0,
-            error_plus=None,
-            error_minus=None,
-            band_low=None,
-            band_hi=None,
-            duration=None,
-            anchor=anchor,
-        )
-    with pytest.raises(ValidationError, match="both be set"):
-        PeakFlux(
-            value=21,
-            error_plus=1,
-            error_minus=None,
-            band_low=None,
-            band_hi=None,
-            duration=None,
-            anchor=anchor,
-        )
-    with pytest.raises(ValidationError, match="band bounds"):
-        PeakFlux(
-            value=21,
-            error_plus=None,
-            error_minus=None,
-            band_low=10,
-            band_hi=None,
-            duration=None,
-            anchor=anchor,
-        )
-    with pytest.raises(ValidationError, match="greater than 0"):
-        PeakFlux(
-            value=21,
-            error_plus=None,
-            error_minus=None,
-            band_low=None,
-            band_hi=None,
-            duration=0,
-            anchor=anchor,
-        )
 
 
 def test_magnitude_allows_an_unknown_band():
@@ -307,24 +245,6 @@ def test_report_strings_show_human_readable_measurements():
     )
     assert str(Redshift(value=1.2, error_plus=0.1, error_minus=0.2, anchor=anchor)) == "Redshift: z = 1.2 +0.1/-0.2"
     assert str(T90(value=18, error_plus=2, error_minus=2, anchor=anchor)) == "T90: 18 ± 2 s"
-    assert (
-        str(Fluence(value=2.9e-7, error_plus=2e-8, error_minus=2e-8, band_low=4, band_hi=120, anchor=anchor))
-        == "Fluence: 2.9e-7 ± 2e-8 erg/cm² (4–120 keV)"
-    )
-    assert (
-        str(
-            PeakFlux(
-                value=21,
-                error_plus=1,
-                error_minus=1,
-                band_low=10,
-                band_hi=1000,
-                duration=0.064,
-                anchor=anchor,
-            )
-        )
-        == "Peak flux: 21 ± 1 ph/cm²/s (10–1000 keV; 64 ms)"
-    )
 
 
 def test_report_strings_limit_numbers_to_three_decimal_places():
@@ -362,21 +282,3 @@ def test_report_strings_limit_numbers_to_three_decimal_places():
     )
     assert str(Redshift(value=1.23456, error_plus=None, error_minus=None, anchor=anchor)) == "Redshift: z = 1.235"
     assert str(T90(value=18.12356, error_plus=None, error_minus=None, anchor=anchor)) == "T90: 18.124 s"
-    assert (
-        str(Fluence(value=1.23456e-6, error_plus=None, error_minus=None, band_low=None, band_hi=None, anchor=anchor))
-        == "Fluence: 1.235e-6 erg/cm²"
-    )
-    assert (
-        str(
-            PeakFlux(
-                value=21.12356,
-                error_plus=None,
-                error_minus=None,
-                band_low=None,
-                band_hi=None,
-                duration=1.23456,
-                anchor=anchor,
-            )
-        )
-        == "Peak flux: 21.124 ph/cm²/s (1.235 s)"
-    )
