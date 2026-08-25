@@ -8,6 +8,10 @@ export $(xargs < .secrets)
 uv run print path/to/circular.json
 uv run report path/to/circular.json
 uv run segment path/to/circular.json
+# build randomized benchmark from fixture corpus
+uv run benchmark
+# split randomized and curated benchmarks and outputs manifest
+uv run bsplit
 # running `segment`on benchmark 
 jq -c 'select(.circularId == 44915)' benchmarks/*.jsonl | uv run segment -
 ```
