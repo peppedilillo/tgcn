@@ -328,8 +328,7 @@ class T90(_Model):
 # fmt: off
 Report = (
     Localization
-    | EventClassification
-    | SourceClassification
+    | Classification
     | EventTime
     | Magnitude
     | Redshift

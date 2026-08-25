@@ -59,3 +59,68 @@ def test_reports_rejects_invalid_manifest_json(tmp_path):
     assert result.exit_code != 0
     assert f"Could not read {manifest}:1:" in result.output
     assert "Traceback" not in result.output
+
+
+def test_lines_writes_manifest_circulars_in_order(tmp_path):
+    """Line templates preserve manifest order and every body line."""
+    manifest = tmp_path / "manifest.jsonl"
+    first_source = tmp_path / "first.jsonl"
+    second_source = tmp_path / "second.jsonl"
+    write_jsonl(manifest, [json.dumps({"circularId": 2}), json.dumps({"circularId": 1})])
+    write_jsonl(first_source, [json.dumps({"circularId": 1, "body": "first\n\nthird"})])
+    write_jsonl(second_source, [json.dumps({"circularId": 2, "body": "only line"})])
+
+    result = CliRunner().invoke(btemplates.main, ["lines", str(manifest), str(first_source), str(second_source)])
+
+    assert result.exit_code == 0
+    assert [json.loads(line) for line in result.stdout.splitlines()] == [
+        {
+            "circularId": 2,
+            "lines": [{"id": 0, "kind": None, "value": "only line"}],
+        },
+        {
+            "circularId": 1,
+            "lines": [
+                {"id": 0, "kind": None, "value": "first"},
+                {"id": 1, "kind": None, "value": ""},
+                {"id": 2, "kind": None, "value": "third"},
+            ],
+        },
+    ]
+
+
+def test_lines_rejects_missing_circular_source(tmp_path):
+    """Every manifest circular must be available in the supplied sources."""
+    manifest = tmp_path / "manifest.jsonl"
+    source = tmp_path / "circulars.jsonl"
+    write_jsonl(manifest, [json.dumps({"circularId": 1})])
+    write_jsonl(source, [json.dumps({"circularId": 2, "body": "A body"})])
+
+    result = CliRunner().invoke(btemplates.main, ["lines", str(manifest), str(source)])
+
+    assert result.exit_code != 0
+    assert "circularId 1 is not in the circular sources" in result.output
+
+
+def test_lines_rejects_invalid_or_duplicate_source_circulars(tmp_path):
+    """Each source circular needs one ID and one string body."""
+    manifest = tmp_path / "manifest.jsonl"
+    source = tmp_path / "circulars.jsonl"
+    write_jsonl(manifest, [json.dumps({"circularId": 1})])
+
+    write_jsonl(source, [json.dumps({"circularId": 1})])
+    invalid_body = CliRunner().invoke(btemplates.main, ["lines", str(manifest), str(source)])
+
+    write_jsonl(
+        source,
+        [
+            json.dumps({"circularId": 1, "body": "One"}),
+            json.dumps({"circularId": 1, "body": "Two"}),
+        ],
+    )
+    duplicate = CliRunner().invoke(btemplates.main, ["lines", str(manifest), str(source)])
+
+    assert invalid_body.exit_code != 0
+    assert "body must be a string" in invalid_body.output
+    assert duplicate.exit_code != 0
+    assert "duplicate circularId 1" in duplicate.output
