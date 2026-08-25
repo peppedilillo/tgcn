@@ -32,6 +32,8 @@ collect = 'scripts.collect:main'
 benchmark = 'scripts.benchmark:main'
 bsplit = 'scripts.bsplit:main'
 btemplates = 'scripts.btemplates:main'
+brun = 'scripts.brun:main'
+beval = 'scripts.beval:main'
 
 [tool.pytest.ini_options]
 pythonpath = ["tests"]

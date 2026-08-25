@@ -5,13 +5,25 @@
 uv run collect 44415 45416
 # load the openAI API key
 export $(xargs < .secrets)
+# run print and monitor tools on json files
 uv run print path/to/circular.json
 uv run report path/to/circular.json
 uv run segment path/to/circular.json
+# run print and monitor tools on stdin
+jq -c 'select(.circularId == 44915)' benchmarks/data/*.jsonl | uv run segment -
 # build randomized benchmark from fixture corpus
-uv run benchmark
+uv run benchmark tests/fixtures > benchmarks/data/benchmark.jsonl
 # split randomized and curated benchmarks and outputs manifest
-uv run bsplit
-# running `segment`on benchmark 
-jq -c 'select(.circularId == 44915)' benchmarks/*.jsonl | uv run segment -
+# ! you are supposed to fill the manifest line with `is_devel` set yourself !
+uv run bsplit benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl > benchmarks/manifest.jsonl
+# create empty templates for manual benchmark labels
+uv run btemplates reports benchmarks/manifest.jsonl > benchmarks/labels/reports.template.jsonl
+uv run btemplates lines benchmarks/manifest.jsonl benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \
+  > benchmarks/labels/lines.template.jsonl
+# annotate all benchmark splits with the line classifier; use --split devel or --split valid for one split
+mkdir -p benchmarks/predictions
+uv run brun lines benchmarks/manifest.jsonl benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \
+  --split all --batch-size 16 > benchmarks/predictions/lines.jsonl
+# evaluate development and validation predictions against gold line labels
+uv run beval lines benchmarks/manifest.jsonl benchmarks/labels/lines.jsonl benchmarks/predictions/lines.jsonl
 ```

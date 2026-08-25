@@ -12,10 +12,14 @@ Annotate every provided body line exactly once. Use `authors` for opening
 byline/affiliation lines that identify contributors through names, initials, 
 or affiliations. Team-wide statements such as "The Fermi GBM team reports.." 
 are not `authors`. Use `table` for lines structurally belonging to a table, 
-including headers, separators, borders, and data rows. Standalone 
-quantitative statements such as `r = 23.1` or `z~0.9+-0.1` are not tables. 
-Use `other` for everything else. Return exactly one annotation for every 
-original line id."""
+including blank lines inside it. For example, all four lines below are `table`:
+`Tmid-T0 | Date Time | Site | Limit`
+`________|___________|______|______`
+`""`
+`217 | 2026-04-21 08:28:26 | MASTER-OAGH | 19.6`
+Standalone quantitative statements such as `r = 23.1` or `z~0.9+-0.1` are not
+tables. Use `other` for everything else. Return exactly one annotation for
+every original line id."""
 
 
 LineKind = Literal["authors", "table", "other"]

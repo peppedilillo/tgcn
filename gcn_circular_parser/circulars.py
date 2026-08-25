@@ -56,7 +56,7 @@ class _CircularLine(BaseModel):
         )
 
 
-class _CircularAnnotatedLine(BaseModel):
+class CircularAnnotatedLine(BaseModel):
     number: Annotated[StrictInt, Field(ge=0)]
     subject: str
     date: AwareDatetime
@@ -84,7 +84,7 @@ class CircularSegment(BaseModel):
 
     @classmethod
     def from_circular(cls, circular: Circular) -> Self:
-        annotated = _CircularAnnotatedLine.from_circular(circular)
+        annotated = CircularAnnotatedLine.from_circular(circular)
         return cls(
             number=annotated.number,
             subject=annotated.subject,

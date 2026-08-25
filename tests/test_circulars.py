@@ -10,9 +10,9 @@ import pytest
 
 from gcn_circular_parser import circulars
 from gcn_circular_parser import segmenter
-from gcn_circular_parser.circulars import _CircularAnnotatedLine
 from gcn_circular_parser.circulars import _CircularLine
 from gcn_circular_parser.circulars import Circular
+from gcn_circular_parser.circulars import CircularAnnotatedLine
 from gcn_circular_parser.circulars import CircularReport
 from gcn_circular_parser.circulars import CircularSegment
 from gcn_circular_parser.reports import Anchor
@@ -72,7 +72,7 @@ def test_accepts_timezone_aware_date_string():
 
 def test_blank_lines_separate_prose_blocks(monkeypatch):
     """Blank prose lines delimit blocks without becoming segments."""
-    annotated = _CircularAnnotatedLine(
+    annotated = CircularAnnotatedLine(
         **circular_data(
             body=[
                 circulars.AnnotatedLine(id=0, value="First block", kind="other"),
@@ -82,7 +82,7 @@ def test_blank_lines_separate_prose_blocks(monkeypatch):
         )
     )
     monkeypatch.setattr(
-        circulars._CircularAnnotatedLine,
+        circulars.CircularAnnotatedLine,
         "from_circular",
         classmethod(lambda cls, circular: annotated),
     )
