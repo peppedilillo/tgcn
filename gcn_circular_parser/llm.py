@@ -1,3 +1,4 @@
+import os
 from typing import Annotated, Literal, NamedTuple
 
 from openai import OpenAI
@@ -36,9 +37,18 @@ class ModelLLM(NamedTuple):
     verbosity: Literal["low", "medium", "high"] | None = None
 
 
-GPT_LUNA_MEDIUM = ModelLLM(tag="gpt-5.6-luna", thinking="medium")
-GPT_TERRA_MEDIUM_LOW = ModelLLM(tag="gpt-5.6-terra", thinking="medium", verbosity="low")
-REPORTS_LLM = GPT_TERRA_MEDIUM_LOW
+LINES_LLM = ModelLLM(tag="gpt-5.6-luna", thinking="medium")
+REPORTS_LLM = ModelLLM(tag="gpt-5.6-terra", thinking="medium", verbosity="low")
+
+
+def get_client() -> OpenAI:
+    """Create an LLM client from required provider-neutral settings."""
+    api_key = os.getenv("LLM_API_KEY", "")
+    base_url = os.getenv("LLM_BASE_URL", "")
+    missing = [name for name, value in (("LLM_API_KEY", api_key), ("LLM_BASE_URL", base_url)) if not value.strip()]
+    if missing:
+        raise ValueError(f"Missing LLM configuration: {', '.join(missing)}")
+    return OpenAI(api_key=api_key, base_url=base_url)
 
 
 class _Lines(BaseModel):
@@ -73,9 +83,9 @@ def annotate_lines(
     if len(expected_line_ids) != len(set(expected_line_ids)):
         raise ValueError("Circular line IDs must be unique")
 
-    response = OpenAI().responses.parse(
-        model=GPT_LUNA_MEDIUM.tag,
-        reasoning={"effort": GPT_LUNA_MEDIUM.thinking},
+    response = get_client().responses.parse(
+        model=LINES_LLM.tag,
+        reasoning={"effort": LINES_LLM.thinking},
         instructions=ANNOTATE_LINES_PROMPT,
         input=_Lines(body=lines).model_dump_json(),
         text_format=_LineAnnotations,
@@ -242,7 +252,7 @@ def extract_reports(segments: list[_Segment]) -> list[Report]:
     if REPORTS_LLM.verbosity is not None:
         request["text"] = {"verbosity": REPORTS_LLM.verbosity}
 
-    response = OpenAI().responses.parse(
+    response = get_client().responses.parse(
         **request,
     )
     if getattr(response, "status", None) not in (None, "completed"):

@@ -1,6 +1,7 @@
 """Tests for LLM requests."""
 
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -35,14 +36,68 @@ class Responses:
 
 
 def install_openai(monkeypatch, parsed):
-    """Install a fake OpenAI client and return its responses resource."""
+    """Install a fake LLM client factory and return its responses resource."""
     responses = Responses(parsed)
     monkeypatch.setattr(
         llm,
-        "OpenAI",
+        "get_client",
         lambda: SimpleNamespace(responses=responses),
     )
     return responses
+
+
+@pytest.mark.parametrize(
+    ("environment", "missing"),
+    [
+        ({}, "LLM_API_KEY, LLM_BASE_URL"),
+        ({"LLM_API_KEY": "provider-key"}, "LLM_BASE_URL"),
+        ({"LLM_BASE_URL": "https://llm.example/v1"}, "LLM_API_KEY"),
+        ({"LLM_API_KEY": "  ", "LLM_BASE_URL": "https://llm.example/v1"}, "LLM_API_KEY"),
+    ],
+)
+def test_get_client_rejects_missing_provider_settings(monkeypatch, environment, missing):
+    """Absent or blank generic settings fail before client construction."""
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_BASE_URL", raising=False)
+    for name, value in environment.items():
+        monkeypatch.setenv(name, value)
+    openai = Mock()
+    monkeypatch.setattr(llm, "OpenAI", openai)
+
+    with pytest.raises(ValueError, match=f"Missing LLM configuration: {missing}"):
+        llm.get_client()
+
+    openai.assert_not_called()
+
+
+def test_get_client_passes_configured_provider_settings(monkeypatch):
+    """Configured generic settings are passed directly to the OpenAI client."""
+    monkeypatch.setenv("LLM_API_KEY", "provider-key")
+    monkeypatch.setenv("LLM_BASE_URL", "https://llm.example/v1")
+    openai = Mock()
+    monkeypatch.setattr(llm, "OpenAI", openai)
+
+    llm.get_client()
+
+    openai.assert_called_once_with(api_key="provider-key", base_url="https://llm.example/v1")
+
+
+@pytest.mark.parametrize(
+    ("operation", "input_value", "parsed"),
+    [
+        (annotate_lines, [Line(id=0, value="A line")], _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")])),
+        (extract_reports, [_Segment(id=0, value="A segment")], _Reports(reports=[])),
+    ],
+)
+def test_llm_operations_use_client_factory(monkeypatch, operation, input_value, parsed):
+    """Each LLM operation obtains its request client through the factory."""
+    responses = Responses(parsed)
+    client_factory = Mock(return_value=SimpleNamespace(responses=responses))
+    monkeypatch.setattr(llm, "get_client", client_factory)
+
+    operation(input_value)
+
+    client_factory.assert_called_once_with()
 
 
 def test_requests_line_annotations_from_luna_with_medium_reasoning(monkeypatch):
@@ -142,7 +197,7 @@ def test_requests_structured_reports_from_segments(monkeypatch):
 
 def test_empty_segments_do_not_make_a_report_request(monkeypatch):
     """Empty report input has a deterministic empty result."""
-    monkeypatch.setattr(llm, "OpenAI", lambda: pytest.fail("OpenAI should not be called"))
+    monkeypatch.setattr(llm, "get_client", lambda: pytest.fail("A client should not be created"))
 
     assert extract_reports([]) == []
 

@@ -19,10 +19,11 @@ from scripts.btemplates import circular_id
 BATCH_SIZE_DEFAULT = 16
 
 
-def require_openai_api_key() -> None:
-    """Ensure an OpenAI API key is available before starting annotation."""
-    if not os.environ.get("OPENAI_API_KEY", "").strip():
-        raise click.ClickException("OPENAI_API_KEY is not set.")
+def require_llm_configuration() -> None:
+    """Ensure generic LLM connection settings are available."""
+    for name in ("LLM_API_KEY", "LLM_BASE_URL"):
+        if not os.environ.get(name, "").strip():
+            raise click.ClickException(f"{name} is not set.")
 
 
 def load_circulars(paths: tuple[Path, ...]) -> dict[int, Circular]:
@@ -178,7 +179,7 @@ def main() -> None:
 )
 def lines(manifest: Path, circulars: tuple[Path, ...], batch_size: int, split_name: str) -> None:
     """Write annotated lines for every circular in MANIFEST."""
-    require_openai_api_key()
+    require_llm_configuration()
     source_circulars = load_circulars(circulars)
     selected = manifest_circulars(read_manifest(manifest), source_circulars, split_name)
     asyncio.run(annotate_circulars(selected, batch_size))

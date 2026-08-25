@@ -13,9 +13,10 @@ from scripts import brun
 
 
 @pytest.fixture(autouse=True)
-def openai_api_key(monkeypatch):
-    """Provide a key while tests replace the real annotation request."""
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+def llm_configuration(monkeypatch):
+    """Provide generic LLM settings while tests replace annotation requests."""
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_BASE_URL", "https://llm.example/v1")
 
 
 def write_jsonl(path, records):
@@ -184,16 +185,17 @@ def test_lines_requires_at_least_one_circular_source(tmp_path):
     assert "Missing argument 'CIRCULARS...'" in result.output
 
 
-def test_lines_fails_before_reading_inputs_without_an_openai_api_key(tmp_path, monkeypatch):
-    """A missing key is reported before the command reads its input files."""
+@pytest.mark.parametrize("name", ["LLM_API_KEY", "LLM_BASE_URL"])
+def test_lines_fails_before_reading_inputs_without_llm_configuration(tmp_path, monkeypatch, name):
+    """A missing LLM setting is reported before the command reads its inputs."""
     manifest, randomized, _ = benchmark_paths(tmp_path, [1], [circular_record(1)])
-    monkeypatch.delenv("OPENAI_API_KEY")
+    monkeypatch.delenv(name)
     monkeypatch.setattr(brun, "load_circulars", lambda paths: pytest.fail("sources should not be loaded"))
 
     result = invoke_brun(manifest, randomized)
 
     assert result.exit_code != 0
-    assert "OPENAI_API_KEY is not set." in result.output
+    assert f"{name} is not set." in result.output
     assert result.stdout == ""
 
 
