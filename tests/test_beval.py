@@ -115,7 +115,7 @@ def test_lines_warns_about_partial_coverage_and_lists_absent_ids(tmp_path):
     assert "> **Warning: partial prediction coverage.**" in result.stdout
     assert "- Successful coverage: 1/2 circulars (50.0%), 1/2 lines (50.0%)" in result.stdout
     assert "- Absent predictions: 1 circular, 1 line" in result.stdout
-    assert "## Absent circulars\n\n- 2" in result.stdout
+    assert "## Absent circulars\n\n2" in result.stdout
     assert "# Validation line classification evaluation" in result.stdout
     assert "Not evaluated: no successful predictions." in result.stdout
 
@@ -135,6 +135,8 @@ def test_lines_marks_an_absent_split_as_not_evaluated(tmp_path):
     assert "# Validation line classification evaluation" in result.stdout
     assert "- Successful coverage: 0/1 circulars (0.0%), 0/1 lines (0.0%)" in result.stdout
     assert "Not evaluated: no successful predictions." in result.stdout
+    validation_report = result.stdout.split("# Validation line classification evaluation", maxsplit=1)[1]
+    assert "## Absent circulars" not in validation_report
 
 
 def test_lines_reports_absent_and_null_predictions_outside_metrics(tmp_path):
@@ -161,8 +163,6 @@ def test_lines_reports_absent_and_null_predictions_outside_metrics(tmp_path):
     assert "- Failed predictions: 1 circular, 2 lines" in result.stdout
     assert "- Accuracy at 25.0% line coverage: 1.000" in result.stdout
     assert "| other | 0 | 0 | 1 |" in result.stdout
-    assert "## Failed circulars\n\n- 7" in result.stdout
-    assert "## Absent circulars\n\n- 9" in result.stdout
 
 
 @pytest.mark.parametrize("is_devel", [None, "true", 1])

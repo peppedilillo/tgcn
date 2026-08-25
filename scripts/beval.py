@@ -359,13 +359,12 @@ def format_split_evaluation(
             preamble=preamble,
             accuracy_label=f"Accuracy at {line_coverage:.1f}% line coverage",
         )
+        if absent_ids:
+            report += "\n\n## Absent circulars\n\n" + ", ".join(f"{identifier}" for identifier in absent_ids)
+        if failed_ids:
+            report += "\n\n## Failed circulars\n\n" + ", ".join(f"{identifier}" for identifier in failed_ids)
     else:
         report = "\n".join([f"# {title}", "", *preamble, "", "Not evaluated: no successful predictions."])
-
-    if absent_ids:
-        report += "\n\n## Absent circulars\n\n" + "\n".join(f"- {identifier}" for identifier in absent_ids)
-    if failed_ids:
-        report += "\n\n## Failed circulars\n\n" + "\n".join(f"- {identifier}" for identifier in failed_ids)
     return report
 
 
