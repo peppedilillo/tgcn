@@ -14,7 +14,7 @@ from typing import Any, NamedTuple
 import click
 
 MIN_DIVERSE_DEFAULT = 100
-RANDOM_SEED = 42
+RANDOM_SEED_DEFAULT = 42
 
 
 class Circular(NamedTuple):
@@ -66,9 +66,9 @@ def select_diverse(circulars: list[Circular], key: str, min_diverse: int) -> lis
     return list(selected.values())
 
 
-def build_benchmark(circulars: list[Circular], min_diverse: int) -> list[Circular]:
+def build_benchmark(circulars: list[Circular], min_diverse: int, seed: int) -> list[Circular]:
     """Return a deterministic union of event and submitter-diverse circulars."""
-    randomizer = random.Random(RANDOM_SEED)
+    randomizer = random.Random(seed)
     shuffled_circulars = circulars.copy()
     randomizer.shuffle(shuffled_circulars)
 
@@ -93,7 +93,14 @@ def build_benchmark(circulars: list[Circular], min_diverse: int) -> list[Circula
     show_default=True,
     help="Target number of distinct event IDs and submitters.",
 )
-def main(fixture_path: Path, min_diverse: int) -> None:
+@click.option(
+    "--seed",
+    type=int,
+    default=RANDOM_SEED_DEFAULT,
+    show_default=True,
+    help="Random seed used to select the benchmark.",
+)
+def main(fixture_path: Path, min_diverse: int, seed: int) -> None:
     """Write a benchmark JSONL corpus from FIXTURE_PATH to standard output."""
     circulars = read_circulars(fixture_path)
     click.echo(f"Found {len(circulars)} circular fixtures.", err=True)
@@ -102,7 +109,7 @@ def main(fixture_path: Path, min_diverse: int) -> None:
     unique_circulars = remove_duplicate_bodies(circulars)
     click.echo(f"Removed {len(circulars) - len(unique_circulars)} circulars with duplicate body.", err=True)
 
-    benchmark = build_benchmark(unique_circulars, min_diverse)
+    benchmark = build_benchmark(unique_circulars, min_diverse, seed)
     click.echo(f"Benchmark contains {len(benchmark)} circulars.", err=True)
     click.echo(f"There are {count_diverse('eventId', benchmark)} circulars with different event IDs.", err=True)
     click.echo(f"There are {count_diverse('submitter', benchmark)} circulars with different submitters.", err=True)

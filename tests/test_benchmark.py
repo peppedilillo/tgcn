@@ -59,3 +59,47 @@ def test_rejects_negative_min_diverse(tmp_path):
 
     assert result.exit_code != 0
     assert "Invalid value for '--min-diverse'" in result.output
+
+
+def test_seed_defaults_to_42(tmp_path, monkeypatch):
+    """The CLI uses the established seed when the option is omitted."""
+    write_fixture(tmp_path / "001.json", 1, "one", "event-1", "submitter-1")
+    captured_seeds = []
+    original_build_benchmark = benchmark.build_benchmark
+
+    def capture_seed(circulars, min_diverse, seed):
+        captured_seeds.append(seed)
+        return original_build_benchmark(circulars, min_diverse, seed)
+
+    monkeypatch.setattr(benchmark, "build_benchmark", capture_seed)
+
+    result = CliRunner().invoke(benchmark.main, [str(tmp_path)])
+
+    assert result.exit_code == 0
+    assert captured_seeds == [42]
+
+
+def test_accepts_custom_seed(tmp_path, monkeypatch):
+    """The CLI passes an explicitly supplied seed to benchmark selection."""
+    write_fixture(tmp_path / "001.json", 1, "one", "event-1", "submitter-1")
+    captured_seeds = []
+    original_build_benchmark = benchmark.build_benchmark
+
+    def capture_seed(circulars, min_diverse, seed):
+        captured_seeds.append(seed)
+        return original_build_benchmark(circulars, min_diverse, seed)
+
+    monkeypatch.setattr(benchmark, "build_benchmark", capture_seed)
+
+    result = CliRunner().invoke(benchmark.main, [str(tmp_path), "--seed", "7"])
+
+    assert result.exit_code == 0
+    assert captured_seeds == [7]
+
+
+def test_rejects_non_integer_seed(tmp_path):
+    """The random seed must be an integer."""
+    result = CliRunner().invoke(benchmark.main, [str(tmp_path), "--seed", "not-a-number"])
+
+    assert result.exit_code != 0
+    assert "Invalid value for '--seed'" in result.output
