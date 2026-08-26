@@ -3,7 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, TextIO
 
 import click
 
@@ -18,11 +18,11 @@ class JsonlRecord(NamedTuple):
     line_number: int
 
 
-def read_jsonl(path: Path) -> list[JsonlRecord]:
-    """Read JSON objects from PATH, ignoring blank lines."""
+def read_jsonl(path: Path, source: TextIO | None = None) -> list[JsonlRecord]:
+    """Read JSON objects from PATH or SOURCE, ignoring blank lines."""
     records = []
     try:
-        lines = path.read_text().splitlines()
+        lines = (source.read() if source is not None else path.read_text()).splitlines()
     except (OSError, UnicodeDecodeError) as error:
         raise click.ClickException(f"Could not read {path}: {error}") from error
 

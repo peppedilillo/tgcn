@@ -1,7 +1,7 @@
 """Shared validation for benchmark split manifests."""
 
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, TextIO
 
 import click
 
@@ -18,11 +18,11 @@ class ManifestRecord(NamedTuple):
     line_number: int
 
 
-def read_manifest(path: Path) -> list[ManifestRecord]:
+def read_manifest(path: Path, source: TextIO | None = None) -> list[ManifestRecord]:
     """Read a split manifest, requiring unique IDs and boolean assignments."""
     records = []
     identifiers = set()
-    for record in read_jsonl(path):
+    for record in read_jsonl(path, source):
         identifier = circular_id(record, path)
         if identifier in identifiers:
             raise click.ClickException(f"Could not read {path}:{record.line_number}: duplicate circularId {identifier}")

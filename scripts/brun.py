@@ -53,10 +53,8 @@ def load_circulars(paths: tuple[Path, ...]) -> dict[int, Circular]:
     return circulars
 
 
-def manifest_circulars(
-    records: list[ManifestRecord], circulars: dict[int, Circular], split: str
-) -> list[tuple[int, Circular]]:
-    """Return selected manifest circulars in manifest order."""
+def manifest_circulars(records: list[ManifestRecord], circulars: dict[int, Circular]) -> list[tuple[int, Circular]]:
+    """Return every manifest circular in manifest order."""
     selected = []
     for record in records:
         identifier = record.circular_id
@@ -66,9 +64,14 @@ def manifest_circulars(
             raise click.ClickException(
                 f"Could not read {record.path}:{record.line_number}: circularId {identifier} is not in the circular sources"
             ) from error
-        if split == "all" or record.is_devel == (split == "devel"):
-            selected.append((identifier, circular))
+        selected.append((identifier, circular))
     return selected
+
+
+def read_brun_manifest(manifest: Path) -> list[ManifestRecord]:
+    """Read MANIFEST from a file or standard input."""
+    source = click.get_text_stream("stdin", encoding="utf-8") if manifest == Path("-") else None
+    return read_manifest(manifest, source)
 
 
 def error_message(error: BaseException) -> str:
@@ -303,7 +306,7 @@ def main() -> None:
 @main.command()
 @click.argument(
     "manifest",
-    type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
+    type=click.Path(exists=True, dir_okay=False, readable=True, allow_dash=True, path_type=Path),
 )
 @click.argument(
     "circulars",
@@ -318,26 +321,18 @@ def main() -> None:
     show_default=True,
     help="Maximum number of annotation requests in flight.",
 )
-@click.option(
-    "--split",
-    "split_name",
-    type=click.Choice(["devel", "valid", "all"]),
-    default="all",
-    show_default=True,
-    help="Manifest split to annotate.",
-)
-def lines(manifest: Path, circulars: tuple[Path, ...], batch_size: int, split_name: str) -> None:
-    """Write annotated lines for every circular in MANIFEST."""
+def lines(manifest: Path, circulars: tuple[Path, ...], batch_size: int) -> None:
+    """Write annotated lines for every circular in MANIFEST; use - for standard input."""
     require_llm_configuration()
     source_circulars = load_circulars(circulars)
-    selected = manifest_circulars(read_manifest(manifest), source_circulars, split_name)
+    selected = manifest_circulars(read_brun_manifest(manifest), source_circulars)
     asyncio.run(annotate_circulars(selected, batch_size))
 
 
 @main.command()
 @click.argument(
     "manifest",
-    type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
+    type=click.Path(exists=True, dir_okay=False, readable=True, allow_dash=True, path_type=Path),
 )
 @click.argument(
     "circulars",
@@ -353,27 +348,17 @@ def lines(manifest: Path, circulars: tuple[Path, ...], batch_size: int, split_na
     help="Maximum number of report requests in flight.",
 )
 @click.option(
-    "--split",
-    "split_name",
-    type=click.Choice(["devel", "valid", "all"]),
-    default="all",
-    show_default=True,
-    help="Manifest split to process.",
-)
-@click.option(
     "--lines",
     "lines_path",
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
     help="JSONL file containing precomputed annotated lines.",
 )
-def reports(
-    manifest: Path, circulars: tuple[Path, ...], batch_size: int, split_name: str, lines_path: Path | None
-) -> None:
-    """Write extracted reports for every circular in MANIFEST."""
+def reports(manifest: Path, circulars: tuple[Path, ...], batch_size: int, lines_path: Path | None) -> None:
+    """Write extracted reports for every circular in MANIFEST; use - for standard input."""
     require_llm_configuration()
     source_circulars = load_circulars(circulars)
-    records = read_manifest(manifest)
-    selected = manifest_circulars(records, source_circulars, split_name)
+    records = read_brun_manifest(manifest)
+    selected = manifest_circulars(records, source_circulars)
     annotations = load_annotated_lines(lines_path, records, source_circulars) if lines_path is not None else None
     asyncio.run(extract_circular_reports(selected, annotations, batch_size))
 

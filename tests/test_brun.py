@@ -67,14 +67,22 @@ def benchmark_paths(tmp_path, manifest_ids, randomized_records, curated_records=
     return manifest, randomized, curated
 
 
-def invoke_brun(manifest, *circulars_and_options):
+def invoke_brun(manifest, *circulars_and_options, standard_input=None):
     """Run brun lines with its manifest, circular sources, and options."""
-    return CliRunner().invoke(brun.main, ["lines", str(manifest), *map(str, circulars_and_options)])
+    return CliRunner().invoke(
+        brun.main,
+        ["lines", str(manifest), *map(str, circulars_and_options)],
+        input=standard_input,
+    )
 
 
-def invoke_reports(manifest, *circulars_and_options):
+def invoke_reports(manifest, *circulars_and_options, standard_input=None):
     """Run brun reports with its manifest, circular sources, and options."""
-    return CliRunner().invoke(brun.main, ["reports", str(manifest), *map(str, circulars_and_options)])
+    return CliRunner().invoke(
+        brun.main,
+        ["reports", str(manifest), *map(str, circulars_and_options)],
+        input=standard_input,
+    )
 
 
 def test_lines_writes_annotated_jsonl(tmp_path, monkeypatch):
@@ -120,8 +128,8 @@ def test_lines_accepts_a_single_circular_source(tmp_path, monkeypatch):
     assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [1]
 
 
-def test_lines_selects_manifest_split_in_manifest_order(tmp_path, monkeypatch):
-    """Each split runs only its manifest records in their original order."""
+def test_lines_processes_every_manifest_record_in_order(tmp_path, monkeypatch):
+    """Mixed split assignments do not exclude supplied manifest records."""
     paths = benchmark_paths(
         tmp_path,
         [2, 1, 3],
@@ -138,46 +146,39 @@ def test_lines_selects_manifest_split_in_manifest_order(tmp_path, monkeypatch):
         brun.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: fake_annotation(circular))
     )
 
-    devel = invoke_brun(*paths, "--split", "devel")
-    valid = invoke_brun(*paths, "--split", "valid")
-    all_splits = invoke_brun(*paths, "--split", "all")
+    result = invoke_brun(*paths)
 
-    assert devel.exit_code == valid.exit_code == all_splits.exit_code == 0
-    assert [json.loads(line)["circularId"] for line in devel.stdout.splitlines()] == [1]
-    assert [json.loads(line)["circularId"] for line in valid.stdout.splitlines()] == [2, 3]
-    assert [json.loads(line)["circularId"] for line in all_splits.stdout.splitlines()] == [2, 1, 3]
-    assert attempted == [1, 2, 3, 2, 1, 3]
+    assert result.exit_code == 0
+    assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [2, 1, 3]
+    assert attempted == [2, 1, 3]
 
 
-def test_lines_only_emits_failed_records_from_the_selected_split(tmp_path, monkeypatch):
-    """An unselected failure is neither attempted nor emitted as null output."""
-    paths = benchmark_paths(
-        tmp_path,
-        [1, 2],
-        [circular_record(1), circular_record(2)],
-        is_devel=[True, False],
+def test_lines_reads_a_filtered_manifest_from_standard_input(tmp_path, monkeypatch):
+    """Standard-input manifests process only their supplied records in order."""
+    circulars = tmp_path / "circulars.jsonl"
+    write_jsonl(circulars, [circular_record(identifier) for identifier in [1, 2, 3]])
+    manifest = "\n".join(
+        json.dumps(record)
+        for record in [
+            {"circularId": 3, "is_devel": True},
+            {"circularId": 1, "is_devel": True},
+        ]
     )
     attempted = []
 
     def fake_annotation(circular):
         attempted.append(circular.number)
-        if circular.number == 2:
-            raise RuntimeError("request timed out")
         return annotated(circular)
 
     monkeypatch.setattr(
         brun.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: fake_annotation(circular))
     )
 
-    devel = invoke_brun(*paths, "--split", "devel")
-    valid = invoke_brun(*paths, "--split", "valid")
+    result = invoke_brun("-", circulars, standard_input=manifest)
 
-    assert devel.exit_code == valid.exit_code == 0
-    assert [json.loads(line) for line in devel.stdout.splitlines()] == [
-        {"circularId": 1, "lines": [{"id": 0, "value": "One line", "kind": "other"}]}
-    ]
-    assert [json.loads(line) for line in valid.stdout.splitlines()] == [{"circularId": 2, "lines": None}]
-    assert attempted == [1, 2]
+    assert result.exit_code == 0
+    assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [3, 1]
+    assert attempted == [3, 1]
 
 
 def test_lines_requires_at_least_one_circular_source(tmp_path):
@@ -511,8 +512,8 @@ def test_reports_requires_each_manifest_id_once_and_accepts_extra_annotations(tm
     assert "missing lines for manifest circularId 2" in missing.output
 
 
-def test_reports_selects_splits_in_manifest_order(tmp_path, monkeypatch):
-    """Selected report records retain their original manifest order."""
+def test_reports_process_every_manifest_record_in_order(tmp_path, monkeypatch):
+    """Mixed split assignments do not exclude supplied manifest records."""
     paths = benchmark_paths(
         tmp_path,
         [2, 1, 3],
@@ -521,12 +522,29 @@ def test_reports_selects_splits_in_manifest_order(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(brun, "extract_reports", lambda segments: [])
 
-    devel = invoke_reports(*paths, "--split", "devel")
-    valid = invoke_reports(*paths, "--split", "valid")
+    result = invoke_reports(*paths)
 
-    assert devel.exit_code == valid.exit_code == 0
-    assert [json.loads(line)["circularId"] for line in devel.stdout.splitlines()] == [1]
-    assert [json.loads(line)["circularId"] for line in valid.stdout.splitlines()] == [2, 3]
+    assert result.exit_code == 0
+    assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [2, 1, 3]
+
+
+def test_reports_reads_a_filtered_manifest_from_standard_input(tmp_path, monkeypatch):
+    """Standard-input manifests process only their supplied records in order."""
+    circulars = tmp_path / "circulars.jsonl"
+    write_jsonl(circulars, [circular_record(identifier) for identifier in [1, 2, 3]])
+    manifest = "\n".join(
+        json.dumps(record)
+        for record in [
+            {"circularId": 3, "is_devel": False},
+            {"circularId": 1, "is_devel": False},
+        ]
+    )
+    monkeypatch.setattr(brun, "extract_reports", lambda segments: [])
+
+    result = invoke_reports("-", circulars, standard_input=manifest)
+
+    assert result.exit_code == 0
+    assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [3, 1]
 
 
 def test_reports_replenishes_the_pool_without_exceeding_batch_size(tmp_path, monkeypatch):
