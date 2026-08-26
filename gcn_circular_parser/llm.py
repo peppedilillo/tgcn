@@ -121,8 +121,7 @@ not extract a value merely cited from an earlier circular.
 
 Use the response schema as the formatting contract.
 - Copy every written numeric token exactly, including its sign and trailing
-  zeroes. Do not calculate or convert values. `raw` is the shortest source
-  fragment that shows the structured value.
+  zeroes. Do not calculate or convert values.
 - Keep every complete uncertainty. Store a symmetric error once. Put
   asymmetric errors in the positive and negative fields without changing
   their signs, even when the source order is reversed.

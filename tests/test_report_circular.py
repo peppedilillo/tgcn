@@ -81,13 +81,13 @@ def test_prints_a_report_annotated_circular(monkeypatch, tmp_path):
         "one | two [LOC01] [CLS01] [TIM01] [RED01]\n"
         "\n"
         "REPORTS:\n"
-        f"[LOC01]: {annotated.reports[0].model_dump_json()}\n"
-        f"[MAG01]: {annotated.reports[1].model_dump_json()}\n"
-        f"[CLS01]: {annotated.reports[2].model_dump_json()}\n"
-        f"[TIM01]: {annotated.reports[3].model_dump_json()}\n"
-        f"[RED01]: {annotated.reports[4].model_dump_json()}\n"
-        f"[T9001]: {annotated.reports[5].model_dump_json()}\n"
-        f"[MAG02]: {annotated.reports[6].model_dump_json()}\n"
+        f"[LOC01]: {annotated.reports[0].model_dump_json(indent=2)}\n"
+        f"[MAG01]: {annotated.reports[1].model_dump_json(indent=2)}\n"
+        f"[CLS01]: {annotated.reports[2].model_dump_json(indent=2)}\n"
+        f"[TIM01]: {annotated.reports[3].model_dump_json(indent=2)}\n"
+        f"[RED01]: {annotated.reports[4].model_dump_json(indent=2)}\n"
+        f"[T9001]: {annotated.reports[5].model_dump_json(indent=2)}\n"
+        f"[MAG02]: {annotated.reports[6].model_dump_json(indent=2)}\n"
     )
 
 

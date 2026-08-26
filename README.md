@@ -24,6 +24,9 @@ uv run btemplates lines benchmarks/manifest.jsonl benchmarks/data/benchmark.json
 mkdir -p benchmarks/predictions
 uv run brun lines benchmarks/manifest.jsonl benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \
   --split all --batch-size 16 > benchmarks/predictions/lines.jsonl
+# extract reports using those line annotations; omit --lines to annotate contextually
+uv run brun reports benchmarks/manifest.jsonl benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \
+  --lines benchmarks/predictions/lines.jsonl --split all --batch-size 16 > benchmarks/predictions/reports.jsonl
 # evaluate development and validation predictions against gold line labels
 uv run beval lines benchmarks/manifest.jsonl benchmarks/labels/lines.jsonl benchmarks/predictions/lines.jsonl
 ```

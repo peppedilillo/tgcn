@@ -72,6 +72,11 @@ def invoke_brun(manifest, *circulars_and_options):
     return CliRunner().invoke(brun.main, ["lines", str(manifest), *map(str, circulars_and_options)])
 
 
+def invoke_reports(manifest, *circulars_and_options):
+    """Run brun reports with its manifest, circular sources, and options."""
+    return CliRunner().invoke(brun.main, ["reports", str(manifest), *map(str, circulars_and_options)])
+
+
 def test_lines_writes_annotated_jsonl(tmp_path, monkeypatch):
     """Successful annotations are compact JSONL records on standard output."""
     paths = benchmark_paths(
@@ -369,3 +374,227 @@ def test_lines_rejects_non_boolean_manifest_assignments(tmp_path, is_devel):
 
     assert result.exit_code != 0
     assert "is_devel must be a boolean" in result.output
+
+
+def test_reports_reuses_validated_precomputed_lines(tmp_path, monkeypatch):
+    """Reports use supplied annotations without requesting new ones."""
+    manifest, randomized, _ = benchmark_paths(tmp_path, [1], [circular_record(1, "First.\nSecond.")])
+    lines_path = tmp_path / "lines.jsonl"
+    write_jsonl(
+        lines_path,
+        [
+            {
+                "circularId": 1,
+                "lines": [
+                    {"id": 0, "value": "First.", "kind": "other"},
+                    {"id": 1, "value": "Second.", "kind": "other"},
+                ],
+            }
+        ],
+    )
+    captured = []
+    monkeypatch.setattr(
+        brun.CircularAnnotatedLine,
+        "from_circular",
+        classmethod(lambda cls, circular: pytest.fail("precomputed lines should be used")),
+    )
+    monkeypatch.setattr(brun, "extract_reports", lambda segments: captured.append(segments) or [])
+
+    result = invoke_reports(manifest, randomized, "--lines", lines_path)
+
+    assert result.exit_code == 0
+    assert [json.loads(line) for line in result.stdout.splitlines()] == [{"circularId": 1, "reports": []}]
+    assert [(segment.id, segment.value) for segment in captured[0]] == [(0, "First."), (1, "Second.")]
+
+
+def test_reports_annotates_contextually_without_lines_file(tmp_path, monkeypatch):
+    """Reports obtain annotations contextually when no file is supplied."""
+    manifest, randomized, _ = benchmark_paths(tmp_path, [1], [circular_record(1)])
+    attempted = []
+
+    def fake_annotation(circular):
+        attempted.append(circular.number)
+        return annotated(circular)
+
+    monkeypatch.setattr(
+        brun.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: fake_annotation(circular))
+    )
+    monkeypatch.setattr(brun, "extract_reports", lambda segments: [])
+
+    result = invoke_reports(manifest, randomized)
+
+    assert result.exit_code == 0
+    assert attempted == [1]
+    assert [json.loads(line) for line in result.stdout.splitlines()] == [{"circularId": 1, "reports": []}]
+
+
+def test_reports_drop_tables_longer_than_the_report_limit(monkeypatch):
+    """Long table segments are omitted before report extraction."""
+    captured = []
+    lines = [AnnotatedLine(id=index, value=f"row {index}", kind="table") for index in range(12)]
+    monkeypatch.setattr(brun, "extract_reports", lambda segments: captured.append(segments) or [])
+
+    reports = brun.reports_from_annotated_lines(lines)
+
+    assert reports == []
+    assert captured == [[]]
+
+
+def test_reports_validates_all_lines_before_launching_requests(tmp_path, monkeypatch):
+    """An invalid later annotation record prevents every report request."""
+    manifest, randomized, _ = benchmark_paths(tmp_path, [1, 2], [circular_record(1), circular_record(2)])
+    lines_path = tmp_path / "lines.jsonl"
+    write_jsonl(
+        lines_path,
+        [
+            {"circularId": 1, "lines": [{"id": 0, "value": "One line", "kind": "other"}]},
+            {"circularId": 2, "lines": None},
+        ],
+    )
+    monkeypatch.setattr(brun, "extract_circular_reports", lambda *args: pytest.fail("requests should not start"))
+
+    result = invoke_reports(manifest, randomized, "--lines", lines_path)
+
+    assert result.exit_code != 0
+    assert "lines must not be null" in result.output
+
+
+@pytest.mark.parametrize(
+    "content, message",
+    [
+        ("not json\n", "Could not read"),
+        (json.dumps({"circularId": 1, "lines": []}) + "\n", "lines must annotate every body line"),
+        (
+            json.dumps({"circularId": 1, "lines": [{"id": 0, "value": "One line", "kind": "wrong"}]}) + "\n",
+            "invalid line annotations",
+        ),
+    ],
+)
+def test_reports_rejects_malformed_incomplete_and_invalid_lines(tmp_path, content, message):
+    """Malformed, incomplete, and invalid annotation files are rejected."""
+    manifest, randomized, _ = benchmark_paths(tmp_path, [1], [circular_record(1)])
+    lines_path = tmp_path / "lines.jsonl"
+    lines_path.write_text(content)
+
+    result = invoke_reports(manifest, randomized, "--lines", lines_path)
+
+    assert result.exit_code != 0
+    assert message in result.output
+
+
+def test_reports_requires_each_manifest_id_once_and_accepts_extra_annotations(tmp_path, monkeypatch):
+    """The full annotations source may include circulars outside an excerpt."""
+    manifest, randomized, _ = benchmark_paths(tmp_path, [2], [circular_record(1), circular_record(2)])
+    lines_path = tmp_path / "lines.jsonl"
+    write_jsonl(
+        lines_path,
+        [
+            {"circularId": 1, "lines": [{"id": 0, "value": "One line", "kind": "other"}]},
+            {"circularId": 2, "lines": [{"id": 0, "value": "One line", "kind": "other"}]},
+        ],
+    )
+    monkeypatch.setattr(brun, "extract_reports", lambda segments: [])
+
+    accepted = invoke_reports(manifest, randomized, "--lines", lines_path)
+
+    write_jsonl(lines_path, [{"circularId": 1, "lines": []}, {"circularId": 1, "lines": []}])
+    duplicate = invoke_reports(manifest, randomized, "--lines", lines_path)
+
+    write_jsonl(lines_path, [{"circularId": 1, "lines": []}])
+    missing = invoke_reports(manifest, randomized, "--lines", lines_path)
+
+    assert accepted.exit_code == 0
+    assert [json.loads(line)["circularId"] for line in accepted.stdout.splitlines()] == [2]
+    assert duplicate.exit_code != 0
+    assert "duplicate circularId 1" in duplicate.output
+    assert missing.exit_code != 0
+    assert "missing lines for manifest circularId 2" in missing.output
+
+
+def test_reports_selects_splits_in_manifest_order(tmp_path, monkeypatch):
+    """Selected report records retain their original manifest order."""
+    paths = benchmark_paths(
+        tmp_path,
+        [2, 1, 3],
+        [circular_record(identifier) for identifier in [1, 2, 3]],
+        is_devel=[False, True, False],
+    )
+    monkeypatch.setattr(brun, "extract_reports", lambda segments: [])
+
+    devel = invoke_reports(*paths, "--split", "devel")
+    valid = invoke_reports(*paths, "--split", "valid")
+
+    assert devel.exit_code == valid.exit_code == 0
+    assert [json.loads(line)["circularId"] for line in devel.stdout.splitlines()] == [1]
+    assert [json.loads(line)["circularId"] for line in valid.stdout.splitlines()] == [2, 3]
+
+
+def test_reports_replenishes_the_pool_without_exceeding_batch_size(tmp_path, monkeypatch):
+    """A finished report request starts replacement work immediately."""
+    manifest, randomized, _ = benchmark_paths(tmp_path, [1, 2, 3, 4], [circular_record(i) for i in range(1, 5)])
+    active = 0
+    maximum_active = 0
+    first_finished = False
+    third_started_before_first_finished = False
+    started = []
+
+    async def fake_to_thread(function, circular, lines):
+        nonlocal active, maximum_active, first_finished, third_started_before_first_finished
+        active += 1
+        maximum_active = max(maximum_active, active)
+        started.append(circular.number)
+        if circular.number == 1:
+            while 3 not in started:
+                await asyncio.sleep(0)
+            first_finished = True
+        elif circular.number == 3:
+            third_started_before_first_finished = not first_finished
+        else:
+            await asyncio.sleep(0)
+        active -= 1
+        return []
+
+    monkeypatch.setattr(brun.asyncio, "to_thread", fake_to_thread)
+
+    result = invoke_reports(manifest, randomized, "--batch-size", "2")
+
+    assert result.exit_code == 0
+    assert started == [1, 2, 3, 4]
+    assert third_started_before_first_finished
+    assert maximum_active == 2
+    assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [1, 2, 3, 4]
+
+
+def test_reports_preserve_order_and_continue_after_annotation_and_report_failures(tmp_path, monkeypatch):
+    """Failures are isolated and cannot reorder later report output."""
+    manifest, randomized, _ = benchmark_paths(
+        tmp_path,
+        [1, 2, 3],
+        [circular_record(1), circular_record(2, "Report failure"), circular_record(3)],
+    )
+
+    def fake_annotation(circular):
+        if circular.number == 1:
+            raise RuntimeError("annotation timed out")
+        return annotated(circular)
+
+    def fake_extract(segments):
+        if any(segment.value == "Report failure" for segment in segments):
+            raise RuntimeError("report timed out")
+        return []
+
+    monkeypatch.setattr(
+        brun.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: fake_annotation(circular))
+    )
+    monkeypatch.setattr(brun, "extract_reports", fake_extract)
+
+    result = invoke_reports(manifest, randomized)
+
+    assert result.exit_code == 0
+    assert [json.loads(line) for line in result.stdout.splitlines()] == [
+        {"circularId": 1, "reports": None},
+        {"circularId": 2, "reports": None},
+        {"circularId": 3, "reports": []},
+    ]
+    assert "Failed circular 1: annotation timed out" in result.stderr
+    assert "Failed circular 2: report timed out" in result.stderr
