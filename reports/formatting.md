@@ -863,9 +863,11 @@ representable, but normalization returns an issue instead of guessing.
 The model below records every parsing-distinct catalog case. It is retained as
 a reference for future expansion, but it is intentionally broader than the v1
 model in `gcn_circular_parser/reports.py`. V1 follows `REPORTS_PROMPT` and omits
-map-only regions, detailed systematic mixtures, magnitude limits and evolution,
-redshift bounds, and other excluded quantities. Deterministic normalization is
-implemented separately in `gcn_circular_parser/normalization.py`.
+map-only regions, detailed systematic mixtures, magnitude evolution, and other
+excluded quantities. Apparent-magnitude upper limits and redshift bounds use a
+semantic report role alongside the written numeric relation. Deterministic
+normalization is implemented separately in
+`gcn_circular_parser/normalization.py`.
 
 ```python
 from typing import Annotated, Literal

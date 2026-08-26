@@ -83,12 +83,15 @@ class AsymmetricUncertainty(_Model):
 Uncertainty = SymmetricUncertainty | AsymmetricUncertainty
 
 
+RelationKind = Literal["eq", "approximate", "gt", "gte", "lt", "lte"]
+
+
 class RelationValue(_Model):
     """A source scalar with its relation and optional written uncertainty."""
 
     value: ScalarValue
     uncertainty: Uncertainty | None
-    kind: Literal["eq", "approximate"]
+    kind: RelationKind
 
 
 def _relation_scalar(value: RelationValue) -> ScalarValue:
@@ -433,9 +436,13 @@ class PhotometricSystem(_Model):
     kind: Literal["ab", "vega", "ab_equivalent"]
 
 
+MagnitudeRole = Literal["measurement", "upper_limit"]
+
+
 class ApparentMagnitude(_Model):
     type: Literal["magnitude"] = "magnitude"
     value: RelationValue
+    role: MagnitudeRole
     band: str | None
     system: PhotometricSystem | None
     time: TimeRepresentations | None
@@ -451,9 +458,13 @@ class ApparentMagnitude(_Model):
         return self
 
 
+RedshiftRole = Literal["measurement", "lower_bound", "upper_bound"]
+
+
 class Redshift(_Model):
     type: Literal["redshift"] = "redshift"
     value: RelationValue
+    role: RedshiftRole
     method: Literal["spectroscopic", "photometric", "unspecified"]
     certainty: Literal["stated", "tentative", "likely"]
     anchor: Anchor

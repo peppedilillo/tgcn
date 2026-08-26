@@ -253,6 +253,26 @@ def test_preserves_distinct_event_times_and_redshifts(monkeypatch):
     assert extract_reports(segments) == reports
 
 
+def test_preserves_measurement_and_bounds_for_one_redshift(monkeypatch):
+    """One preferred redshift can also contribute two separate bounds."""
+    reports = [
+        redshift([0, 1], "2.28"),
+        redshift([0], "2.28", role="lower_bound"),
+        redshift([0], "2.75", role="upper_bound", relation_kind="lt"),
+    ]
+    install_openai(monkeypatch, _Reports(reports=reports))
+
+    assert extract_reports([_Segment(id=0, value="Bounds"), _Segment(id=1, value="Conclusion")]) == reports
+
+
+def test_preserves_a_contextual_magnitude_upper_limit(monkeypatch):
+    """A semantic upper limit can retain an equality relation."""
+    report = magnitude([0], "19.37", "J", role="upper_limit")
+    install_openai(monkeypatch, _Reports(reports=[report]))
+
+    assert extract_reports([_Segment(id=0, value="5-sigma upper limit: J = 19.37")]) == [report]
+
+
 def test_rejects_an_incomplete_report_response(monkeypatch):
     """Incomplete structured output cannot become public reports."""
     responses = install_openai(monkeypatch, _Reports(reports=[]))

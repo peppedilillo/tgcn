@@ -126,8 +126,16 @@ Use the response schema as the formatting contract.
   asymmetric errors in the positive and negative fields without changing
   their signs, even when the source order is reversed.
 - Apply explicitly shared units, dates, zones, systems, and times to the values
-  they govern. Set unit text to null when no unit token is written. Use
-  approximate only when the source says so.
+  they govern, including every value joined in one compound statement unless
+  the source narrows the scope. Set unit text to null when no unit token is
+  written. Use
+  `eq` for an exact value with an equals sign or no written operator. Use
+  `approximate` only when the source says so, and map written `>`, `>=` or
+  `≥`, `<`, and `<=` or `≤` operators to `gt`, `gte`, `lt`, and `lte`.
+  Relation kind describes only the written numeric expression: never infer an
+  inequality from a semantic role or surrounding prose. For example, a value
+  written `z = 2.28` and later called a lower limit has kind `eq` and role
+  `lower_bound`.
 - Set a statistical level only from a written percentage, sigma, or the phrase
   `statistical uncertainty`. A numerical error alone has no statistical level.
 - Keep equivalent written coordinate or time forms together.
@@ -139,13 +147,23 @@ Report selection:
   and relative times. Keep partial dates partial.
 - Localization: return one report for each independently contributed analytic
   geometry. Exclude map-only regions and detailed systematic mixtures.
-- Magnitude: return one apparent detection per value or table row, including
-  its measurement time when available. Exclude limits, depths, non-detections,
-  absolute magnitudes, colors, rates, evolution summaries, calibration objects,
-  and catalog values. Prefer table values over summaries of the same
-  measurements.
-- Redshift: return numerical source or host point estimates. Exclude bounds,
-  intervening systems, catalog values, and values only cited or assumed.
+- Magnitude: return one contributed apparent measurement or upper limit per
+  value or table row, including its time when available. Set `role` from the
+  source meaning: an upper limit remains `upper_limit` whether its number is
+  written with `>`, `=`, or no operator. Exclude absolute magnitudes, colors,
+  rates, evolution summaries, calibration objects, and catalog values. Prefer
+  table values over summaries of the same results. `time` and `time_role` are
+  a pair: set both or set both to null. Use `instant` for a single epoch unless
+  the source explicitly identifies a start, midpoint, median, or interval.
+- Redshift: return contributed numerical source or host measurements and
+  bounds. Set each report's role to `measurement`, `lower_bound`, or
+  `upper_bound`. A preferred estimate that is also described as a bound
+  produces separate reports for the estimate and the bound. Exclude
+  intervening systems, catalog values, and values only cited or assumed. A
+  photometric band named `z` is a magnitude band, not a redshift.
+- For redshift certainty, use `tentative` or `likely` only when the source
+  qualifies the redshift interpretation or constraint itself. A preliminary
+  analysis alone does not make an otherwise stated value tentative.
 - T90: return numerical durations and their stated energy bands.
 - Classification: return event or source classes concluded here, using only
   schema enum values. A target label alone is not a conclusion.

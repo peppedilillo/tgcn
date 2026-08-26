@@ -10,9 +10,12 @@ from gcn_circular_parser.reports import DecimalCoordinatePair
 from gcn_circular_parser.reports import EventTime
 from gcn_circular_parser.reports import Localization
 from gcn_circular_parser.reports import LocalizationPoint
+from gcn_circular_parser.reports import MagnitudeRole
 from gcn_circular_parser.reports import MonthToken
 from gcn_circular_parser.reports import NumericToken
 from gcn_circular_parser.reports import Redshift
+from gcn_circular_parser.reports import RedshiftRole
+from gcn_circular_parser.reports import RelationKind
 from gcn_circular_parser.reports import RelationValue
 from gcn_circular_parser.reports import ScalarValue
 from gcn_circular_parser.reports import SkyPosition
@@ -30,9 +33,9 @@ def scalar(text: str, unit: str) -> ScalarValue:
     )
 
 
-def relation(text: str, unit: str) -> RelationValue:
-    """Return an exact source scalar relation."""
-    return RelationValue(kind="eq", value=scalar(text, unit), uncertainty=None)
+def relation(text: str, unit: str, kind: RelationKind = "eq") -> RelationValue:
+    """Return a source scalar relation."""
+    return RelationValue(kind=kind, value=scalar(text, unit), uncertainty=None)
 
 
 def event_time(anchor_ids: list[int], day: str = "02") -> EventTime:
@@ -58,10 +61,17 @@ def event_time(anchor_ids: list[int], day: str = "02") -> EventTime:
     )
 
 
-def magnitude(anchor_ids: list[int], text: str = "20.1", band: str | None = None) -> ApparentMagnitude:
+def magnitude(
+    anchor_ids: list[int],
+    text: str = "20.1",
+    band: str | None = None,
+    role: MagnitudeRole = "measurement",
+    relation_kind: RelationKind = "eq",
+) -> ApparentMagnitude:
     """Return an apparent magnitude without timing."""
     return ApparentMagnitude(
-        value=relation(text, "magnitude"),
+        value=relation(text, "magnitude", relation_kind),
+        role=role,
         band=band,
         system=None,
         time=None,
@@ -71,10 +81,16 @@ def magnitude(anchor_ids: list[int], text: str = "20.1", band: str | None = None
     )
 
 
-def redshift(anchor_ids: list[int], text: str = "0.1") -> Redshift:
-    """Return an exact source redshift."""
+def redshift(
+    anchor_ids: list[int],
+    text: str = "0.1",
+    role: RedshiftRole = "measurement",
+    relation_kind: RelationKind = "eq",
+) -> Redshift:
+    """Return a source redshift."""
     return Redshift(
-        value=relation(text, "dimensionless"),
+        value=relation(text, "dimensionless", relation_kind),
+        role=role,
         method="unspecified",
         certainty="stated",
         anchor=Anchor(ids=anchor_ids),

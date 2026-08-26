@@ -30,6 +30,7 @@ from gcn_circular_parser.reports import NumericRange
 from gcn_circular_parser.reports import NumericToken
 from gcn_circular_parser.reports import PhotometricSystem
 from gcn_circular_parser.reports import PositionAngle
+from gcn_circular_parser.reports import Redshift
 from gcn_circular_parser.reports import RelationValue
 from gcn_circular_parser.reports import RelativeInstant
 from gcn_circular_parser.reports import Report
@@ -124,11 +125,96 @@ def test_relation_requires_an_explicit_nullable_uncertainty():
         RelationValue(kind="eq", value=scalar("18", "second", " s"))
 
 
+@pytest.mark.parametrize("kind", ["eq", "approximate", "gt", "gte", "lt", "lte"])
+def test_relation_kinds_survive_normalization(kind):
+    """Every source relation remains explicit after normalization."""
+    if kind in {"lt", "lte"}:
+        role = "upper_bound"
+    elif kind in {"gt", "gte"}:
+        role = "lower_bound"
+    else:
+        role = "measurement"
+    report = Redshift(
+        value=RelationValue(
+            kind=kind,
+            value=scalar("1.95", "dimensionless"),
+            uncertainty=None,
+        ),
+        role=role,
+        method="spectroscopic",
+        certainty="stated",
+        anchor=Anchor(ids=[0]),
+    )
+
+    result = normalize(report)
+
+    assert result.report.value.relation == kind
+    assert result.report.role == report.role
+
+
+def test_magnitude_and_redshift_roles_are_required():
+    """Measurements and boundaries must state their semantic role."""
+    with pytest.raises(ValidationError):
+        ApparentMagnitude(
+            value=exact(scalar("19.37", "magnitude")),
+            band="J",
+            system=None,
+            time=None,
+            time_role=None,
+            statistical_level=None,
+            anchor=Anchor(ids=[0]),
+        )
+    with pytest.raises(ValidationError):
+        Redshift(
+            value=exact(scalar("1.95", "dimensionless")),
+            method="spectroscopic",
+            certainty="stated",
+            anchor=Anchor(ids=[0]),
+        )
+
+
+def test_contextual_magnitude_limit_keeps_its_written_relation():
+    """An equals sign does not turn an upper limit into a measurement."""
+    report = ApparentMagnitude(
+        value=exact(scalar("19.37", "magnitude", " mag")),
+        role="upper_limit",
+        band="J",
+        system=PhotometricSystem(kind="ab"),
+        time=None,
+        time_role=None,
+        statistical_level=SigmaLevel(kind="sigma", value=NumericToken(text="5")),
+        anchor=Anchor(ids=[0]),
+    )
+
+    result = normalize(report)
+
+    assert result.report.value.relation == "eq"
+    assert result.report.role == "upper_limit"
+    assert result.report.statistical_level.value == Decimal("5")
+
+
+def test_contextual_redshift_bound_keeps_its_written_relation():
+    """Bound prose does not replace the operator written with a redshift."""
+    report = Redshift(
+        value=exact(scalar("2.28", "dimensionless")),
+        role="lower_bound",
+        method="spectroscopic",
+        certainty="stated",
+        anchor=Anchor(ids=[0]),
+    )
+
+    result = normalize(report)
+
+    assert result.report.value.relation == "eq"
+    assert result.report.role == "lower_bound"
+
+
 def test_magnitude_time_and_role_are_paired():
     """Magnitude timing is either complete or absent."""
     with pytest.raises(ValidationError, match="both be set"):
         ApparentMagnitude(
             value=exact(scalar("19.64", "magnitude")),
+            role="measurement",
             band="J",
             system=None,
             time=TimeRepresentations(values=[calendar()]),
@@ -237,6 +323,7 @@ def test_magnitude_retains_and_normalizes_relative_time():
             scalar("17.85", "magnitude"),
             SymmetricUncertainty(kind="symmetric", value=NumericToken(text="0.06")),
         ),
+        role="measurement",
         band="L",
         system=PhotometricSystem(kind="ab"),
         time=TimeRepresentations(

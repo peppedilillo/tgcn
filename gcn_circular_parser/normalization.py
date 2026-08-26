@@ -29,10 +29,13 @@ from .reports import LocalizationErrorRole
 from .reports import LocalizationPoint
 from .reports import LocalizationPolygon
 from .reports import LocalizationRectangle
+from .reports import MagnitudeRole
 from .reports import MjdInstant
 from .reports import NumericRange
 from .reports import NumericToken
 from .reports import Redshift
+from .reports import RedshiftRole
+from .reports import RelationKind
 from .reports import RelationValue
 from .reports import RelativeInstant
 from .reports import Report
@@ -100,7 +103,7 @@ CanonicalUnit = Literal[
 
 
 class NormalizedValue(_Model):
-    relation: Literal["eq", "approximate"]
+    relation: RelationKind
     value: Decimal
     unit: CanonicalUnit
     uncertainty: NormalizedUncertainty | None = None
@@ -227,6 +230,7 @@ class NormalizedEventTime(_Model):
 class NormalizedMagnitude(_Model):
     type: Literal["magnitude"] = "magnitude"
     value: NormalizedValue
+    role: MagnitudeRole
     band: str | None
     system: Literal["ab", "vega", "ab_equivalent"] | None
     times: list[NormalizedTimeExpression] | None
@@ -238,6 +242,7 @@ class NormalizedMagnitude(_Model):
 class NormalizedRedshift(_Model):
     type: Literal["redshift"] = "redshift"
     value: NormalizedValue
+    role: RedshiftRole
     method: Literal["spectroscopic", "photometric", "unspecified"]
     certainty: Literal["stated", "tentative", "likely"]
     anchor_ids: list[int]
@@ -596,6 +601,7 @@ def _normalize(report: Report, context: NormalizationContext) -> NormalizedRepor
     if isinstance(report, ApparentMagnitude):
         return NormalizedMagnitude(
             value=_relation(report.value, "magnitude"),
+            role=report.role,
             band=report.band,
             system=report.system.kind if report.system else None,
             times=_times(report.time, context) if report.time else None,
@@ -606,6 +612,7 @@ def _normalize(report: Report, context: NormalizationContext) -> NormalizedRepor
     if isinstance(report, Redshift):
         return NormalizedRedshift(
             value=_relation(report.value, "dimensionless"),
+            role=report.role,
             method=report.method,
             certainty=report.certainty,
             anchor_ids=report.anchor.ids,
