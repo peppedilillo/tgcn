@@ -1,8 +1,6 @@
-# GCN quantities formats - V2
-
 # Quantity formats in the development benchmark
 
-## Executive summary
+## Summary
 
 This report audits the complete development split selected by
 `benchmarks/manifest.jsonl`: 170 unique circulars, made up of 137 records from
@@ -10,46 +8,13 @@ This report audits the complete development split selected by
 were treated as the source of truth. Existing report labels could not be used
 because every entry in `benchmarks/labels/reports.jsonl` is currently `null`.
 
-The audit includes every mention of a quantity represented by `Report`, not
-only values that the current extraction prompt would accept. Examples are
-therefore marked as contributed, cited, catalog, assumed, superseded, or
-currently excluded where that distinction matters. Classifications are outside
-the scope of this report because they are categorical rather than quantities.
-`Anchor` is also excluded because it is extraction metadata rather than a
-source quantity.
+The audit includes every mention of times, angles, sky coordinates, magnitudes,
+redshifts, X-ray or gamma-ray fluxes and fluences, and physical event
+durations. Examples are marked as contributed, cited, catalog, assumed,
+superseded, or currently excluded where that distinction matters.
+Classifications are outside the scope of this report because they are
+categorical rather than quantities.
 
-The main finding is that all current numeric fields are normalized fields, not
-source-preserving fields. Even a decimal value already in the desired unit is
-parsed into a `float`, which loses spelling, trailing zeroes, signs on zero, and
-scientific notation. More substantial work is also required from the LLM:
-
-- RA and Dec are converted from sexagesimal notation to degrees.
-- Angular radii and errors are converted from degrees, arcminutes, or
-arcseconds to degrees.
-- Percentages and sigma levels are converted to probabilities. The prompt also
-turns the words “statistical uncertainty” into an implicit one-sigma value.
-- Calendar fragments, MJD, seconds since midnight, and relative times are
-combined or converted into UTC datetimes.
-- Symmetric errors are duplicated into `error_plus` and `error_minus`;
-asymmetric errors are split and sometimes reordered.
-- Approximation, bounds, ranges, multi-component systematic errors, and
-alternate equivalent representations are usually discarded.
-- Annuli, probability maps, magnitude limits, absolute or differential
-magnitudes, and redshift bounds cannot be represented directly.
-
-The smallest adequate alternative is a two-stage model. The LLM produces a
-source-facing `Report` whose numeric tokens, units, relations, uncertainties,
-and notation-specific parts are separate fields. Deterministic code then
-produces a `NormalizedReport`. Exact source fragments remain attached for
-auditing, but downstream code never has to parse natural-language text.
-
-This requires more structure than a generic source-expression string. Shared
-scalar, uncertainty, range, unit, and statistical-level types cover most
-quantities. Separate variants are needed only when the parsing procedure is
-genuinely different, such as sexagesimal coordinates, MJD, relative times,
-time intervals, or a HEALPix map. The LLM labels and copies source parts, but
-does no arithmetic, unit conversion, probability conversion, or datetime
-construction.
 
 ### Audit checks
 
@@ -59,12 +24,19 @@ had unique IDs.
 - Explicit magnitude wording occurs in 66 circulars; additional magnitude
 values occur in band-only prose and tables.
 - Redshift occurs in 24 circulars after removing `z`band false matches.
-- T90 occurs in 26 circulars.
+- An X-ray or gamma-ray flux occurs in 31 circulars, including peak fluxes and
+  upper limits. Fluence occurs in 21 circulars. The union is 37 circulars.
+- Peak flux occurs in 15 circulars. A flux upper limit occurs in 7 circulars;
+  no fluence upper limit was found.
+- T90 occurs in 26 circulars and T50 in one. A directly reported physical
+  event, pulse, or emission duration occurs in 12 circulars. Their union is 37
+  circulars because GCN 45211 reports both a generic duration and T90.
 - MJD occurs in 9 circulars; relative time occurs in 84; a calendar time occurs
 in 158. These counts include event, observation, cited, and search-window
 times.
 - GCN 44869 is only a duplicate-submission notice, and GCN 43966 is a
-classification-only retraction. They contain no numerical `Report` quantity.
+classification-only retraction. 
+
 
 ## Per-quantity format catalog
 
@@ -86,9 +58,6 @@ and cited positions. `deg`, `degree`, and `degrees` can share one schema form:
 they differ lexically, but each is a decimal angle whose exact unit spelling can
 remain in the source expression.
 
-Current representation: the semantic value can be copied without angular
-conversion, but parsing to `float` loses the original precision and spelling.
-The frame is lost.
 
 #### C2. Decimal degrees with degree symbols
 
@@ -99,8 +68,6 @@ The catalog positions in IceCube circulars use a degree symbol on each value.
 
 Examples: GCN 45294 and 44899. This can use the same decimal-angle form as C1;
 the source text keeps the distinction between `°` and `deg`.
-
-Current representation: same as C1.
 
 #### C3. Sexagesimal with unit letters or symbols
 
@@ -114,9 +81,6 @@ arcminutes, and arcseconds. Both ASCII and typographic unit marks occur.
 > 
 
 Examples: GCN 44649, 44758, 45270, and 44139.
-
-Current representation: the LLM must interpret RA as an hour angle and convert
-both coordinates to degrees. The original components and notation are lost.
 
 #### C4. Colon-separated sexagesimal
 
@@ -133,9 +97,6 @@ Examples: GCN 44749, 45202, 44530, 44533, and 45105. One apparent typo also
 occurs as `10:31:45:49` in GCN 44530; a source-preserving model can retain it
 for deterministic validation instead of silently guessing a correction.
 
-Current representation: requires sexagesimal conversion and loses the source
-form.
-
 #### C5. Space-separated sexagesimal
 
 IPN and MAXI tables omit the unit letters and use whitespace-separated
@@ -146,9 +107,6 @@ components.
 
 Examples: GCN 44176, 44526, 44459, and 43769. Context identifies the first
 coordinate as an hour angle and the second as degrees.
-
-Current representation: requires the same conversion as C3, plus contextual
-interpretation of the components.
 
 #### C6. Parallel decimal and sexagesimal representations
 
@@ -161,9 +119,6 @@ coordinate.
 
 Examples: GCN 44526, 44176, 44649, 44758, and 44459.
 
-Current representation: forces the extractor to choose or convert to one
-degree value. It cannot retain both forms.
-
 ### Localization: uncertainty and geometry
 
 #### L1. Point position without a stated uncertainty
@@ -173,9 +128,6 @@ For example, GCN 45202 gives `RA 2.97513 (00:11:54.03)` and
 `Dec -12.09839 (-12:05:54.2)` for an optical source.
 
 Examples: GCN 45202, 44592, 44960, and 45337.
-
-Current representation: `LocalizationPoint` can represent the semantic point
-after coordinate conversion, but not its notation, frame, or parallel forms.
 
 #### L2. Circular radius in degrees, arcminutes, or arcseconds
 
@@ -189,10 +141,6 @@ arcseconds, `arcsec`, and the quote symbol.
 
 Examples: GCN 43940, 44649, 44027, 44978, and 44408.
 
-Current representation: `LocalizationCircle` is the right geometry, but the
-LLM must convert the radius to degrees and normalize its confidence. It also
-loses whether the source called the value an error, uncertainty, or radius.
-
 #### L3. Approximate circular radius
 
 Approximation can apply to the radius itself.
@@ -202,9 +150,6 @@ Approximation can apply to the radius itself.
 
 Examples: GCN 45035. Similar exact `10 arcsec` forms occur in GCN 45250 and
 45148.
-
-Current representation: the degree value is representable after conversion,
-but `about` is lost.
 
 #### L4. Asymmetric rectangular errors on RA and Dec
 
@@ -219,10 +164,6 @@ Separators vary between slash and comma.
 
 Examples: GCN 45294, 45018, 44899, 44017, and 43768.
 
-Current representation: `LocalizationRectangular` can hold the four magnitudes
-after the LLM splits them, converts the units, and removes their signs. It loses
-the source grouping and confidence wording.
-
 #### L5. Symmetric coordinate errors in coordinate-native units
 
 Errors may be attached directly to each sexagesimal coordinate. An RA error in
@@ -236,9 +177,6 @@ this form is in seconds of time, while a Dec error is angular.
 
 Examples: GCN 43952 and 45105.
 
-Current representation: requires both unit interpretation and conversion. A
-single `+-` value must also be duplicated into plus and minus fields.
-
 #### L6. Ellipse with two radii and an oriented axis
 
 The observed ellipses state long and short radii, not full widths. The angle is
@@ -249,11 +187,6 @@ defined counterclockwise from north.
 
 Examples: GCN 44526 and 44176. Both also state an additional `0.1 deg`
 systematic uncertainty at 90% containment.
-
-Current representation: `LocalizationElliptical` can store the axes and angle,
-but drops the angle reference and additional systematic circle. The current
-prompt says to halve stated full widths, but no full-width ellipse was found in
-the development split.
 
 #### L7. Polygonal error box
 
@@ -266,10 +199,6 @@ dimension, and minimum dimension.
 
 Examples: GCN 43769, 44459, 44526, and 44176.
 
-Current representation: `LocalizationPolygon` can store the vertices after
-coordinate conversion. It loses parallel coordinate forms, area and dimension
-descriptions, and source sigma notation after probability conversion.
-
 #### L8. Annulus
 
 An annulus is described by a center and a radius with a symmetric error.
@@ -278,10 +207,6 @@ An annulus is described by a center and a radius with a symmetric error.
 > 
 
 Example: GCN 44448.
-
-Current representation: no localization variant represents an annulus. The
-prompt therefore requires `Localization(value=None)`, which discards the
-center, radius, error, and confidence.
 
 #### L9. Probability-map representation
 
@@ -293,10 +218,6 @@ multi-order map rather than only the simplified rectangular box.
 > 
 
 Examples: GCN 43769, 44459, 45294, 44899, and 43768.
-
-Current representation: there is no map geometry. A polygon or rectangle can
-represent a separately printed simplification, but not the map representation
-itself.
 
 #### L10. Multi-component statistical and systematic uncertainty
 
@@ -315,10 +236,6 @@ weights.
 
 Examples: GCN 44649, 44758, 45270, 44430, and 43804.
 
-Current representation: only one normalized geometry and one confidence float
-are available. Separate components, their combination rule, and mixture weights
-are lost.
-
 ### Localization confidence
 
 #### LC1. Explicit percentage
@@ -331,10 +248,6 @@ Observed levels are principally 68% and 90%. Wording includes `confidence`,
 
 Examples: GCN 44408, 44649, 45294, 45018, and 44978.
 
-Current representation: the LLM converts the percentage to a probability
-between zero and one. The wording and whether it is a confidence, PSF
-containment, or contour statement are lost.
-
 #### LC2. Sigma level
 
 Localization regions use `1-sigma` and `3 sigma`.
@@ -344,27 +257,16 @@ Localization regions use `1-sigma` and `3 sigma`.
 
 Examples: GCN 43769, 44459, 44448, 44430, and 43804.
 
-Current representation: the prompt converts sigma to a two-sided,
-one-dimensional Gaussian probability. This is a semantic choice, especially
-for a two-dimensional sky region, and the source convention is lost.
-
 #### LC3. Implied one sigma
 
-Fermi positions sometimes say only `statistical uncertainty`. The current
-prompt assigns one sigma even though the source does not write a level.
+Fermi positions sometimes say only `statistical uncertainty`.
 
 > `with a statistical uncertainty of 13.2 degrees`
 > 
 
 Examples: GCN 45319, 44599, 43995, 43804, and 43765.
 
-Current representation: requires an LLM-side inference and cannot distinguish
-an explicit one-sigma statement from the implied convention.
-
 ### Event time
-
-The current `EventTime.value` is an aware UTC `datetime`. Source times are more
-varied, and the same formats also occur in `Magnitude.time`.
 
 #### T1. ISO date and time
 
@@ -379,11 +281,6 @@ second digits in this split, and may append `UTC`, parenthesized `(UTC)`, `Z (UT
 
 Examples: GCN 44423, 45035, 44649, 44269, and 44027.
 
-Current representation: parsing to `datetime` loses the exact precision,
-separator, and zone spelling. A timezone-less ISO value is treated as UTC by
-prompt instruction rather than by information in the source. No numeric UTC
-offset was observed in the development split.
-
 #### T2. Numeric calendar date plus clock time
 
 Date and time are separated by whitespace or the word `at`; the zone follows
@@ -397,9 +294,6 @@ the time or appears in parentheses.
 
 Examples: GCN 44997, 45250, 45123, 44191, and 44565.
 
-Current representation: parsing is required and an absent zone may be assumed
-to be UTC.
-
 #### T3. Natural-language calendar order
 
 The clock may precede or follow a day-month-year or year-month-day date.
@@ -412,8 +306,6 @@ The clock may precede or follow a day-month-year or year-month-day date.
 
 Examples: GCN 43804, 44476, 44430, 44526, and 43952.
 
-Current representation: the LLM must reorder and combine the calendar pieces.
-
 #### T4. Date and time on separate lines or columns
 
 IceCube circulars use separate `Date:` and `Time:` lines. Photometry tables
@@ -423,9 +315,6 @@ also split date and start time into columns.
 > 
 
 Examples: GCN 45294, 45018, 44899, 43768, and 44438.
-
-Current representation: the LLM must recombine fields. The two-digit year also
-requires interpretation.
 
 #### T5. Seconds since midnight UT plus a clock equivalent
 
@@ -437,10 +326,6 @@ clock value. The date may be nearby or only available from the event name.
 
 Examples: GCN 44967, 44881, 44286, 44722, and 43769.
 
-Current representation: requires division and date inference. The prompt
-explicitly refuses MET and GPS, but neither representation was found in this
-development split.
-
 #### T6. MJD
 
 MJD appears as a decimal value, with `start` or `mid` semantics in table
@@ -450,9 +335,6 @@ headings or prose.
 > 
 
 Examples: GCN 44191, 43764, 44344, 44772, and 45295.
-
-Current representation: the LLM converts MJD to a UTC datetime and loses the
-MJD spelling and whether the source called it a start or midpoint.
 
 #### T7. Relative time
 
@@ -465,10 +347,6 @@ the trigger.
 > 
 
 Examples: GCN 44737, 44169, 45027, 43715, and 44695.
-
-Current representation: magnitude extraction calculates an absolute datetime
-when an exact reference is available. This loses the source reference and
-offset. Event-time extraction rejects relative values.
 
 #### T8. Time interval
 
@@ -483,10 +361,6 @@ window.
 
 Examples: GCN 44037, 45049, 44749, 45142, and 44758.
 
-Current representation: a single datetime cannot preserve an interval. For
-magnitudes, the prompt chooses a start or computes a midpoint, which is a
-lossy transformation.
-
 #### T9. Approximate, corrected, and malformed forms
 
 Approximation applies to absolute or relative values. Corrected circulars may
@@ -495,10 +369,6 @@ such as `2025-11-13T17:37:28.512ZZ`.
 
 Examples: GCN 44027 (corrected), 43769 (`about 64148 s UT`), 43925
 (`~8.88` hours), and 44679 (`ZZ`).
-
-Current representation: approximation and the original form are lost. A
-malformed value must be guessed or omitted instead of being preserved for a
-deterministic validator.
 
 ### Magnitude
 
@@ -513,9 +383,6 @@ The system may be stated elsewhere.
 Examples: GCN 44592, 44120, 44191, and 45189. Some are detections and some are
 limits identified only by a heading or surrounding sentence.
 
-Current representation: an apparent point value is representable as a float,
-but its precision and contextual relation are lost.
-
 #### M2. Symmetric uncertainty inline
 
 `+/-`, `±`, and spacing variants such as `+/ -` occur. Parentheses may enclose
@@ -527,9 +394,6 @@ the system rather than the error.
 Examples: GCN 44565, 44695, 43764, 44589, and 44737. These surface variants can
 share one representation because the exact complete expression is retained.
 
-Current representation: the LLM must split the expression and duplicate the
-single uncertainty into `error_plus` and `error_minus`.
-
 #### M3. Value and error in separate columns
 
 Tables may put magnitude and error in distinct fields.
@@ -538,10 +402,6 @@ Tables may put magnitude and error in distinct fields.
 > 
 
 Examples: GCN 44120, 44592, 43733, 44803, and 45295.
-
-Current representation: the LLM recombines columns and duplicates the error.
-`n/d`, `--`, and separate limiting-magnitude columns also require row-level
-interpretation.
 
 #### M4. Approximate point or evolution range
 
@@ -556,10 +416,6 @@ summarized by two approximate endpoints.
 
 Examples: GCN 44104, 44438, 43857, and 44533.
 
-Current representation: a single approximate point can be coerced to a float,
-but the approximation is lost. A range or evolution cannot be represented by
-one `Magnitude` without decomposition.
-
 #### M5. Explicit inequality limit
 
 Because larger magnitudes are fainter, upper-limit prose commonly accompanies
@@ -569,9 +425,6 @@ a `>` relation. The relation is explicit in the value or table cell.
 > 
 
 Examples: GCN 45202, 45274, 43875, 43947, and 44772.
-
-Current representation: limits are excluded by the prompt and there is no
-relation field.
 
 #### M6. Limit stated only by context
 
@@ -583,10 +436,6 @@ is often 3 or 5 sigma.
 > 
 
 Examples: GCN 45335, 44441, 44344, 45189, and 43733.
-
-Current representation: excluded. Turning this into a physical `>` relation
-would itself be a semantic conversion; the alternative model should preserve
-both the written expression and the fact that the source calls it a limit.
 
 #### M7. Absolute, differential, color, and rate values
 
@@ -601,10 +450,6 @@ measurements:
 
 Examples: GCN 44096, 44328, 44120, and 44056.
 
-Current representation: the prompt excludes absolute magnitudes and colors,
-and the schema has no field identifying difference or rate. Treating them as
-ordinary apparent magnitudes would be incorrect.
-
 #### M8. Signed forced-photometry convention
 
 ATLAS reports magnitude values with a negative sign when the fitted flux is
@@ -616,9 +461,6 @@ magnitude. Zero also occurs.
 
 Example: GCN 45295.
 
-Current representation: a negative float is accepted, but the meaning of the
-sign is lost. The current prompt deliberately skips this oversized table.
-
 #### M9. Composite values
 
 Several bands or epochs can share one sentence, system statement, or timing
@@ -629,21 +471,15 @@ statement.
 
 Examples: GCN 44589, 44737, 45027, 43980, and 43796.
 
-Current representation: one report per measurement is adequate, but the LLM
-must distribute shared system and timing context and correctly pair each value
-with its band and time.
-
 #### Magnitude band and system forms
 
 Observed band labels include `u`, `v`, `g`, `r`, `i`, `z`, `y`, their straight
 and curly prime variants, `R`, `I`, `J`, `H`, `Hs`, `K`, `Ks`, `Y`, `C`, `CR`,
 `L`, `Luminance`, `Red`, `VT_B`, `VT_R`, and ATLAS `o` and `c`. These are names,
-not units, and should remain verbatim. The current free-string `band` can do
-this, apart from stripping outer whitespace.
+not units, and should remain verbatim.
 
 Systems are explicit `AB`, explicit `Vega`, `AB-equivalent`, or unstated.
 Examples of Vega are GCN 45347 and 44339; `AB-equivalent` occurs in GCN 44438.
-The current `Literal["AB", "Vega"]` cannot preserve `AB-equivalent`.
 
 #### Magnitude time forms
 
@@ -651,10 +487,6 @@ Magnitude times use T1-T9 above. The most important semantic distinctions are
 start, midpoint, median, an observing interval, and a relative epoch. A row may
 provide calendar time, MJD, and relative time together. Examples include GCN
 44191, 43764, 44592, 44737, and 45295.
-
-Current representation: one UTC datetime cannot preserve these parallel forms
-or their start/midpoint semantics. Converting a relative epoch, converting MJD,
-or calculating a midpoint is LLM-side normalization.
 
 ### Redshift
 
@@ -667,9 +499,6 @@ The common forms are `z = value`, `z=value`, `redshift z = value`, and
 > 
 
 Examples: GCN 43876, 44368, 45256, 45283, and 44336.
-
-Current representation: semantically representable as a float, but exact
-precision and spacing are lost.
 
 #### R2. Approximate point estimate
 
@@ -684,9 +513,6 @@ Approximation uses `~`, `≈`, or tentative/likely prose.
 Examples: GCN 44736 and 43980. Tentative or likely point values also occur in
 GCN 44336, 44695, and 44749.
 
-Current representation: the float can hold the central value, but approximation
-and the qualifier are lost.
-
 #### R3. Symmetric uncertainty
 
 The uncertainty may follow `z`, `redshift of`, or `photo-z`, with spacing
@@ -696,9 +522,6 @@ variants of `+/-`.
 > 
 
 Examples: GCN 44565, 45189, 45202, 45105, and 44530.
-
-Current representation: the LLM must split and duplicate the error. The schema
-does not retain photometric versus spectroscopic method.
 
 #### R4. Explicit upper or lower bound
 
@@ -712,8 +535,6 @@ Bounds use `<`, `>`, or `≥`.
 
 Examples: GCN 44514, 44695, and 43981.
 
-Current representation: bounds are excluded and cannot be stored.
-
 #### R5. Point described as a limit plus a second bound
 
 A value can be reported as the likely redshift while the prose says it is
@@ -724,9 +545,6 @@ strictly a lower limit and gives a separate upper limit.
 
 Example: GCN 44695.
 
-Current representation: emitting only `2.28` drops both the lower-limit meaning
-and upper constraint. Omitting it drops the authors’ preferred estimate.
-
 #### R6. Contextual kinds
 
 Observed values are spectroscopic, photometric, tentative, likely, assumed,
@@ -734,140 +552,331 @@ cited, catalog, host/source, or intervening-system redshifts. For example, GCN
 44565 gives both the GRB redshift and an intervening `z = 1.437`; GCN 45035 fixes
 an assumed/cited `z = 0.703`; GCN 45105 gives a catalog photometric redshift.
 
-Current representation: extraction policy decides which values to omit, but
-the `Redshift` model cannot record method or qualifier. This is a semantic loss
-even when no numeric conversion occurs.
+### X-ray and gamma-ray flux
 
-### T90
+The split contains energy flux, photon flux, and flux expressed in mCrab.
+These are different physical quantities and remain different after parsing.
+The exact unit spelling varies, but its structured meaning must not: for
+example, `erg/cm^2/s`, `erg cm^-2 s^-1`, and `erg/s/cm^2` are all energy-flux
+units, while `ph/cm2/s` is a photon-flux unit. No count rate is treated as a
+flux.
 
-All observed T90 durations use `s` or `seconds`; no other duration unit was
-found. Energy bands are often stated and affect the meaning of T90, but the
-current model does not store them.
+#### F1. Energy flux without a written uncertainty
 
-#### D1. Point duration
+Point values use inline `e` notation or a coefficient followed by a power of
+ten. They are often approximate. Wording includes `estimated`, `around`, and
+`approximately`; only the last two make the numeric relation approximate.
+
+> `estimated flux of the flare is around 8e-11 erg/s/cm^2`
+>
+> `absorbed X-ray flux of approximately 5.8e-14 erg/cm2/s`
+
+Examples: GCN 43777, 44749, and 45148. The first two state no integration
+interval. GCN 45148 associates the average flux with an approximately 4.4 ks
+observation, but does not state that the entire exposure was used for the
+spectrum; that association must therefore remain optional.
+
+#### F2. Energy flux with a symmetric uncertainty
+
+A value and one error can appear inside parentheses before a shared power of
+ten. Unit factors can be written in any order.
+
+> `(5.51 ± 0.22) x 10^-12 erg/s/cm^2`
+>
+> `7.33 (-/+ 0.10) × 10^-9 erg/s/cm^2`
+
+Examples: GCN 43994 and 45035. The unusual `-/+` form in GCN 45035 still
+describes one symmetric error; its spelling remains in `raw`.
+
+#### F3. Energy flux with an asymmetric uncertainty
+
+The error can be written as `(-a, +b)`, `(-a/+b)`, or `+b/-a`, followed by a
+shared power of ten.
+
+> `4.2 (-0.9, +1.2) x 10^-10 erg/cm^2/s`
+>
+> `1.22 (-0.12/+0.14) x 10^-12 erg cm^-2 s^-1`
+
+Examples: GCN 44222, 44978, 45035, and 45250. These examples also show average
+and unabsorbed fluxes and 1-sigma or 90% uncertainty context.
+
+#### F4. Ordinary photon flux
+
+Photon flux is not interchangeable with energy flux. It can have a symmetric
+or asymmetric error and can use a bounded or threshold energy band.
+
+> `4-120 keV photon flux is 0.26 +0.02/-0.08 ph/cm^2/s`
+>
+> `photon flux above 100 MeV ... is (1.8 ± 0.6)E-6 ph/cm2/s`
+
+Examples: GCN 44758, 44408, 44960, and 45058. Their measurement windows range
+from a relative interval such as `T0+500` to `T0+3000 s` to a one-month
+integration before `T0`.
+
+#### F5. Peak energy flux
+
+Konus-Wind reports a millisecond peak timescale, a relative start, an
+asymmetric error, and a band shared with the fluence in the same sentence.
+
+> `64-ms peak flux, measured from T0+82.880 s, of
+> 7.35(-1.24,+1.23)x10^-6 erg/cm2/s`
+
+Examples: GCN 43712, 44286, 44722, 44967, and 45035. The last example gives a
+point peak energy flux with a band shared from the preceding WXT spectrum but
+no uncertainty or peak timescale. The missing timescale must remain explicit.
+
+#### F6. Peak photon flux
+
+Fermi/GBM reports 1-second or 64-millisecond peak photon flux with a relative
+start, energy band, and symmetric uncertainty. A less formal source calls the
+same role `maximum flux` and gives neither an error nor a separate peak window.
+
+> `64-ms peak photon flux measured starting from T0+0.0 s ...
+> 69 +/- 2 ph/s/cm^2`
+>
+> `maximum flux of ~2.3 phot/(cm^2*s)`
+
+Examples: GCN 43740, 44273, 44430, 45124, and 45211.
+
+#### F7. Energy-flux upper limit stated through context
+
+The number itself need not contain `<`. `Upper limit`, a non-detection, or both
+supply the semantic role. Approximation and a confidence level may also apply.
+
+> `yielding an upper limit of 5 x 10^-14 erg/cm^2/s (90% C.L.)`
+>
+> `upper limit ... is about 5.0e-14 ergs/cm^2/s (90% C.L.)`
+
+Examples: GCN 44222, 45173, and 45285. GCN 44222 does not state an FXT energy
+band for the limit, so the preceding WXT band must not be copied to it.
+
+#### F8. Explicit photon-flux limits and multiple values
+
+LAT upper limits combine an explicit `<`, a threshold band, a confidence
+level, and several integration times. Shared context must be copied into one
+structured report per value.
+
+> `< 2.7e-9 ph cm^-2 s^-1 for ~18-years ...,
+> <1.2e-08 (<2.6e-07) ... for a 1-month (1-day) integration time`
+
+Examples: GCN 45002 and 45058. The three values are the approximately 18-year,
+one-month, and one-day limits respectively. The parentheses do not make the
+last value an uncertainty.
+
+#### F9. Flux in mCrab
+
+mCrab is retained as its own flux unit. Converting it to energy flux would
+require an instrument response and an assumed spectrum.
+
+> `X-ray flux averaged over the scan was 5700 +- 200 mCrab`
+>
+> `upper limit of 20 mCrab`
+
+Examples: GCN 44176 and 44526. GCN 44176 gives the same contextual upper limit
+for two separate transits; these are two reports even though their values are
+equal. The 4-10 keV band is shared from the scan context where the source makes
+that association clear.
+
+#### F10. Shared context and prose layout
+
+Bands, units, confidence levels, and integration windows can precede or follow
+the value, or apply to several values through words such as `both`. A report's
+anchor may therefore span several lines or paragraphs, but each structured
+field is copied onto the measurement that it qualifies.
+
+Examples: GCN 43712, 44176, 45002, and 45035. All in-scope fluxes are reported
+in prose in this split. The flux table in GCN 45295 is optical ATLAS photometry
+and is not an X-ray or gamma-ray flux format.
+
+### X-ray and gamma-ray fluence
+
+All observed fluences are energy fluences in `erg/cm^2` or an equivalent
+spelling. No photon fluence and no fluence upper limit was found. Those absences
+must not be filled by interpreting a photon count or by converting a flux.
+
+#### FL1. Point or approximate fluence without uncertainty
+
+> `fluence F = 1.74e-5 erg cm^-2`
+>
+> `fluence of ~1.1*10^(-7) erg/cm^2`
+
+Examples: GCN 44053 and 45211. The latter explicitly associates the value with
+40-500 keV and marks it approximate.
+
+#### FL2. Symmetric uncertainty with a shared exponent
+
+The exponent follows the parenthesized value and error, with or without
+spacing. It applies to both numbers.
+
+> `(1.03 +/-0.02)E-04 erg/cm^2`
+>
+> `(1.4+/-0.3)e-6 erg/cm^2`
+
+Examples: GCN 43740, 43835, 44768, 45181, and 45355. The exact spelling of the
+exponent is evidence; the structured exponent supplies the scale used during
+normalization.
+
+#### FL3. Asymmetric uncertainty with a shared exponent
+
+Two main layouts occur. GECAM places `+a/-b` inside parentheses before `E-n`.
+Konus-Wind places `(-a,+b)` immediately after the coefficient and before
+`x10^-n`.
+
+> `(6.06 +0.64/-0.67) E-06 erg/cm^2`
+>
+> `2.77(-0.09,+0.09)x10^-4 erg/cm2`
+
+Examples: GCN 44423, 44758, 44967, 45174, and 43712. The negative and positive
+source order is retained in `raw`, while semantic error fields remove any need
+for the normalizer to interpret that order.
+
+#### FL4. Whole-event and component fluences
+
+A whole burst, an initial pulse, and extended emission are distinct integration
+targets even when their units and band are identical.
+
+> `initial pulse had the fluence of 2.66...x10^-6 erg/cm2`
+>
+> `total EE fluence is 5.02...x10^-6 erg/cm2`
+
+Examples: GCN 43712, 44286, 44461, 44722, and 44881. A structured component
+field prevents downstream code from treating these as duplicate measurements.
+
+#### FL5. Energy bands and integration intervals
+
+The band may be parenthesized after `fluence`, written before it, or shared with
+a peak flux. Bounds can use the same unit or mixed keV and MeV units. The
+integration interval may be stated earlier as the time-averaged spectrum.
+
+> `event fluence (10-1000 keV) in this time interval`
+>
+> `in the 20 keV - 10 MeV energy range`
+
+Examples: GCN 44053, 44273, 44758, 44768, and 45355. Extraction copies an
+explicit interval such as `T0-8 s` to `T0+90 s`; it never constructs one from
+a duration or from unrelated timestamps.
+
+### Physical event duration
+
+This catalog covers T90, T50, and directly stated durations of a burst, flare,
+pulse, or emission episode. It excludes observing exposures, search windows,
+and trigger or detection-window lengths. Those remain time or integration
+metadata, not physical event durations.
+
+#### D1. Point T90
 
 > `T_90 = 86 s`
-> 
 
-Examples: GCN 44053 and the cited catalog value in GCN 44408.
+Examples: GCN 44053 and the cited Fermi GBM catalog value in GCN 44408. The
+catalog provenance of the latter remains explicit.
 
-Current representation: the value is semantically copyable because seconds
-are assumed, but the exact spelling and explicit unit are lost.
+#### D2. Approximate T90
 
-#### D2. Approximate duration
-
-`about`, `approximately`, and `~` occur.
+`about`, `approximately`, and `~` occur. Approximation applies to the duration
+even when the label and unit are exact.
 
 > `duration (T90) of about 19 s`
-> 
 
 Examples: GCN 45181, 44273, 45161, 45211, and 43835.
 
-Current representation: approximation is lost.
-
-#### D3. Symmetric uncertainty
+#### D3. T90 with a symmetric uncertainty
 
 The source uses `+/-` or `±`, sometimes together with approximation.
 
 > `T90 = 0.42 ± 0.08 s`
-> 
 
 Examples: GCN 43710, 45347, 44504, 44018, and 44940.
 
-Current representation: the LLM must duplicate the uncertainty into plus and
-minus fields. Approximation, where present, is lost.
-
-#### D4. Asymmetric uncertainty
+#### D4. T90 with an asymmetric uncertainty
 
 Observed forms are `+a/-b`, `(+a, -b)`, and reversed `(-a/+b)`.
 
 > `T90 of 21.5 +2.5/-10.0 s`
-> 
-> 
+>
 > `T90 duration of about 18 (-6/+10) s`
-> 
 
 Examples: GCN 45174, 44997, 44270, 44504, and 44423.
 
-Current representation: the LLM must split signs and reorder the reversed
-form into positive and negative fields.
-
-#### D5. Shared unit or context in a composite sentence
+#### D5. T50 and several durations in one statement
 
 T90 can be paired with T50, or two instruments can report separate T90 values.
-The unit may appear only after both values.
+The unit and energy band may appear only after all values.
 
 > `T90 and T50 ... 13.4 +/- 0.9 s and 7.1 +/- 0.6 s ... respectively`
-> 
 
-Examples: GCN 45347, 44997, 44608, and 44504.
+Examples: GCN 45347, 44997, 44608, and 44504. These produce one `Duration`
+report per value, with `definition="t90"` or `definition="t50"` and copied
+shared context.
 
-Current representation: separate T90 reports are adequate, but the LLM must
-pair values and distribute shared unit and energy-band context. The energy band
-and any statement that all errors are at 68% confidence are lost.
+#### D6. Generic whole-event duration
 
-## Cross-cutting representation patterns
+Physical duration also appears without a T90 or T50 definition. Wording
+includes `duration`, `total duration`, and `lasted for`.
 
-### Numeric spelling is information
+> `X-ray flare ... with a duration of about 150s`
+>
+> `event ... lasted for 103 s`
 
-The split uses integers, decimals with meaningful trailing zeroes, explicit
-signs, signed zero, and scientific notation. Each number is therefore stored
-as a validated `NumericToken`, not as a `float`. Deterministic code can parse
-the token with `Decimal` without losing its source spelling.
+Examples: GCN 44222, 44613, 44758, 44881, and 45035. These remain generic
+reported durations rather than being relabeled as T90.
 
-### Syntax and source meaning are separate
+#### D7. Pulse or emission-episode duration
 
-The written operator and the source’s description do not always agree. For
-example, `J = 19.37` may be called an upper limit. A scalar therefore records
-both its written comparison and whether the source calls it a measurement,
-upper limit, or lower limit. Downstream magnitude rules can then interpret the
-limit direction without reading the source sentence again.
+A duration can describe only one component of the event. Milliseconds and
+seconds both occur.
 
-### Uncertainty is structured but not normalized
+> `initial pulse ... has a duration of ~220 ms`
+>
+> `single episode of ~0.5 sec duration`
 
-A symmetric error is stored once. An asymmetric error stores the positive and
-negative tokens in semantic fields while preserving their signs and original
-order in `raw`. This covers inline and separate-column errors without asking
-the LLM to duplicate, reorder, or convert them.
+Examples: GCN 43712, 45035, and 45211. The component is structured so a pulse
+duration cannot be confused with the duration of the whole event.
 
-### Exact text is evidence, not parser input
+#### D8. Explicit start or interval associated with a duration
 
-Every value keeps the shortest useful source fragment in `raw`. All information
-needed for parsing also has a typed field. A normalizer must never inspect
-`raw`; it is retained for audits, display, and error reports only.
+A directly reported duration can be accompanied by a relative start or by
+explicit start and end instants.
 
-### Confidence is not always a probability
+> `starts at ~T0-63 s and has a total duration of ~292 s`
+>
+> `starts at ~T0-6.8 s and ends at ~T0+50 s ... total duration ... ~209.8 s`
 
-Percent, sigma, confidence, containment, PSF containment, contour, and limit
-significance have different meanings. They share a `StatisticalLevel` union,
-but sigma remains sigma unless a later policy supplies the required statistical
-model. Wording such as `statistical uncertainty` with no written level is
-represented explicitly and is not silently changed to one sigma.
+Examples: GCN 43712, 44286, 44461, 44881, and 44967. The start or interval is
+stored independently. The normalizer never derives an end from the duration or
+recalculates the reported duration from the endpoints.
 
-### Equivalent representations stay paired
+#### D9. Duration energy band and missing context
 
-Parallel coordinate forms are lists of complete RA/Dec pairs, rather than
-independent RA and Dec lists that could be paired incorrectly. Parallel time
-forms use the same pattern. A localization can also have several region
-representations, such as a polygon and a HEALPix probability map.
+T90, T50, and generic durations can have a bounded energy band. Bands include
+30-2000 keV, 15-5000 keV, 50-300 keV, 40-1000 keV, and 4-120 keV. Other
+durations have no stated band.
 
-### Different time systems need different parsers
+Examples: GCN 43710, 44257, 44758, 45174, and 45347. A nearby statement that
+emission was seen up to some energy is not silently turned into a duration
+band.
 
-Calendar, MJD, seconds-since-midnight, relative, interval, and correction forms
-are discriminated variants. Each variant contains the components and context
-references its parser needs. Missing context and malformed source values remain
-representable, but normalization returns an issue instead of guessing.
+#### D10. Interval-only event descriptions
+
+Some prose gives two event-relative instants but no duration value. For
+example, GCN 43712 says that extended emission starts at `T0+9 s` and lasts to
+about `T0+95 s`; GCN 45355 says the burst is detected from `T0-20 s` to `T0`.
+These map to time intervals and do not produce `Duration` reports. No direct
+duration inequality was found; the bound-like phrase `lasting up to` applies
+to an endpoint, not to a duration scalar.
+
+#### D11. Operational windows and qualitative labels
+
+Trigger windows in GCN 43940, 44504, 44649, 44758, and 45270 are kept distinct
+from event durations. Observation exposures are included only when they
+explicitly qualify a flux or limit. Qualitative labels such as `long-duration
+GRB` contain no numerical duration.
 
 ## Maximal reference model
 
-The model below records every parsing-distinct catalog case. It is retained as
-a reference for future expansion, but it is intentionally broader than the v1
-model in `gcn_circular_parser/reports.py`. V1 follows `REPORTS_PROMPT` and omits
-map-only regions, detailed systematic mixtures, magnitude evolution, and other
-excluded quantities. Apparent-magnitude upper limits and redshift bounds use a
-semantic report role alongside the written numeric relation. Deterministic
-normalization is implemented separately in
-`gcn_circular_parser/normalization.py`.
+The model below records every parsing-distinct catalog case. It is a maximal
+reference rather than a requirement to expose every field in one production
+model. Apparent magnitude, flux limits, and redshift bounds use a semantic
+report role alongside the written numeric relation.
 
 ```python
 from typing import Annotated, Literal
@@ -876,15 +885,23 @@ from pydantic import Field
 
 NumericText = Annotated[
     str,
-    Field(pattern=r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$"),
+    Field(pattern=r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$"),
 ]
+
+IntegerText = Annotated[str, Field(pattern=r"^[+-]?\d+$")]
 
 class NumericToken(_Model):
     """One number copied exactly from the source."""
 
     text: NumericText
 
-class SourceUnit(_Model): # rename to units
+class PowerOfTen(_Model):
+    """A written base-ten scale shared by a value and its uncertainty."""
+
+    raw: str
+    exponent: IntegerText
+
+class SourceUnit(_Model):
     """A source unit and its unambiguous meaning."""
 
     text: str | None
@@ -892,18 +909,27 @@ class SourceUnit(_Model): # rename to units
         "degree",
         "arcminute",
         "arcsecond",
-        "second_of_time", # rename second_time
-        "second",         # rename second_angular
+        "second_of_time",
+        "millisecond",
+        "second",
+        "kilosecond",
         "minute",
         "hour",
         "day",
+        "month",
+        "year",
         "magnitude",
         "kiloelectronvolt",
+        "megaelectronvolt",
+        "energy_flux",
+        "photon_flux",
+        "energy_fluence",
+        "millicrab",
         "square_arcminute",
         "percent",
         "dimensionless",
     ]
-    source: Literal[      # we can likely remove this
+    source: Literal[
         "explicit",
         "shared",
         "coordinate_convention",
@@ -933,6 +959,7 @@ class ScalarValue(_Model):
     raw: str
     value: NumericToken
     unit: SourceUnit
+    scale: PowerOfTen | None = None
     qualifier: Literal["exact", "approximate"] = "exact"
     comparison: Literal[
         "not_written",
@@ -956,11 +983,7 @@ class NumericRange(_Model):
     raw: str
     start: ScalarValue
     end: ScalarValue
-    # `evolution` is intended to cover expression like
-    # > magnitude declined from r ~ .. to r ~ ...
-    # consider removing
     ordering: Literal["interval", "evolution"]
-    # maybe not needed since ScalarValue are qualified to?
     qualifier: Literal["exact", "approximate"] = "exact"
 
 NumericValue = Annotated[
@@ -972,13 +995,10 @@ class PercentLevel(_Model):
     kind: Literal["percent"]
     raw: str
     value: NumericToken
-    # maybe remove
     meaning: Literal[
         "confidence",
         "containment",
         "psf_containment",
-        # maybe project this word choice onto `containment`
-        # as a prompt rule
         "confidence_contour",
         "uncertainty_confidence",
     ]
@@ -987,7 +1007,6 @@ class SigmaLevel(_Model):
     kind: Literal["sigma"]
     raw: str
     value: NumericToken
-    # maybe remove
     meaning: Literal[
         "confidence",
         "containment",
@@ -1049,15 +1068,12 @@ class RadialErrorComponent(_Model):
 
     raw: str
     radius: ScalarValue
-    # why unspecified instead of None?
     role: Literal["statistical", "systematic", "combined", "unspecified"]
-    # maybe remove
     relation_to_primary: Literal[
         "added_in_quadrature",
         "additional_region",
         "mixture_component",
     ]
-    # why unspecified instead of None?
     profile: Literal["gaussian", "unspecified"] = "unspecified"
     weight: ScalarValue | None = None
     level: StatisticalLevel | None = None
@@ -1236,7 +1252,7 @@ class TimeInterval(_Model):
     end: TimeInstant
     shared_date: CalendarDate | None = None
     shared_zone: SourceTimeZone | None = None
-    role: Literal["observation", "search_window"]
+    role: Literal["observation", "search_window", "measurement"]
     qualifier: Literal["exact", "approximate"] = "exact"
 
 class TimeCorrection(_Model):
@@ -1259,6 +1275,18 @@ class TimeRepresentations(_Model):
     """All written representations of one semantic time or interval."""
 
     values: Annotated[list[TimeExpression], Field(min_length=1)]
+
+TimeEndpoint = TimeInstant | CalendarDate | TimeReference
+
+class MeasurementWindow(_Model):
+    """Only the integration details explicitly reported by the source."""
+
+    raw: str
+    duration: ScalarValue | None
+    start: TimeEndpoint | None
+    end: TimeEndpoint | None
+    placement: Literal["before", "after", "centered_on"] | None
+    reference: TimeReference | None
 
 class EventTime(_Model):
     type: Literal["event_time"] = "event_time"
@@ -1305,11 +1333,48 @@ class Redshift(_Model):
     context_raw: str | None
     anchor: Anchor
 
-class T90(_Model):
-    type: Literal["t90"] = "t90"
+class Flux(_Model):
+    type: Literal["flux"] = "flux"
     value: ScalarValue
-    energy_band: NumericRange | None
+    quantity_kind: Literal["energy", "photon", "crab"]
+    temporal_role: Literal["ordinary", "average", "peak"]
+    absorption: Literal["absorbed", "unabsorbed", "unspecified"]
+    energy_band: NumericValue | None
+    integration: MeasurementWindow | None
     statistical_level: StatisticalLevel | None
+    provenance: Literal["contributed", "cited", "catalog"]
+    anchor: Anchor
+
+class Fluence(_Model):
+    type: Literal["fluence"] = "fluence"
+    value: ScalarValue
+    quantity_kind: Literal["energy"] = "energy"
+    component: Literal[
+        "whole_event",
+        "initial_pulse",
+        "extended_emission",
+        "unspecified",
+    ]
+    energy_band: NumericValue | None
+    integration: MeasurementWindow | None
+    statistical_level: StatisticalLevel | None
+    provenance: Literal["contributed", "cited", "catalog"]
+    anchor: Anchor
+
+class Duration(_Model):
+    type: Literal["duration"] = "duration"
+    value: ScalarValue
+    definition: Literal["t90", "t50", "reported"]
+    component: Literal[
+        "whole_event",
+        "pulse",
+        "emission_episode",
+        "unspecified",
+    ]
+    energy_band: NumericValue | None
+    time: MeasurementWindow | None
+    statistical_level: StatisticalLevel | None
+    provenance: Literal["contributed", "cited", "catalog"]
     anchor: Anchor
 
 Report = (
@@ -1318,7 +1383,9 @@ Report = (
     | EventTime
     | Magnitude
     | Redshift
-    | T90
+    | Flux
+    | Fluence
+    | Duration
 )
 ```
 
@@ -1332,182 +1399,83 @@ in production code.
 
 Parent-model validation restricts units by field: coordinate sizes are angular;
 RA coordinate-native errors may use seconds of time; magnitude values use
-magnitudes; magnitude rate periods use time; redshift is dimensionless; T90 is
-in seconds; T90 energy bands are in keV; and mixture weights are percentages.
-The unit remains explicit in each `ScalarValue`, even when its source is a
-shared heading or a quantity convention.
+magnitudes; magnitude rate periods use time; redshift is dimensionless; event
+durations use milliseconds or seconds; energy bands use keV or MeV; flux and
+fluence values use the unit matching their physical kind; and mixture weights
+are percentages. A unit remains explicit in every `ScalarValue`, even when it
+comes from a shared heading, following sentence, or quantity convention.
 
-### Why these types are the minimum adequate set
+The split uses integers, decimals with meaningful trailing zeroes, explicit
+signs, signed zero, and several forms of scientific notation. A
+`NumericToken` stores an unscaled decimal coefficient. `PowerOfTen` stores an
+optional written exponent that applies to the value and its uncertainty. Thus
+`(5.51 +/- 0.22) x 10^-12` is represented as two coefficients and one exponent,
+without asking the LLM to calculate `5.51e-12` or `2.2e-13`. Deterministic code
+parses the coefficients with `Decimal` and applies the structured scale.
 
-`NumericToken`, `SourceUnit`, `ScalarValue`, the two uncertainty types,
-`NumericRange`, and `StatisticalLevel` are shared across all report kinds. They
-replace quantity-specific point, error, limit, confidence, and range classes.
+The written operator and the source’s description do not always agree. For
+example, `J = 19.37` may be called an upper limit. A scalar therefore should
+record both its written comparison and whether the source calls it a
+measurement, upper limit, or lower limit. Quantity-specific rules can then
+interpret a magnitude or flux limit without reading the source sentence again.
 
-Coordinates and times have separate variants because their component rules are
-different. A notation tag plus an opaque string would still require a heuristic
-parser. Complete coordinate pairs prevent incorrect pairing of parallel RA and
-Dec forms. Complete time variants state which parser and context are required.
+A symmetric error is stored once. An asymmetric error stores the positive and
+negative tokens in semantic fields while preserving their signs and original
+order in `raw`. This covers inline and separate-column errors without asking
+the LLM to duplicate, reorder, or convert them.
 
-The analytic localization variants match genuinely different geometries.
-`RadialErrorComponent` is shared by the additional circle on an ellipse, a
-quadrature-added systematic term, and a Gaussian mixture. A list of localization
-representations is required because an analytic region and a map can both be
-reported for the same localization. Independently contributed positions still
-produce separate `Localization` reports.
+`energy_flux`, `photon_flux`, `energy_fluence`, and `millicrab` are separate
+unit kinds. Equivalent spellings of one kind normalize to the same canonical
+unit. They are never converted into one another. MeV band bounds convert to
+keV, and millisecond or kilosecond windows convert to seconds. Month and year
+integration times retain their units because a fixed conversion to seconds
+would invent a calendar convention.
 
-Magnitude, redshift, and T90 reuse the shared numeric types. Their remaining
-fields describe domain meaning that changes downstream behavior: magnitude
-kind and sign convention, redshift method and subject, and the T90 energy band.
+An energy band uses `NumericValue`: a `NumericRange` represents two bounds, and
+a `ScalarValue` with a greater-than comparison represents a threshold such as
+`>100 MeV`. Missing bounds remain `None`; an instrument's nominal range is not
+substituted for an unstated measurement band.
 
-### Deterministic normalization contract
+`MeasurementWindow` holds only explicit temporal context. It can contain a
+duration, a start, an end, or a placement such as one month before `T0`.
+Date-only and named-reference endpoints remain structured endpoints rather
+than being rounded to timestamps. Validation requires at least one populated
+temporal field. The normalizer converts every supplied part independently and
+never derives a missing endpoint.
 
-Normalization has a separate input context and never mutates or replaces the
-source report:
+Several values in one sentence produce several reports. Each receives the
+unit, band, statistical level, and window that the source explicitly shares
+with it. Parentheses used to align several values, such as the LAT one-month
+and one-day limits, are captured by those separate reports rather than treated
+as uncertainties.
 
-```python
-normalize(
-    report: Report,
-    context: NormalizationContext,
-) -> NormalizationResult[NormalizedReport]
-```
+Every value keeps the shortest useful source fragment in `raw`. All information
+needed for parsing also has a typed field. A normalizer must never inspect
+`raw`; it is retained for audits, display, and error reports only.
 
-`NormalizationContext` supplies the circular date, event ID, named exact times
-such as `T0` or the trigger, and any policies for an unstated timezone or MJD
-time scale.
-`NormalizationResult` retains the source report, an optional normalized report,
-and structured issues.
+Percent, sigma, confidence, containment, PSF containment, contour, and limit
+significance have different meanings. They share a `StatisticalLevel` union,
+but sigma remains sigma unless a later policy supplies the required statistical
+model. Wording such as `statistical uncertainty` with no written level is
+represented explicitly and is not silently changed to one sigma.
 
-`NormalizedReport` mirrors the semantic report variants but uses `Decimal`
-values and canonical units: degrees for angles, seconds for durations, and UTC
-instants where time context is complete. It keeps ranges, bounds, uncertainty
-shape, and statistical-level kind rather than forcing every result into one
-number. The source `Report` remains attached as provenance.
+Parallel coordinate forms are lists of complete RA/Dec pairs, rather than
+independent RA and Dec lists that could be paired incorrectly. Parallel time
+forms use the same pattern. A localization can also have several region
+representations, such as a polygon and a HEALPix probability map.
 
-The normalizer follows these rules:
+Calendar, MJD, seconds-since-midnight, relative, interval, and correction forms
+are discriminated variants. Each variant contains the components and context
+references its parser needs. Missing context and malformed source values remain
+representable, but normalization returns an issue instead of guessing.
 
-- parse `NumericToken.text` with `Decimal`;
-- convert units only from `SourceUnit.kind`;
-- let a scalar uncertainty inherit its scalar’s unit, while a coordinate-axis
-uncertainty uses `CoordinateAxisError.unit`;
-- convert sexagesimal RA as an hour angle and Dec as an angle;
-- accept two or three sexagesimal components and reject the observed
-four-component typo without trying to repair it;
-- parse a numeric or named `MonthToken` with a fixed calendar lookup;
-- expand a two-digit year using the circular date’s century;
-- use `TimeInterval.shared_date` for a date-less interval endpoint;
-- for seconds since midnight with no date, use an unambiguous date-bearing
-event ID, otherwise return a missing-date issue;
-- leave an unstated timezone unresolved unless the context explicitly provides
-a default;
-- leave an unstated MJD scale unresolved unless the context explicitly provides
-a default;
-- resolve relative times only from the named reference in the context;
-- preserve approximation, comparisons, limits, ranges, and error shape;
-- keep sigma as sigma unless an explicit statistical policy converts it; and
-- return an issue for an unrecognized zone, missing context, invalid component,
-or inconsistent parallel representation.
-
-The unit map is closed and mechanical:
-
-| `SourceUnit.kind` | Canonical value |
-| --- | --- |
-| `degree` | degrees, unchanged |
-| `arcminute` | degrees, divide by 60 |
-| `arcsecond` | degrees, divide by 3600 |
-| `second_of_time` | RA degrees, multiply by 15/3600 |
-| `second`, `minute`, `hour`, `day` | seconds, using 1, 60, 3600, or 86400 |
-| `magnitude` | magnitudes, unchanged |
-| `kiloelectronvolt` | keV, unchanged |
-| `square_arcminute` | square degrees, divide by 3600 |
-| `percent` | a fraction when requested, divide by 100 |
-| `dimensionless` | unchanged |
-
-For sexagesimal coordinates, missing seconds mean zero. The deterministic
-formulas are `RA = 15 * (hours + minutes/60 + seconds/3600)` and
-`Dec = sign * (degrees + minutes/60 + seconds/3600)`. The declination sign
-applies to the complete value.
-
-### Example source values
-
-Parallel coordinates retain complete pairs:
-
-```json
-{
-  "representations": [
-    {
-      "notation": "decimal",
-      "raw": "(157.881 deg, 2.824 deg)",
-      "ra": {
-        "kind": "scalar",
-        "raw": "157.881 deg",
-        "value": {"text": "157.881"},
-        "unit": {"text": "deg", "kind": "degree", "source": "explicit"}
-      },
-      "dec": {
-        "kind": "scalar",
-        "raw": "2.824 deg",
-        "value": {"text": "2.824"},
-        "unit": {"text": "deg", "kind": "degree", "source": "explicit"}
-      }
-    },
-    {
-      "notation": "sexagesimal",
-      "raw": "(10 31 31, +02 49 26)",
-      "ra": {
-        "raw": "10 31 31",
-        "sign": null,
-        "components": [
-          {"text": "10"}, {"text": "31"}, {"text": "31"}
-        ]
-      },
-      "dec": {
-        "raw": "+02 49 26",
-        "sign": "+",
-        "components": [
-          {"text": "02"}, {"text": "49"}, {"text": "26"}
-        ]
-      }
-    }
-  ],
-  "frame": {"raw": "(J2000)", "kind": "j2000"}
-}
-```
-
-Fields with model defaults are omitted from this example.
-
-A contextual magnitude limit keeps syntax and source meaning separate:
-
-```json
-{
-  "kind": "scalar",
-  "raw": "J = 19.37 mag",
-  "value": {"text": "19.37"},
-  "unit": {"text": "mag", "kind": "magnitude", "source": "explicit"},
-  "comparison": "equal",
-  "reported_role": "upper_limit",
-  "qualifier": "exact",
-  "uncertainty": null
-}
-```
-
-The redshift in GCN 44695 becomes three statements: a preferred point at
-`2.28`, a lower-bound constraint at `2.28` whose written comparison is `equal`,
-and an upper-bound constraint at `2.75` whose comparison is `less_than`. No
-prose must be re-read to intersect the bounds.
-
-The other parsing-distinct cases use the same fields:
-
-- GCN 44649 has a combined circle and a systematic radial component whose
-`relation_to_primary` is `added_in_quadrature`.
-- GCN 44430 has a statistical circle and two systematic radial components.
-Each component has `profile="gaussian"`,
-`relation_to_primary="mixture_component"`, and its own percent weight.
-- GCN 44459 stores the polygon and the multi-order HEALPix map as two entries
-in the same localization value list.
-- GCN 44027 stores the incorrect and corrected trigger times in
-`TimeCorrection`; GCN 44679 stores `ZZ` as an unrecognized zone.
-- The reversed T90 error `(-6/+10)` stores `6` in `negative`, `+10` in
-`positive`, and keeps the original order in `raw`.
+Flux normalization preserves energy versus photon meaning, ordinary versus
+average versus peak role, absorption state, approximation, and limits. Fluence
+normalization also preserves the event component. Duration normalization
+converts only the directly reported scalar and retains its T90, T50, or generic
+definition. No rule infers a spectral model, calculates a bolometric value,
+converts photon quantities to energy quantities, or calculates a duration from
+two times.
 
 ## Mapping and coverage check
 
@@ -1516,6 +1484,10 @@ parser and conversion using the structured value alone?
 
 | Format | Structured representation | Deterministic downstream action |
 | --- | --- | --- |
+| Decimal numeric token | `NumericToken` | Parse the coefficient with `Decimal`; preserve its source precision. |
+| Scientific notation | Scalar `PowerOfTen` shared by its value and uncertainty | Multiply each coefficient by `10 ** exponent`; never parse the notation from `raw`. |
+| Shared unit or band | Typed unit or `NumericValue` copied onto each qualified report | Normalize each report independently; use `source="shared"` only as provenance. |
+| Partial measurement window | `MeasurementWindow` with only written duration/start/end/reference fields | Normalize supplied parts and leave all other parts missing; derive no endpoint. |
 | C1 decimal degrees | `DecimalCoordinatePair`; degree `SourceUnit` | Parse both tokens and convert the declared unit. |
 | C2 degree symbols | Same as C1; unit text is `°` | Use unit kind `degree`; retain the symbol only as evidence. |
 | C3 unit-letter sexagesimal | `SexagesimalCoordinatePair` with ordered components | Convert RA components as hours and Dec components as degrees. |
@@ -1585,17 +1557,52 @@ parser and conversion using the structured value alone?
 | R6 tentative/likely | Redshift `certainty` | Preserve claim strength without changing the number. |
 | R6 assumed/cited/catalog | Redshift `provenance` | Apply eligibility policy separately from parsing. |
 | R6 host/source/intervening | Redshift `subject` | Keep the scientific subject explicit. |
-| D1 point T90 | `T90.value` scalar with seconds unit | Parse directly in seconds. |
-| D2 approximate T90 | Scalar with approximate qualifier | Retain approximation. |
-| D3 symmetric error | Shared `SymmetricUncertainty` | Parse the error once. |
-| D4 `+a/-b` or `(+a,-b)` | `AsymmetricUncertainty` | Parse positive and negative fields without changing signs. |
-| D4 reversed `(-a/+b)` | Same semantic fields with original order in `raw` | Use field roles; do not reorder source text. |
-| D5 shared unit | T90 scalar with unit source `shared` | Convert using the copied semantic unit. |
-| D5 energy band | Exact or approximate `NumericRange` with keV units | Normalize both endpoints and retain range approximation. |
-| D5 shared 68% error confidence | `PercentLevel` with `uncertainty_confidence` | Attach the level to the T90 error without probability inference. |
+| F1 point or approximate energy flux | `Flux` with `quantity_kind="energy"` and exact/approximate scalar | Apply the structured scale and canonicalize the energy-flux unit. |
+| F2 symmetric energy-flux error | `SymmetricUncertainty` plus one scalar scale | Apply the same power of ten to the value and error. |
+| F3 asymmetric energy-flux error | `AsymmetricUncertainty` plus one scalar scale | Scale both semantic error fields; source order remains evidence only. |
+| F4 ordinary photon flux | Photon `Flux` with ordinary or average role | Canonicalize the photon-flux unit and retain it as photon flux. |
+| F4 threshold band | Scalar energy band with greater-than comparison | Normalize the threshold energy; do not invent an upper bound. |
+| F5 peak energy flux | Energy `Flux` with `temporal_role="peak"` | Normalize the value, explicit peak duration, start, and band independently. |
+| F5 peak without timescale | Peak `Flux` with no integration duration | Preserve the missing duration; do not borrow a spectral interval. |
+| F6 peak or maximum photon flux | Photon `Flux` with peak role | Treat `maximum` as the reported peak role while preserving its wording in `raw`. |
+| F7 contextual energy-flux limit | Energy `Flux`; scalar role `upper_limit`; comparison may be unwritten | Use the semantic limit role without manufacturing a `<` operator. |
+| F7 missing limit band | Limit with `energy_band=None` | Normalize the value and report the band as missing. |
+| F8 explicit photon-flux limits | Photon `Flux`; upper-limit role and less-than comparison | Preserve both the source role and written operator. |
+| F8 several LAT limits | One `Flux` per value with its own `MeasurementWindow` | Pair the 18-year, month, and day values by structured context, not parentheses. |
+| F9 mCrab measurement or limit | Crab `Flux` with `millicrab` unit | Normalize the decimal and relation while retaining mCrab as canonical. |
+| F10 composite prose | Several reports with copied typed context and shared anchors | Normalize reports separately; never parse a multi-line sentence downstream. |
+| FL1 point energy fluence | Energy `Fluence` without uncertainty | Apply any scale and canonicalize the energy-fluence unit. |
+| FL1 approximate fluence | Fluence scalar with approximate qualifier | Retain approximation; do not replace it with an inequality. |
+| FL2 symmetric shared exponent | `SymmetricUncertainty` and scalar `PowerOfTen` | Apply the exponent to both coefficients. |
+| FL3 asymmetric shared exponent | `AsymmetricUncertainty` and scalar `PowerOfTen` | Apply one scale to the value and both errors. |
+| FL4 event component | Structured fluence `component` | Keep whole-event, initial-pulse, and extended-emission values separate. |
+| FL5 bounded or mixed-unit band | `NumericRange` with keV or MeV endpoints | Convert MeV endpoints to keV and retain the stated range. |
+| FL5 integration interval | Fluence `MeasurementWindow` with relative endpoints | Resolve explicit endpoints when their reference is known; calculate no interval. |
+| D1 point T90 | `Duration` with `definition="t90"` and seconds unit | Parse the directly reported scalar in seconds. |
+| D2 approximate T90 | Duration scalar with approximate qualifier | Retain approximation. |
+| D3 symmetric duration error | Shared `SymmetricUncertainty` | Parse the error once and apply the duration unit. |
+| D4 asymmetric duration error | `AsymmetricUncertainty` | Use semantic positive and negative fields without reading their source order. |
+| D5 T50 | Separate `Duration` with `definition="t50"` | Normalize independently from the adjacent T90. |
+| D5 several durations and shared context | One `Duration` per value with copied unit and band | Pair values by labels and `respectively`; do not combine them. |
+| D6 generic event duration | `Duration` with `definition="reported"` and whole-event component | Preserve the source definition instead of relabeling it T90. |
+| D7 pulse or episode duration | Reported `Duration` with structured component | Keep component duration distinct from whole-event duration. |
+| D7 millisecond duration | Duration scalar with `millisecond` unit | Convert deterministically to seconds. |
+| D8 associated start or interval | Duration `MeasurementWindow` | Normalize only explicit times; do not derive an end or recompute the duration. |
+| D9 bounded energy band | Duration `energy_band` as `NumericRange` | Normalize the endpoints and retain missing bands as missing. |
+| D10 interval without duration | `TimeInterval`, no `Duration` | Preserve the interval and emit no calculated duration report. |
+| D11 trigger/detection or exposure window | Time or flux-integration context, no `Duration` | Keep operational windows outside the physical-duration report type. |
+| Qualitative `long-duration` or `short-duration` | No numeric duration report | Preserve classification prose elsewhere; invent no value. |
+| X-ray/gamma count rate | No `Flux` report | Do not treat counts per second as energy, photon, or mCrab flux. |
+| Optical or radio flux | Outside this high-energy catalog | Leave existing magnitude or other quantity handling unchanged. |
 
 The table covers every catalog code and each parsing-distinct sub-form in the
-development split. No successful normalization path needs `raw`. The only
-non-normalizing paths are explicit: missing table values produce no numerical
-report, missing context produces an unresolved issue, and malformed syntax
-produces a validation issue. None asks the LLM to invent or convert a number.
+development split. The high-energy re-audit accounts for all 37 circulars with
+flux or fluence and all 37 circulars with a directly stated physical duration.
+It also accounts for the unit-only flux limit in GCN 45173 and the interval-only
+event descriptions that a label search alone can miss.
+
+No successful normalization path needs `raw`. The only non-normalizing paths
+are explicit: missing table values produce no numerical report, missing
+context stays missing or produces an unresolved issue, malformed syntax
+produces a validation issue, and interval-only event timing produces no
+duration. None asks the LLM to invent or convert a number.
