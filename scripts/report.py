@@ -71,9 +71,7 @@ def _format_circular(circular: CircularReport) -> str:
     if not indexed_reports:
         return "\n".join([*header, "", body])
 
-    references = "\n".join(
-        f"{click.style(f'[{index}]', fg=REPORT_COLOR[report.type])}: {report}" for index, report in indexed_reports
-    )
+    references = "\n".join(_format_report_reference(index, report) for index, report in indexed_reports)
     return "\n".join([*header, "", body, "", "REPORTS:", references])
 
 
@@ -82,6 +80,12 @@ def _format_report_tags(indexed_reports: list[tuple[str, Report]]) -> str:
     if not indexed_reports:
         return ""
     return " " + " ".join(click.style(f"[{index}]", fg=REPORT_COLOR[report.type]) for index, report in indexed_reports)
+
+
+def _format_report_reference(index: str, report: Report) -> str:
+    """Return an indexed report reference with a JSON payload."""
+    prefix = click.style(f"[{index}]", fg=REPORT_COLOR[report.type])
+    return f"{prefix}: {report.model_dump_json(indent=2)}"
 
 
 @click.command()

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 import pytest
+from report_samples import event_time
 
 from gcn_circular_parser import circulars
 from gcn_circular_parser import segmenter
@@ -15,8 +16,6 @@ from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.circulars import CircularAnnotatedLine
 from gcn_circular_parser.circulars import CircularReport
 from gcn_circular_parser.circulars import CircularSegment
-from gcn_circular_parser.reports import Anchor
-from gcn_circular_parser.reports import EventTime
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -131,15 +130,15 @@ def test_blank_other_lines_keep_consecutive_tables_separate():
     ]
 
 
-def test_report_extraction_drops_only_tables_longer_than_ten_lines(monkeypatch):
+def test_report_extraction_drops_only_tables_longer_than_eleven_lines(monkeypatch):
     """Long tables are omitted without losing their surrounding context."""
     segmented = CircularSegment(
         **circular_data(
             body=[
                 segmenter.Segment(id=0, value="Authors report:", kind="authors"),
-                segmenter.Segment(id=1, value="\n".join(["row"] * 10), kind="table"),
+                segmenter.Segment(id=1, value="\n".join(["row"] * 11), kind="table"),
                 segmenter.Segment(id=2, value="Context before the large table.", kind="other"),
-                segmenter.Segment(id=3, value="\n".join(["row"] * 11), kind="table"),
+                segmenter.Segment(id=3, value="\n".join(["row"] * 12), kind="table"),
                 segmenter.Segment(id=4, value="Context after the large table.", kind="other"),
             ]
         )
@@ -150,7 +149,7 @@ def test_report_extraction_drops_only_tables_longer_than_ten_lines(monkeypatch):
         classmethod(lambda cls, circular: segmented),
     )
     captured = []
-    report = EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(ids=[2, 4]))
+    report = event_time([2, 4])
 
     def fake_extract(segments):
         captured.extend(segments)

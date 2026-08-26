@@ -17,6 +17,8 @@ from .reports import Report
 from .segmenter import annotated_lines_to_segments
 from .segmenter import Segment
 
+MAX_REPORT_TABLE_LINES = 11
+
 
 class Circular(BaseModel):
     number: Annotated[StrictInt, Field(ge=0)]
@@ -108,7 +110,7 @@ class CircularReport(BaseModel):
         report_segments = [
             _Segment(id=segment.id, value=segment.value)
             for segment in segments.body
-            if segment.kind != "table" or len(segment.value.splitlines()) <= 10
+            if segment.kind != "table" or len(segment.value.splitlines()) <= MAX_REPORT_TABLE_LINES
         ]
         return cls(
             number=segments.number,

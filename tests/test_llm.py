@@ -4,6 +4,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from report_samples import event_time
+from report_samples import magnitude
+from report_samples import redshift
 
 from gcn_circular_parser import llm
 from gcn_circular_parser.llm import _LineAnnotation
@@ -16,10 +19,6 @@ from gcn_circular_parser.llm import AnnotatedLine
 from gcn_circular_parser.llm import extract_reports
 from gcn_circular_parser.llm import Line
 from gcn_circular_parser.llm import REPORTS_PROMPT
-from gcn_circular_parser.reports import Anchor
-from gcn_circular_parser.reports import EventTime
-from gcn_circular_parser.reports import Magnitude
-from gcn_circular_parser.reports import Redshift
 
 
 class Responses:
@@ -100,6 +99,11 @@ def test_llm_operations_use_client_factory(monkeypatch, operation, input_value, 
     client_factory.assert_called_once_with()
 
 
+def test_report_schema_uses_endpoint_compatible_unions():
+    """The report response schema avoids unsupported oneOf unions."""
+    assert "oneOf" not in str(_Reports.model_json_schema())
+
+
 def test_requests_line_annotations_from_luna_with_medium_reasoning(monkeypatch):
     """Line annotation uses the configured Luna model and structured output."""
     parsed = _LineAnnotations(
@@ -172,7 +176,7 @@ def test_rejects_incomplete_or_invalid_line_annotations(
 
 def test_requests_structured_reports_from_segments(monkeypatch):
     """Report extraction sends segment values without line-kind annotations."""
-    report = EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(ids=[1]))
+    report = event_time([1])
     responses = install_openai(monkeypatch, _Reports(reports=[report]))
     segments = [
         _Segment(id=0, value="Authors report:"),
@@ -212,7 +216,7 @@ def test_rejects_duplicate_segment_ids():
 
 def test_rejects_a_report_anchor_outside_the_input(monkeypatch):
     """Every report anchor ID must identify a segment supplied to the model."""
-    report = EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(ids=[0, 2]))
+    report = event_time([0, 2])
     install_openai(monkeypatch, _Reports(reports=[report]))
 
     with pytest.raises(ValueError, match="anchor outside"):
@@ -221,7 +225,7 @@ def test_rejects_a_report_anchor_outside_the_input(monkeypatch):
 
 def test_discards_exact_duplicate_reports(monkeypatch):
     """Repeated identical model output becomes one report."""
-    report = EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(ids=[0]))
+    report = event_time([0])
     install_openai(monkeypatch, _Reports(reports=[report, report]))
 
     assert extract_reports([_Segment(id=0, value="An ambiguous trigger time")]) == [report]
@@ -229,15 +233,7 @@ def test_discards_exact_duplicate_reports(monkeypatch):
 
 def test_preserves_a_magnitude_without_time_or_band(monkeypatch):
     """Incomplete magnitude reports remain available to downstream logic."""
-    report = Magnitude(
-        value=20.1,
-        error_plus=None,
-        error_minus=None,
-        band=None,
-        system=None,
-        time=None,
-        anchor=Anchor(ids=[0]),
-    )
+    report = magnitude([0])
     install_openai(monkeypatch, _Reports(reports=[report]))
 
     assert extract_reports([_Segment(id=0, value="The source has magnitude 20.1")]) == [report]
@@ -246,10 +242,10 @@ def test_preserves_a_magnitude_without_time_or_band(monkeypatch):
 def test_preserves_distinct_event_times_and_redshifts(monkeypatch):
     """Extraction does not impose per-type report limits."""
     reports = [
-        EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(ids=[0])),
-        EventTime(value="2026-01-03T04:05:06Z", anchor=Anchor(ids=[1])),
-        Redshift(value=0.1, error_plus=None, error_minus=None, anchor=Anchor(ids=[2])),
-        Redshift(value=0.2, error_plus=None, error_minus=None, anchor=Anchor(ids=[3])),
+        event_time([0], day="02"),
+        event_time([1], day="03"),
+        redshift([2], "0.1"),
+        redshift([3], "0.2"),
     ]
     install_openai(monkeypatch, _Reports(reports=reports))
     segments = [_Segment(id=id_, value=f"Result {id_}") for id_ in range(4)]

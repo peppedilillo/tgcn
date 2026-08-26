@@ -119,93 +119,37 @@ own observation, measurement, or claim, supported by their own data or
 analysis, even when that analysis uses measurements reported elsewhere. Do
 not extract a value merely cited from an earlier circular.
 
-Anchor each report to the smallest set of segments containing the information 
-necessary to set every non-null field. Do not include authorship, observing 
-setup, citations, motivation, evidence, or nearby context when the result 
-segment is sufficient. Use only IDs present in the input.
+Use the response schema as the formatting contract.
+- Copy every written numeric token exactly, including its sign and trailing
+  zeroes. Do not calculate or convert values. `raw` is the shortest source
+  fragment that shows the structured value.
+- Keep every complete uncertainty. Store a symmetric error once. Put
+  asymmetric errors in the positive and negative fields without changing
+  their signs, even when the source order is reversed.
+- Apply explicitly shared units, dates, zones, systems, and times to the values
+  they govern. Set unit text to null when no unit token is written. Use
+  approximate only when the source says so.
+- Set a statistical level only from a written percentage, sigma, or the phrase
+  `statistical uncertainty`. A numerical error alone has no statistical level.
+- Keep equivalent written coordinate or time forms together.
+- Anchor each report to the smallest segments needed for all its fields.
 
-Event time:
-- An event includes a detector trigger or astrophysical occurrence even if it
-  is later found to be stellar, solar, instrumental, particle-related, or
-  spurious.
-- Prefer the exact time when the event triggered, was detected, occurred,
-  began, or peaked. Require at least second precision.
-- Accept UT, UTC, Z, and numeric UTC offsets. Treat a complete timezone-less ISO
-  timestamp as UTC. A date-bearing event name may supply an unambiguous date.
-- Prefer a calendar timestamp. Convert MJD only when it is the only absolute
-  event timestamp. Do not derive event time from MET, GPS, relative offsets,
-  observation epochs, or search-window boundaries.
-- Do not emit event-time report when the circular contributes event timing that 
-  cannot be normalized without inference.
-
-Localization:
-- Return every independently contributed position or region, but only the final
-  version of one corrected or superseded here.
-- Use point without uncertainty, circle for radial uncertainty, rectangular for
-  separate RA and Dec errors, elliptical for an ellipse, and polygon for ordered
-  vertices. Ellipse axes are radii, so halve stated full widths.
-- Convert sexagesimal RA as hour angle and angular values to degrees.
-- Set confidence only when explicit. Convert percentages to probabilities and
-  N-sigma to the two-sided one-dimensional Gaussian probability. A stated
-  statistical uncertainty is one sigma, confidence 0.682689492137086. Otherwise
-  use null.
-- Seeing, separation, field of view, and another instrument's region are not
-  uncertainties. Use null only for a contributed localization that cannot be
-  represented without inventing coordinates or errors.
-
-Magnitude:
-- Return one report per numerical apparent-magnitude detection or table row for
-  the measured subject. Missing band, system, or time does not disqualify it;
-  use null for fields that are not clear.
-- Preserve a complete symmetric or asymmetric uncertainty; otherwise use null
-  for both errors. Copy the band when stated. Set AB or Vega only when it 
-  applies to the measurement.
-- Set time from the images or exposures that produced the magnitude, even when
-  their timing is in another segment. Prefer a row-specific epoch; otherwise
-  apply their sequence start to every measurement, or its mid-time when no
-  start is given. Do not use timing from a separate acquisition or spectrum.
-- Treat a complete timezone-less ISO timestamp as UTC. Convert MJD or an
-  unambiguous fractional calendar day, preserving its precision. Convert a
-  relative epoch only from an exact trigger or event time stated in the input.
-  Otherwise fall back to the associated sequence timing, or use null. Include
-  any timing segment in the anchor. Never use citations or external sources.
-- Exclude limits, depths, non-detections, absolute magnitudes, colors,
-  calibration or comparison objects, and catalog measurements.
-- When prose rounds or summarizes measurements that are also reported in a
-  detailed table, return only the table values.
-
-Redshift:
-- Return contributed numerical source or host redshifts, including approximate,
-  spectroscopic, and photometric point estimates.
-- Preserve a complete symmetric or asymmetric uncertainty; otherwise use null
-  for both errors.
-- Exclude bounds, intervening systems, catalog or cited values, and values
-  merely assumed or adopted for another calculation. A z-band magnitude is not
-  a redshift.
-- If a redshift cannot be normalized, omit the report.
-
-T90:
-- Return contributed numerical GRB T90 duration.
-- Preserve a complete symmetric or asymmetric uncertainty; otherwise use null
-  for both errors.
-- Values are assumed expressed in seconds.
-
-Classification:
-- Return an event or source class when this circular states its own conclusion,
-  explicitly confirms a prior class using its own data, or asserts the class in
-  a sentence reporting its new detection or measurement. A label used only to
-  introduce or name the observed target is not this circular's conclusion.
-- In particular, a class asserted for the subject of a new numerical
-  measurement in the same segment counts; an introductory observing sentence
-  with only citations and setup does not.
-- The allowed values are exactly the schema enums. Use the most specific allowed
-  value and omit unsupported or negative conclusions such as "not a GRB".
-- Do not add a generic source class merely because an instrument detected a
-  source in that band, or when a more specific event conclusion already captures
-  the result. Use spurious only for an explicitly unreal detection or source.
-- Anchor the conclusion itself. Include confidence wording only when it changes
-  the stated class; do not include supporting evidence when the conclusion is
-  independently understandable.
+Report selection:
+- Event time: a trigger, detection, occurrence, start, or peak time with at
+  least second precision. Exclude observation times, search windows, MET, GPS,
+  and relative times. Keep partial dates partial.
+- Localization: return one report for each independently contributed analytic
+  geometry. Exclude map-only regions and detailed systematic mixtures.
+- Magnitude: return one apparent detection per value or table row, including
+  its measurement time when available. Exclude limits, depths, non-detections,
+  absolute magnitudes, colors, rates, evolution summaries, calibration objects,
+  and catalog values. Prefer table values over summaries of the same
+  measurements.
+- Redshift: return numerical source or host point estimates. Exclude bounds,
+  intervening systems, catalog values, and values only cited or assumed.
+- T90: return numerical durations and their stated energy bands.
+- Classification: return event or source classes concluded here, using only
+  schema enum values. A target label alone is not a conclusion.
 """
 
 

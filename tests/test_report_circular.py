@@ -6,15 +6,14 @@ import json
 
 from click.testing import CliRunner
 import pytest
+from report_samples import event_time
+from report_samples import localization
+from report_samples import magnitude
+from report_samples import redshift
+from report_samples import t90
 
 from gcn_circular_parser.circulars import CircularReport
-from gcn_circular_parser.reports import Anchor
 from gcn_circular_parser.reports import EventClassification
-from gcn_circular_parser.reports import EventTime
-from gcn_circular_parser.reports import Localization
-from gcn_circular_parser.reports import Magnitude
-from gcn_circular_parser.reports import Redshift
-from gcn_circular_parser.reports import T90
 from gcn_circular_parser.segmenter import Segment
 from scripts import report
 
@@ -32,29 +31,13 @@ def report_circular() -> CircularReport:
             Segment(id=2, value="key | value\none | two", kind="table"),
         ],
         reports=[
-            Localization(value=None, anchor=Anchor(ids=[0, 2])),
-            Magnitude(
-                value=20.1,
-                error_plus=None,
-                error_minus=None,
-                band="r",
-                system="AB",
-                time=None,
-                anchor=Anchor(ids=[1]),
-            ),
-            EventClassification(value="long_grb", anchor=Anchor(ids=[1, 2])),
-            EventTime(value="2026-01-02T03:04:05Z", anchor=Anchor(ids=[2])),
-            Redshift(value=0.1, error_plus=None, error_minus=None, anchor=Anchor(ids=[2])),
-            T90(value=18, error_plus=None, error_minus=None, anchor=Anchor(ids=[1])),
-            Magnitude(
-                value=19.9,
-                error_plus=None,
-                error_minus=None,
-                band="i",
-                system=None,
-                time=None,
-                anchor=Anchor(ids=[1]),
-            ),
+            localization([0, 2]),
+            magnitude([1], "20.1", "r"),
+            EventClassification(value="long_grb", anchor={"ids": [1, 2]}),
+            event_time([2]),
+            redshift([2]),
+            t90([1]),
+            magnitude([1], "19.9", "i"),
         ],
     )
 
@@ -98,14 +81,24 @@ def test_prints_a_report_annotated_circular(monkeypatch, tmp_path):
         "one | two [LOC01] [CLS01] [TIM01] [RED01]\n"
         "\n"
         "REPORTS:\n"
-        f"[LOC01]: {annotated.reports[0]}\n"
-        f"[MAG01]: {annotated.reports[1]}\n"
-        f"[CLS01]: {annotated.reports[2]}\n"
-        f"[TIM01]: {annotated.reports[3]}\n"
-        f"[RED01]: {annotated.reports[4]}\n"
-        f"[T9001]: {annotated.reports[5]}\n"
-        f"[MAG02]: {annotated.reports[6]}\n"
+        f"[LOC01]: {annotated.reports[0].model_dump_json()}\n"
+        f"[MAG01]: {annotated.reports[1].model_dump_json()}\n"
+        f"[CLS01]: {annotated.reports[2].model_dump_json()}\n"
+        f"[TIM01]: {annotated.reports[3].model_dump_json()}\n"
+        f"[RED01]: {annotated.reports[4].model_dump_json()}\n"
+        f"[T9001]: {annotated.reports[5].model_dump_json()}\n"
+        f"[MAG02]: {annotated.reports[6].model_dump_json()}\n"
     )
+
+
+def test_formats_report_references_as_model_dump_json():
+    """A report reference contains its complete JSON model dump."""
+    extracted_report = report_circular().reports[0]
+
+    reference = report._format_report_reference("LOC01", extracted_report)
+    payload = reference.split(": ", maxsplit=1)[1]
+
+    assert json.loads(payload) == extracted_report.model_dump(mode="json")
 
 
 def test_reads_a_circular_from_standard_input(monkeypatch):

@@ -1,22 +1,13 @@
-from datetime import timedelta
-from datetime import UTC
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
-from pydantic import field_validator
 from pydantic import model_validator
 from pydantic import StrictInt
 
 from .format import _format_classification
-from .format import _format_confidence_level
-from .format import _format_coordinates
-from .format import _format_datetime
-from .format import _format_measurement
-from .format import _format_number
 
 
 class _Model(BaseModel):
@@ -47,298 +38,83 @@ class NumericToken(_Model):
     text: NumericText
 
 
-class SourceUnit(_Model):  # rename to units
-    """A source unit and its unambiguous meaning."""
+class SourceUnit(_Model):
+    """A source unit and its meaning; text is null when it is not written."""
 
     text: str | None
     kind: Literal[
         "degree",
         "arcminute",
         "arcsecond",
-        "second_angle",
-        "second_time",
+        "second_of_time",
+        "second",
         "minute",
         "hour",
         "day",
         "magnitude",
         "kiloelectronvolt",
-        "square_arcminute",
-        "percent",
         "dimensionless",
     ]
-    source: Literal[
-        "explicit",
-        "shared",
-        "coordinate_convention",
-        "quantity_convention",
-    ]
-
-
-class SymmetricUncertainty(_Model):
-    kind: Literal["symmetric"]
-    raw: str
-    value: NumericToken
-
-
-class AsymmetricUncertainty(_Model):
-    kind: Literal["asymmetric"]
-    raw: str
-    positive: NumericToken
-    negative: NumericToken
-
-
-Uncertainty = Annotated[
-    SymmetricUncertainty | AsymmetricUncertainty,
-    Field(discriminator="kind"),
-]
 
 
 class ScalarValue(_Model):
     """One source scalar, before parsing or conversion."""
 
     kind: Literal["scalar"] = "scalar"
-    raw: str
     value: NumericToken
     unit: SourceUnit
-    qualifier: Literal["exact", "approximate"] = "exact"
-    comparison: Literal[
-        "not_written",
-        "equal",
-        "less_than",
-        "less_or_equal",
-        "greater_than",
-        "greater_or_equal",
-    ] = "not_written"
-    reported_role: Literal[
-        "measurement",
-        "upper_limit",
-        "lower_limit",
-    ] = "measurement"
-    uncertainty: Uncertainty | None = None
+
+
+class SymmetricUncertainty(_Model):
+    """One written symmetric error, stored once."""
+
+    kind: Literal["symmetric"]
+    value: NumericToken
+
+
+class AsymmetricUncertainty(_Model):
+    """A written asymmetric error split by semantic sign."""
+
+    kind: Literal["asymmetric"]
+    positive: NumericToken
+    negative: NumericToken
+
+
+Uncertainty = SymmetricUncertainty | AsymmetricUncertainty
+
+
+class RelationValue(_Model):
+    """A source scalar with its relation and optional written uncertainty."""
+
+    value: ScalarValue
+    uncertainty: Uncertainty | None
+    kind: Literal["eq", "approximate"]
+
+
+def _relation_scalar(value: RelationValue) -> ScalarValue:
+    """Return the scalar carrying a relation's number and unit."""
+    return value.value
+
+
+def _require_units(values: list[ScalarValue], allowed: set[str], field: str) -> None:
+    """Reject source units that cannot describe FIELD."""
+    invalid = {value.unit.kind for value in values} - allowed
+    if invalid:
+        raise ValueError(f"{field} has invalid units: {', '.join(sorted(invalid))}")
+
+
+def _require_unit(unit: SourceUnit, allowed: set[str], field: str) -> None:
+    """Reject a source unit that cannot describe FIELD."""
+    if unit.kind not in allowed:
+        raise ValueError(f"{field} has invalid unit: {unit.kind}")
 
 
 class NumericRange(_Model):
-    """Two source values that form a range or an ordered evolution."""
+    """Two source values that form a range."""
 
     kind: Literal["range"] = "range"
-    raw: str
     start: ScalarValue
     end: ScalarValue
-    # `evolution` is intended to cover expression like
-    # > magnitude declined from r ~ .. to r ~ ...
-    # consider removing
-    ordering: Literal["interval", "evolution"]
-    # maybe not needed since ScalarValue are qualified to?
-    qualifier: Literal["exact", "approximate"] = "exact"
-
-
-NumericValue = Annotated[
-    ScalarValue | NumericRange,
-    Field(discriminator="kind"),
-]
-
-
-class PercentLevel(_Model):
-    kind: Literal["percent"]
-    raw: str
-    value: NumericToken
-    # maybe remove
-    meaning: Literal[
-        "confidence",
-        "containment",
-        "psf_containment",
-        # maybe project this word choice onto `containment`
-        # as a prompt rule
-        "confidence_contour",
-        "uncertainty_confidence",
-    ]
-
-
-class SigmaLevel(_Model):
-    kind: Literal["sigma"]
-    raw: str
-    value: NumericToken
-    # maybe remove
-    meaning: Literal[
-        "confidence",
-        "containment",
-        "uncertainty_confidence",
-        "limit_significance",
-    ]
-
-
-class UnstatedLevel(_Model):
-    kind: Literal["unstated"]
-    raw: str
-    meaning: Literal["statistical_uncertainty"]
-
-
-StatisticalLevel = Annotated[
-    PercentLevel | SigmaLevel | UnstatedLevel,
-    Field(discriminator="kind"),
-]
-
-
-class CoordinateFrame(_Model):
-    raw: str
-    kind: Literal["j2000"]
-
-
-class DecimalCoordinatePair(_Model):
-    notation: Literal["decimal"]
-    raw: str
-    ra: ScalarValue
-    dec: ScalarValue
-
-
-class SexagesimalCoordinate(_Model):
-    """Ordered source components; RA and Dec give them their meaning."""
-
-    raw: str
-    sign: Literal["+", "-"] | None
-    components: Annotated[list[NumericToken], Field(min_length=2)]
-
-
-class SexagesimalCoordinatePair(_Model):
-    notation: Literal["sexagesimal"]
-    raw: str
-    ra: SexagesimalCoordinate
-    dec: SexagesimalCoordinate
-
-
-CoordinatePair = Annotated[
-    DecimalCoordinatePair | SexagesimalCoordinatePair,
-    Field(discriminator="notation"),
-]
-
-
-class SkyPosition(_Model):
-    """All written representations of one equatorial position."""
-
-    representations: Annotated[list[CoordinatePair], Field(min_length=1)]
-    frame: CoordinateFrame | None
-
-
-class CoordinateAxisError(_Model):
-    raw: str
-    unit: SourceUnit
-    uncertainty: Uncertainty
-
-
-class RadialErrorComponent(_Model):
-    """One reported statistical or systematic radial component."""
-
-    raw: str
-    radius: ScalarValue
-    # why unspecified instead of None?
-    role: Literal["statistical", "systematic", "combined", "unspecified"]
-    # maybe remove
-    relation_to_primary: Literal[
-        "added_in_quadrature",
-        "additional_region",
-        "mixture_component",
-    ]
-    # why unspecified instead of None?
-    profile: Literal["gaussian", "unspecified"] = "unspecified"
-    weight: ScalarValue | None = None
-    level: StatisticalLevel | None = None
-
-
-class PositionAngle(_Model):
-    raw: str
-    angle: ScalarValue
-    zero_direction: Literal["north"]
-    rotation: Literal["counterclockwise"]
-
-
-LocalizationErrorRole = Literal[
-    "statistical",
-    "systematic",
-    "combined",
-    "unspecified",
-]
-
-
-class LocalizationPoint(_Model):
-    kind: Literal["point"]
-    position: SkyPosition
-
-
-class LocalizationCircle(_Model):
-    kind: Literal["circle"]
-    position: SkyPosition
-    radius: ScalarValue
-    error_role: LocalizationErrorRole
-    level: StatisticalLevel | None
-    additional_components: list[RadialErrorComponent] = []
-
-
-class LocalizationRectangle(_Model):
-    kind: Literal["rectangle"]
-    position: SkyPosition
-    ra_error: CoordinateAxisError
-    dec_error: CoordinateAxisError
-    error_role: LocalizationErrorRole
-    level: StatisticalLevel | None
-
-
-class LocalizationEllipse(_Model):
-    kind: Literal["ellipse"]
-    position: SkyPosition
-    semi_major: ScalarValue
-    semi_minor: ScalarValue
-    position_angle: PositionAngle | None
-    error_role: LocalizationErrorRole
-    level: StatisticalLevel | None
-    additional_components: list[RadialErrorComponent] = []
-
-
-class LocalizationPolygon(_Model):
-    kind: Literal["polygon"]
-    center: SkyPosition | None
-    vertices: Annotated[list[SkyPosition], Field(min_length=3)]
-    level: StatisticalLevel | None
-    area: ScalarValue | None
-    maximum_dimension: ScalarValue | None
-    minimum_dimension: ScalarValue | None
-
-
-class LocalizationAnnulus(_Model):
-    kind: Literal["annulus"]
-    center: SkyPosition
-    radius: ScalarValue
-    level: StatisticalLevel | None
-
-
-class LocalizationMap(_Model):
-    kind: Literal["map"]
-    raw: str
-    pixelization: Literal["healpix"]
-    ordering: Literal["multi_order"]
-    values: Literal["probability_density"]
-    links: list[str] = []
-    level: StatisticalLevel | None = None
-
-
-LocalizationRepresentation = Annotated[
-    LocalizationPoint
-    | LocalizationCircle
-    | LocalizationRectangle
-    | LocalizationEllipse
-    | LocalizationPolygon
-    | LocalizationAnnulus
-    | LocalizationMap,
-    Field(discriminator="kind"),
-]
-
-
-class Localization(_Model):
-    type: Literal["localization"] = "localization"
-    value: Annotated[
-        list[LocalizationRepresentation],
-        Field(min_length=1),
-    ]
-    anchor: Anchor
 
 
 class MonthToken(_Model):
@@ -347,15 +123,14 @@ class MonthToken(_Model):
 
 
 class CalendarDate(_Model):
-    raw: str
-    year: NumericToken
-    year_form: Literal["two_digit", "four_digit"]
+    """A written calendar date; year is null when the source omits it."""
+
+    year: NumericToken | None
     month: MonthToken
     day: NumericToken
 
 
 class ClockTime(_Model):
-    raw: str
     hour: NumericToken
     minute: NumericToken
     second: NumericToken
@@ -363,52 +138,42 @@ class ClockTime(_Model):
 
 class SourceTimeZone(_Model):
     text: str | None
-    kind: Literal["utc", "unstated", "unrecognized"]
+    kind: Literal["utc", "offset", "unstated"]
 
-
-TimeRole = Literal[
-    "instant",
-    "trigger",
-    "detection",
-    "occurrence",
-    "start",
-    "midpoint",
-    "median",
-    "peak",
-]
+    @model_validator(mode="after")
+    def validate_text(self):
+        if self.kind == "unstated" and self.text is not None:
+            raise ValueError("an unstated timezone cannot have source text")
+        if self.kind == "offset" and self.text is None:
+            raise ValueError("a numeric timezone offset requires source text")
+        return self
 
 
 class CalendarInstant(_Model):
     kind: Literal["calendar"]
-    raw: str
     date: CalendarDate | None
     clock: ClockTime
     zone: SourceTimeZone
-    role: TimeRole
-    qualifier: Literal["exact", "approximate"] = "exact"
 
 
 class MjdInstant(_Model):
     kind: Literal["mjd"]
-    raw: str
     value: NumericToken
-    scale: Literal["utc", "unstated"]
-    role: Literal["instant", "start", "midpoint", "median"]
-    qualifier: Literal["exact", "approximate"] = "exact"
 
 
 class SecondsOfDayInstant(_Model):
     kind: Literal["seconds_of_day"]
-    raw: str
     value: ScalarValue
     date: CalendarDate | None
     zone: SourceTimeZone
-    clock_equivalent: ClockTime | None
-    role: TimeRole
+
+    @model_validator(mode="after")
+    def validate_unit(self):
+        _require_units([self.value], {"second"}, "seconds-of-day value")
+        return self
 
 
 class TimeReference(_Model):
-    raw: str
     kind: Literal[
         "t0",
         "trigger",
@@ -420,41 +185,228 @@ class TimeReference(_Model):
 
 class RelativeInstant(_Model):
     kind: Literal["relative"]
-    raw: str
     offset: ScalarValue
     direction: Literal["signed", "before", "after"]
     reference: TimeReference
-    role: TimeRole
+
+    @model_validator(mode="after")
+    def validate_unit(self):
+        _require_units([self.offset], {"second", "minute", "hour", "day"}, "relative time")
+        return self
 
 
-TimeInstant = Annotated[
-    CalendarInstant | MjdInstant | SecondsOfDayInstant | RelativeInstant,
-    Field(discriminator="kind"),
-]
+# fmt: off
+TimeInstant = (
+    CalendarInstant
+    | MjdInstant
+    | SecondsOfDayInstant
+    | RelativeInstant
+)
+# fmt: on
 
 
 class TimeInterval(_Model):
     kind: Literal["interval"]
-    raw: str
     start: TimeInstant
     end: TimeInstant
-    shared_date: CalendarDate | None = None
-    shared_zone: SourceTimeZone | None = None
-    role: Literal["observation", "search_window"]
-    qualifier: Literal["exact", "approximate"] = "exact"
 
 
-class TimeCorrection(_Model):
-    kind: Literal["correction"]
-    raw: str
-    superseded: TimeInstant
-    replacement: TimeInstant
+# fmt: off
+TimeExpression = (
+    CalendarInstant
+    | MjdInstant
+    | SecondsOfDayInstant
+    | RelativeInstant
+    | TimeInterval
+)
+# fmt: on
 
 
-TimeExpression = Annotated[
-    CalendarInstant | MjdInstant | SecondsOfDayInstant | RelativeInstant | TimeInterval | TimeCorrection,
-    Field(discriminator="kind"),
-]
+class ConfidenceLevel(_Model):
+    """An explicitly written percentage level."""
+
+    kind: Literal["percent"]
+    value: NumericToken
+    # PROMPT RULE: Use confidence level for quantifying confidence levels or how
+    # much of a spatial probability distribution or PSF is contained by the
+    # region.
+
+
+class SigmaLevel(_Model):
+    """An explicitly written sigma level."""
+
+    kind: Literal["sigma"]
+    value: NumericToken
+
+
+class UnstatedLevel(_Model):
+    """The exact phrase statistical uncertainty without a written level."""
+
+    kind: Literal["unstated"]
+    meaning: Literal["statistical_uncertainty"]
+
+
+# fmt: on
+StatisticalError = ConfidenceLevel | SigmaLevel | UnstatedLevel
+
+
+class CoordinateFrame(_Model):
+    kind: Literal["j2000"]
+
+
+class DecimalCoordinatePair(_Model):
+    notation: Literal["decimal"]
+    ra: ScalarValue
+    dec: ScalarValue
+
+    @model_validator(mode="after")
+    def validate_units(self):
+        _require_units([self.ra, self.dec], {"degree"}, "decimal coordinates")
+        return self
+
+
+class SexagesimalCoordinate(_Model):
+    """Ordered source components; RA and Dec give them their meaning."""
+
+    sign: Literal["+", "-"] | None
+    components: Annotated[list[NumericToken], Field(min_length=2)]
+
+
+class SexagesimalCoordinatePair(_Model):
+    notation: Literal["sexagesimal"]
+    ra: SexagesimalCoordinate
+    dec: SexagesimalCoordinate
+
+
+CoordinatePair = DecimalCoordinatePair | SexagesimalCoordinatePair
+
+
+class SkyPosition(_Model):
+    """All written representations of one equatorial position."""
+
+    representations: Annotated[list[CoordinatePair], Field(min_length=1)]
+    frame: CoordinateFrame | None
+
+
+class CoordinateAxisError(_Model):
+    unit: SourceUnit
+    uncertainty: Uncertainty
+
+
+LocalizationErrorRole = Literal["statistical", "systematic", "combined", "unspecified"]
+
+
+class PositionAngle(_Model):
+    angle: ScalarValue
+    zero_direction: Literal["north"]
+    rotation: Literal["counterclockwise"]
+
+    @model_validator(mode="after")
+    def validate_unit(self):
+        _require_units([self.angle], {"degree"}, "position angle")
+        return self
+
+
+class LocalizationPoint(_Model):
+    kind: Literal["point"]
+    position: SkyPosition
+
+
+class LocalizationCircle(_Model):
+    kind: Literal["circle"]
+    position: SkyPosition
+    radius: RelationValue
+    level: StatisticalError | None
+    role: LocalizationErrorRole
+
+    @model_validator(mode="after")
+    def validate_units(self):
+        _require_units(
+            [_relation_scalar(self.radius)],
+            {"degree", "arcminute", "arcsecond"},
+            "circle radius",
+        )
+        return self
+
+
+class LocalizationRectangle(_Model):
+    kind: Literal["rectangle"]
+    position: SkyPosition
+    ra_error: CoordinateAxisError
+    dec_error: CoordinateAxisError
+    error_role: LocalizationErrorRole
+    level: StatisticalError | None
+
+    @model_validator(mode="after")
+    def validate_units(self):
+        _require_unit(
+            self.ra_error.unit,
+            {"degree", "arcminute", "arcsecond", "second_of_time"},
+            "RA error",
+        )
+        _require_unit(
+            self.dec_error.unit,
+            {"degree", "arcminute", "arcsecond"},
+            "Dec error",
+        )
+        return self
+
+
+class LocalizationEllipse(_Model):
+    kind: Literal["ellipse"]
+    position: SkyPosition
+    semi_major: ScalarValue
+    semi_minor: ScalarValue
+    position_angle: PositionAngle | None
+    error_role: LocalizationErrorRole
+    level: StatisticalError | None
+
+    @model_validator(mode="after")
+    def validate_units(self):
+        _require_units(
+            [self.semi_major, self.semi_minor],
+            {"degree", "arcminute", "arcsecond"},
+            "ellipse axes",
+        )
+        return self
+
+
+class LocalizationPolygon(_Model):
+    kind: Literal["polygon"]
+    vertices: Annotated[list[SkyPosition], Field(min_length=3)]
+    level: StatisticalError | None
+
+
+class LocalizationAnnulus(_Model):
+    kind: Literal["annulus"]
+    center: SkyPosition
+    radius: RelationValue
+    level: StatisticalError | None
+
+    @model_validator(mode="after")
+    def validate_units(self):
+        _require_units(
+            [_relation_scalar(self.radius)],
+            {"degree", "arcminute", "arcsecond"},
+            "annulus radius",
+        )
+        return self
+
+
+LocalizationRepresentation = (
+    LocalizationPoint
+    | LocalizationCircle
+    | LocalizationRectangle
+    | LocalizationEllipse
+    | LocalizationPolygon
+    | LocalizationAnnulus
+)
+
+
+class Localization(_Model):
+    type: Literal["localization"] = "localization"
+    value: LocalizationRepresentation
+    anchor: Anchor
 
 
 class TimeRepresentations(_Model):
@@ -467,59 +419,68 @@ class EventTime(_Model):
     type: Literal["event_time"] = "event_time"
     value: TimeRepresentations
     anchor: Anchor
+    role: Literal[
+        "instant",
+        "trigger",
+        "detection",
+        "occurrence",
+        "start",
+        "peak",
+    ]
 
 
 class PhotometricSystem(_Model):
-    raw: str
     kind: Literal["ab", "vega", "ab_equivalent"]
 
 
-class MagnitudeConvention(_Model):
-    raw: str
-    kind: Literal["negative_sign_marks_negative_flux"]
-
-
-class Magnitude(_Model):
+class ApparentMagnitude(_Model):
     type: Literal["magnitude"] = "magnitude"
-    value: NumericValue
-    measurement_kind: Literal[
-        "apparent",
-        "absolute",
-        "difference",
-        "rate",
-    ]
+    value: RelationValue
     band: str | None
-    reference_band: str | None
     system: PhotometricSystem | None
     time: TimeRepresentations | None
-    statistical_level: StatisticalLevel | None
-    rate_period: SourceUnit | None
-    convention: MagnitudeConvention | None
+    time_role: Literal["instant", "start", "midpoint", "median", "interval"] | None
+    statistical_level: StatisticalError | None
     anchor: Anchor
 
-
-class RedshiftStatement(_Model):
-    role: Literal["measurement", "preferred_estimate", "constraint"]
-    value: ScalarValue
+    @model_validator(mode="after")
+    def validate_time_role(self):
+        if (self.time is None) != (self.time_role is None):
+            raise ValueError("magnitude time and time role must both be set")
+        _require_units([_relation_scalar(self.value)], {"magnitude"}, "magnitude")
+        return self
 
 
 class Redshift(_Model):
     type: Literal["redshift"] = "redshift"
-    values: Annotated[list[RedshiftStatement], Field(min_length=1)]
+    value: RelationValue
     method: Literal["spectroscopic", "photometric", "unspecified"]
     certainty: Literal["stated", "tentative", "likely"]
-    provenance: Literal["contributed", "assumed", "cited", "catalog"]
-    subject: Literal["source", "host", "transient", "intervening_system"]
-    context_raw: str | None
     anchor: Anchor
+
+    @model_validator(mode="after")
+    def validate_unit(self):
+        _require_units([_relation_scalar(self.value)], {"dimensionless"}, "redshift")
+        return self
 
 
 class T90(_Model):
     type: Literal["t90"] = "t90"
-    value: ScalarValue
+    value: RelationValue
     energy_band: NumericRange | None
-    statistical_level: StatisticalLevel | None
+    statistical_level: StatisticalError | None
     anchor: Anchor
+
+    @model_validator(mode="after")
+    def validate_units(self):
+        _require_units([_relation_scalar(self.value)], {"second"}, "T90")
+        if self.energy_band:
+            _require_units(
+                [self.energy_band.start, self.energy_band.end],
+                {"kiloelectronvolt"},
+                "T90 energy band",
+            )
+        return self
 
 
 class ClassificationEvent(StrEnum):
@@ -583,8 +544,8 @@ Report = (
     Localization
     | Classification
     | EventTime
-    | Magnitude
+    | ApparentMagnitude
     | Redshift
     | T90
 )
-# fmt: on
+#fmt: on
