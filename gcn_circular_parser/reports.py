@@ -94,9 +94,11 @@ class RelationValue(_Model):
     kind: RelationKind
 
 
-def _relation_scalar(value: RelationValue) -> ScalarValue:
-    """Return the scalar carrying a relation's number and unit."""
-    return value.value
+def _relation_scalar(value: RelationValue | ScalarValue) -> ScalarValue:
+    """Return the scalar carrying a value's number and unit."""
+    if isinstance(value, RelationValue):
+        return value.value
+    return value
 
 
 def _require_units(values: list[ScalarValue], allowed: set[str], field: str) -> None:
@@ -113,7 +115,7 @@ def _require_unit(unit: SourceUnit, allowed: set[str], field: str) -> None:
 
 
 class NumericRange(_Model):
-    """Two source values that form a range."""
+    """One or two source values that form a range."""
 
     kind: Literal["range"] = "range"
     start: ScalarValue | None
@@ -486,7 +488,7 @@ class T90(_Model):
         _require_units([_relation_scalar(self.value)], {"second"}, "T90")
         if self.energy_band:
             _require_units(
-                [self.energy_band.start, self.energy_band.end],
+                [bound for bound in (self.energy_band.start, self.energy_band.end) if bound is not None],
                 {"kiloelectronvolt"},
                 "T90 energy band",
             )

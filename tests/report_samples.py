@@ -10,11 +10,9 @@ from gcn_circular_parser.reports import DecimalCoordinatePair
 from gcn_circular_parser.reports import EventTime
 from gcn_circular_parser.reports import Localization
 from gcn_circular_parser.reports import LocalizationPoint
-from gcn_circular_parser.reports import MagnitudeRole
 from gcn_circular_parser.reports import MonthToken
 from gcn_circular_parser.reports import NumericToken
 from gcn_circular_parser.reports import Redshift
-from gcn_circular_parser.reports import RedshiftRole
 from gcn_circular_parser.reports import RelationKind
 from gcn_circular_parser.reports import RelationValue
 from gcn_circular_parser.reports import ScalarValue
@@ -65,13 +63,13 @@ def magnitude(
     anchor_ids: list[int],
     text: str = "20.1",
     band: str | None = None,
-    role: MagnitudeRole = "measurement",
+    is_upper_limit: bool = False,
     relation_kind: RelationKind = "eq",
 ) -> ApparentMagnitude:
     """Return an apparent magnitude without timing."""
     return ApparentMagnitude(
         value=relation(text, "magnitude", relation_kind),
-        role=role,
+        is_upper_limit=is_upper_limit,
         band=band,
         system=None,
         time=None,
@@ -84,13 +82,11 @@ def magnitude(
 def redshift(
     anchor_ids: list[int],
     text: str = "0.1",
-    role: RedshiftRole = "measurement",
     relation_kind: RelationKind = "eq",
 ) -> Redshift:
     """Return a source redshift."""
     return Redshift(
         value=relation(text, "dimensionless", relation_kind),
-        role=role,
         method="unspecified",
         certainty="stated",
         anchor=Anchor(ids=anchor_ids),
