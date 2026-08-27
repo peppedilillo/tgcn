@@ -7,6 +7,8 @@ import json
 from click.testing import CliRunner
 import pytest
 from report_samples import event_time
+from report_samples import fluence
+from report_samples import flux
 from report_samples import localization
 from report_samples import magnitude
 from report_samples import redshift
@@ -37,6 +39,8 @@ def report_circular() -> CircularReport:
             event_time([2]),
             redshift([2]),
             t90([1]),
+            flux([1]),
+            fluence([2]),
             magnitude([1], "19.9", "i"),
         ],
     )
@@ -75,10 +79,10 @@ def test_prints_a_report_annotated_circular(monkeypatch, tmp_path):
         "\n"
         "[A00] C.C. Cheung reports: [LOC01]\n"
         "\n"
-        "[S01] First sentence. [MAG01] [CLS01] [T9001] [MAG02]\n"
+        "[S01] First sentence. [MAG01] [CLS01] [T9001] [FLX01] [MAG02]\n"
         "\n"
         "[T02] key | value\n"
-        "one | two [LOC01] [CLS01] [TIM01] [RED01]\n"
+        "one | two [LOC01] [CLS01] [TIM01] [RED01] [FLU01]\n"
         "\n"
         "REPORTS:\n"
         f"[LOC01]: {annotated.reports[0].model_dump_json(indent=2)}\n"
@@ -87,7 +91,9 @@ def test_prints_a_report_annotated_circular(monkeypatch, tmp_path):
         f"[TIM01]: {annotated.reports[3].model_dump_json(indent=2)}\n"
         f"[RED01]: {annotated.reports[4].model_dump_json(indent=2)}\n"
         f"[T9001]: {annotated.reports[5].model_dump_json(indent=2)}\n"
-        f"[MAG02]: {annotated.reports[6].model_dump_json(indent=2)}\n"
+        f"[FLX01]: {annotated.reports[6].model_dump_json(indent=2)}\n"
+        f"[FLU01]: {annotated.reports[7].model_dump_json(indent=2)}\n"
+        f"[MAG02]: {annotated.reports[8].model_dump_json(indent=2)}\n"
     )
 
 
@@ -137,6 +143,8 @@ def test_colors_segment_identifiers_and_report_tags():
     assert "\x1b[36m[TIM01]\x1b[0m" in output
     assert "\x1b[33m[RED01]\x1b[0m" in output
     assert "\x1b[31m[T9001]\x1b[0m" in output
+    assert "\x1b[96m[FLX01]\x1b[0m" in output
+    assert "\x1b[95m[FLU01]\x1b[0m" in output
     assert "\x1b[34m[MAG02]\x1b[0m" in output
 
 

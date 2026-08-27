@@ -8,10 +8,13 @@ from gcn_circular_parser.reports import ClockTime
 from gcn_circular_parser.reports import CoordinateFrame
 from gcn_circular_parser.reports import DecimalCoordinatePair
 from gcn_circular_parser.reports import EventTime
+from gcn_circular_parser.reports import Fluence
+from gcn_circular_parser.reports import Flux
 from gcn_circular_parser.reports import Localization
 from gcn_circular_parser.reports import LocalizationPoint
 from gcn_circular_parser.reports import MonthToken
 from gcn_circular_parser.reports import NumericToken
+from gcn_circular_parser.reports import PowerOfTen
 from gcn_circular_parser.reports import Redshift
 from gcn_circular_parser.reports import RelationKind
 from gcn_circular_parser.reports import RelationValue
@@ -98,6 +101,35 @@ def t90(anchor_ids: list[int], text: str = "18") -> T90:
     return T90(
         value=relation(text, "second"),
         energy_band=None,
+        statistical_level=None,
+        anchor=Anchor(ids=anchor_ids),
+    )
+
+
+def flux(anchor_ids: list[int], text: str = "1.2e-7") -> Flux:
+    """Return an ordinary photon flux."""
+    return Flux(
+        value=relation(text, "photon_flux"),
+        scale=None,
+        is_upper_limit=False,
+        quantity_kind="photon",
+        temporal_role=None,
+        absorption=None,
+        energy_band=None,
+        integration=None,
+        statistical_level=None,
+        anchor=Anchor(ids=anchor_ids),
+    )
+
+
+def fluence(anchor_ids: list[int], text: str = "1.2", exponent: str = "-6") -> Fluence:
+    """Return a scaled whole-event energy fluence."""
+    return Fluence(
+        value=relation(text, "energy_fluence"),
+        scale=PowerOfTen(exponent=exponent),
+        component="whole_event",
+        energy_band=None,
+        integration=None,
         statistical_level=None,
         anchor=Anchor(ids=anchor_ids),
     )

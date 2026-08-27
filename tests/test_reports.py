@@ -4,6 +4,8 @@ from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest
 from report_samples import event_time
+from report_samples import fluence
+from report_samples import flux
 from report_samples import localization
 from report_samples import magnitude
 from report_samples import redshift
@@ -15,6 +17,8 @@ from gcn_circular_parser.reports import Anchor
 from gcn_circular_parser.reports import ApparentMagnitude
 from gcn_circular_parser.reports import EventClassification
 from gcn_circular_parser.reports import EventTime
+from gcn_circular_parser.reports import Fluence
+from gcn_circular_parser.reports import Flux
 from gcn_circular_parser.reports import Localization
 from gcn_circular_parser.reports import NumericRange
 from gcn_circular_parser.reports import Redshift
@@ -55,6 +59,8 @@ def make_redshift(value) -> Redshift:
         (magnitude([0]).model_dump(mode="json"), ApparentMagnitude),
         (redshift([0]).model_dump(mode="json"), Redshift),
         (t90([0]).model_dump(mode="json"), T90),
+        (flux([0]).model_dump(mode="json"), Flux),
+        (fluence([0]).model_dump(mode="json"), Fluence),
         (
             EventClassification(value="long_grb", anchor=Anchor(ids=[0])).model_dump(mode="json"),
             EventClassification,

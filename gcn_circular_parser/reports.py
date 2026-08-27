@@ -31,11 +31,19 @@ NumericText = Annotated[
     Field(pattern=r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$"),
 ]
 
+IntegerText = Annotated[str, Field(pattern=r"^[+-]?\d+$")]
+
 
 class NumericToken(_Model):
     """One number copied exactly from the source."""
 
     text: NumericText
+
+
+class PowerOfTen(_Model):
+    """A written base-ten scale shared by a value and its uncertainty."""
+
+    exponent: IntegerText
 
 
 class SourceUnit(_Model):
@@ -47,12 +55,21 @@ class SourceUnit(_Model):
         "arcminute",
         "arcsecond",
         "second_of_time",
+        "millisecond",
         "second",
+        "kilosecond",
         "minute",
         "hour",
         "day",
+        "month",
+        "year",
         "magnitude",
         "kiloelectronvolt",
+        "megaelectronvolt",
+        "energy_flux",
+        "photon_flux",
+        "energy_fluence",
+        "millicrab",
         "dimensionless",
     ]
 
@@ -73,7 +90,10 @@ class SymmetricUncertainty(_Model):
 
 
 class AsymmetricUncertainty(_Model):
-    """A written asymmetric error split by semantic sign."""
+    """A written asymmetric error split by semantic sign.
+
+    Keep the written plus sign on positive and minus sign on negative.
+    """
 
     kind: Literal["asymmetric"]
     positive: NumericToken
@@ -232,11 +252,33 @@ TimeExpression = (
 )
 # fmt: on
 
+TimeEndpoint = TimeInstant | CalendarDate | TimeReference
+
 
 class TimeRepresentations(_Model):
     """All written representations of one semantic time or interval."""
 
     values: Annotated[list[TimeExpression], Field(min_length=1)]
+
+
+class MeasurementWindow(_Model):
+    """Only timing explicitly stated for one measurement."""
+
+    duration: RelationValue | None
+    start: TimeEndpoint | None
+    end: TimeEndpoint | None
+
+    @model_validator(mode="after")
+    def validate_window(self):
+        if self.duration is None and self.start is None and self.end is None:
+            raise ValueError("a measurement window must contain timing information")
+        if self.duration is not None:
+            _require_units(
+                [self.duration.value],
+                {"millisecond", "second", "kilosecond", "minute", "hour", "day", "month", "year"},
+                "measurement window duration",
+            )
+        return self
 
 
 class ConfidenceLevel(_Model):
@@ -257,7 +299,10 @@ class SigmaLevel(_Model):
 
 
 class UnstatedLevel(_Model):
-    """The exact phrase statistical uncertainty without a written level."""
+    """The exact phrase statistical uncertainty without a written level.
+
+    Phrases such as statistical error do not qualify.
+    """
 
     kind: Literal["unstated"]
     meaning: Literal["statistical_uncertainty"]
@@ -495,6 +540,92 @@ class T90(_Model):
         return self
 
 
+class Flux(_Model):
+    """One contributed X-ray or gamma-ray flux."""
+
+    type: Literal["flux"] = "flux"
+    value: RelationValue
+    scale: Annotated[
+        PowerOfTen | None,
+        Field(description="Written x10^n scale shared by the value and uncertainty; null for inline e notation."),
+    ]
+    is_upper_limit: Annotated[
+        bool,
+        Field(description="Whether the source calls this an upper limit, independent of its written relation."),
+    ]
+    quantity_kind: Literal["energy", "photon", "crab"]
+    temporal_role: Annotated[
+        Literal["average", "peak"] | None,
+        Field(description="Average or peak when stated; null for an ordinary flux."),
+    ]
+    absorption: Annotated[
+        Literal["absorbed", "unabsorbed"] | None,
+        Field(description="The stated absorption treatment, or null when it is not stated."),
+    ]
+    energy_band: Annotated[
+        NumericRange | None,
+        Field(description="The written energy band; use only start for above and only end for below."),
+    ]
+    integration: Annotated[
+        MeasurementWindow | None,
+        Field(description="The explicitly stated measurement window, not a nearby observing exposure."),
+    ]
+    statistical_level: StatisticalError | None
+    anchor: Anchor
+
+    @model_validator(mode="after")
+    def validate_units(self):
+        expected_unit = {
+            "energy": "energy_flux",
+            "photon": "photon_flux",
+            "crab": "millicrab",
+        }[self.quantity_kind]
+        _require_units([self.value.value], {expected_unit}, "flux")
+        if self.energy_band:
+            _require_units(
+                [bound for bound in (self.energy_band.start, self.energy_band.end) if bound is not None],
+                {"kiloelectronvolt", "megaelectronvolt"},
+                "flux energy band",
+            )
+        return self
+
+
+class Fluence(_Model):
+    """One contributed X-ray or gamma-ray energy fluence."""
+
+    type: Literal["fluence"] = "fluence"
+    value: RelationValue
+    scale: Annotated[
+        PowerOfTen | None,
+        Field(description="Written x10^n scale shared by the value and uncertainty; null for inline e notation."),
+    ]
+    component: Annotated[
+        Literal["whole_event", "initial_pulse", "extended_emission"] | None,
+        Field(description="The stated event component; null when the source does not identify one."),
+    ]
+    energy_band: Annotated[
+        NumericRange | None,
+        Field(description="The written energy band; use only start for above and only end for below."),
+    ]
+    integration: Annotated[
+        MeasurementWindow | None,
+        Field(description="The explicitly stated spectral or measurement window."),
+    ]
+    statistical_level: StatisticalError | None
+    anchor: Anchor
+
+    @model_validator(mode="after")
+    def validate_units(self):
+        _require_units([self.value.value], {"energy_fluence"}, "fluence")
+        if self.energy_band:
+            _require_units(
+                [bound for bound in (self.energy_band.start, self.energy_band.end) if bound is not None],
+                {"kiloelectronvolt", "megaelectronvolt"},
+                "fluence energy band",
+            )
+        return self
+
+
 class ClassificationEvent(StrEnum):
     """Class or validity conclusion reported for an event."""
 
@@ -559,5 +690,7 @@ Report = (
     | ApparentMagnitude
     | Redshift
     | T90
+    | Flux
+    | Fluence
 )
-#fmt: on
+# fmt: on

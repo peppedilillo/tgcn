@@ -120,15 +120,19 @@ analysis, even when that analysis uses measurements reported elsewhere. Do
 not extract a value merely cited from an earlier circular.
 
 Use the response schema as the formatting contract.
-- Copy every written numeric token exactly, including its sign and trailing
-  zeroes. Do not calculate or convert values.
+- Copy every written numeric token exactly, including trailing zeroes. Do not
+  calculate or convert values.
 - Keep every complete uncertainty. Store a symmetric error once. Put
   asymmetric errors in the positive and negative fields without changing
   their signs, even when the source order is reversed.
-- Apply explicitly shared units, dates, zones, systems, and times to the values
-  they govern, including every value joined in one compound statement unless
-  the source narrows the scope. Set unit text to null when no unit token is
-  written. Use
+- For a coefficient followed by a base-ten factor, keep the coefficient and
+  error tokens unscaled and store the written exponent in `scale`. A factor
+  after a parenthesized value and error, as in `(1.4+/-0.3)e-6`, is shared.
+  Keep an inline token such as `8e-11` intact and set `scale` to null.
+- Apply explicitly shared units, energy bands, dates, zones, systems, times,
+  and statistical levels to the values they govern, including every value
+  joined in one compound statement unless the source narrows the scope. Set
+  unit text to null when no unit token is written. Use
   `eq` for an exact value with an equals sign or no written operator. Use
   `approximate` only when the source says so, and map written `>`, `>=` or
   `≥`, `<`, and `<=` or `≤` operators to `gt`, `gte`, `lt`, and `lte`.
@@ -163,6 +167,19 @@ Report selection:
   qualifies the redshift interpretation or constraint itself. A preliminary
   analysis alone does not make an otherwise stated value tentative.
 - T90: return numerical durations and their stated energy bands.
+- Flux: return contributed X-ray or gamma-ray energy, photon, and mCrab
+  fluxes, including ordinary, average, peak, and upper-limit values. Return one
+  report per value and measurement window. Do not deduplicate equal limits for
+  separate transits: put each transit's clock time in its measurement window.
+  Copy its shared date, zone, and scan band only when the source associates
+  them. A peak flux derived in a stated spectral context keeps that context's
+  energy band.
+  Exclude count rates, luminosities, optical or radio fluxes and flux densities,
+  and calibration quantities. Do not use an observing exposure as an
+  integration window unless the source explicitly makes that association.
+- Fluence: return each contributed X-ray or gamma-ray energy fluence. Keep
+  whole-event, initial-pulse, and extended-emission values separate. Exclude
+  photon counts, neutrino sensitivities, and values inferred from a flux.
 - Classification: return event or source classes concluded here, using only
   schema enum values. A target label alone is not a conclusion.
 """

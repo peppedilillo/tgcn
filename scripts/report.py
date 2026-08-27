@@ -26,6 +26,8 @@ REPORT_COLOR = {
     "event_time": "cyan",
     "redshift": "yellow",
     "t90": "red",
+    "flux": "bright_cyan",
+    "fluence": "bright_magenta",
 }
 REPORT_PREFIX = {
     "localization": "LOC",
@@ -34,6 +36,8 @@ REPORT_PREFIX = {
     "event_time": "TIM",
     "redshift": "RED",
     "t90": "T90",
+    "flux": "FLX",
+    "fluence": "FLU",
 }
 
 
