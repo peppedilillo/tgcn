@@ -116,8 +116,14 @@ class NumericRange(_Model):
     """Two source values that form a range."""
 
     kind: Literal["range"] = "range"
-    start: ScalarValue
-    end: ScalarValue
+    start: ScalarValue | None
+    end: ScalarValue | None
+
+    @model_validator(mode="after")
+    def validate_range(self):
+        if (self.start is None) and (self.end is None):
+            raise ValueError("range start and end cannot be both null.")
+        return self
 
 
 class MonthToken(_Model):
@@ -223,6 +229,12 @@ TimeExpression = (
     | TimeInterval
 )
 # fmt: on
+
+
+class TimeRepresentations(_Model):
+    """All written representations of one semantic time or interval."""
+
+    values: Annotated[list[TimeExpression], Field(min_length=1)]
 
 
 class ConfidenceLevel(_Model):
@@ -412,12 +424,6 @@ class Localization(_Model):
     anchor: Anchor
 
 
-class TimeRepresentations(_Model):
-    """All written representations of one semantic time or interval."""
-
-    values: Annotated[list[TimeExpression], Field(min_length=1)]
-
-
 class EventTime(_Model):
     type: Literal["event_time"] = "event_time"
     value: TimeRepresentations
@@ -436,35 +442,28 @@ class PhotometricSystem(_Model):
     kind: Literal["ab", "vega", "ab_equivalent"]
 
 
-MagnitudeRole = Literal["measurement", "upper_limit"]
-
-
 class ApparentMagnitude(_Model):
     type: Literal["magnitude"] = "magnitude"
-    value: RelationValue
-    role: MagnitudeRole
+    value: RelationValue | ScalarValue
+    is_upper_limit: bool
     band: str | None
     system: PhotometricSystem | None
     time: TimeRepresentations | None
-    time_role: Literal["instant", "start", "midpoint", "median", "interval"] | None
+    time_role: Literal["start", "midpoint"] | None
     statistical_level: StatisticalError | None
     anchor: Anchor
 
     @model_validator(mode="after")
     def validate_time_role(self):
-        if (self.time is None) != (self.time_role is None):
-            raise ValueError("magnitude time and time role must both be set")
+        if (self.time_role is not None) and (self.time is None):
+            raise ValueError("if time role is set, time must be set too.")
         _require_units([_relation_scalar(self.value)], {"magnitude"}, "magnitude")
         return self
 
 
-RedshiftRole = Literal["measurement", "lower_bound", "upper_bound"]
-
-
 class Redshift(_Model):
     type: Literal["redshift"] = "redshift"
-    value: RelationValue
-    role: RedshiftRole
+    value: RelationValue | ScalarValue
     method: Literal["spectroscopic", "photometric", "unspecified"]
     certainty: Literal["stated", "tentative", "likely"]
     anchor: Anchor
