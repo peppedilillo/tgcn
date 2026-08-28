@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 from pathlib import Path
+import sys
 import time
 from typing import Any
 
@@ -70,7 +71,7 @@ def manifest_circulars(records: list[ManifestRecord], circulars: dict[int, Circu
 
 def read_brun_manifest(manifest: Path) -> list[ManifestRecord]:
     """Read MANIFEST from a file or standard input."""
-    source = click.get_text_stream("stdin", encoding="utf-8") if manifest == Path("-") else None
+    source = sys.stdin if manifest == Path("-") else None
     return read_manifest(manifest, source)
 
 
@@ -166,7 +167,7 @@ async def annotate_circulars(circulars: list[tuple[int, Circular]], batch_size: 
     progress = click.progressbar(
         length=total,
         label="Annotating",
-        file=click.get_text_stream("stderr"),
+        file=sys.stderr,
         fill_char="█",
         empty_char="░",
         show_pos=True,
@@ -243,7 +244,7 @@ async def extract_circular_reports(
     progress = click.progressbar(
         length=total,
         label="Extracting reports",
-        file=click.get_text_stream("stderr"),
+        file=sys.stderr,
         fill_char="█",
         empty_char="░",
         show_pos=True,

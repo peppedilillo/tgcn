@@ -1,5 +1,7 @@
 """Tests for foundational source-report value models."""
 
+from typing import Literal
+
 from openai.lib._pydantic import to_strict_json_schema
 from pydantic import ValidationError
 import pytest
@@ -11,30 +13,28 @@ from gcn_circular_parser.reports import NumericToken
 from gcn_circular_parser.reports import RelationValue
 from gcn_circular_parser.reports import RelativeInstant
 from gcn_circular_parser.reports import RotationAngle
-from gcn_circular_parser.reports import SecondsDuration
 from gcn_circular_parser.reports import SecondsOfDayInstant
-from gcn_circular_parser.reports import SecondUnit
-from gcn_circular_parser.reports import TimeDuration
 from gcn_circular_parser.reports import TimeReference
-from gcn_circular_parser.reports import TimeUnit
 from gcn_circular_parser.reports import TimeZone
+from gcn_circular_parser.reports import UnitTime
 from gcn_circular_parser.reports import UnsignedNumericToken
+from gcn_circular_parser.reports import UnsignedScalarValue
 from gcn_circular_parser.reports import ValueInterval
 
 
-def duration(text="1", unit="second") -> TimeDuration:
+def duration(text="1", unit="second") -> UnsignedScalarValue[UnitTime]:
     """Return a duration for time-model tests."""
-    return TimeDuration(
+    return UnsignedScalarValue[UnitTime](
         value=UnsignedNumericToken(text=text),
-        unit=TimeUnit(text=None, kind=unit),
+        unit=UnitTime(unit),
     )
 
 
-def seconds_duration(text="1") -> SecondsDuration:
+def seconds_duration(text="1") -> UnsignedScalarValue[Literal[UnitTime.SECOND]]:
     """Return a seconds-only duration."""
-    return SecondsDuration(
+    return UnsignedScalarValue[Literal[UnitTime.SECOND]](
         value=UnsignedNumericToken(text=text),
-        unit=SecondUnit(text=None, kind="second"),
+        unit=UnitTime.SECOND,
     )
 
 
@@ -88,7 +88,7 @@ def test_numeric_token_rejects_non_numeric_source_text(text):
 
 def test_relation_requires_explicit_nullable_uncertainty():
     """A relation must state whether its source included an uncertainty."""
-    payload = {"relation": "eq", "value": scalar("18", "second").model_dump()}
+    payload = {"relation": "eq", "value": scalar("18", "second")}
 
     with pytest.raises(ValidationError) as error:
         RelationValue.model_validate(payload)
@@ -164,7 +164,7 @@ def test_seconds_of_day_requires_seconds():
             }
         )
 
-    assert instant.value.unit.kind == "second"
+    assert instant.value.unit is UnitTime.SECOND
     assert "second" in str(error.value)
 
 
@@ -172,11 +172,9 @@ def test_seconds_of_day_schema_exposes_the_seconds_only_unit():
     """The structured-output schema rejects other duration units directly."""
     schema = to_strict_json_schema(SecondsOfDayInstant)
 
-    assert schema["$defs"]["SecondUnit"]["properties"]["kind"] == {
-        "const": "second",
-        "title": "Kind",
-        "type": "string",
-    }
+    schema_text = str(schema)
+    assert "second" in schema_text
+    assert "minute" not in schema_text
 
 
 @pytest.mark.parametrize(
@@ -192,7 +190,7 @@ def test_relative_time_accepts_time_duration_units(unit):
         reference=TimeReference(kind="trigger"),
     )
 
-    assert instant.offset.unit.kind == unit
+    assert instant.offset.unit.value == unit
 
 
 def test_decimal_coordinates_require_degrees():
@@ -210,9 +208,9 @@ def test_decimal_coordinates_require_degrees():
             dec=scalar("-4.2", "degree"),
         )
 
-    assert coordinates.ra.unit.kind == "degree"
-    assert coordinates.dec.unit.kind == "degree"
-    assert "decimal coordinates" in str(error.value)
+    assert coordinates.ra.unit.value == "degree"
+    assert coordinates.dec.unit.value == "degree"
+    assert "DEGREE" in str(error.value)
 
 
 def test_position_angle_requires_degrees():
@@ -224,4 +222,4 @@ def test_position_angle_requires_degrees():
             rotation="counterclockwise",
         )
 
-    assert "position angle" in str(error.value)
+    assert "DEGREE" in str(error.value)

@@ -1,10 +1,12 @@
 """Tests for source-preserving flux, fluence, and integration reports."""
 
 import json
+from typing import Literal
 
 from openai.lib._pydantic import to_strict_json_schema
 from pydantic import BaseModel
 from pydantic import ConfigDict
+from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest
 from report_samples import flux
@@ -15,29 +17,38 @@ from gcn_circular_parser.reports import Anchor
 from gcn_circular_parser.reports import AnchoredInterval
 from gcn_circular_parser.reports import AsymmetricUncertainty
 from gcn_circular_parser.reports import AverageFlux
+from gcn_circular_parser.reports import AverageFluxReport
 from gcn_circular_parser.reports import CalendarDate
 from gcn_circular_parser.reports import EndpointInterval
 from gcn_circular_parser.reports import Fluence
 from gcn_circular_parser.reports import Flux
+from gcn_circular_parser.reports import FluxReport
 from gcn_circular_parser.reports import IntegerToken
 from gcn_circular_parser.reports import MonthToken
 from gcn_circular_parser.reports import PeakFlux
+from gcn_circular_parser.reports import PeakFluxReport
 from gcn_circular_parser.reports import RelationValue
 from gcn_circular_parser.reports import RelativeInstant
+from gcn_circular_parser.reports import Report
 from gcn_circular_parser.reports import SymmetricUncertainty
-from gcn_circular_parser.reports import TimeDuration
 from gcn_circular_parser.reports import TimeReference
 from gcn_circular_parser.reports import TimeRepresentations
-from gcn_circular_parser.reports import TimeUnit
+from gcn_circular_parser.reports import UnitCrabFlux
+from gcn_circular_parser.reports import UnitEnergyFlux
+from gcn_circular_parser.reports import UnitPhotonFlux
+from gcn_circular_parser.reports import UnitTime
 from gcn_circular_parser.reports import UnsignedNumericToken
+from gcn_circular_parser.reports import UnsignedScalarValue
+from gcn_circular_parser.reports import UpperLimitFlux
+from gcn_circular_parser.reports import UpperLimitFluxReport
 from gcn_circular_parser.reports import ValueInterval
 
 
-def duration(text: str = "1", unit: str = "second") -> TimeDuration:
+def duration(text: str = "1", unit: str = "second") -> UnsignedScalarValue[UnitTime]:
     """Return a source-preserving time duration."""
-    return TimeDuration(
+    return UnsignedScalarValue[UnitTime](
         value=UnsignedNumericToken(text=text),
-        unit=TimeUnit(text=None, kind=unit),
+        unit=UnitTime(unit),
     )
 
 
@@ -46,12 +57,35 @@ def time_reference(kind: str = "t0") -> TimeRepresentations:
     return TimeRepresentations(values=[TimeReference(kind=kind)])
 
 
-def make_flux(model=Flux, quantity_kind="energy", unit="energy_flux", **changes):
+_FLUX_MODELS = {
+    Flux: {
+        "energy": Flux[UnitEnergyFlux, Literal["energy"]],
+        "photon": Flux[UnitPhotonFlux, Literal["photon"]],
+        "crab": Flux[UnitCrabFlux, Literal["crab"]],
+    },
+    PeakFlux: {
+        "energy": PeakFlux[UnitEnergyFlux, Literal["energy"]],
+        "photon": PeakFlux[UnitPhotonFlux, Literal["photon"]],
+        "crab": PeakFlux[UnitCrabFlux, Literal["crab"]],
+    },
+    AverageFlux: {
+        "energy": AverageFlux[UnitEnergyFlux, Literal["energy"]],
+        "photon": AverageFlux[UnitPhotonFlux, Literal["photon"]],
+        "crab": AverageFlux[UnitCrabFlux, Literal["crab"]],
+    },
+    UpperLimitFlux: {
+        "energy": UpperLimitFlux[UnitEnergyFlux, Literal["energy"]],
+        "photon": UpperLimitFlux[UnitPhotonFlux, Literal["photon"]],
+        "crab": UpperLimitFlux[UnitCrabFlux, Literal["crab"]],
+    },
+}
+
+
+def make_flux(model=Flux, quantity_kind="energy", unit="erg/cm2/s", **changes):
     """Return a flux variant with optional field changes."""
     fields = {
         "value": relation("5.51", unit),
         "scale": IntegerToken(text="-12"),
-        "is_upper_limit": False,
         "quantity_kind": quantity_kind,
         "absorption": "unabsorbed",
         "energy_band": None,
@@ -63,7 +97,7 @@ def make_flux(model=Flux, quantity_kind="energy", unit="energy_flux", **changes)
     if model is AverageFlux:
         fields["integration"] = None
     fields.update(changes)
-    return model(**fields)
+    return _FLUX_MODELS[model][quantity_kind](**fields)
 
 
 def make_fluence(**changes) -> Fluence:
@@ -83,14 +117,14 @@ def make_fluence(**changes) -> Fluence:
 
 def test_shared_power_of_ten_preserves_its_written_exponent():
     """A trailing exponent remains separate from its coefficient and error."""
-    value = RelationValue(
-        value=scalar("1.03", "energy_fluence"),
-        uncertainty=SymmetricUncertainty(
+    value = {
+        "value": scalar("1.03", "energy_fluence"),
+        "uncertainty": SymmetricUncertainty(
             kind="symmetric",
             magnitude=UnsignedNumericToken(text="0.02"),
         ),
-        relation="eq",
-    )
+        "relation": "eq",
+    }
 
     report = make_fluence(value=value)
 
@@ -128,40 +162,41 @@ def test_asymmetric_uncertainty_uses_unsigned_magnitudes():
 @pytest.mark.parametrize(
     ("quantity_kind", "unit"),
     [
-        ("energy", "energy_flux"),
-        ("photon", "photon_flux"),
+        ("energy", "erg/cm2/s"),
+        ("photon", "ph/cm2/s"),
         ("crab", "millicrab"),
     ],
 )
-def test_flux_kind_accepts_only_its_matching_unit(quantity_kind, unit):
-    """Each physical flux kind has one unambiguous source-unit kind."""
-    report = make_flux(quantity_kind=quantity_kind, unit=unit)
+@pytest.mark.parametrize("model", [Flux, PeakFlux, AverageFlux, UpperLimitFlux])
+def test_flux_specializations_accept_their_matching_unit(model, quantity_kind, unit):
+    """Every report form accepts each matching physical flux unit."""
+    report = make_flux(model, quantity_kind=quantity_kind, unit=unit)
+    parsed = TypeAdapter(Report).validate_python(report.model_dump(mode="json"))
 
-    assert report.value.value.unit.kind == unit
+    assert report.value.value.unit.value == unit
+    assert parsed.quantity_kind == quantity_kind
 
 
-def test_flux_rejects_a_mismatched_physical_unit():
-    """An energy flux cannot carry a photon-flux unit."""
-    with pytest.raises(ValidationError, match="flux"):
-        make_flux(quantity_kind="energy", unit="photon_flux")
+@pytest.mark.parametrize("model", [Flux, PeakFlux, AverageFlux, UpperLimitFlux])
+def test_flux_specializations_reject_mismatched_units(model):
+    """Every report form rejects a unit from another physical flux kind."""
+    with pytest.raises(ValidationError):
+        make_flux(model, quantity_kind="energy", unit="ph/cm2/s")
 
 
 def test_contextual_flux_limit_keeps_its_written_relation():
     """Upper-limit wording does not manufacture a less-than operator."""
-    report = make_flux(is_upper_limit=True, value=relation("5", "energy_flux", "eq"))
+    report = make_flux(UpperLimitFlux, value=relation("5", "erg/cm2/s", "eq"))
+    parsed = TypeAdapter(Report).validate_python(report.model_dump(mode="json"))
 
-    assert report.is_upper_limit is True
+    assert report.type == "upper_limit_flux"
     assert report.value.relation == "eq"
+    assert type(parsed) is UpperLimitFlux[UnitEnergyFlux, Literal["energy"]]
 
 
 def test_flux_accepts_a_one_sided_mev_energy_band():
     """A threshold band uses its written lower boundary without an upper one."""
-    report = make_flux(
-        energy_band=ValueInterval(
-            start=scalar("100", "megaelectronvolt"),
-            end=None,
-        )
-    )
+    report = make_flux(energy_band={"start": scalar("100", "megaelectronvolt"), "end": None})
 
     assert report.energy_band.start.value.text == "100"
     assert report.energy_band.end is None
@@ -169,7 +204,12 @@ def test_flux_accepts_a_one_sided_mev_energy_band():
 
 @pytest.mark.parametrize(
     "model, expected_type",
-    [(Flux, "flux"), (PeakFlux, "peak_flux"), (AverageFlux, "average_flux")],
+    [
+        (Flux, "flux"),
+        (PeakFlux, "peak_flux"),
+        (AverageFlux, "average_flux"),
+        (UpperLimitFlux, "upper_limit_flux"),
+    ],
 )
 def test_flux_variants_have_distinct_report_types(model, expected_type):
     """Each concrete flux report has an unambiguous wire tag."""
@@ -183,6 +223,15 @@ def test_ordinary_flux_rejects_temporal_fields():
 
     with pytest.raises(ValidationError, match="peak_timescale"):
         make_flux(peak_timescale=duration())
+
+
+def test_upper_limit_flux_rejects_peak_and_average_fields():
+    """Upper limits remain ordinary flux reports in the corpus."""
+    with pytest.raises(ValidationError, match="integration"):
+        make_flux(UpperLimitFlux, integration=duration())
+
+    with pytest.raises(ValidationError, match="peak_timescale"):
+        make_flux(UpperLimitFlux, peak_timescale=duration())
 
 
 def test_peak_flux_keeps_only_its_timescale():
@@ -203,7 +252,7 @@ def test_average_flux_accepts_a_duration_only_window():
     """An integration timescale does not require an invented anchor."""
     report = make_flux(AverageFlux, integration=duration("18", "year"))
 
-    assert isinstance(report.integration, TimeDuration)
+    assert report.integration.unit is UnitTime.YEAR
 
 
 def test_average_flux_accepts_an_anchored_window():
@@ -262,7 +311,7 @@ def test_endpoint_interval_keeps_equivalent_boundary_representations():
 )
 def test_time_duration_accepts_supported_units(unit):
     """Time durations cover every corpus integration unit."""
-    assert duration(unit=unit).unit.kind == unit
+    assert duration(unit=unit).unit.value == unit
 
 
 @pytest.mark.parametrize("text", ["-1", "+1"])
@@ -274,42 +323,42 @@ def test_time_duration_rejects_signed_values(text):
 
 def test_time_duration_rejects_non_time_units_in_its_schema():
     """An angular unit cannot enter a duration through model validation."""
-    with pytest.raises(ValidationError, match="kind"):
-        TimeDuration.model_validate(
+    with pytest.raises(ValidationError):
+        UnsignedScalarValue[UnitTime].model_validate(
             {
                 "value": {"text": "1"},
-                "unit": {"text": "degree", "kind": "degree"},
+                "unit": "degree",
             }
         )
 
-    schema = TimeDuration.model_json_schema()
-    assert "degree" not in schema["$defs"]["TimeUnit"]["properties"]["kind"]["enum"]
+    schema = UnsignedScalarValue[UnitTime].model_json_schema()
+    assert "degree" not in json.dumps(schema)
 
 
 def test_fluence_accepts_a_mixed_unit_energy_band():
     """A written keV-to-MeV band preserves both endpoint units."""
     report = make_fluence(
-        energy_band=ValueInterval(
-            start=scalar("20", "kiloelectronvolt"),
-            end=scalar("10", "megaelectronvolt"),
-        )
+        energy_band={
+            "start": scalar("20", "kiloelectronvolt"),
+            "end": scalar("10", "megaelectronvolt"),
+        }
     )
 
-    assert report.energy_band.start.unit.kind == "kiloelectronvolt"
-    assert report.energy_band.end.unit.kind == "megaelectronvolt"
+    assert report.energy_band.start.unit.value == "kiloelectronvolt"
+    assert report.energy_band.end.unit.value == "megaelectronvolt"
 
 
 def test_fluence_accepts_an_integration_duration():
     """A fluence may retain a duration-only measurement window."""
     report = make_fluence(integration=duration("1", "second"))
 
-    assert isinstance(report.integration, TimeDuration)
+    assert report.integration.unit is UnitTime.SECOND
 
 
 def test_fluence_rejects_a_non_energy_unit():
     """A fluence value cannot be represented as a photon flux."""
-    with pytest.raises(ValidationError, match="fluence"):
-        make_fluence(value=relation("1.03", "photon_flux"))
+    with pytest.raises(ValidationError):
+        make_fluence(value=relation("1.03", "ph/cm2/s"))
 
 
 @pytest.mark.parametrize("component", ["whole_event", "initial_pulse", "extended_emission", None])
@@ -322,7 +371,7 @@ class _FluxReports(BaseModel):
     """A strict-schema test container for the three flux variants."""
 
     model_config = ConfigDict(extra="forbid")
-    reports: list[Flux | PeakFlux | AverageFlux]
+    reports: list[UpperLimitFluxReport | FluxReport | PeakFluxReport | AverageFluxReport]
 
 
 def test_flux_union_uses_supported_strict_schema_composition():

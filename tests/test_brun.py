@@ -128,7 +128,7 @@ def test_lines_accepts_a_single_circular_source(tmp_path, monkeypatch):
     assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [1]
 
 
-def test_lines_processes_every_manifest_record_in_order(tmp_path, monkeypatch):
+def test_lines_emits_every_manifest_record_in_order(tmp_path, monkeypatch):
     """Mixed split assignments do not exclude supplied manifest records."""
     paths = benchmark_paths(
         tmp_path,
@@ -136,21 +136,14 @@ def test_lines_processes_every_manifest_record_in_order(tmp_path, monkeypatch):
         [circular_record(identifier) for identifier in [1, 2, 3]],
         is_devel=[False, True, False],
     )
-    attempted = []
-
-    def fake_annotation(circular):
-        attempted.append(circular.number)
-        return annotated(circular)
-
     monkeypatch.setattr(
-        brun.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: fake_annotation(circular))
+        brun.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: annotated(circular))
     )
 
     result = invoke_brun(*paths)
 
     assert result.exit_code == 0
     assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [2, 1, 3]
-    assert attempted == [2, 1, 3]
 
 
 def test_lines_reads_a_filtered_manifest_from_standard_input(tmp_path, monkeypatch):

@@ -20,24 +20,44 @@ from gcn_circular_parser.reports import RelationKind
 from gcn_circular_parser.reports import RelationValue
 from gcn_circular_parser.reports import ScalarValue
 from gcn_circular_parser.reports import SkyPosition
-from gcn_circular_parser.reports import SourceUnit
 from gcn_circular_parser.reports import T90
 from gcn_circular_parser.reports import TimeRepresentations
 from gcn_circular_parser.reports import TimeZone
+from gcn_circular_parser.reports import Unit
+from gcn_circular_parser.reports import UnitAngle
+from gcn_circular_parser.reports import UnitEnergy
+from gcn_circular_parser.reports import UnitFluence
+from gcn_circular_parser.reports import UnitFlux
+from gcn_circular_parser.reports import UnitOther
+from gcn_circular_parser.reports import UnitTime
 from gcn_circular_parser.reports import UnsignedNumericToken
 
+_UNITS_BY_NAME: dict[str, Unit] = {
+    **{unit.value: unit for unit in UnitTime},
+    **{unit.value: unit for unit in UnitAngle},
+    **{unit.value: unit for unit in UnitEnergy},
+    **{unit.value: unit for unit in UnitFlux},
+    **{unit.value: unit for unit in UnitFluence},
+    **{unit.value: unit for unit in UnitOther},
+    "photon_flux": UnitFlux.PH_CM2_S,
+    "energy_flux": UnitFlux.ERG_CM2_S,
+    "energy_fluence": UnitFluence.ERG_CM2,
+}
 
-def scalar(text: str, unit: str) -> ScalarValue:
-    """Return a source scalar using a quantity-convention unit."""
-    return ScalarValue(
-        value=NumericToken(text=text),
-        unit=SourceUnit(text=None, kind=unit),
-    )
+
+def unit(name: str) -> Unit:
+    """Return the normalized unit for a legacy test name."""
+    return _UNITS_BY_NAME[name]
 
 
-def relation(text: str, unit: str, kind: RelationKind = "eq") -> RelationValue:
-    """Return a source scalar relation."""
-    return RelationValue(relation=kind, value=scalar(text, unit), uncertainty=None)
+def scalar(text: str, unit_name: str) -> dict[str, object]:
+    """Return a scalar payload using a normalized unit."""
+    return {"value": {"text": text}, "unit": unit(unit_name)}
+
+
+def relation(text: str, unit_name: str, kind: RelationKind = "eq") -> dict[str, object]:
+    """Return a scalar-relation payload."""
+    return {"relation": kind, "value": scalar(text, unit_name), "uncertainty": None}
 
 
 def event_time(anchor_ids: list[int], day: str = "02") -> EventTime:
@@ -112,7 +132,6 @@ def flux(anchor_ids: list[int], text: str = "1.2e-7") -> Flux:
     return Flux(
         value=relation(text, "photon_flux"),
         scale=None,
-        is_upper_limit=False,
         quantity_kind="photon",
         absorption=None,
         energy_band=None,

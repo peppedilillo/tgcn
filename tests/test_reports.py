@@ -1,5 +1,7 @@
 """Tests for complete source-report models and report union selection."""
 
+from typing import Literal
+
 from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest
@@ -27,19 +29,26 @@ from gcn_circular_parser.reports import Redshift
 from gcn_circular_parser.reports import Report
 from gcn_circular_parser.reports import SourceClassification
 from gcn_circular_parser.reports import T90
-from gcn_circular_parser.reports import TimeDuration
 from gcn_circular_parser.reports import TimeReference
 from gcn_circular_parser.reports import TimeRepresentations
-from gcn_circular_parser.reports import TimeUnit
+from gcn_circular_parser.reports import UnitPhotonFlux
+from gcn_circular_parser.reports import UnitTime
 from gcn_circular_parser.reports import UnsignedNumericToken
+from gcn_circular_parser.reports import UnsignedScalarValue
+from gcn_circular_parser.reports import UpperLimitFlux
 from gcn_circular_parser.reports import ValueInterval
 
+PhotonFlux = Flux[UnitPhotonFlux, Literal["photon"]]
+PeakPhotonFlux = PeakFlux[UnitPhotonFlux, Literal["photon"]]
+AveragePhotonFlux = AverageFlux[UnitPhotonFlux, Literal["photon"]]
+UpperLimitPhotonFlux = UpperLimitFlux[UnitPhotonFlux, Literal["photon"]]
 
-def duration(text="1", unit="second") -> TimeDuration:
+
+def duration(text="1", unit="second") -> UnsignedScalarValue[UnitTime]:
     """Return a duration for complete-report tests."""
-    return TimeDuration(
+    return UnsignedScalarValue[UnitTime](
         value=UnsignedNumericToken(text=text),
-        unit=TimeUnit(text=None, kind=unit),
+        unit=UnitTime(unit),
     )
 
 
@@ -47,8 +56,15 @@ def flux_variant(model):
     """Return a peak or average flux from the ordinary flux sample."""
     fields = flux([0]).model_dump(exclude={"type"})
     if model is PeakFlux:
-        return PeakFlux(peak_timescale=None, **fields)
-    return AverageFlux(integration=None, **fields)
+        return PeakPhotonFlux(peak_timescale=None, **fields)
+    return AveragePhotonFlux(integration=None, **fields)
+
+
+def upper_limit_flux():
+    """Return a contextual photon-flux upper limit."""
+    fields = flux([0]).model_dump(exclude={"type"})
+    fields["value"] = {**fields["value"], "relation": "eq"}
+    return UpperLimitPhotonFlux(**fields)
 
 
 def make_magnitude(value, time=None, time_role=None) -> ApparentMagnitude:
@@ -83,9 +99,10 @@ def make_redshift(value) -> Redshift:
         (magnitude([0]).model_dump(mode="json"), ApparentMagnitude),
         (redshift([0]).model_dump(mode="json"), Redshift),
         (t90([0]).model_dump(mode="json"), T90),
-        (flux([0]).model_dump(mode="json"), Flux),
-        (flux_variant(PeakFlux).model_dump(mode="json"), PeakFlux),
-        (flux_variant(AverageFlux).model_dump(mode="json"), AverageFlux),
+        (flux([0]).model_dump(mode="json"), PhotonFlux),
+        (upper_limit_flux().model_dump(mode="json"), UpperLimitPhotonFlux),
+        (flux_variant(PeakFlux).model_dump(mode="json"), PeakPhotonFlux),
+        (flux_variant(AverageFlux).model_dump(mode="json"), AveragePhotonFlux),
         (fluence([0]).model_dump(mode="json"), Fluence),
         (
             EventClassification(value="long_grb", anchor=Anchor(ids=[0])).model_dump(mode="json"),
@@ -199,7 +216,7 @@ def test_redshift_requires_dimensionless_units(value):
     with pytest.raises(ValidationError) as error:
         make_redshift(value)
 
-    assert "redshift" in str(error.value)
+    assert "dimensionless" in str(error.value)
 
 
 @pytest.mark.parametrize(
@@ -213,7 +230,7 @@ def test_t90_accepts_a_half_open_energy_band(start, end, provided_endpoint):
     """A T90 energy band may keep only its written boundary."""
     report = T90(
         value=relation("18", "second"),
-        energy_band=ValueInterval(start=start, end=end),
+        energy_band={"start": start, "end": end},
         statistical_level=None,
         anchor=Anchor(ids=[0]),
     )
@@ -231,7 +248,7 @@ def test_t90_requires_seconds():
             anchor=Anchor(ids=[0]),
         )
 
-    assert "T90" in str(error.value)
+    assert "second" in str(error.value)
 
 
 def test_t90_energy_band_requires_kiloelectronvolts():
@@ -239,15 +256,15 @@ def test_t90_energy_band_requires_kiloelectronvolts():
     with pytest.raises(ValidationError) as error:
         T90(
             value=relation("18", "second"),
-            energy_band=ValueInterval(
-                start=scalar("15", "degree"),
-                end=scalar("500", "kiloelectronvolt"),
-            ),
+            energy_band={
+                "start": scalar("15", "degree"),
+                "end": scalar("500", "kiloelectronvolt"),
+            },
             statistical_level=None,
             anchor=Anchor(ids=[0]),
         )
 
-    assert "energy band" in str(error.value)
+    assert "kiloelectronvolt" in str(error.value)
 
 
 @pytest.mark.parametrize(

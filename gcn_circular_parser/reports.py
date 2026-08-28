@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
@@ -68,80 +68,85 @@ class UnsignedNumericToken(NumericToken):
     ]
 
 
-class SourceUnit(_Model):
-    """A source unit and its meaning, as it appears in the source text; text is null
-    when it is not written."""
-
-    text: str | None
-    kind: Literal[
-        "degree",
-        "arcminute",
-        "arcsecond",
-        "second_of_time",
-        "millisecond",
-        "second",
-        "kilosecond",
-        "minute",
-        "hour",
-        "day",
-        "month",
-        "year",
-        "magnitude",
-        "kiloelectronvolt",
-        "megaelectronvolt",
-        "energy_flux",
-        "photon_flux",
-        "energy_fluence",
-        "millicrab",
-        "dimensionless",
-    ]
+class UnitTime(StrEnum):
+    MILLISECONDS = ("millisecond",)
+    SECOND = ("second",)
+    KILOSECOND = ("kilosecond",)
+    MINUTE = ("minute",)
+    HOUR = ("hour",)
+    DAY = ("day",)
+    MONTH = ("month",)
+    YEAR = ("year",)
 
 
-class TimeUnit(SourceUnit):
-    """A source unit that measures elapsed time."""
-
-    kind: Literal[
-        "millisecond",
-        "second",
-        "kilosecond",
-        "minute",
-        "hour",
-        "day",
-        "month",
-        "year",
-    ]
+class UnitAngle(StrEnum):
+    DEGREE = ("degree",)
+    ARCMINUTE = ("arcminute",)
+    ARCSECOND = ("arcsecond",)
+    SEXAGESIMAL_HOUR = "sexagesimal_hour"
+    SEXAGESIMAL_MINUTE = "sexagesimal_minute"
+    SEXAGESIMAL_SECOND = "sexagesimal_second"
 
 
-class SecondUnit(TimeUnit):
-    """A source unit normalized specifically as seconds."""
+class UnitEnergy(StrEnum):
+    KILOELECTRONVOLT = "kiloelectronvolt"
+    MEGAELECTRONVOLT = "megaelectronvolt"
+    GIGAELECTRONVOLT = "gigaelectronvolt"
+    TERAELECTRONVOLT = "teraelectronvolt"
 
-    kind: Literal["second"]
+
+class UnitFlux(StrEnum):
+    PH_CM2_S = "ph/cm2/s"
+    ERG_CM2_S = "erg/cm2/s"
+    MILLICRAB = "millicrab"
 
 
-class ScalarValue(_Model):
-    """One numeric token and an unit of measure."""
+class UnitFluence(StrEnum):
+    ERG_CM2 = "erg/cm2"
+
+
+class UnitOther(StrEnum):
+    MAGNITUDE = "magnitude"
+    DIMENSIONLESS = "dimensionless"
+
+
+# fmt: off
+type Unit = (
+    UnitTime
+    | UnitAngle
+    | UnitEnergy
+    | UnitFlux
+    | UnitFluence
+    | UnitOther
+)
+
+type UnitSecond = Literal[UnitTime.SECOND]
+type UnitDegree = Literal[UnitAngle.DEGREE]
+type UnitMagnitude = Literal[UnitOther.MAGNITUDE]
+type UnitPhotonFlux = Literal[UnitFlux.PH_CM2_S]
+type UnitEnergyFlux = Literal[UnitFlux.ERG_CM2_S]
+type UnitCrabFlux = Literal[UnitFlux.MILLICRAB]
+type UnitDimensionless = Literal[UnitOther.DIMENSIONLESS]
+type UnitAngularDistance =(
+    Literal[UnitAngle.DEGREE]
+    | Literal[UnitAngle.ARCSECOND]
+    | Literal[UnitAngle.ARCMINUTE]
+)
+# fmt: on
+
+
+class ScalarValue[UnitT: Unit](_Model):
+    """One numeric token and a unit of measure."""
 
     kind: Literal["scalar"] = "scalar"
     value: NumericToken
-    unit: SourceUnit
+    unit: UnitT
 
 
-class UnsignedScalarValue(ScalarValue):
-    """A scalar not allowing sign."""
+class UnsignedScalarValue[UnitT: Unit](ScalarValue[UnitT]):
+    """A scalar value not allowing sign."""
 
     value: UnsignedNumericToken
-
-
-class TimeDuration(UnsignedScalarValue):
-    """A non-negative elapsed time, without an instant or relation."""
-
-    unit: TimeUnit
-
-
-class SecondsDuration(TimeDuration):
-    """A non-negative duration measured in seconds."""
-
-    unit: SecondUnit
 
 
 class SymmetricUncertainty(_Model):
@@ -175,40 +180,20 @@ RelationKind = Annotated[
 ]
 
 
-class RelationValue(_Model):
+class RelationValue[ScalarT: ScalarValue[Any]](_Model):
     """A source scalar with its relation and optional uncertainty."""
 
-    value: ScalarValue
+    value: ScalarT
     uncertainty: Uncertainty | None
     relation: RelationKind
 
 
-def _relation_scalar(value: RelationValue | ScalarValue) -> ScalarValue:
-    """Return the scalar carrying a value's number and unit."""
-    if isinstance(value, RelationValue):
-        return value.value
-    return value
-
-
-def _require_units(values: list[ScalarValue], allowed: set[str], field: str) -> None:
-    """Reject source units that cannot describe FIELD."""
-    invalid = {value.unit.kind for value in values} - allowed
-    if invalid:
-        raise ValueError(f"{field} has invalid units: {', '.join(sorted(invalid))}")
-
-
-def _require_unit(unit: SourceUnit, allowed: set[str], field: str) -> None:
-    """Reject a source unit that cannot describe FIELD."""
-    if unit.kind not in allowed:
-        raise ValueError(f"{field} has invalid unit: {unit.kind}")
-
-
-class ValueInterval(_Model):
+class ValueInterval[ScalarT: ScalarValue[Any]](_Model):
     """One or two scalar values forming an interval or range, possibly half-open."""
 
     kind: Literal["range"] = "range"
-    start: ScalarValue | None
-    end: ScalarValue | None
+    start: ScalarT | None
+    end: ScalarT | None
 
     @model_validator(mode="after")
     def validate_range(self):
@@ -268,7 +253,7 @@ class SecondsOfDayInstant(_Model):
     """A seconds-since-midnight instant with optional date and time zone."""
 
     kind: Literal["seconds_of_day"]
-    value: SecondsDuration
+    value: UnsignedScalarValue[UnitSecond]
     date: CalendarDate | None
     tz: TimeZone | None
 
@@ -287,7 +272,7 @@ class RelativeInstant(_Model):
     """One point in time offset before or after a named reference."""
 
     kind: Literal["relative"]
-    offset: TimeDuration
+    offset: UnsignedScalarValue[UnitTime]
     direction: Annotated[
         Literal["before", "after"],
         Field(description="Whether the instant occurs before or after the reference."),
@@ -325,7 +310,7 @@ class EndpointInterval(_Model):
     start: TimeRepresentations
     end: TimeRepresentations
     duration: Annotated[
-        TimeDuration | None,
+        UnsignedScalarValue[UnitTime] | None,
         Field(description=("An explicitly stated duration associated with the endpoints; null " "when absent.")),
     ]
 
@@ -339,7 +324,7 @@ class AnchoredInterval(_Model):
 
     kind: Literal["anchored_interval"] = "anchored_interval"
     anchor: TimeRepresentations
-    duration: TimeDuration
+    duration: UnsignedScalarValue[UnitTime]
     direction: Annotated[
         Literal["before", "after"],
         Field(description=("`before` makes the anchor the end of the span; `after` makes it " "the start.")),
@@ -347,7 +332,6 @@ class AnchoredInterval(_Model):
 
 
 TimeSpan = EndpointInterval | AnchoredInterval
-IntegrationWindow = TimeDuration | TimeSpan
 
 
 class PercentageLevel(_Model):
@@ -382,13 +366,8 @@ class DecimalCoordinatePair(_Model):
     """Right ascension and declination coordinates in decimal notation."""
 
     notation: Literal["decimal"]
-    ra: ScalarValue
-    dec: ScalarValue
-
-    @model_validator(mode="after")
-    def validate_units(self):
-        _require_units([self.ra, self.dec], {"degree"}, "decimal coordinates")
-        return self
+    ra: ScalarValue[UnitDegree]
+    dec: ScalarValue[UnitDegree]
 
 
 class SexagesimalCoordinate(_Model):
@@ -419,7 +398,7 @@ class SkyPosition(_Model):
 class CoordinateAxisError(_Model):
     """An error associated to an astronomical coordinate."""
 
-    unit: SourceUnit
+    unit: UnitAngle
     uncertainty: Uncertainty
 
 
@@ -429,14 +408,9 @@ LocalizationErrorRole = Literal["statistical", "systematic", "combined", "unspec
 class RotationAngle(_Model):
     """A rotation relative to the north."""
 
-    angle: ScalarValue
+    angle: ScalarValue[UnitDegree]
     zero_direction: Literal["north"]
     rotation: Literal["counterclockwise", "clockwise"]
-
-    @model_validator(mode="after")
-    def validate_unit(self):
-        _require_units([self.angle], {"degree"}, "position angle")
-        return self
 
 
 class LocalizationPoint(_Model):
@@ -447,18 +421,9 @@ class LocalizationPoint(_Model):
 class LocalizationCircle(_Model):
     kind: Literal["circle"]
     position: SkyPosition
-    radius: RelationValue
+    radius: RelationValue[UnsignedScalarValue[UnitAngularDistance]]
     level: StatisticalUncertaintyLevel | None
     role: LocalizationErrorRole
-
-    @model_validator(mode="after")
-    def validate_units(self):
-        _require_units(
-            [_relation_scalar(self.radius)],
-            {"degree", "arcminute", "arcsecond"},
-            "circle radius",
-        )
-        return self
 
 
 class LocalizationRectangle(_Model):
@@ -469,38 +434,15 @@ class LocalizationRectangle(_Model):
     error_role: LocalizationErrorRole
     level: StatisticalUncertaintyLevel | None
 
-    @model_validator(mode="after")
-    def validate_units(self):
-        _require_unit(
-            self.ra_error.unit,
-            {"degree", "arcminute", "arcsecond", "second_of_time"},
-            "RA error",
-        )
-        _require_unit(
-            self.dec_error.unit,
-            {"degree", "arcminute", "arcsecond"},
-            "Dec error",
-        )
-        return self
-
 
 class LocalizationEllipse(_Model):
     kind: Literal["ellipse"]
     position: SkyPosition
-    semi_major: ScalarValue
-    semi_minor: ScalarValue
+    semi_major: ScalarValue[UnitAngularDistance]
+    semi_minor: ScalarValue[UnitAngularDistance]
     rotation: RotationAngle | None
     error_role: LocalizationErrorRole
     level: StatisticalUncertaintyLevel | None
-
-    @model_validator(mode="after")
-    def validate_units(self):
-        _require_units(
-            [self.semi_major, self.semi_minor],
-            {"degree", "arcminute", "arcsecond"},
-            "ellipse axes",
-        )
-        return self
 
 
 class LocalizationPolygon(_Model):
@@ -512,17 +454,8 @@ class LocalizationPolygon(_Model):
 class LocalizationAnnulus(_Model):
     kind: Literal["annulus"]
     center: SkyPosition
-    radius: RelationValue
+    radius: RelationValue[UnsignedScalarValue[UnitAngularDistance]]
     level: StatisticalUncertaintyLevel | None
-
-    @model_validator(mode="after")
-    def validate_units(self):
-        _require_units(
-            [_relation_scalar(self.radius)],
-            {"degree", "arcminute", "arcsecond"},
-            "annulus radius",
-        )
-        return self
 
 
 LocalizationRepresentation = (
@@ -561,7 +494,7 @@ class PhotometricSystem(_Model):
 
 class ApparentMagnitude(_Model):
     type: Literal["magnitude"] = "magnitude"
-    value: RelationValue | ScalarValue
+    value: RelationValue[ScalarValue[UnitMagnitude]] | ScalarValue[UnitMagnitude]
     is_upper_limit: bool
     band: str | None
     system: PhotometricSystem | None
@@ -574,62 +507,44 @@ class ApparentMagnitude(_Model):
     def validate_time_role(self):
         if (self.time_role is not None) and (self.time is None):
             raise ValueError("if time role is set, time must be set too.")
-        _require_units([_relation_scalar(self.value)], {"magnitude"}, "magnitude")
         return self
 
 
 class Redshift(_Model):
     type: Literal["redshift"] = "redshift"
-    value: RelationValue | ScalarValue
+    value: RelationValue[UnsignedScalarValue[UnitDimensionless]] | UnsignedScalarValue[UnitDimensionless]
     method: Literal["spectroscopic", "photometric", "unspecified"]
     certainty: Literal["stated", "tentative", "likely"]
     anchor: Anchor
 
-    @model_validator(mode="after")
-    def validate_unit(self):
-        _require_units([_relation_scalar(self.value)], {"dimensionless"}, "redshift")
-        return self
-
 
 class T90(_Model):
     type: Literal["t90"] = "t90"
-    value: RelationValue | ScalarValue
-    energy_band: ValueInterval | None
+    value: RelationValue[UnsignedScalarValue[UnitSecond]] | ScalarValue[UnitSecond]
+    energy_band: ValueInterval[UnsignedScalarValue[UnitEnergy]] | None
     statistical_level: StatisticalUncertaintyLevel | None
     anchor: Anchor
 
-    @model_validator(mode="after")
-    def validate_units(self):
-        _require_units([_relation_scalar(self.value)], {"second"}, "T90")
-        if self.energy_band:
-            _require_units(
-                [bound for bound in (self.energy_band.start, self.energy_band.end) if bound is not None],
-                {"kiloelectronvolt"},
-                "T90 energy band",
-            )
-        return self
+
+type FluxKind = Literal["energy", "photon", "crab"]
 
 
-class Flux(_Model):
-    """An ordinary flux without a peak timescale or integration window."""
+class Flux[UnitT: UnitFlux, KindT: FluxKind](_Model):
+    """An ordinary, high-energy flux without a peak timescale or integration window."""
 
     type: Literal["flux"] = "flux"
-    value: RelationValue
+    value: RelationValue[UnsignedScalarValue[UnitT]]
     scale: Annotated[
         IntegerToken | None,
         Field(description="A written x10^n scale shared by the value and uncertainty; " "null for inline e notation."),
     ]
-    is_upper_limit: Annotated[
-        bool,
-        Field(description="Whether the source calls this an upper limit, independent " "of its written relation."),
-    ]
-    quantity_kind: Literal["energy", "photon", "crab"]
+    quantity_kind: KindT
     absorption: Annotated[
         Literal["absorbed", "unabsorbed"] | None,
         Field(description="The stated absorption treatment, or null when it is not " "stated."),
     ]
     energy_band: Annotated[
-        ValueInterval | None,
+        ValueInterval[UnsignedScalarValue[UnitEnergy]] | None,
         Field(
             description="A bounded or half-open written energy band. A lone start "
             "is a lower threshold; a lone end is an upper threshold."
@@ -638,29 +553,19 @@ class Flux(_Model):
     statistical_level: StatisticalUncertaintyLevel | None
     anchor: Anchor
 
-    @model_validator(mode="after")
-    def validate_units(self):
-        expected_unit = {
-            "energy": "energy_flux",
-            "photon": "photon_flux",
-            "crab": "millicrab",
-        }[self.quantity_kind]
-        _require_units([self.value.value], {expected_unit}, "flux")
-        if self.energy_band:
-            _require_units(
-                [bound for bound in (self.energy_band.start, self.energy_band.end) if bound is not None],
-                {"kiloelectronvolt", "megaelectronvolt"},
-                "flux energy band",
-            )
-        return self
+
+class UpperLimitFlux[UnitT: UnitFlux, KindT: FluxKind](Flux[UnitT, KindT]):
+    """An upper limit to high-energy fluxes."""
+
+    type: Literal["upper_limit_flux"] = "upper_limit_flux"
 
 
-class PeakFlux(Flux):
-    """A peak or maximum flux, optionally qualified by a bin timescale."""
+class PeakFlux[UnitT: UnitFlux, KindT: FluxKind](Flux[UnitT, KindT]):
+    """A peak or maximum high-energy flux, optionally qualified by a bin timescale."""
 
     type: Literal["peak_flux"] = "peak_flux"
     peak_timescale: Annotated[
-        TimeDuration | None,
+        UnsignedScalarValue[Literal[UnitTime.SECOND] | Literal[UnitTime.MILLISECONDS]] | None,
         Field(
             description=(
                 "The duration of the bin defining the peak flux; null when unstated. "
@@ -670,21 +575,43 @@ class PeakFlux(Flux):
     ]
 
 
-class AverageFlux(Flux):
-    """An average flux, optionally qualified by an integration window."""
+class AverageFlux[UnitT: UnitFlux, KindT: FluxKind](Flux[UnitT, KindT]):
+    """An average high-energy flux, optionally qualified by an integration window."""
 
     type: Literal["average_flux"] = "average_flux"
     integration: Annotated[
-        IntegrationWindow | None,
-        Field(description=("The explicit duration or span over which the flux is averaged; null " "when unstated.")),
+        UnsignedScalarValue[UnitTime] | TimeSpan | None,
+        Field(description=("The explicit duration or span over which the flux is averaged; null " "" "when unstated.")),
     ]
 
 
+type UpperLimitFluxReport = (
+    UpperLimitFlux[UnitEnergyFlux, Literal["energy"]]
+    | UpperLimitFlux[UnitPhotonFlux, Literal["photon"]]
+    | UpperLimitFlux[UnitCrabFlux, Literal["crab"]]
+)
+type FluxReport = (
+    Flux[UnitEnergyFlux, Literal["energy"]]
+    | Flux[UnitPhotonFlux, Literal["photon"]]
+    | Flux[UnitCrabFlux, Literal["crab"]]
+)
+type PeakFluxReport = (
+    PeakFlux[UnitEnergyFlux, Literal["energy"]]
+    | PeakFlux[UnitPhotonFlux, Literal["photon"]]
+    | PeakFlux[UnitCrabFlux, Literal["crab"]]
+)
+type AverageFluxReport = (
+    AverageFlux[UnitEnergyFlux, Literal["energy"]]
+    | AverageFlux[UnitPhotonFlux, Literal["photon"]]
+    | AverageFlux[UnitCrabFlux, Literal["crab"]]
+)
+
+
 class Fluence(_Model):
-    """An X-ray or gamma-ray energy-fluence measurement."""
+    """An X-ray or gamma-ray fluence measurement."""
 
     type: Literal["fluence"] = "fluence"
-    value: RelationValue
+    value: RelationValue[UnsignedScalarValue[UnitFluence]]
     scale: Annotated[
         IntegerToken | None,
         Field(
@@ -697,29 +624,18 @@ class Fluence(_Model):
         Field(description="The stated event component; null when the source does not " "identify one."),
     ]
     energy_band: Annotated[
-        ValueInterval | None,
+        ValueInterval[UnsignedScalarValue[UnitEnergy]] | None,
         Field(
             description="A bounded or half-open written energy band. A lone start "
             "is a lower threshold; a lone end is an upper threshold."
         ),
     ]
     integration: Annotated[
-        IntegrationWindow | None,
+        TimeSpan | UnsignedScalarValue[UnitTime] | None,
         Field(description="The explicitly stated spectral or measurement window."),
     ]
     statistical_level: StatisticalUncertaintyLevel | None
     anchor: Anchor
-
-    @model_validator(mode="after")
-    def validate_units(self):
-        _require_units([self.value.value], {"energy_fluence"}, "fluence")
-        if self.energy_band:
-            _require_units(
-                [bound for bound in (self.energy_band.start, self.energy_band.end) if bound is not None],
-                {"kiloelectronvolt", "megaelectronvolt"},
-                "fluence energy band",
-            )
-        return self
 
 
 class ClassificationEvent(StrEnum):
@@ -786,9 +702,10 @@ Report = (
     | ApparentMagnitude
     | Redshift
     | T90
-    | Flux
-    | PeakFlux
-    | AverageFlux
+    | UpperLimitFluxReport
+    | FluxReport
+    | PeakFluxReport
+    | AverageFluxReport
     | Fluence
 )
 # fmt: on

@@ -7,7 +7,7 @@ name = "gcn-circular-parser"
 version = "0.1.0"
 description = "LLM parser for NASA GCN circulars."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = [
     "click>=8.4.2",
     "linkify-it-py>=2.1.0",

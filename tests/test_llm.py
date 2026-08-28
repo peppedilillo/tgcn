@@ -104,6 +104,14 @@ def test_report_schema_uses_endpoint_compatible_unions():
     assert "oneOf" not in str(_Reports.model_json_schema())
 
 
+def test_report_prompt_selects_upper_limit_fluxes_before_peak_or_average_fluxes():
+    """Contextual flux limits use their dedicated report type."""
+    prompt = " ".join(REPORTS_PROMPT.split())
+
+    assert "Use `UpperLimitFlux` when the source calls a flux an upper limit" in prompt
+    assert "Upper limits are not peak or average flux reports" in prompt
+
+
 def test_requests_line_annotations_from_luna_with_medium_reasoning(monkeypatch):
     """Line annotation uses the configured Luna model and structured output."""
     parsed = _LineAnnotations(

@@ -174,11 +174,13 @@ Report selection:
   analysis alone does not make an otherwise stated value tentative.
 - T90: return numerical durations and their stated energy bands.
 - Flux: return contributed X-ray or gamma-ray energy, photon, and mCrab
-  fluxes, including upper limits. Use `PeakFlux` for values called peak or
-  maximum, retaining only a stated peak-bin timescale; ignore the peak start
-  time and endpoint interval. Use `AverageFlux` for values called average or
-  explicitly qualified by a non-peak integration duration or span. Use
-  ordinary `Flux` otherwise. Return one report for every separately stated
+  fluxes. Use `UpperLimitFlux` when the source calls a flux an upper limit,
+  even if its number is written with `=`, or no operator. Upper limits are not
+  peak or average flux reports. Otherwise, use `PeakFlux` for values called
+  peak or maximum, retaining only a stated peak-bin timescale; ignore the peak
+  start time and endpoint interval. Use `AverageFlux` for values called
+  average or explicitly qualified by a non-peak integration duration or span.
+  Use ordinary `Flux` otherwise. Return one report for every separately stated
   measurement, even when equal values occur in separate transits. A clock
   instant alone is not an integration window. Copy shared dates, zones, scan
   bands, and windows only when the source associates them with the flux. A
