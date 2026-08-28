@@ -14,17 +14,41 @@ from report_samples import scalar
 from report_samples import t90
 
 from gcn_circular_parser.reports import Anchor
+from gcn_circular_parser.reports import AnchoredInterval
 from gcn_circular_parser.reports import ApparentMagnitude
+from gcn_circular_parser.reports import AverageFlux
 from gcn_circular_parser.reports import EventClassification
 from gcn_circular_parser.reports import EventTime
 from gcn_circular_parser.reports import Fluence
 from gcn_circular_parser.reports import Flux
 from gcn_circular_parser.reports import Localization
-from gcn_circular_parser.reports import NumericRange
+from gcn_circular_parser.reports import PeakFlux
 from gcn_circular_parser.reports import Redshift
 from gcn_circular_parser.reports import Report
 from gcn_circular_parser.reports import SourceClassification
 from gcn_circular_parser.reports import T90
+from gcn_circular_parser.reports import TimeDuration
+from gcn_circular_parser.reports import TimeReference
+from gcn_circular_parser.reports import TimeRepresentations
+from gcn_circular_parser.reports import TimeUnit
+from gcn_circular_parser.reports import UnsignedNumericToken
+from gcn_circular_parser.reports import ValueInterval
+
+
+def duration(text="1", unit="second") -> TimeDuration:
+    """Return a duration for complete-report tests."""
+    return TimeDuration(
+        value=UnsignedNumericToken(text=text),
+        unit=TimeUnit(text=None, kind=unit),
+    )
+
+
+def flux_variant(model):
+    """Return a peak or average flux from the ordinary flux sample."""
+    fields = flux([0]).model_dump(exclude={"type"})
+    if model is PeakFlux:
+        return PeakFlux(peak_timescale=None, **fields)
+    return AverageFlux(integration=None, **fields)
 
 
 def make_magnitude(value, time=None, time_role=None) -> ApparentMagnitude:
@@ -60,6 +84,8 @@ def make_redshift(value) -> Redshift:
         (redshift([0]).model_dump(mode="json"), Redshift),
         (t90([0]).model_dump(mode="json"), T90),
         (flux([0]).model_dump(mode="json"), Flux),
+        (flux_variant(PeakFlux).model_dump(mode="json"), PeakFlux),
+        (flux_variant(AverageFlux).model_dump(mode="json"), AverageFlux),
         (fluence([0]).model_dump(mode="json"), Fluence),
         (
             EventClassification(value="long_grb", anchor=Anchor(ids=[0])).model_dump(mode="json"),
@@ -94,7 +120,7 @@ def test_contextual_magnitude_limit_retains_its_written_relation():
     report = magnitude([0], is_upper_limit=True, relation_kind="lt")
 
     assert report.is_upper_limit is True
-    assert report.value.kind == "lt"
+    assert report.value.relation == "lt"
 
 
 def test_magnitude_accepts_a_bare_scalar():
@@ -130,6 +156,29 @@ def test_magnitude_time_does_not_require_a_role():
     assert report.time_role is None
 
 
+def test_magnitude_accepts_a_median_time_role():
+    """A table median time keeps its documented semantic role."""
+    report = make_magnitude(
+        scalar("20.1", "magnitude"),
+        time=event_time([0]).value,
+        time_role="median",
+    )
+
+    assert report.time_role == "median"
+
+
+def test_event_time_accepts_an_anchored_span():
+    """An event-time report can describe an explicitly bounded occurrence."""
+    span = AnchoredInterval(
+        anchor=TimeRepresentations(values=[TimeReference(kind="t0")]),
+        duration=duration("1", "month"),
+        direction="before",
+    )
+    report = EventTime(value=span, role="occurrence", anchor=Anchor(ids=[0]))
+
+    assert report.value.direction == "before"
+
+
 def test_redshift_accepts_a_bare_scalar():
     """A redshift may contain a scalar without an explicit relation."""
     report = make_redshift(scalar("0.1", "dimensionless"))
@@ -141,7 +190,7 @@ def test_redshift_preserves_a_written_bound():
     """A redshift retains a non-equality relation from the source."""
     report = redshift([0], relation_kind="gte")
 
-    assert report.value.kind == "gte"
+    assert report.value.relation == "gte"
 
 
 @pytest.mark.parametrize("value", [scalar("0.1", "degree"), relation("0.1", "degree")])
@@ -164,7 +213,7 @@ def test_t90_accepts_a_half_open_energy_band(start, end, provided_endpoint):
     """A T90 energy band may keep only its written boundary."""
     report = T90(
         value=relation("18", "second"),
-        energy_band=NumericRange(start=start, end=end),
+        energy_band=ValueInterval(start=start, end=end),
         statistical_level=None,
         anchor=Anchor(ids=[0]),
     )
@@ -190,7 +239,7 @@ def test_t90_energy_band_requires_kiloelectronvolts():
     with pytest.raises(ValidationError) as error:
         T90(
             value=relation("18", "second"),
-            energy_band=NumericRange(
+            energy_band=ValueInterval(
                 start=scalar("15", "degree"),
                 end=scalar("500", "kiloelectronvolt"),
             ),

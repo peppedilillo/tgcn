@@ -3,27 +3,28 @@
 from gcn_circular_parser.reports import Anchor
 from gcn_circular_parser.reports import ApparentMagnitude
 from gcn_circular_parser.reports import CalendarDate
-from gcn_circular_parser.reports import CalendarInstant
+from gcn_circular_parser.reports import CalendarDatetime
 from gcn_circular_parser.reports import ClockTime
 from gcn_circular_parser.reports import CoordinateFrame
 from gcn_circular_parser.reports import DecimalCoordinatePair
 from gcn_circular_parser.reports import EventTime
 from gcn_circular_parser.reports import Fluence
 from gcn_circular_parser.reports import Flux
+from gcn_circular_parser.reports import IntegerToken
 from gcn_circular_parser.reports import Localization
 from gcn_circular_parser.reports import LocalizationPoint
 from gcn_circular_parser.reports import MonthToken
 from gcn_circular_parser.reports import NumericToken
-from gcn_circular_parser.reports import PowerOfTen
 from gcn_circular_parser.reports import Redshift
 from gcn_circular_parser.reports import RelationKind
 from gcn_circular_parser.reports import RelationValue
 from gcn_circular_parser.reports import ScalarValue
 from gcn_circular_parser.reports import SkyPosition
-from gcn_circular_parser.reports import SourceTimeZone
 from gcn_circular_parser.reports import SourceUnit
 from gcn_circular_parser.reports import T90
 from gcn_circular_parser.reports import TimeRepresentations
+from gcn_circular_parser.reports import TimeZone
+from gcn_circular_parser.reports import UnsignedNumericToken
 
 
 def scalar(text: str, unit: str) -> ScalarValue:
@@ -36,24 +37,24 @@ def scalar(text: str, unit: str) -> ScalarValue:
 
 def relation(text: str, unit: str, kind: RelationKind = "eq") -> RelationValue:
     """Return a source scalar relation."""
-    return RelationValue(kind=kind, value=scalar(text, unit), uncertainty=None)
+    return RelationValue(relation=kind, value=scalar(text, unit), uncertainty=None)
 
 
 def event_time(anchor_ids: list[int], day: str = "02") -> EventTime:
     """Return a complete UTC event time."""
-    instant = CalendarInstant(
+    instant = CalendarDatetime(
         kind="calendar",
         date=CalendarDate(
-            year=NumericToken(text="2026"),
+            year=UnsignedNumericToken(text="2026"),
             month=MonthToken(text="01", kind="number"),
-            day=NumericToken(text=day),
+            day=UnsignedNumericToken(text=day),
         ),
         clock=ClockTime(
-            hour=NumericToken(text="03"),
-            minute=NumericToken(text="04"),
-            second=NumericToken(text="05"),
+            hour=UnsignedNumericToken(text="03"),
+            minute=UnsignedNumericToken(text="04"),
+            second=UnsignedNumericToken(text="05"),
+            tz=TimeZone(text="Z", is_utc=True),
         ),
-        zone=SourceTimeZone(text="Z", kind="utc"),
     )
     return EventTime(
         value=TimeRepresentations(values=[instant]),
@@ -113,10 +114,8 @@ def flux(anchor_ids: list[int], text: str = "1.2e-7") -> Flux:
         scale=None,
         is_upper_limit=False,
         quantity_kind="photon",
-        temporal_role=None,
         absorption=None,
         energy_band=None,
-        integration=None,
         statistical_level=None,
         anchor=Anchor(ids=anchor_ids),
     )
@@ -126,7 +125,7 @@ def fluence(anchor_ids: list[int], text: str = "1.2", exponent: str = "-6") -> F
     """Return a scaled whole-event energy fluence."""
     return Fluence(
         value=relation(text, "energy_fluence"),
-        scale=PowerOfTen(exponent=exponent),
+        scale=IntegerToken(text=exponent),
         component="whole_event",
         energy_band=None,
         integration=None,

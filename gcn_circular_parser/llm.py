@@ -123,8 +123,9 @@ Use the response schema as the formatting contract.
 - Copy every written numeric token exactly, including trailing zeroes. Do not
   calculate or convert values.
 - Keep every complete uncertainty. Store a symmetric error once. Put
-  asymmetric errors in the positive and negative fields without changing
-  their signs, even when the source order is reversed.
+  asymmetric error magnitudes in the unsigned `upper` and `lower` fields,
+  without their written signs. Map `+0.42/-0.47` to upper `0.42` and lower
+  `0.47`, even when the source order is reversed.
 - For a coefficient followed by a base-ten factor, keep the coefficient and
   error tokens unscaled and store the written exponent in `scale`. A factor
   after a parenthesized value and error, as in `(1.4+/-0.3)e-6`, is shared.
@@ -132,21 +133,25 @@ Use the response schema as the formatting contract.
 - Apply explicitly shared units, energy bands, dates, zones, systems, times,
   and statistical levels to the values they govern, including every value
   joined in one compound statement unless the source narrows the scope. Set
-  unit text to null when no unit token is written. Use
-  `eq` for an exact value with an equals sign or no written operator. Use
-  `approximate` only when the source says so, and map written `>`, `>=` or
-  `≥`, `<`, and `<=` or `≤` operators to `gt`, `gte`, `lt`, and `lte`.
-  Relation kind describes the written numeric expression. For example, use
-  `gte` or `lt` for a redshift bound when the source writes that operator.
+  unit text to null when no unit token is written.
+- Use `eq` for an exact value with an equals sign or no written operator. Use
+  `approximate` only when the source explicitly marks the value approximate.
+  Map written `>`, `>=` or `≥`, `<`, and `<=` or `≤` operators to `gt`,
+  `gte`, `lt`, and `lte` respectively.
 - Set a statistical level only from a written percentage, sigma, or the phrase
   `statistical uncertainty`. A numerical error alone has no statistical level.
 - Keep equivalent written coordinate or time forms together.
+- Represent a signed relative time as one `RelativeInstant`: its offset is the
+  unsigned magnitude, with a negative sign meaning `before` and a positive
+  sign meaning `after`. Do not turn a point offset into a zero-duration span.
 - Anchor each report to the smallest segments needed for all its fields.
 
 Report selection:
 - Event time: a trigger, detection, occurrence, start, or peak time with at
-  least second precision. Exclude observation times, search windows, MET, GPS,
-  and relative times. Keep partial dates partial.
+  least second precision. Include relative instants and spans when they
+  describe when the event occurred. Exclude observation, search, and
+  operational windows, as well as MET and GPS values. Keep partial dates
+  partial.
 - Localization: return one report for each independently contributed analytic
   geometry. Exclude map-only regions and detailed systematic mixtures.
 - Magnitude: return one contributed apparent measurement or upper limit per
@@ -154,9 +159,10 @@ Report selection:
   `is_upper_limit` when the source calls the value an upper limit, even when
   its number is written with `=`, or no operator. Exclude absolute magnitudes,
   colors, rates, evolution summaries, calibration objects, and catalog values.
-  Prefer table values over summaries of the same results. Set `time_role` only
-  when the source explicitly identifies a start or midpoint; otherwise leave
-  it null.
+  In a table, attach an error column to the measurement in the same row as its
+  uncertainty. Prefer table values over summaries of the same results. Set
+  `time_role` only when the source explicitly identifies a start, midpoint, or
+  median; otherwise leave it null.
 - Redshift: return contributed numerical source or host measurements and
   bounds. Represent bounds through the value's written relation kind. A
   preferred estimate that is also described as a bound produces separate
@@ -168,12 +174,16 @@ Report selection:
   analysis alone does not make an otherwise stated value tentative.
 - T90: return numerical durations and their stated energy bands.
 - Flux: return contributed X-ray or gamma-ray energy, photon, and mCrab
-  fluxes, including ordinary, average, peak, and upper-limit values. Return one
-  report per value and measurement window. Do not deduplicate equal limits for
-  separate transits: put each transit's clock time in its measurement window.
-  Copy its shared date, zone, and scan band only when the source associates
-  them. A peak flux derived in a stated spectral context keeps that context's
-  energy band.
+  fluxes, including upper limits. Use `PeakFlux` for values called peak or
+  maximum, retaining only a stated peak-bin timescale; ignore the peak start
+  time and endpoint interval. Use `AverageFlux` for values called average or
+  explicitly qualified by a non-peak integration duration or span. Use
+  ordinary `Flux` otherwise. Return one report for every separately stated
+  measurement, even when equal values occur in separate transits. A clock
+  instant alone is not an integration window. Copy shared dates, zones, scan
+  bands, and windows only when the source associates them with the flux. A
+  peak flux derived in a stated spectral context keeps that context's energy
+  band.
   Exclude count rates, luminosities, optical or radio fluxes and flux densities,
   and calibration quantities. Do not use an observing exposure as an
   integration window unless the source explicitly makes that association.

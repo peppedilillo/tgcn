@@ -13,10 +13,10 @@ from gcn_circular_parser.reports import LocalizationCircle
 from gcn_circular_parser.reports import LocalizationEllipse
 from gcn_circular_parser.reports import LocalizationPolygon
 from gcn_circular_parser.reports import LocalizationRectangle
-from gcn_circular_parser.reports import NumericToken
 from gcn_circular_parser.reports import SkyPosition
 from gcn_circular_parser.reports import SourceUnit
 from gcn_circular_parser.reports import SymmetricUncertainty
+from gcn_circular_parser.reports import UnsignedNumericToken
 
 
 def sky_position() -> SkyPosition:
@@ -35,7 +35,10 @@ def sky_position() -> SkyPosition:
 
 def uncertainty() -> SymmetricUncertainty:
     """Return one valid symmetric coordinate uncertainty."""
-    return SymmetricUncertainty(kind="symmetric", value=NumericToken(text="0.1"))
+    return SymmetricUncertainty(
+        kind="symmetric",
+        magnitude=UnsignedNumericToken(text="0.1"),
+    )
 
 
 def axis_error(unit: str) -> CoordinateAxisError:
@@ -112,7 +115,7 @@ def test_ellipse_requires_angular_axes(semi_major_unit, semi_minor_unit, is_vali
         "position": sky_position(),
         "semi_major": scalar("1", semi_major_unit),
         "semi_minor": scalar("0.5", semi_minor_unit),
-        "position_angle": None,
+        "rotation": None,
         "error_role": "statistical",
         "level": None,
     }

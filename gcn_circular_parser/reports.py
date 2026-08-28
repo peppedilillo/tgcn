@@ -26,28 +26,51 @@ class Anchor(_Model):
         return self
 
 
-NumericText = Annotated[
-    str,
-    Field(pattern=r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$"),
-]
+_INTEGER = r"\d+"
+_NUMBER = r"(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?"
 
-IntegerText = Annotated[str, Field(pattern=r"^[+-]?\d+$")]
+
+class IntegerToken(_Model):
+    """One integer numeric token, as written in text."""
+
+    text: Annotated[
+        str,
+        Field(pattern=rf"^[+-]?{_INTEGER}$"),
+    ]
+
+
+class UnsignedIntegerToken(IntegerToken):
+    """One unsigned integer numeric token, as written in text."""
+
+    text: Annotated[
+        str,
+        Field(pattern=rf"^{_INTEGER}$"),
+    ]
 
 
 class NumericToken(_Model):
-    """One number copied exactly from the source."""
+    """One numeric token with an optional leading sign, in decimal or scientific
+    notation, as written in text."""
 
-    text: NumericText
+    text: Annotated[
+        str,
+        Field(pattern=rf"^[+-]?{_NUMBER}$"),
+    ]
 
 
-class PowerOfTen(_Model):
-    """A written base-ten scale shared by a value and its uncertainty."""
+class UnsignedNumericToken(NumericToken):
+    """One unsigned numeric token in decimal or scientific notation, as written in
+    text."""
 
-    exponent: IntegerText
+    text: Annotated[
+        str,
+        Field(pattern=rf"^{_NUMBER}$"),
+    ]
 
 
 class SourceUnit(_Model):
-    """A source unit and its meaning; text is null when it is not written."""
+    """A source unit and its meaning, as it appears in the source text; text is null
+    when it is not written."""
 
     text: str | None
     kind: Literal[
@@ -74,44 +97,90 @@ class SourceUnit(_Model):
     ]
 
 
+class TimeUnit(SourceUnit):
+    """A source unit that measures elapsed time."""
+
+    kind: Literal[
+        "millisecond",
+        "second",
+        "kilosecond",
+        "minute",
+        "hour",
+        "day",
+        "month",
+        "year",
+    ]
+
+
+class SecondUnit(TimeUnit):
+    """A source unit normalized specifically as seconds."""
+
+    kind: Literal["second"]
+
+
 class ScalarValue(_Model):
-    """One source scalar, before parsing or conversion."""
+    """One numeric token and an unit of measure."""
 
     kind: Literal["scalar"] = "scalar"
     value: NumericToken
     unit: SourceUnit
 
 
+class UnsignedScalarValue(ScalarValue):
+    """A scalar not allowing sign."""
+
+    value: UnsignedNumericToken
+
+
+class TimeDuration(UnsignedScalarValue):
+    """A non-negative elapsed time, without an instant or relation."""
+
+    unit: TimeUnit
+
+
+class SecondsDuration(TimeDuration):
+    """A non-negative duration measured in seconds."""
+
+    unit: SecondUnit
+
+
 class SymmetricUncertainty(_Model):
-    """One written symmetric error, stored once."""
+    """An uncertainty with equal upper and lower magnitudes."""
 
     kind: Literal["symmetric"]
-    value: NumericToken
+    magnitude: UnsignedNumericToken
 
 
 class AsymmetricUncertainty(_Model):
-    """A written asymmetric error split by semantic sign.
-
-    Keep the written plus sign on positive and minus sign on negative.
-    """
+    """An uncertainty with separate upper and lower magnitudes."""
 
     kind: Literal["asymmetric"]
-    positive: NumericToken
-    negative: NumericToken
+    upper: UnsignedNumericToken
+    lower: UnsignedNumericToken
 
 
 Uncertainty = SymmetricUncertainty | AsymmetricUncertainty
 
 
-RelationKind = Literal["eq", "approximate", "gt", "gte", "lt", "lte"]
+RelationKind = Annotated[
+    Literal["eq", "approximate", "gt", "gte", "lt", "lte"],
+    Field(
+        description=(
+            "The normalized relation between a value and its reference. `eq` "
+            "denotes explicit equality or an unqualified exact value; "
+            "`approximate` denotes an explicitly approximate value; `gt`, `gte`, "
+            "`lt`, and `lte` denote the corresponding inequalities."
+        )
+    ),
+]
 
 
 class RelationValue(_Model):
-    """A source scalar with its relation and optional written uncertainty."""
+    """A source scalar with its relation and optional uncertainty."""
 
     value: ScalarValue
     uncertainty: Uncertainty | None
-    kind: RelationKind
+    relation: RelationKind
 
 
 def _relation_scalar(value: RelationValue | ScalarValue) -> ScalarValue:
@@ -134,8 +203,8 @@ def _require_unit(unit: SourceUnit, allowed: set[str], field: str) -> None:
         raise ValueError(f"{field} has invalid unit: {unit.kind}")
 
 
-class NumericRange(_Model):
-    """One or two source values that form a range."""
+class ValueInterval(_Model):
+    """One or two scalar values forming an interval or range, possibly half-open."""
 
     kind: Literal["range"] = "range"
     start: ScalarValue | None
@@ -149,59 +218,59 @@ class NumericRange(_Model):
 
 
 class MonthToken(_Model):
+    """A token representing a month by number or name, as it appears in the source
+    text."""
+
     text: str
     kind: Literal["number", "name"]
 
 
 class CalendarDate(_Model):
-    """A written calendar date; year is null when the source omits it."""
+    """A calendar date in year-month-day order, with an optional year."""
 
-    year: NumericToken | None
+    year: UnsignedNumericToken | None
     month: MonthToken
-    day: NumericToken
+    day: UnsignedNumericToken
+
+
+class TimeZone(_Model):
+    """A time-zone designation as written in the source."""
+
+    text: str
+    is_utc: Annotated[bool, Field(description="True when the time-zone designation represents UTC.")]
 
 
 class ClockTime(_Model):
-    hour: NumericToken
-    minute: NumericToken
-    second: NumericToken
+    """A clock time in hour-minute-second order."""
+
+    hour: UnsignedNumericToken
+    minute: UnsignedNumericToken
+    second: UnsignedNumericToken
+    tz: TimeZone | None
 
 
-class SourceTimeZone(_Model):
-    text: str | None
-    kind: Literal["utc", "offset", "unstated"]
+class CalendarDatetime(_Model):
+    """A calendar date and a time with optional time zone."""
 
-    @model_validator(mode="after")
-    def validate_text(self):
-        if self.kind == "unstated" and self.text is not None:
-            raise ValueError("an unstated timezone cannot have source text")
-        if self.kind == "offset" and self.text is None:
-            raise ValueError("a numeric timezone offset requires source text")
-        return self
-
-
-class CalendarInstant(_Model):
     kind: Literal["calendar"]
-    date: CalendarDate | None
+    date: CalendarDate
     clock: ClockTime
-    zone: SourceTimeZone
 
 
 class MjdInstant(_Model):
+    """A Modified Julian Date."""
+
     kind: Literal["mjd"]
-    value: NumericToken
+    value: UnsignedNumericToken
 
 
 class SecondsOfDayInstant(_Model):
-    kind: Literal["seconds_of_day"]
-    value: ScalarValue
-    date: CalendarDate | None
-    zone: SourceTimeZone
+    """A seconds-since-midnight instant with optional date and time zone."""
 
-    @model_validator(mode="after")
-    def validate_unit(self):
-        _require_units([self.value], {"second"}, "seconds-of-day value")
-        return self
+    kind: Literal["seconds_of_day"]
+    value: SecondsDuration
+    date: CalendarDate | None
+    tz: TimeZone | None
 
 
 class TimeReference(_Model):
@@ -215,101 +284,94 @@ class TimeReference(_Model):
 
 
 class RelativeInstant(_Model):
-    kind: Literal["relative"]
-    offset: ScalarValue
-    direction: Literal["signed", "before", "after"]
-    reference: TimeReference
+    """One point in time offset before or after a named reference."""
 
-    @model_validator(mode="after")
-    def validate_unit(self):
-        _require_units([self.offset], {"second", "minute", "hour", "day"}, "relative time")
-        return self
+    kind: Literal["relative"]
+    offset: TimeDuration
+    direction: Annotated[
+        Literal["before", "after"],
+        Field(description="Whether the instant occurs before or after the reference."),
+    ]
+    reference: TimeReference
 
 
 # fmt: off
 TimeInstant = (
-    CalendarInstant
-    | MjdInstant
-    | SecondsOfDayInstant
-    | RelativeInstant
+        CalendarDatetime
+        | ClockTime
+        | MjdInstant
+        | SecondsOfDayInstant
+        | RelativeInstant
 )
 # fmt: on
 
-
-class TimeInterval(_Model):
-    kind: Literal["interval"]
-    start: TimeInstant
-    end: TimeInstant
-
-
-# fmt: off
-TimeExpression = (
-    CalendarInstant
-    | MjdInstant
-    | SecondsOfDayInstant
-    | RelativeInstant
-    | TimeInterval
-)
-# fmt: on
-
-TimeEndpoint = TimeInstant | CalendarDate | TimeReference
+TimeBoundary = TimeInstant | CalendarDate | TimeReference
 
 
 class TimeRepresentations(_Model):
-    """All written representations of one semantic time or interval."""
+    """Equivalent source representations of one semantic time.
 
-    values: Annotated[list[TimeExpression], Field(min_length=1)]
+    Exact and approximate source forms share this representation because time
+    approximation is not retained.
+    """
 
-
-class MeasurementWindow(_Model):
-    """Only timing explicitly stated for one measurement."""
-
-    duration: RelationValue | None
-    start: TimeEndpoint | None
-    end: TimeEndpoint | None
-
-    @model_validator(mode="after")
-    def validate_window(self):
-        if self.duration is None and self.start is None and self.end is None:
-            raise ValueError("a measurement window must contain timing information")
-        if self.duration is not None:
-            _require_units(
-                [self.duration.value],
-                {"millisecond", "second", "kilosecond", "minute", "hour", "day", "month", "year"},
-                "measurement window duration",
-            )
-        return self
+    values: Annotated[list[TimeBoundary], Field(min_length=1)]
 
 
-class ConfidenceLevel(_Model):
-    """An explicitly written percentage level."""
+class EndpointInterval(_Model):
+    """A span with explicitly written start and end times."""
+
+    kind: Literal["endpoint_interval"] = "endpoint_interval"
+    start: TimeRepresentations
+    end: TimeRepresentations
+    duration: Annotated[
+        TimeDuration | None,
+        Field(description=("An explicitly stated duration associated with the endpoints; null " "when absent.")),
+    ]
+
+
+class AnchoredInterval(_Model):
+    """A span extending for a duration before or after one anchor time.
+
+    Unlike a relative instant, this represents the full span rather than its
+    displaced endpoint.
+    """
+
+    kind: Literal["anchored_interval"] = "anchored_interval"
+    anchor: TimeRepresentations
+    duration: TimeDuration
+    direction: Annotated[
+        Literal["before", "after"],
+        Field(description=("`before` makes the anchor the end of the span; `after` makes it " "the start.")),
+    ]
+
+
+TimeSpan = EndpointInterval | AnchoredInterval
+IntegrationWindow = TimeDuration | TimeSpan
+
+
+class PercentageLevel(_Model):
+    """An explicitly stated confidence or containment percentage level."""
 
     kind: Literal["percent"]
-    value: NumericToken
-    # PROMPT RULE: Use confidence level for quantifying confidence levels or how
-    # much of a spatial probability distribution or PSF is contained by the
-    # region.
+    value: UnsignedNumericToken
 
 
 class SigmaLevel(_Model):
-    """An explicitly written sigma level."""
+    """An explicitly stated sigma level."""
 
     kind: Literal["sigma"]
-    value: NumericToken
+    value: UnsignedNumericToken
 
 
 class UnstatedLevel(_Model):
-    """The exact phrase statistical uncertainty without a written level.
+    """A marker for a statement qualifying a statistical dispersion without an
+    explicit confidence or percentage level."""
 
-    Phrases such as statistical error do not qualify.
-    """
-
-    kind: Literal["unstated"]
-    meaning: Literal["statistical_uncertainty"]
+    pass
 
 
-# fmt: on
-StatisticalError = ConfidenceLevel | SigmaLevel | UnstatedLevel
+StatisticalUncertaintyLevel = PercentageLevel | SigmaLevel | UnstatedLevel
 
 
 class CoordinateFrame(_Model):
@@ -317,6 +379,8 @@ class CoordinateFrame(_Model):
 
 
 class DecimalCoordinatePair(_Model):
+    """Right ascension and declination coordinates in decimal notation."""
+
     notation: Literal["decimal"]
     ra: ScalarValue
     dec: ScalarValue
@@ -328,13 +392,15 @@ class DecimalCoordinatePair(_Model):
 
 
 class SexagesimalCoordinate(_Model):
-    """Ordered source components; RA and Dec give them their meaning."""
+    """An astronomical coordinate in sexagesimal notation."""
 
     sign: Literal["+", "-"] | None
-    components: Annotated[list[NumericToken], Field(min_length=2)]
+    components: Annotated[list[UnsignedNumericToken], Field(min_length=2)]
 
 
 class SexagesimalCoordinatePair(_Model):
+    """Right ascension and declination coordinates in sexagesimal notation."""
+
     notation: Literal["sexagesimal"]
     ra: SexagesimalCoordinate
     dec: SexagesimalCoordinate
@@ -351,6 +417,8 @@ class SkyPosition(_Model):
 
 
 class CoordinateAxisError(_Model):
+    """An error associated to an astronomical coordinate."""
+
     unit: SourceUnit
     uncertainty: Uncertainty
 
@@ -358,10 +426,12 @@ class CoordinateAxisError(_Model):
 LocalizationErrorRole = Literal["statistical", "systematic", "combined", "unspecified"]
 
 
-class PositionAngle(_Model):
+class RotationAngle(_Model):
+    """A rotation relative to the north."""
+
     angle: ScalarValue
     zero_direction: Literal["north"]
-    rotation: Literal["counterclockwise"]
+    rotation: Literal["counterclockwise", "clockwise"]
 
     @model_validator(mode="after")
     def validate_unit(self):
@@ -378,7 +448,7 @@ class LocalizationCircle(_Model):
     kind: Literal["circle"]
     position: SkyPosition
     radius: RelationValue
-    level: StatisticalError | None
+    level: StatisticalUncertaintyLevel | None
     role: LocalizationErrorRole
 
     @model_validator(mode="after")
@@ -397,7 +467,7 @@ class LocalizationRectangle(_Model):
     ra_error: CoordinateAxisError
     dec_error: CoordinateAxisError
     error_role: LocalizationErrorRole
-    level: StatisticalError | None
+    level: StatisticalUncertaintyLevel | None
 
     @model_validator(mode="after")
     def validate_units(self):
@@ -419,9 +489,9 @@ class LocalizationEllipse(_Model):
     position: SkyPosition
     semi_major: ScalarValue
     semi_minor: ScalarValue
-    position_angle: PositionAngle | None
+    rotation: RotationAngle | None
     error_role: LocalizationErrorRole
-    level: StatisticalError | None
+    level: StatisticalUncertaintyLevel | None
 
     @model_validator(mode="after")
     def validate_units(self):
@@ -436,14 +506,14 @@ class LocalizationEllipse(_Model):
 class LocalizationPolygon(_Model):
     kind: Literal["polygon"]
     vertices: Annotated[list[SkyPosition], Field(min_length=3)]
-    level: StatisticalError | None
+    level: StatisticalUncertaintyLevel | None
 
 
 class LocalizationAnnulus(_Model):
     kind: Literal["annulus"]
     center: SkyPosition
     radius: RelationValue
-    level: StatisticalError | None
+    level: StatisticalUncertaintyLevel | None
 
     @model_validator(mode="after")
     def validate_units(self):
@@ -473,8 +543,7 @@ class Localization(_Model):
 
 class EventTime(_Model):
     type: Literal["event_time"] = "event_time"
-    value: TimeRepresentations
-    anchor: Anchor
+    value: TimeRepresentations | TimeSpan
     role: Literal[
         "instant",
         "trigger",
@@ -483,6 +552,7 @@ class EventTime(_Model):
         "start",
         "peak",
     ]
+    anchor: Anchor
 
 
 class PhotometricSystem(_Model):
@@ -495,9 +565,9 @@ class ApparentMagnitude(_Model):
     is_upper_limit: bool
     band: str | None
     system: PhotometricSystem | None
-    time: TimeRepresentations | None
-    time_role: Literal["start", "midpoint"] | None
-    statistical_level: StatisticalError | None
+    time: TimeRepresentations | TimeSpan | None
+    time_role: Literal["start", "midpoint", "median"] | None
+    statistical_level: StatisticalUncertaintyLevel | None
     anchor: Anchor
 
     @model_validator(mode="after")
@@ -523,9 +593,9 @@ class Redshift(_Model):
 
 class T90(_Model):
     type: Literal["t90"] = "t90"
-    value: RelationValue
-    energy_band: NumericRange | None
-    statistical_level: StatisticalError | None
+    value: RelationValue | ScalarValue
+    energy_band: ValueInterval | None
+    statistical_level: StatisticalUncertaintyLevel | None
     anchor: Anchor
 
     @model_validator(mode="after")
@@ -541,36 +611,31 @@ class T90(_Model):
 
 
 class Flux(_Model):
-    """One contributed X-ray or gamma-ray flux."""
+    """An ordinary flux without a peak timescale or integration window."""
 
     type: Literal["flux"] = "flux"
     value: RelationValue
     scale: Annotated[
-        PowerOfTen | None,
-        Field(description="Written x10^n scale shared by the value and uncertainty; null for inline e notation."),
+        IntegerToken | None,
+        Field(description="A written x10^n scale shared by the value and uncertainty; " "null for inline e notation."),
     ]
     is_upper_limit: Annotated[
         bool,
-        Field(description="Whether the source calls this an upper limit, independent of its written relation."),
+        Field(description="Whether the source calls this an upper limit, independent " "of its written relation."),
     ]
     quantity_kind: Literal["energy", "photon", "crab"]
-    temporal_role: Annotated[
-        Literal["average", "peak"] | None,
-        Field(description="Average or peak when stated; null for an ordinary flux."),
-    ]
     absorption: Annotated[
         Literal["absorbed", "unabsorbed"] | None,
-        Field(description="The stated absorption treatment, or null when it is not stated."),
+        Field(description="The stated absorption treatment, or null when it is not " "stated."),
     ]
     energy_band: Annotated[
-        NumericRange | None,
-        Field(description="The written energy band; use only start for above and only end for below."),
+        ValueInterval | None,
+        Field(
+            description="A bounded or half-open written energy band. A lone start "
+            "is a lower threshold; a lone end is an upper threshold."
+        ),
     ]
-    integration: Annotated[
-        MeasurementWindow | None,
-        Field(description="The explicitly stated measurement window, not a nearby observing exposure."),
-    ]
-    statistical_level: StatisticalError | None
+    statistical_level: StatisticalUncertaintyLevel | None
     anchor: Anchor
 
     @model_validator(mode="after")
@@ -590,28 +655,59 @@ class Flux(_Model):
         return self
 
 
+class PeakFlux(Flux):
+    """A peak or maximum flux, optionally qualified by a bin timescale."""
+
+    type: Literal["peak_flux"] = "peak_flux"
+    peak_timescale: Annotated[
+        TimeDuration | None,
+        Field(
+            description=(
+                "The duration of the bin defining the peak flux; null when unstated. "
+                "Peak start times and endpoint intervals are outside this model."
+            )
+        ),
+    ]
+
+
+class AverageFlux(Flux):
+    """An average flux, optionally qualified by an integration window."""
+
+    type: Literal["average_flux"] = "average_flux"
+    integration: Annotated[
+        IntegrationWindow | None,
+        Field(description=("The explicit duration or span over which the flux is averaged; null " "when unstated.")),
+    ]
+
+
 class Fluence(_Model):
-    """One contributed X-ray or gamma-ray energy fluence."""
+    """An X-ray or gamma-ray energy-fluence measurement."""
 
     type: Literal["fluence"] = "fluence"
     value: RelationValue
     scale: Annotated[
-        PowerOfTen | None,
-        Field(description="Written x10^n scale shared by the value and uncertainty; null for inline e notation."),
+        IntegerToken | None,
+        Field(
+            description="A written x10^n scale shared by the value and uncertainty; "
+            "null for inline scientific notation."
+        ),
     ]
     component: Annotated[
         Literal["whole_event", "initial_pulse", "extended_emission"] | None,
-        Field(description="The stated event component; null when the source does not identify one."),
+        Field(description="The stated event component; null when the source does not " "identify one."),
     ]
     energy_band: Annotated[
-        NumericRange | None,
-        Field(description="The written energy band; use only start for above and only end for below."),
+        ValueInterval | None,
+        Field(
+            description="A bounded or half-open written energy band. A lone start "
+            "is a lower threshold; a lone end is an upper threshold."
+        ),
     ]
     integration: Annotated[
-        MeasurementWindow | None,
+        IntegrationWindow | None,
         Field(description="The explicitly stated spectral or measurement window."),
     ]
-    statistical_level: StatisticalError | None
+    statistical_level: StatisticalUncertaintyLevel | None
     anchor: Anchor
 
     @model_validator(mode="after")
@@ -691,6 +787,8 @@ Report = (
     | Redshift
     | T90
     | Flux
+    | PeakFlux
+    | AverageFlux
     | Fluence
 )
 # fmt: on
