@@ -69,20 +69,20 @@ class UnsignedNumericToken(NumericToken):
 
 
 class UnitTime(StrEnum):
-    MILLISECONDS = ("millisecond",)
-    SECOND = ("second",)
-    KILOSECOND = ("kilosecond",)
-    MINUTE = ("minute",)
-    HOUR = ("hour",)
-    DAY = ("day",)
-    MONTH = ("month",)
-    YEAR = ("year",)
+    MILLISECONDS = "millisecond"
+    SECOND = "second"
+    KILOSECOND = "kilosecond"
+    MINUTE = "minute"
+    HOUR = "hour"
+    DAY = "day"
+    MONTH = "month"
+    YEAR = "year"
 
 
 class UnitAngle(StrEnum):
-    DEGREE = ("degree",)
-    ARCMINUTE = ("arcminute",)
-    ARCSECOND = ("arcsecond",)
+    DEGREE = "degree"
+    ARCMINUTE = "arcminute"
+    ARCSECOND = "arcsecond"
     SEXAGESIMAL_HOUR = "sexagesimal_hour"
     SEXAGESIMAL_MINUTE = "sexagesimal_minute"
     SEXAGESIMAL_SECOND = "sexagesimal_second"
@@ -105,11 +105,6 @@ class UnitFluence(StrEnum):
     ERG_CM2 = "erg/cm2"
 
 
-class UnitOther(StrEnum):
-    MAGNITUDE = "magnitude"
-    DIMENSIONLESS = "dimensionless"
-
-
 # fmt: off
 type Unit = (
     UnitTime
@@ -117,17 +112,17 @@ type Unit = (
     | UnitEnergy
     | UnitFlux
     | UnitFluence
-    | UnitOther
+    | Literal["magnitude", "dimensionless"]
 )
 
 type UnitSecond = Literal[UnitTime.SECOND]
 type UnitDegree = Literal[UnitAngle.DEGREE]
-type UnitMagnitude = Literal[UnitOther.MAGNITUDE]
 type UnitPhotonFlux = Literal[UnitFlux.PH_CM2_S]
 type UnitEnergyFlux = Literal[UnitFlux.ERG_CM2_S]
 type UnitCrabFlux = Literal[UnitFlux.MILLICRAB]
-type UnitDimensionless = Literal[UnitOther.DIMENSIONLESS]
-type UnitAngularDistance =(
+type UnitMagnitude = Literal["magnitude"]
+type UnitDimensionless = Literal["dimensionless"]
+type UnitAngularDistance = (
     Literal[UnitAngle.DEGREE]
     | Literal[UnitAngle.ARCSECOND]
     | Literal[UnitAngle.ARCMINUTE]
@@ -138,7 +133,6 @@ type UnitAngularDistance =(
 class ScalarValue[UnitT: Unit](_Model):
     """One numeric token and a unit of measure."""
 
-    kind: Literal["scalar"] = "scalar"
     value: NumericToken
     unit: UnitT
 
@@ -167,17 +161,15 @@ class AsymmetricUncertainty(_Model):
 Uncertainty = SymmetricUncertainty | AsymmetricUncertainty
 
 
-RelationKind = Annotated[
-    Literal["eq", "approximate", "gt", "gte", "lt", "lte"],
-    Field(
-        description=(
-            "The normalized relation between a value and its reference. `eq` "
-            "denotes explicit equality or an unqualified exact value; "
-            "`approximate` denotes an explicitly approximate value; `gt`, `gte`, "
-            "`lt`, and `lte` denote the corresponding inequalities."
-        )
-    ),
-]
+class RelationKind(StrEnum):
+    """The normalized relation between a value and its reference."""
+
+    EQUAL = "eq"
+    APPROXIMATE = "approximate"
+    GREATER_THAN = "gt"
+    GREATER_THAN_OR_EQUAL = "gte"
+    LESS_THAN = "lt"
+    LESS_THAN_OR_EQUAL = "lte"
 
 
 class RelationValue[ScalarT: ScalarValue[Any]](_Model):
@@ -191,7 +183,6 @@ class RelationValue[ScalarT: ScalarValue[Any]](_Model):
 class ValueInterval[ScalarT: ScalarValue[Any]](_Model):
     """One or two scalar values forming an interval or range, possibly half-open."""
 
-    kind: Literal["range"] = "range"
     start: ScalarT | None
     end: ScalarT | None
 
@@ -423,7 +414,7 @@ class LocalizationCircle(_Model):
     position: SkyPosition
     radius: RelationValue[UnsignedScalarValue[UnitAngularDistance]]
     level: StatisticalUncertaintyLevel | None
-    role: LocalizationErrorRole
+    error_role: LocalizationErrorRole
 
 
 class LocalizationRectangle(_Model):
@@ -520,7 +511,7 @@ class Redshift(_Model):
 
 class T90(_Model):
     type: Literal["t90"] = "t90"
-    value: RelationValue[UnsignedScalarValue[UnitSecond]] | ScalarValue[UnitSecond]
+    value: RelationValue[UnsignedScalarValue[UnitSecond]] | UnsignedScalarValue[UnitSecond]
     energy_band: ValueInterval[UnsignedScalarValue[UnitEnergy]] | None
     statistical_level: StatisticalUncertaintyLevel | None
     anchor: Anchor

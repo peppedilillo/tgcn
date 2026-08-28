@@ -55,7 +55,7 @@ def test_circle_requires_an_angular_radius(unit):
         position=sky_position(),
         radius=relation("1", unit),
         level=None,
-        role="statistical",
+        error_role="statistical",
     )
 
     assert circle.radius.value.unit.value == unit
@@ -66,7 +66,7 @@ def test_circle_requires_an_angular_radius(unit):
             position=sky_position(),
             radius=relation("1", "second"),
             level=None,
-            role="statistical",
+            error_role="statistical",
         )
 
 

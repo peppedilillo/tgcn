@@ -28,7 +28,6 @@ from gcn_circular_parser.reports import UnitAngle
 from gcn_circular_parser.reports import UnitEnergy
 from gcn_circular_parser.reports import UnitFluence
 from gcn_circular_parser.reports import UnitFlux
-from gcn_circular_parser.reports import UnitOther
 from gcn_circular_parser.reports import UnitTime
 from gcn_circular_parser.reports import UnsignedNumericToken
 
@@ -38,7 +37,8 @@ _UNITS_BY_NAME: dict[str, Unit] = {
     **{unit.value: unit for unit in UnitEnergy},
     **{unit.value: unit for unit in UnitFlux},
     **{unit.value: unit for unit in UnitFluence},
-    **{unit.value: unit for unit in UnitOther},
+    "magnitude": "magnitude",
+    "dimensionless": "dimensionless",
     "photon_flux": UnitFlux.PH_CM2_S,
     "energy_flux": UnitFlux.ERG_CM2_S,
     "energy_fluence": UnitFluence.ERG_CM2,
