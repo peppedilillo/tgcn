@@ -27,6 +27,9 @@ REPORT_COLOR = {
     "redshift": "yellow",
     "t90": "red",
     "flux": "bright_cyan",
+    "upper_limit_flux": "bright_cyan",
+    "peak_flux": "bright_cyan",
+    "average_flux": "bright_cyan",
     "fluence": "bright_magenta",
 }
 REPORT_PREFIX = {
@@ -37,6 +40,9 @@ REPORT_PREFIX = {
     "redshift": "RED",
     "t90": "T90",
     "flux": "FLX",
+    "upper_limit_flux": "ULF",
+    "peak_flux": "PFL",
+    "average_flux": "AFL",
     "fluence": "FLU",
 }
 

@@ -9,6 +9,8 @@ from report_samples import scalar
 
 from gcn_circular_parser.reports import Anchor
 from gcn_circular_parser.reports import DecimalCoordinatePair
+from gcn_circular_parser.reports import Month
+from gcn_circular_parser.reports import MonthToken
 from gcn_circular_parser.reports import NumericToken
 from gcn_circular_parser.reports import RelationValue
 from gcn_circular_parser.reports import RelativeInstant
@@ -19,6 +21,7 @@ from gcn_circular_parser.reports import TimeZone
 from gcn_circular_parser.reports import UnitTime
 from gcn_circular_parser.reports import UnsignedNumericToken
 from gcn_circular_parser.reports import UnsignedScalarValue
+from gcn_circular_parser.reports import UnstatedLevel
 from gcn_circular_parser.reports import ValueInterval
 
 
@@ -84,6 +87,31 @@ def test_numeric_token_rejects_non_numeric_source_text(text):
         NumericToken(text=text)
 
     assert "text" in str(error.value)
+
+
+@pytest.mark.parametrize("text", ["08", "Aug"])
+def test_month_token_keeps_source_text_and_normalized_value(text):
+    """Numeric and named months share one normalized calendar value."""
+    month = MonthToken(text=text, value=Month.AUGUST)
+
+    assert month.text == text
+    assert month.value is Month.AUGUST
+
+
+def test_month_token_rejects_the_removed_source_form_field():
+    """Month notation is retained in text rather than a separate field."""
+    with pytest.raises(ValidationError):
+        MonthToken(text="08", value=Month.AUGUST, kind="number")
+
+
+def test_unstated_statistical_level_has_an_explicit_marker():
+    """An unstated level is distinguishable from a missing level."""
+    level = UnstatedLevel(kind="unstated")
+
+    with pytest.raises(ValidationError):
+        UnstatedLevel.model_validate({})
+
+    assert level.model_dump() == {"kind": "unstated"}
 
 
 def test_relation_requires_explicit_nullable_uncertainty():

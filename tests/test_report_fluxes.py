@@ -24,6 +24,7 @@ from gcn_circular_parser.reports import Fluence
 from gcn_circular_parser.reports import Flux
 from gcn_circular_parser.reports import FluxReport
 from gcn_circular_parser.reports import IntegerToken
+from gcn_circular_parser.reports import Month
 from gcn_circular_parser.reports import MonthToken
 from gcn_circular_parser.reports import PeakFlux
 from gcn_circular_parser.reports import PeakFluxReport
@@ -272,7 +273,7 @@ def test_endpoint_interval_keeps_written_boundaries_and_duration():
     """Endpoint spans retain only explicitly written timing."""
     date = CalendarDate(
         year=UnsignedNumericToken(text="2008"),
-        month=MonthToken(text="08", kind="number"),
+        month=MonthToken(text="08", value=Month.AUGUST),
         day=UnsignedNumericToken(text="04"),
     )
     window = EndpointInterval(
@@ -361,7 +362,7 @@ def test_fluence_rejects_a_non_energy_unit():
         make_fluence(value=relation("1.03", "ph/cm2/s"))
 
 
-@pytest.mark.parametrize("component", ["whole_event", "initial_pulse", "extended_emission", None])
+@pytest.mark.parametrize("component", ["whole_event", "pulse", "extended_emission", None])
 def test_fluence_preserves_supported_event_components(component):
     """Whole, component, and unspecified fluences remain distinguishable."""
     assert make_fluence(component=component).component == component

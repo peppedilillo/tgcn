@@ -5,6 +5,7 @@ from datetime import UTC
 import json
 
 from click.testing import CliRunner
+from pydantic import TypeAdapter
 import pytest
 from report_samples import event_time
 from report_samples import fluence
@@ -15,7 +16,11 @@ from report_samples import redshift
 from report_samples import t90
 
 from gcn_circular_parser.circulars import CircularReport
+from gcn_circular_parser.reports import AverageFlux
 from gcn_circular_parser.reports import EventClassification
+from gcn_circular_parser.reports import PeakFlux
+from gcn_circular_parser.reports import Report
+from gcn_circular_parser.reports import UpperLimitFlux
 from gcn_circular_parser.segmenter import Segment
 from scripts import report
 
@@ -44,6 +49,25 @@ def report_circular() -> CircularReport:
             magnitude([1], "19.9", "i"),
         ],
     )
+
+
+def report_types() -> set[str]:
+    """Return every report type represented by the Report union schema."""
+    schema = TypeAdapter(Report).json_schema()
+
+    def types_from(value: dict[str, object]) -> set[str]:
+        reference = value.get("$ref")
+        if reference is not None:
+            definition = schema["$defs"][reference.rsplit("/", maxsplit=1)[-1]]
+            return types_from(definition)
+
+        type_schema = value.get("properties", {}).get("type", {})
+        if "const" in type_schema:
+            return {type_schema["const"]}
+
+        return set().union(*(types_from(item) for item in value.get("anyOf", [])))
+
+    return types_from(schema)
 
 
 def test_prints_a_report_annotated_circular(monkeypatch, tmp_path):
@@ -105,6 +129,33 @@ def test_formats_report_references_as_model_dump_json():
     payload = reference.split(": ", maxsplit=1)[1]
 
     assert json.loads(payload) == extracted_report.model_dump(mode="json")
+
+
+def test_every_report_type_has_a_prefix_and_color():
+    """The renderer has a label and color for every report model."""
+    types = report_types()
+
+    assert set(report.REPORT_PREFIX) == types
+    assert set(report.REPORT_COLOR) == types
+
+
+@pytest.mark.parametrize(
+    ("model", "fields", "prefix"),
+    [
+        (UpperLimitFlux, {}, "ULF"),
+        (PeakFlux, {"peak_timescale": None}, "PFL"),
+        (AverageFlux, {"integration": None}, "AFL"),
+    ],
+)
+def test_formats_each_specialized_flux_type(model, fields, prefix):
+    """Specialized fluxes have distinct labels and the ordinary flux color."""
+    flux_fields = flux([1]).model_dump(exclude={"type"})
+    specialized_flux = model(**flux_fields, **fields)
+    circular = report_circular().model_copy(update={"reports": [specialized_flux]})
+
+    output = report._format_circular(circular)
+
+    assert f"\x1b[96m[{prefix}01]\x1b[0m" in output
 
 
 def test_reads_a_circular_from_standard_input(monkeypatch):

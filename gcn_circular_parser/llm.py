@@ -190,7 +190,7 @@ Report selection:
   and calibration quantities. Do not use an observing exposure as an
   integration window unless the source explicitly makes that association.
 - Fluence: return each contributed X-ray or gamma-ray energy fluence. Keep
-  whole-event, initial-pulse, and extended-emission values separate. Exclude
+  whole-event, pulse, and extended-emission values separate. Exclude
   photon counts, neutrino sensitivities, and values inferred from a flux.
 - Classification: return event or source classes concluded here, using only
   schema enum values. A target label alone is not a conclusion.

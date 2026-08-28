@@ -13,6 +13,7 @@ from gcn_circular_parser.reports import Flux
 from gcn_circular_parser.reports import IntegerToken
 from gcn_circular_parser.reports import Localization
 from gcn_circular_parser.reports import LocalizationPoint
+from gcn_circular_parser.reports import Month
 from gcn_circular_parser.reports import MonthToken
 from gcn_circular_parser.reports import NumericToken
 from gcn_circular_parser.reports import Redshift
@@ -66,7 +67,7 @@ def event_time(anchor_ids: list[int], day: str = "02") -> EventTime:
         kind="calendar",
         date=CalendarDate(
             year=UnsignedNumericToken(text="2026"),
-            month=MonthToken(text="01", kind="number"),
+            month=MonthToken(text="01", value=Month.JANUARY),
             day=UnsignedNumericToken(text=day),
         ),
         clock=ClockTime(

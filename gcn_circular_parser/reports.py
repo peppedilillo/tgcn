@@ -1,3 +1,4 @@
+from enum import IntEnum
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
@@ -193,12 +194,29 @@ class ValueInterval[ScalarT: ScalarValue[Any]](_Model):
         return self
 
 
+class Month(IntEnum):
+    """A normalized calendar month."""
+
+    JANUARY = 1
+    FEBRUARY = 2
+    MARCH = 3
+    APRIL = 4
+    MAY = 5
+    JUNE = 6
+    JULY = 7
+    AUGUST = 8
+    SEPTEMBER = 9
+    OCTOBER = 10
+    NOVEMBER = 11
+    DECEMBER = 12
+
+
 class MonthToken(_Model):
     """A token representing a month by number or name, as it appears in the source
     text."""
 
     text: str
-    kind: Literal["number", "name"]
+    value: Month
 
 
 class CalendarDate(_Model):
@@ -343,7 +361,7 @@ class UnstatedLevel(_Model):
     """A marker for a statement qualifying a statistical dispersion without an
     explicit confidence or percentage level."""
 
-    pass
+    kind: Literal["unstated"]
 
 
 StatisticalUncertaintyLevel = PercentageLevel | SigmaLevel | UnstatedLevel
@@ -611,7 +629,7 @@ class Fluence(_Model):
         ),
     ]
     component: Annotated[
-        Literal["whole_event", "initial_pulse", "extended_emission"] | None,
+        Literal["whole_event", "pulse", "extended_emission"] | None,
         Field(description="The stated event component; null when the source does not " "identify one."),
     ]
     energy_band: Annotated[
