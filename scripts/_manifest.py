@@ -18,13 +18,13 @@ class ManifestRecord(NamedTuple):
     line_number: int
 
 
-def read_manifest(path: Path, source: TextIO | None = None) -> list[ManifestRecord]:
-    """Read a split manifest, requiring unique IDs and boolean assignments."""
+def read_manifest(path: Path, source: TextIO | None = None, allow_duplicates: bool = False) -> list[ManifestRecord]:
+    """Read a split manifest with boolean assignments and optional duplicate IDs."""
     records = []
     identifiers = set()
     for record in read_jsonl(path, source):
         identifier = circular_id(record, path)
-        if identifier in identifiers:
+        if identifier in identifiers and not allow_duplicates:
             raise click.ClickException(f"Could not read {path}:{record.line_number}: duplicate circularId {identifier}")
         is_devel = record.content.get("is_devel")
         if type(is_devel) is not bool:

@@ -38,6 +38,10 @@ uv run brun lines benchmarks/manifest.jsonl benchmarks/data/benchmark.jsonl benc
 uv run brun reports benchmarks/manifest.jsonl benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \
   --lines benchmarks/predictions/lines.jsonl --batch-size 16 > benchmarks/predictions/reports.jsonl
 
+# rerun repeated manifest entries to check output stability
+uv run brun lines benchmarks/manifest.jsonl benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \
+  --allow-duplicate > benchmarks/predictions/lines.stability.jsonl
+
 # filter the manifest externally to run one split
 jq -c 'select(.is_devel == true)' benchmarks/manifest.jsonl | \
   uv run brun lines - benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \

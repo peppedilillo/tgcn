@@ -69,10 +69,10 @@ def manifest_circulars(records: list[ManifestRecord], circulars: dict[int, Circu
     return selected
 
 
-def read_brun_manifest(manifest: Path) -> list[ManifestRecord]:
+def read_brun_manifest(manifest: Path, allow_duplicates: bool) -> list[ManifestRecord]:
     """Read MANIFEST from a file or standard input."""
     source = sys.stdin if manifest == Path("-") else None
-    return read_manifest(manifest, source)
+    return read_manifest(manifest, source, allow_duplicates)
 
 
 def error_message(error: BaseException) -> str:
@@ -316,17 +316,22 @@ def main() -> None:
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
 )
 @click.option(
+    "--allow-duplicate",
+    is_flag=True,
+    help="Allow repeated circular IDs in the manifest.",
+)
+@click.option(
     "--batch-size",
     type=click.IntRange(min=1),
     default=BATCH_SIZE_DEFAULT,
     show_default=True,
     help="Maximum number of annotation requests in flight.",
 )
-def lines(manifest: Path, circulars: tuple[Path, ...], batch_size: int) -> None:
+def lines(manifest: Path, circulars: tuple[Path, ...], allow_duplicate: bool, batch_size: int) -> None:
     """Write annotated lines for every circular in MANIFEST; use - for standard input."""
     require_llm_configuration()
     source_circulars = load_circulars(circulars)
-    selected = manifest_circulars(read_brun_manifest(manifest), source_circulars)
+    selected = manifest_circulars(read_brun_manifest(manifest, allow_duplicate), source_circulars)
     asyncio.run(annotate_circulars(selected, batch_size))
 
 
@@ -342,6 +347,11 @@ def lines(manifest: Path, circulars: tuple[Path, ...], batch_size: int) -> None:
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
 )
 @click.option(
+    "--allow-duplicate",
+    is_flag=True,
+    help="Allow repeated circular IDs in the manifest.",
+)
+@click.option(
     "--batch-size",
     type=click.IntRange(min=1),
     default=BATCH_SIZE_DEFAULT,
@@ -354,11 +364,17 @@ def lines(manifest: Path, circulars: tuple[Path, ...], batch_size: int) -> None:
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
     help="JSONL file containing precomputed annotated lines.",
 )
-def reports(manifest: Path, circulars: tuple[Path, ...], batch_size: int, lines_path: Path | None) -> None:
+def reports(
+    manifest: Path,
+    circulars: tuple[Path, ...],
+    allow_duplicate: bool,
+    batch_size: int,
+    lines_path: Path | None,
+) -> None:
     """Write extracted reports for every circular in MANIFEST; use - for standard input."""
     require_llm_configuration()
     source_circulars = load_circulars(circulars)
-    records = read_brun_manifest(manifest)
+    records = read_brun_manifest(manifest, allow_duplicate)
     selected = manifest_circulars(records, source_circulars)
     annotations = load_annotated_lines(lines_path, records, source_circulars) if lines_path is not None else None
     asyncio.run(extract_circular_reports(selected, annotations, batch_size))

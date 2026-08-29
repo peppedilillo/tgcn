@@ -146,6 +146,31 @@ def test_lines_emits_every_manifest_record_in_order(tmp_path, monkeypatch):
     assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [2, 1, 3]
 
 
+def test_lines_allows_duplicate_manifest_records_when_requested(tmp_path, monkeypatch):
+    """Repeated manifest records run independently only with the opt-in flag."""
+    manifest, randomized, _ = benchmark_paths(tmp_path, [1, 1], [circular_record(1)])
+    calls = []
+
+    def fake_annotation(circular):
+        calls.append(circular.number)
+        return annotated(circular)
+
+    monkeypatch.setattr(
+        brun.CircularAnnotatedLine,
+        "from_circular",
+        classmethod(lambda cls, circular: fake_annotation(circular)),
+    )
+
+    rejected = invoke_brun(manifest, randomized)
+    accepted = invoke_brun(manifest, randomized, "--allow-duplicate")
+
+    assert rejected.exit_code != 0
+    assert "duplicate circularId 1" in rejected.output
+    assert accepted.exit_code == 0
+    assert calls == [1, 1]
+    assert [json.loads(line)["circularId"] for line in accepted.stdout.splitlines()] == [1, 1]
+
+
 def test_lines_reads_a_filtered_manifest_from_standard_input(tmp_path, monkeypatch):
     """Standard-input manifests process only their supplied records in order."""
     circulars = tmp_path / "circulars.jsonl"
@@ -519,6 +544,24 @@ def test_reports_process_every_manifest_record_in_order(tmp_path, monkeypatch):
 
     assert result.exit_code == 0
     assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [2, 1, 3]
+
+
+def test_reports_allows_duplicate_manifest_records_when_requested(tmp_path, monkeypatch):
+    """Repeated manifest records reuse annotations but extract reports independently."""
+    manifest, randomized, _ = benchmark_paths(tmp_path, [1, 1], [circular_record(1)])
+    lines_path = tmp_path / "lines.jsonl"
+    write_jsonl(lines_path, [{"circularId": 1, "lines": [{"id": 0, "value": "One line", "kind": "other"}]}])
+    calls = []
+    monkeypatch.setattr(brun, "extract_reports", lambda segments: calls.append(segments) or [])
+
+    rejected = invoke_reports(manifest, randomized, "--lines", lines_path)
+    accepted = invoke_reports(manifest, randomized, "--lines", lines_path, "--allow-duplicate")
+
+    assert rejected.exit_code != 0
+    assert "duplicate circularId 1" in rejected.output
+    assert accepted.exit_code == 0
+    assert len(calls) == 2
+    assert [json.loads(line)["circularId"] for line in accepted.stdout.splitlines()] == [1, 1]
 
 
 def test_reports_reads_a_filtered_manifest_from_standard_input(tmp_path, monkeypatch):
