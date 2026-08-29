@@ -7,6 +7,7 @@ from gcn_circular_parser.reports import CalendarDatetime
 from gcn_circular_parser.reports import ClockTime
 from gcn_circular_parser.reports import CoordinateFrame
 from gcn_circular_parser.reports import DecimalCoordinatePair
+from gcn_circular_parser.reports import EventDuration
 from gcn_circular_parser.reports import EventTime
 from gcn_circular_parser.reports import Fluence
 from gcn_circular_parser.reports import Flux
@@ -21,7 +22,6 @@ from gcn_circular_parser.reports import RelationKind
 from gcn_circular_parser.reports import RelationValue
 from gcn_circular_parser.reports import ScalarValue
 from gcn_circular_parser.reports import SkyPosition
-from gcn_circular_parser.reports import T90
 from gcn_circular_parser.reports import TimeRepresentations
 from gcn_circular_parser.reports import TimeZone
 from gcn_circular_parser.reports import Unit
@@ -118,10 +118,18 @@ def redshift(
     )
 
 
-def t90(anchor_ids: list[int], text: str = "18") -> T90:
-    """Return an exact T90 without an energy band."""
-    return T90(
-        value=relation(text, "second"),
+def event_duration(
+    anchor_ids: list[int],
+    text: str = "18",
+    definition: str = "t90",
+    component: str = "whole_event",
+    unit: str = "second",
+) -> EventDuration:
+    """Return an event duration without an energy band."""
+    return EventDuration(
+        value=relation(text, unit),
+        definition=definition,
+        component=component,
         energy_band=None,
         statistical_level=None,
         anchor=Anchor(ids=anchor_ids),

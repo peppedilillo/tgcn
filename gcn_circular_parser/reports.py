@@ -485,14 +485,23 @@ class Localization(_Model):
 
 class EventTime(_Model):
     type: Literal["event_time"] = "event_time"
-    value: TimeRepresentations | TimeSpan
-    role: Literal[
-        "instant",
-        "trigger",
-        "detection",
-        "occurrence",
-        "start",
-        "peak",
+    value: TimeRepresentations
+    role: Annotated[
+        Literal[
+            "trigger",
+            "start",
+            "peak",
+            "pulse",
+            "end",
+        ],
+        Field(
+            description=(
+                "Specifies the role of the timestamp: `trigger` denotes the trigger or "
+                "detection time; `start` the event onset; `peak` the time of maximum "
+                "emission; `pulse` the timing of an individual pulse; and `end` the "
+                "stated time at which the event ends."
+            )
+        ),
     ]
     anchor: Anchor
 
@@ -527,12 +536,22 @@ class Redshift(_Model):
     anchor: Anchor
 
 
-class T90(_Model):
-    type: Literal["t90"] = "t90"
-    value: RelationValue[UnsignedScalarValue[UnitSecond]] | UnsignedScalarValue[UnitSecond]
+class EventDuration(_Model):
+    """A reported duration of an event or one of its pulses."""
+
+    type: Literal["event_duration"] = "event_duration"
+    value: RelationValue[UnsignedScalarValue[UnitTime]] | UnsignedScalarValue[UnitTime] | TimeSpan
+    definition: Literal["t90", "t50", "reported"]
+    component: Literal["whole_event", "pulse"]
     energy_band: ValueInterval[UnsignedScalarValue[UnitEnergy]] | None
     statistical_level: StatisticalUncertaintyLevel | None
     anchor: Anchor
+
+    @model_validator(mode="after")
+    def validate_component(self):
+        if (self.definition != "reported") and (self.component != "whole_event"):
+            raise ValueError("T90 and T50 durations must describe the whole event")
+        return self
 
 
 type FluxKind = Literal["energy", "photon", "crab"]
@@ -710,7 +729,7 @@ Report = (
     | EventTime
     | ApparentMagnitude
     | Redshift
-    | T90
+    | EventDuration
     | UpperLimitFluxReport
     | FluxReport
     | PeakFluxReport

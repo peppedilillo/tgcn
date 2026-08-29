@@ -112,6 +112,24 @@ def test_report_prompt_selects_upper_limit_fluxes_before_peak_or_average_fluxes(
     assert "Upper limits are not peak or average flux reports" in prompt
 
 
+def test_report_prompt_selects_and_excludes_event_duration_cases():
+    """Duration guidance keeps the development-split boundary explicit."""
+    prompt = " ".join(REPORTS_PROMPT.split())
+
+    assert "T90, T50, generic whole-event duration, and explicit pulse duration" in prompt
+    assert "generic emission-episode durations" in prompt
+    assert "AnchoredInterval or EndpointInterval as the EventDuration value" in prompt
+    assert "return duplicate EventTime reports for those boundaries" in prompt
+
+
+def test_report_prompt_limits_event_times_to_explicit_point_roles():
+    """Generic occurrences and spans cannot become EventTime reports."""
+    prompt = " ".join(REPORTS_PROMPT.split())
+
+    assert "Omit a generic event or occurrence time with no supported role" in prompt
+    assert "Do not return spans as EventTime" in prompt
+
+
 def test_requests_line_annotations_from_luna_with_medium_reasoning(monkeypatch):
     """Line annotation uses the configured Luna model and structured output."""
     parsed = _LineAnnotations(

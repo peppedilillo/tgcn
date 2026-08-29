@@ -147,11 +147,13 @@ Use the response schema as the formatting contract.
 - Anchor each report to the smallest segments needed for all its fields.
 
 Report selection:
-- Event time: a trigger, detection, occurrence, start, or peak time with at
-  least second precision. Include relative instants and spans when they
-  describe when the event occurred. Exclude observation, search, and
-  operational windows, as well as MET and GPS values. Keep partial dates
-  partial.
+- Event time: return a point timestamp with at least second precision only
+  when the source explicitly identifies it as a trigger or detection (use
+  `trigger`), start, peak, pulse, or end. Omit a generic event or occurrence
+  time with no supported role. Do not return spans as EventTime; a stated
+  duration with an anchor or endpoints belongs in EventDuration. Exclude
+  observation, search, and operational windows, as well as MET and GPS values.
+  Keep partial dates partial.
 - Localization: return one report for each independently contributed analytic
   geometry. Exclude map-only regions and detailed systematic mixtures.
 - Magnitude: return one contributed apparent measurement or upper limit per
@@ -172,7 +174,19 @@ Report selection:
 - For redshift certainty, use `tentative` or `likely` only when the source
   qualifies the redshift interpretation or constraint itself. A preliminary
   analysis alone does not make an otherwise stated value tentative.
-- T90: return numerical durations and their stated energy bands.
+- Event duration: return each contributed numerical T90, T50, generic
+  whole-event duration, and explicit pulse duration. Use `definition="t90"`,
+  `"t50"`, or `"reported"` as written; use `component="whole_event"` for
+  T90, T50, and generic event durations, and `"pulse"` only for an explicit
+  pulse duration. Return one report per stated value and copy only explicitly
+  shared units, energy bands, and statistical levels. When a directly stated
+  duration has a written anchor or endpoints, use an AnchoredInterval or
+  EndpointInterval as the EventDuration value. Do not derive endpoints or a
+  duration, or return duplicate EventTime reports for those boundaries. Exclude
+  cited or catalog durations, trigger and detection windows, observing
+  exposures, qualitative duration labels, interval-only descriptions, and
+  generic emission-episode durations. An emission-episode description does not
+  exclude a separately stated T90 or T50.
 - Flux: return contributed X-ray or gamma-ray energy, photon, and mCrab
   fluxes. Use `UpperLimitFlux` when the source calls a flux an upper limit,
   even if its number is written with `=`, or no operator. Upper limits are not
