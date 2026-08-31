@@ -25,7 +25,6 @@ def make_flux(**changes) -> Flux:
         "kind": "ordinary",
         "value": token("5.51"),
         "unit": "erg/cm2/s",
-        "relation": "eq",
         "uncertainty": None,
         "scale": IntegerToken(text="-12"),
         "absorption": "unabsorbed",
@@ -132,12 +131,11 @@ def test_peak_flux_allows_an_unstated_timescale():
     assert make_flux(kind="peak").peak_timescale is None
 
 
-def test_fluence_has_no_removed_unit_or_relation_fields():
-    """Fluence keeps only its current source-preserving fields."""
+def test_fluence_has_no_unit_field():
+    """Fluence has no separate unit field."""
     fields = make_fluence().model_dump()
 
     assert "unit" not in fields
-    assert "relation" not in fields
 
 
 @pytest.mark.parametrize("component", ["whole_event", "pulse", "extended_emission", None])

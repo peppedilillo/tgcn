@@ -83,13 +83,14 @@ def test_detection_time_rejects_a_removed_role_field():
         type(event_time([0]))(**fields)
 
 
-def test_redshift_keeps_its_relation_without_a_unit_field():
-    """A redshift stores its normalized bound directly on the report."""
-    report = redshift([0], relation_kind="gte")
+def test_redshift_is_a_point_estimate_without_unit_or_relation_fields():
+    """A redshift stores only its point estimate and related metadata."""
+    report = redshift([0])
+    fields = report.model_dump()
 
     assert report.value.text == "0.1"
-    assert report.relation == "gte"
-    assert "unit" not in report.model_dump()
+    assert "unit" not in fields
+    assert "relation" not in fields
 
 
 def test_duration_requires_t90_or_t50():

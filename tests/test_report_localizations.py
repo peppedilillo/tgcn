@@ -44,8 +44,6 @@ def test_circle_requires_an_angular_radius(unit):
         position=sky_position(),
         radius=UnsignedNumericToken(text="1"),
         radius_unit=unit,
-        radius_relation="eq",
-        radius_uncertainty=None,
         level=None,
         error_role="statistical",
     )
@@ -95,16 +93,15 @@ def test_polygon_requires_three_vertices():
         LocalizationPolygon(kind="polygon", vertices=[sky_position()] * 2, center=None, level=None)
 
 
-def test_annulus_accepts_an_angular_radius():
-    """An annulus retains its angular radius and relation."""
+def test_annulus_retains_radius_uncertainty():
+    """An annulus retains the uncertainty defining its boundaries."""
     annulus = LocalizationAnnulus(
         kind="annulus",
         center=sky_position(),
         radius=UnsignedNumericToken(text="1"),
         radius_unit="arcminute",
-        radius_relation="gte",
-        radius_uncertainty=None,
+        radius_uncertainty=uncertainty(),
         level=None,
     )
 
-    assert annulus.radius_relation == "gte"
+    assert annulus.radius_uncertainty == uncertainty()

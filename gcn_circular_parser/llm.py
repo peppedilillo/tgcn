@@ -129,20 +129,13 @@ Apply explicitly shared context to every report it governs. Each report anchor
 must include every segment used to determine any of its fields, including
 shared units, bands, times, uncertainty levels, systems, and qualifiers.
 
-Return separate reports for distinct claims, even when they use the same
-numeric token with different relations. Do not duplicate repeated or
+Return separate reports for distinct claims. Do not duplicate repeated or
 paraphrased statements with the same normalized meaning.
 
 When choosing between alternative models or schema variants, select the most specific 
 option fully supported by the source text. Never use a more specific option by 
 inferring or fabricating missing values; use a less specific alternative instead. 
 Omit the result if the source information does not match any of the supported models.
-
-Normalize comparison symbols and unambiguous comparison wording into the
-relation field. Use `eq` for point values, including values described as
-approximate, about, or with `~`. Use `lt`, `lte`, `gt`, or `gte` for explicit
-bounds and preserve strict versus inclusive wording when it is stated. An
-upper or lower limit without stated strictness is inclusive.
 
 Choose localization geometry from the reported region. One position with one
 radial size is a circle; separate RA and Dec errors form a rectangle; two
@@ -158,6 +151,9 @@ observation.
 
 When several times qualify a magnitude, prefer a non-relative time; otherwise
 prefer a midpoint over a start time.
+
+Ignore redshift values assumed for other calculations (e.g., isotropic energy)
+and redshift boundaries.
 
 For fluxes and fluences, keep an exponent inside a numeric token when it is written 
 as part of that token and set `scale` to null. When one exponent applies to both the 

@@ -17,7 +17,6 @@ from gcn_circular_parser.reports import Month
 from gcn_circular_parser.reports import MonthToken
 from gcn_circular_parser.reports import NumericToken
 from gcn_circular_parser.reports import Redshift
-from gcn_circular_parser.reports import RelationKind
 from gcn_circular_parser.reports import SkyPosition
 from gcn_circular_parser.reports import TimeZone
 from gcn_circular_parser.reports import UnitFlux
@@ -69,11 +68,10 @@ def magnitude(
     )
 
 
-def redshift(anchor_ids: list[int], text: str = "0.1", relation_kind: RelationKind = RelationKind.EQUAL) -> Redshift:
+def redshift(anchor_ids: list[int], text: str = "0.1") -> Redshift:
     """Return a source redshift."""
     return Redshift(
         value=UnsignedNumericToken(text=text),
-        relation=relation_kind,
         uncertainty=None,
         method=None,
         anchor=Anchor(ids=anchor_ids),
@@ -109,7 +107,6 @@ def flux(
         kind=kind,
         value=UnsignedNumericToken(text=text),
         unit=unit,
-        relation="eq",
         uncertainty=None,
         scale=None,
         absorption=None,

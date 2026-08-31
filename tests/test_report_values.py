@@ -15,6 +15,7 @@ from gcn_circular_parser.reports import NumericToken
 from gcn_circular_parser.reports import PercentageLevel
 from gcn_circular_parser.reports import RelativeInstant
 from gcn_circular_parser.reports import SecondsOfDayInstant
+from gcn_circular_parser.reports import SexagesimalCoordinatePair
 from gcn_circular_parser.reports import SigmaLevel
 from gcn_circular_parser.reports import TimeReference
 from gcn_circular_parser.reports import TimeZone
@@ -26,6 +27,22 @@ from gcn_circular_parser.reports import UnsignedNumericToken
 def token(text: str) -> UnsignedNumericToken:
     """Return an unsigned numeric token."""
     return UnsignedNumericToken(text=text)
+
+
+def sexagesimal_pair(**changes) -> SexagesimalCoordinatePair:
+    """Return a valid sexagesimal coordinate pair with selected changes."""
+    fields = {
+        "notation": "sexagesimal",
+        "ra_hour": UnsignedIntegerToken(text="12"),
+        "ra_minute": token("34"),
+        "ra_second": token("56.7"),
+        "dec_sign": "+",
+        "dec_degree": UnsignedIntegerToken(text="45"),
+        "dec_arcminute": token("6"),
+        "dec_arcsecond": token("7.8"),
+    }
+    fields.update(changes)
+    return SexagesimalCoordinatePair(**fields)
 
 
 def test_anchor_sorts_distinct_non_negative_ids():
@@ -167,3 +184,82 @@ def test_decimal_coordinates_reject_out_of_range_values(ra, dec, message):
     """Decimal coordinates enforce the RA and declination domains."""
     with pytest.raises(ValidationError, match=message):
         DecimalCoordinatePair(notation="decimal", ra=NumericToken(text=ra), dec=NumericToken(text=dec))
+
+
+def test_sexagesimal_coordinates_serialize_named_components():
+    """Sexagesimal fields identify each component and its coordinate axis."""
+    assert sexagesimal_pair().model_dump(mode="json") == {
+        "notation": "sexagesimal",
+        "ra_hour": {"text": "12"},
+        "ra_minute": {"text": "34"},
+        "ra_second": {"text": "56.7"},
+        "dec_sign": "+",
+        "dec_degree": {"text": "45"},
+        "dec_arcminute": {"text": "6"},
+        "dec_arcsecond": {"text": "7.8"},
+    }
+
+
+def test_sexagesimal_coordinates_allow_omitted_seconds():
+    """Minutes may be the final, fractional sexagesimal components."""
+    pair = sexagesimal_pair(
+        ra_minute=token("34.5"),
+        ra_second=None,
+        dec_sign=None,
+        dec_arcminute=token("6.25"),
+        dec_arcsecond=None,
+    )
+
+    assert pair.ra_second is None
+    assert pair.dec_sign is None
+    assert pair.dec_arcsecond is None
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("ra_hour", "24", "right ascension hour"),
+        ("ra_minute", "60", "sexagesimal minute"),
+        ("ra_second", "60", "sexagesimal second"),
+        ("dec_degree", "91", "declination degree"),
+        ("dec_arcminute", "60", "sexagesimal minute"),
+        ("dec_arcsecond", "60", "sexagesimal second"),
+    ],
+)
+def test_sexagesimal_coordinates_reject_out_of_range_components(field, value, message):
+    """Every sexagesimal component stays within its coordinate domain."""
+    component = UnsignedIntegerToken(text=value) if field in {"ra_hour", "dec_degree"} else token(value)
+
+    with pytest.raises(ValidationError, match=message):
+        sexagesimal_pair(**{field: component})
+
+
+@pytest.mark.parametrize(
+    ("minute_field", "second_field", "message"),
+    [
+        ("ra_minute", "ra_second", "right ascension minute"),
+        ("dec_arcminute", "dec_arcsecond", "declination arcminute"),
+    ],
+)
+def test_sexagesimal_coordinates_require_integral_minutes_before_seconds(minute_field, second_field, message):
+    """A minute component with a following second cannot be fractional."""
+    with pytest.raises(ValidationError, match=message):
+        sexagesimal_pair(**{minute_field: token("1.5"), second_field: token("2")})
+
+
+def test_sexagesimal_declination_rejects_offsets_beyond_a_pole():
+    """A declination at 90 degrees cannot extend past the celestial pole."""
+    with pytest.raises(ValidationError, match="declination at 90 degrees"):
+        sexagesimal_pair(dec_degree=UnsignedIntegerToken(text="90"), dec_arcsecond=token("0.1"))
+
+
+def test_sexagesimal_coordinates_reject_the_generic_component_shape():
+    """Sexagesimal coordinates no longer accept ambiguous component arrays."""
+    with pytest.raises(ValidationError):
+        SexagesimalCoordinatePair.model_validate(
+            {
+                "notation": "sexagesimal",
+                "ra": {"sign": None, "components": [{"text": "12"}, {"text": "34"}]},
+                "dec": {"sign": "-", "components": [{"text": "45"}, {"text": "6"}]},
+            }
+        )

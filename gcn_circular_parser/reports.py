@@ -166,16 +166,6 @@ class AsymmetricUncertainty(_Model):
 Uncertainty = SymmetricUncertainty | AsymmetricUncertainty
 
 
-class RelationKind(StrEnum):
-    """A normalized relation; ``eq`` includes approximate point values."""
-
-    EQUAL = "eq"
-    GREATER_THAN = "gt"
-    GREATER_THAN_OR_EQUAL = "gte"
-    LESS_THAN = "lt"
-    LESS_THAN_OR_EQUAL = "lte"
-
-
 class Month(IntEnum):
     """A normalized calendar month."""
 
@@ -395,22 +385,81 @@ class DecimalCoordinatePair(_Model):
         return dec
 
 
-class SexagesimalCoordinate(_Model):
-    """An astronomical coordinate in sexagesimal notation."""
-
-    sign: Annotated[
-        Literal["+", "-"] | None,
-        Field(description="The explicitly written leading sign; null when absent."),
-    ]
-    components: Annotated[list[UnsignedNumericToken], Field(min_length=2)]
-
-
 class SexagesimalCoordinatePair(_Model):
     """Right ascension and declination coordinates in sexagesimal notation."""
 
     notation: Literal["sexagesimal"]
-    ra: SexagesimalCoordinate
-    dec: SexagesimalCoordinate
+    ra_hour: Annotated[
+        UnsignedIntegerToken,
+        Field(description="Right ascension hour from 0 through 23."),
+    ]
+    ra_minute: Annotated[
+        UnsignedNumericToken,
+        Field(description="Right ascension minute greater than or equal to 0 and less than 60."),
+    ]
+    ra_second: Annotated[
+        UnsignedNumericToken | None,
+        Field(description="Right ascension second from 0 inclusive to 60 exclusive; null when omitted."),
+    ]
+    dec_sign: Annotated[
+        Literal["+", "-"] | None,
+        Field(description="The explicitly written declination sign; null when absent."),
+    ]
+    dec_degree: Annotated[
+        UnsignedIntegerToken,
+        Field(description="Absolute declination degree from 0 through 90."),
+    ]
+    dec_arcminute: Annotated[
+        UnsignedNumericToken,
+        Field(description="Declination arcminute greater than or equal to 0 and less than 60."),
+    ]
+    dec_arcsecond: Annotated[
+        UnsignedNumericToken | None,
+        Field(description="Declination arcsecond from 0 inclusive to 60 exclusive; null when omitted."),
+    ]
+
+    @field_validator("ra_hour")
+    @classmethod
+    def validate_ra_hour(cls, hour: UnsignedIntegerToken) -> UnsignedIntegerToken:
+        if not 0 <= int(hour.text) < 24:
+            raise ValueError("right ascension hour must be between 0 and 23")
+        return hour
+
+    @field_validator("ra_minute", "dec_arcminute")
+    @classmethod
+    def validate_minute(cls, minute: UnsignedNumericToken) -> UnsignedNumericToken:
+        if not 0 <= Decimal(minute.text) < 60:
+            raise ValueError("sexagesimal minute must be greater than or equal to 0 and less than 60")
+        return minute
+
+    @field_validator("ra_second", "dec_arcsecond")
+    @classmethod
+    def validate_second(cls, second: UnsignedNumericToken | None) -> UnsignedNumericToken | None:
+        if second is not None and not 0 <= Decimal(second.text) < 60:
+            raise ValueError("sexagesimal second must be greater than or equal to 0 and less than 60")
+        return second
+
+    @field_validator("dec_degree")
+    @classmethod
+    def validate_dec_degree(cls, degree: UnsignedIntegerToken) -> UnsignedIntegerToken:
+        if not 0 <= int(degree.text) <= 90:
+            raise ValueError("declination degree must be between 0 and 90")
+        return degree
+
+    @model_validator(mode="after")
+    def validate_component_precision(self):
+        if self.ra_second is not None and Decimal(self.ra_minute.text) % 1:
+            raise ValueError("right ascension minute must be integral when seconds are present")
+        if self.dec_arcsecond is not None and Decimal(self.dec_arcminute.text) % 1:
+            raise ValueError("declination arcminute must be integral when arcseconds are present")
+        return self
+
+    @model_validator(mode="after")
+    def validate_declination_pole(self):
+        arcsecond = Decimal(self.dec_arcsecond.text) if self.dec_arcsecond is not None else Decimal(0)
+        if int(self.dec_degree.text) == 90 and (Decimal(self.dec_arcminute.text) != 0 or arcsecond != 0):
+            raise ValueError("declination at 90 degrees cannot have nonzero arcminutes or arcseconds")
+        return self
 
 
 CoordinatePair = DecimalCoordinatePair | SexagesimalCoordinatePair
@@ -470,8 +519,6 @@ class LocalizationCircle(_Model):
     position: SkyPosition
     radius: UnsignedNumericToken
     radius_unit: UnitAngularDistance
-    radius_relation: RelationKind
-    radius_uncertainty: Uncertainty | None
     level: LocalizationStatisticalLevel
     error_role: LocalizationErrorRole
 
@@ -539,7 +586,6 @@ class LocalizationAnnulus(_Model):
         Field(description="The angular radius of the annulus centerline."),
     ]
     radius_unit: UnitAngularDistance
-    radius_relation: RelationKind
     radius_uncertainty: Annotated[
         Uncertainty | None,
         Field(description="The uncertainty defining the inner and outer boundaries."),
@@ -663,11 +709,10 @@ class ApparentMagnitude(_Model):
 
 
 class Redshift(_Model):
-    """A reported redshift estimate or bound."""
+    """A reported redshift estimate."""
 
     type: Literal["redshift"] = "redshift"
     value: UnsignedNumericToken
-    relation: RelationKind
     uncertainty: Uncertainty | None
     method: Annotated[
         Literal["spectroscopic", "photometric"] | None,
@@ -684,7 +729,7 @@ class Redshift(_Model):
 
 
 class Flux(_Model):
-    """A reported X-ray or gamma-ray photon or energy flux."""
+    """A reported photon or energy flux, in X-ray or gamma-ray."""
 
     type: Literal["flux"] = "flux"
     kind: Annotated[
@@ -701,7 +746,6 @@ class Flux(_Model):
     ]
     value: UnsignedNumericToken
     unit: UnitFlux
-    relation: RelationKind
     uncertainty: Uncertainty | None
     scale: Annotated[
         IntegerToken | None,

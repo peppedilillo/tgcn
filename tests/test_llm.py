@@ -116,6 +116,14 @@ def test_report_prompt_preserves_inline_and_shared_exponents_differently():
     assert "Never store the same exponent in both places" in prompt
 
 
+def test_report_prompt_omits_assumed_and_bounded_redshifts():
+    """Assumed and bounded redshifts are outside the extraction schema."""
+    prompt = " ".join(REPORTS_PROMPT.split())
+
+    assert "Ignore redshift values assumed for other calculations" in prompt
+    assert "redshift boundaries" in prompt
+
+
 def test_requests_line_annotations_from_luna_with_medium_reasoning(monkeypatch):
     """Line annotation uses the configured Luna model and structured output."""
     parsed = _LineAnnotations(
@@ -265,20 +273,8 @@ def test_preserves_distinct_event_times_and_redshifts(monkeypatch):
     assert extract_reports(segments) == reports
 
 
-def test_preserves_measurement_and_bounds_for_one_redshift(monkeypatch):
-    """One preferred redshift can also contribute two separate bounds."""
-    reports = [
-        redshift([0, 1], "2.28"),
-        redshift([0], "2.28", relation_kind="gte"),
-        redshift([0], "2.75", relation_kind="lt"),
-    ]
-    install_openai(monkeypatch, _Reports(reports=reports))
-
-    assert extract_reports([_Segment(id=0, value="Bounds"), _Segment(id=1, value="Conclusion")]) == reports
-
-
 def test_preserves_a_contextual_magnitude_upper_limit(monkeypatch):
-    """A semantic upper limit can retain an equality relation."""
+    """A semantic upper limit remains a distinct magnitude kind."""
     report = magnitude([0], "19.37", "J", is_upper_limit=True)
     install_openai(monkeypatch, _Reports(reports=[report]))
 
