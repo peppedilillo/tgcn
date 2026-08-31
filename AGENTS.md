@@ -14,3 +14,5 @@ Guidelines:
 * Do not waste token on linter formatting. I will run these myself.
 * Commit only when asked to, with meaningful subject-body messages.
   Commit messages should stay small (up to one short paragraph).
+* Document in `reports` directory are references and implementation details are 
+  out of their scope.

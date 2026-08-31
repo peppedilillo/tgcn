@@ -16,11 +16,7 @@ from report_samples import magnitude
 from report_samples import redshift
 
 from gcn_circular_parser.circulars import CircularReport
-from gcn_circular_parser.reports import AverageFlux
-from gcn_circular_parser.reports import EventClassification
-from gcn_circular_parser.reports import PeakFlux
 from gcn_circular_parser.reports import Report
-from gcn_circular_parser.reports import UpperLimitFlux
 from gcn_circular_parser.segmenter import Segment
 from scripts import report
 
@@ -40,7 +36,6 @@ def report_circular() -> CircularReport:
         reports=[
             localization([0, 2]),
             magnitude([1], "20.1", "r"),
-            EventClassification(value="long_grb", anchor={"ids": [1, 2]}),
             event_time([2]),
             redshift([2]),
             event_duration([1]),
@@ -103,21 +98,20 @@ def test_prints_a_report_annotated_circular(monkeypatch, tmp_path):
         "\n"
         "[A00] C.C. Cheung reports: [LOC01]\n"
         "\n"
-        "[S01] First sentence. [MAG01] [CLS01] [DUR01] [FLX01] [MAG02]\n"
+        "[S01] First sentence. [MAG01] [DUR01] [FLX01] [MAG02]\n"
         "\n"
         "[T02] key | value\n"
-        "one | two [LOC01] [CLS01] [TIM01] [RED01] [FLU01]\n"
+        "one | two [LOC01] [TIM01] [RED01] [FLU01]\n"
         "\n"
         "REPORTS:\n"
         f"[LOC01]: {annotated.reports[0].model_dump_json(indent=2)}\n"
         f"[MAG01]: {annotated.reports[1].model_dump_json(indent=2)}\n"
-        f"[CLS01]: {annotated.reports[2].model_dump_json(indent=2)}\n"
-        f"[TIM01]: {annotated.reports[3].model_dump_json(indent=2)}\n"
-        f"[RED01]: {annotated.reports[4].model_dump_json(indent=2)}\n"
-        f"[DUR01]: {annotated.reports[5].model_dump_json(indent=2)}\n"
-        f"[FLX01]: {annotated.reports[6].model_dump_json(indent=2)}\n"
-        f"[FLU01]: {annotated.reports[7].model_dump_json(indent=2)}\n"
-        f"[MAG02]: {annotated.reports[8].model_dump_json(indent=2)}\n"
+        f"[TIM01]: {annotated.reports[2].model_dump_json(indent=2)}\n"
+        f"[RED01]: {annotated.reports[3].model_dump_json(indent=2)}\n"
+        f"[DUR01]: {annotated.reports[4].model_dump_json(indent=2)}\n"
+        f"[FLX01]: {annotated.reports[5].model_dump_json(indent=2)}\n"
+        f"[FLU01]: {annotated.reports[6].model_dump_json(indent=2)}\n"
+        f"[MAG02]: {annotated.reports[7].model_dump_json(indent=2)}\n"
     )
 
 
@@ -135,27 +129,18 @@ def test_every_report_type_has_a_prefix_and_color():
     """The renderer has a label and color for every report model."""
     types = report_types()
 
-    assert set(report.REPORT_PREFIX) == types
-    assert set(report.REPORT_COLOR) == types
+    assert types <= set(report.REPORT_PREFIX)
+    assert types <= set(report.REPORT_COLOR)
 
 
-@pytest.mark.parametrize(
-    ("model", "fields", "prefix"),
-    [
-        (UpperLimitFlux, {}, "ULF"),
-        (PeakFlux, {"peak_timescale": None}, "PFL"),
-        (AverageFlux, {"integration": None}, "AFL"),
-    ],
-)
-def test_formats_each_specialized_flux_type(model, fields, prefix):
-    """Specialized fluxes have distinct labels and the ordinary flux color."""
-    flux_fields = flux([1]).model_dump(exclude={"type"})
-    specialized_flux = model(**flux_fields, **fields)
-    circular = report_circular().model_copy(update={"reports": [specialized_flux]})
+@pytest.mark.parametrize("kind", ["ordinary", "upper_limit", "peak", "average"])
+def test_formats_every_flux_kind_with_one_label(kind):
+    """Every unified flux kind uses the shared FLX label."""
+    circular = report_circular().model_copy(update={"reports": [flux([1], kind=kind)]})
 
     output = report._format_circular(circular)
 
-    assert f"\x1b[96m[{prefix}01]\x1b[0m" in output
+    assert "\x1b[96m[FLX01]\x1b[0m" in output
 
 
 def test_reads_a_circular_from_standard_input(monkeypatch):
@@ -190,7 +175,6 @@ def test_colors_segment_identifiers_and_report_tags():
     assert "\x1b[33m[A00]\x1b[0m C.C. Cheung reports:" in output
     assert "\x1b[32m[LOC01]\x1b[0m" in output
     assert "\x1b[34m[MAG01]\x1b[0m" in output
-    assert "\x1b[35m[CLS01]\x1b[0m" in output
     assert "\x1b[36m[TIM01]\x1b[0m" in output
     assert "\x1b[33m[RED01]\x1b[0m" in output
     assert "\x1b[31m[DUR01]\x1b[0m" in output

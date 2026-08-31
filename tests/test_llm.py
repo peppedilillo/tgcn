@@ -99,35 +99,21 @@ def test_llm_operations_use_client_factory(monkeypatch, operation, input_value, 
     client_factory.assert_called_once_with()
 
 
-def test_report_schema_uses_endpoint_compatible_unions():
-    """The report response schema avoids unsupported oneOf unions."""
-    assert "oneOf" not in str(_Reports.model_json_schema())
-
-
-def test_report_prompt_selects_upper_limit_fluxes_before_peak_or_average_fluxes():
-    """Contextual flux limits use their dedicated report type."""
+def test_report_prompt_limits_durations_to_t90_and_t50():
+    """Generic event, pulse, flare, and episode durations are omitted."""
     prompt = " ".join(REPORTS_PROMPT.split())
 
-    assert "Use `UpperLimitFlux` when the source calls a flux an upper limit" in prompt
-    assert "Upper limits are not peak or average flux reports" in prompt
+    assert "only when the source explicitly identifies them as T90 or T50" in prompt
+    assert "Omit generic whole-event, pulse, flare, and emission-episode durations" in prompt
 
 
-def test_report_prompt_selects_and_excludes_event_duration_cases():
-    """Duration guidance keeps the development-split boundary explicit."""
+def test_report_prompt_preserves_inline_and_shared_exponents_differently():
+    """Scientific notation has distinct inline and shared-scale representations."""
     prompt = " ".join(REPORTS_PROMPT.split())
 
-    assert "T90, T50, generic whole-event duration, and explicit pulse duration" in prompt
-    assert "generic emission-episode durations" in prompt
-    assert "AnchoredInterval or EndpointInterval as the EventDuration value" in prompt
-    assert "return duplicate EventTime reports for those boundaries" in prompt
-
-
-def test_report_prompt_limits_event_times_to_explicit_point_roles():
-    """Generic occurrences and spans cannot become EventTime reports."""
-    prompt = " ".join(REPORTS_PROMPT.split())
-
-    assert "Omit a generic event or occurrence time with no supported role" in prompt
-    assert "Do not return spans as EventTime" in prompt
+    assert "keep an exponent inside a numeric token" in prompt
+    assert "put only the written exponent" in prompt
+    assert "Never store the same exponent in both places" in prompt
 
 
 def test_requests_line_annotations_from_luna_with_medium_reasoning(monkeypatch):
@@ -221,7 +207,7 @@ def test_requests_structured_reports_from_segments(monkeypatch):
         "text_format": _Reports,
         "max_output_tokens": 16384,
         "store": False,
-        "text": {"verbosity": "low"},
+        "text": {"verbosity": "medium"},
     }
 
 

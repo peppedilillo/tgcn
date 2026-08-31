@@ -851,7 +851,7 @@ T90, T50, and generic durations can have a bounded energy band. Bands include
 30-2000 keV, 15-5000 keV, 50-300 keV, 40-1000 keV, and 4-120 keV. Other
 durations have no stated band.
 
-Examples: GCN 43710, 44257, 44758, 45174, and 45347. A nearby statement that
+Examples: GCN 43710, 44257, 44758, 45174. A nearby statement that
 emission was seen up to some energy is not silently turned into a duration
 band.
 

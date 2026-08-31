@@ -22,27 +22,19 @@ KIND_COLOR = {
 REPORT_COLOR = {
     "localization": "green",
     "magnitude": "blue",
-    "classification": "magenta",
     "event_time": "cyan",
     "redshift": "yellow",
     "event_duration": "red",
     "flux": "bright_cyan",
-    "upper_limit_flux": "bright_cyan",
-    "peak_flux": "bright_cyan",
-    "average_flux": "bright_cyan",
     "fluence": "bright_magenta",
 }
 REPORT_PREFIX = {
     "localization": "LOC",
     "magnitude": "MAG",
-    "classification": "CLS",
     "event_time": "TIM",
     "redshift": "RED",
     "event_duration": "DUR",
     "flux": "FLX",
-    "upper_limit_flux": "ULF",
-    "peak_flux": "PFL",
-    "average_flux": "AFL",
     "fluence": "FLU",
 }
 
