@@ -22,18 +22,18 @@ KIND_COLOR = {
 REPORT_COLOR = {
     "localization": "green",
     "magnitude": "blue",
-    "event_time": "cyan",
+    "detection_time": "cyan",
     "redshift": "yellow",
-    "event_duration": "red",
+    "duration": "red",
     "flux": "bright_cyan",
     "fluence": "bright_magenta",
 }
 REPORT_PREFIX = {
     "localization": "LOC",
     "magnitude": "MAG",
-    "event_time": "TIM",
+    "detection_time": "TIM",
     "redshift": "RED",
-    "event_duration": "DUR",
+    "duration": "DUR",
     "flux": "FLX",
     "fluence": "FLU",
 }

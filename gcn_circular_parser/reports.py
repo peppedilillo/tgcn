@@ -319,8 +319,8 @@ class RelativeInstant(_Model):
     reference: TimeReference
 
 
-class PercentageLevel(_Model):
-    """An explicitly stated confidence or containment percentage level."""
+class Percent(_Model):
+    """An explicitly stated percentage."""
 
     kind: Literal["percent"]
     value: Annotated[
@@ -332,7 +332,7 @@ class PercentageLevel(_Model):
     @classmethod
     def validate_value(cls, value: UnsignedNumericToken) -> UnsignedNumericToken:
         if not 0 < Decimal(value.text) <= 100:
-            raise ValueError("percentage level must be greater than 0 and at most 100")
+            raise ValueError("percentage must be greater than 0 and at most 100")
         return value
 
 
@@ -353,7 +353,13 @@ class SigmaLevel(_Model):
         return value
 
 
-StatisticalUncertaintyLevel = PercentageLevel | SigmaLevel
+StatisticalUncertaintyLevel = (
+    Annotated[
+        Percent,
+        Field(description="A confidence or containment percentage level."),
+    ]
+    | SigmaLevel
+)
 
 
 class DecimalCoordinatePair(_Model):
@@ -523,6 +529,46 @@ class LocalizationCircle(_Model):
     error_role: LocalizationErrorRole
 
 
+class LocalizationBALROG(LocalizationCircle):
+    """A circular region with a separate radial systematic uncertainty."""
+
+    kind: Literal["circle-balrog"]
+    error_role: Literal["statistical"]
+    systematic_error: Annotated[
+        UnsignedNumericToken,
+        Field(description="The additional radial systematic uncertainty."),
+    ]
+    systematic_unit: UnitAngularDistance
+
+
+class GBMSystematicComponent(_Model):
+    """One Gaussian component of a systematic-error mixture."""
+
+    systematic_error: Annotated[
+        UnsignedNumericToken,
+        Field(description="The component's radial systematic uncertainty."),
+    ]
+    weight: Annotated[
+        Percent,
+        Field(description="The mixture component's percentage weight."),
+    ]
+    systematic_unit: UnitAngularDistance
+
+
+class LocalizationGBM(LocalizationCircle):
+    """A circular region with systematics represented by a Gaussian mixture."""
+
+    kind: Literal["circle-gbm"]
+    error_role: Literal["statistical"]
+    systematics: Annotated[
+        list[GBMSystematicComponent],
+        Field(
+            min_length=2,
+            description="The Gaussian components of the systematic-error mixture.",
+        ),
+    ]
+
+
 class LocalizationRectangle(_Model):
     """A rectangular region with separate coordinate-axis errors."""
 
@@ -564,6 +610,19 @@ class LocalizationEllipse(_Model):
         return axis
 
 
+class LocalizationMAXI(LocalizationEllipse):
+    """An elliptical region with a separate radial systematic uncertainty."""
+
+    kind: Literal["ellipse-maxi"]
+    error_role: Literal["statistical"]
+    systematic_error: Annotated[
+        UnsignedNumericToken,
+        Field(description="The additional radial systematic uncertainty."),
+    ]
+    systematic_unit: UnitAngularDistance
+    systematic_level: LocalizationStatisticalLevel
+
+
 class LocalizationPolygon(_Model):
     """A polygonal region defined by sky-position vertices or corners."""
 
@@ -600,6 +659,9 @@ LocalizationRepresentation = (
     | LocalizationEllipse
     | LocalizationPolygon
     | LocalizationAnnulus
+    | LocalizationGBM
+    | LocalizationBALROG
+    | LocalizationMAXI
 )
 
 
@@ -614,7 +676,7 @@ class Localization(_Model):
 class DetectionTime(_Model):
     """A reported time when an event triggered or was detected by an instrument."""
 
-    type: Literal["event_time"] = "event_time"
+    type: Literal["detection_time"] = "detection_time"
     value: Annotated[
         CalendarDatetime | MjdInstant | ClockTime | SecondsOfDayInstant,
         Field(
@@ -630,7 +692,7 @@ class DetectionTime(_Model):
 class Duration(_Model):
     """The reported T90 or T50 duration of an event."""
 
-    type: Literal["event_duration"] = "event_duration"
+    type: Literal["duration"] = "duration"
     value: UnsignedNumericToken
     unit: UnitTime
     uncertainty: Uncertainty | None

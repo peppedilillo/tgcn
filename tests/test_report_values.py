@@ -12,7 +12,7 @@ from gcn_circular_parser.reports import IntegerToken
 from gcn_circular_parser.reports import Month
 from gcn_circular_parser.reports import MonthToken
 from gcn_circular_parser.reports import NumericToken
-from gcn_circular_parser.reports import PercentageLevel
+from gcn_circular_parser.reports import Percent
 from gcn_circular_parser.reports import RelativeInstant
 from gcn_circular_parser.reports import SecondsOfDayInstant
 from gcn_circular_parser.reports import SexagesimalCoordinatePair
@@ -163,14 +163,14 @@ def test_relative_time_accepts_time_duration_units():
 @pytest.mark.parametrize(
     ("level", "value", "message"),
     [
-        (PercentageLevel, "0", "percentage level"),
-        (PercentageLevel, "100.1", "percentage level"),
+        (Percent, "0", "percentage"),
+        (Percent, "100.1", "percentage"),
         (SigmaLevel, "0", "sigma level"),
     ],
 )
-def test_statistical_levels_reject_invalid_ranges(level, value, message):
-    """Explicit confidence and sigma levels must be positive and bounded."""
-    kind = "percent" if level is PercentageLevel else "sigma"
+def test_percent_and_sigma_levels_reject_invalid_ranges(level, value, message):
+    """Percentages and sigma levels must be positive and bounded."""
+    kind = "percent" if level is Percent else "sigma"
 
     with pytest.raises(ValidationError, match=message):
         level(kind=kind, value=token(value))

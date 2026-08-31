@@ -205,7 +205,7 @@ def test_requests_structured_reports_from_segments(monkeypatch):
 
     assert extract_reports(segments) == [report]
     assert responses.request == {
-        "model": "gpt-5.6-terra",
+        "model": "gpt-5.6-luna",
         "reasoning": {"effort": "medium"},
         "instructions": REPORTS_PROMPT,
         "input": (

@@ -38,7 +38,7 @@ class ModelLLM(NamedTuple):
 
 
 LINES_LLM = ModelLLM(tag="gpt-5.6-luna", thinking="medium")
-REPORTS_LLM = ModelLLM(tag="gpt-5.6-terra", thinking="medium", verbosity="medium")
+REPORTS_LLM = ModelLLM(tag="gpt-5.6-luna", thinking="medium", verbosity="medium")
 
 
 def get_client() -> OpenAI:
@@ -141,6 +141,22 @@ Choose localization geometry from the reported region. One position with one
 radial size is a circle; separate RA and Dec errors form a rectangle; two
 oriented axes form an ellipse; ordered corners form a polygon; and a position
 without a reported region is a point.
+
+If a localization uncertainty already combines statistical and systematic effects,
+report the combined region. Do not also report statistical or systematic components
+describing the same position and confidence region.
+
+If a statistical localization has a separate additional systematic contribution,
+report the statistical region and omit the systematic contribution by default. Retain
+it only for these explicitly supported cases:
+  1. A circular localization with systematics expressed as a Gaussian mixture: use
+  LocalizationGBM.
+  2. A circular localization with an additional radial systematic: use
+  LocalizationBALROG.
+  3. An elliptical localization with an additional radial systematic: use
+  LocalizationMAXI.
+Select these variants from the reported error structure; the source does not need to
+name BALROG, GBM, or MAXI.
 
 Return event durations only when the source explicitly identifies them as T90
 or T50. Omit generic whole-event, pulse, flare, and emission-episode durations.

@@ -45,6 +45,34 @@ def test_report_union_selects_each_current_report_type(report):
     assert type(parsed) is type(report)
 
 
+@pytest.mark.parametrize(
+    ("report", "expected_type"),
+    [
+        (event_time([0]), "detection_time"),
+        (event_duration([0]), "duration"),
+    ],
+)
+def test_reports_use_current_type_names(report, expected_type):
+    """Detection times and durations expose their current wire names."""
+    assert report.type == expected_type
+
+
+@pytest.mark.parametrize(
+    ("report", "former_type"),
+    [
+        (event_time([0]), "event_time"),
+        (event_duration([0]), "event_duration"),
+    ],
+)
+def test_report_union_rejects_previous_type_names(report, former_type):
+    """The report union rejects superseded time and duration names."""
+    payload = report.model_dump(mode="json")
+    payload["type"] = former_type
+
+    with pytest.raises(ValidationError):
+        TypeAdapter(Report).validate_python(payload)
+
+
 def test_report_union_rejects_a_removed_duration_type():
     """The union does not accept the former standalone T90 report type."""
     payload = event_duration([0]).model_dump(mode="json")
