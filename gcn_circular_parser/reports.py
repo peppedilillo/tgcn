@@ -439,9 +439,7 @@ class CoordinateAxisError(_Model):
 LocalizationErrorRole = Annotated[
     Literal["statistical", "systematic", "combined"] | None,
     Field(
-        description=(
-            "Whether the region includes statistical error, systematic error, " "or both. Not set if unstated."
-        )
+        description=("Whether the region includes statistical error, systematic error, or both. Not set if unstated.")
     ),
 ]
 LocalizationStatisticalLevel = Annotated[
@@ -600,7 +598,7 @@ class Duration(_Model):
     ]
     statistical_level: Annotated[
         StatisticalUncertaintyLevel | None,
-        Field(description=("The statistical level associated with the duration or its " "uncertainty.")),
+        Field(description=("The statistical level associated with the duration or its uncertainty.")),
     ]
     anchor: Anchor
 
@@ -638,7 +636,7 @@ class ApparentMagnitude(_Model):
         CalendarDatetime | ClockTime | MjdInstant | SecondsOfDayInstant | RelativeInstant | None,
         Field(
             description=(
-                "A date time, clock time or a time relative to a reference qualifying " "when the value was measured."
+                "A date time, clock time or a time relative to a reference qualifying when the value was measured."
             )
         ),
     ]
@@ -653,7 +651,7 @@ class ApparentMagnitude(_Model):
     ]
     statistical_level: Annotated[
         StatisticalUncertaintyLevel | None,
-        Field(description=("The statistical level associated with the measurement or " "magnitude limit.")),
+        Field(description=("The statistical level associated with the measurement or magnitude limit.")),
     ]
     anchor: Anchor
 
@@ -707,9 +705,7 @@ class Flux(_Model):
     uncertainty: Uncertainty | None
     scale: Annotated[
         IntegerToken | None,
-        Field(
-            description=("A written x10^n scale shared by the value and uncertainty; " "null for inline e notation.")
-        ),
+        Field(description=("A written x10^n scale shared by the value and uncertainty; null for inline e notation.")),
     ]
     absorption: Annotated[
         Literal["absorbed", "unabsorbed"] | None,
@@ -762,7 +758,7 @@ class Fluence(_Model):
     ]
     component: Annotated[
         Literal["whole_event", "pulse", "extended_emission"] | None,
-        Field(description="The stated event component; null when the source does not " "identify one."),
+        Field(description="The stated event component; null when the source does not identify one."),
     ]
     energy_band: Annotated[
         EnergyBand | None,
