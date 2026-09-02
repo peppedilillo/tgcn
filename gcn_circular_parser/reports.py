@@ -268,14 +268,14 @@ class CalendarDatetime(_Model):
     clock: ClockTime
 
 
-class MjdInstant(_Model):
+class MJD(_Model):
     """An instant expressed as a Modified Julian Date."""
 
     kind: Literal["mjd"]
     value: UnsignedNumericToken
 
 
-class SecondsOfDayInstant(_Model):
+class SecondsOfDay(_Model):
     """An instant expressed as seconds since midnight."""
 
     kind: Literal["seconds_of_day"]
@@ -294,20 +294,8 @@ class SecondsOfDayInstant(_Model):
         return value
 
 
-class TimeReference(_Model):
-    """A named time from which a relative offset is measured."""
-
-    kind: Literal[
-        "t0",
-        "trigger",
-        "detection",
-        "discovery",
-        "notice",
-    ]
-
-
-class RelativeInstant(_Model):
-    """An instant defined by an offset from a named reference time."""
+class RelativeTimeOffset(_Model):
+    """An offset from a reference time identified by the report anchor."""
 
     kind: Literal["relative"]
     offset: UnsignedNumericToken
@@ -316,7 +304,38 @@ class RelativeInstant(_Model):
         Literal["before", "after"],
         Field(description="Whether the offset is before or after the reference."),
     ]
-    reference: TimeReference
+
+
+# fmt: off
+TimeRepresentation = (
+    MJD
+    | CalendarDatetime
+    | SecondsOfDay
+    | CalendarDate
+    | ClockTime
+    | RelativeTimeOffset
+)
+# fmt: on
+
+
+class TimeInterval(_Model):
+    """An explicitly reported integration interval."""
+
+    start: TimeRepresentation | None
+    end: TimeRepresentation | None
+    duration: UnsignedNumericToken | None
+    duration_unit: UnitTime | None
+
+    @model_validator(mode="after")
+    def validate_components(self):
+        _validate_optional_quantity(self.duration, self.duration_unit, "duration")
+        if self.start is None and self.end is None and self.duration is None:
+            raise ValueError("integration interval cannot be empty")
+        if (self.start is not None) and (self.end is None and self.duration is None):
+            raise ValueError("start requires an end or duration")
+        if (self.end is not None) and (self.start is None and self.duration is None):
+            raise ValueError("end requires a start or duration")
+        return self
 
 
 class Percent(_Model):
@@ -472,8 +491,7 @@ CoordinatePair = DecimalCoordinatePair | SexagesimalCoordinatePair
 
 
 class SkyPosition(_Model):
-    """All written representations of one equatorial position. J2000 coordinate frame
-    is assumed, even when unstated."""
+    """All written representations of one equatorial position."""
 
     representations: Annotated[
         list[CoordinatePair],
@@ -529,10 +547,13 @@ class LocalizationCircle(_Model):
     error_role: LocalizationErrorRole
 
 
-class LocalizationBALROG(LocalizationCircle):
-    """A circular region with a separate radial systematic uncertainty."""
+class CircleWithRadialSystematic(LocalizationCircle):
+    """A circular region with a separate radial systematic uncertainty.
 
-    kind: Literal["circle-balrog"]
+    This format is commonly used by BALROG.
+    """
+
+    kind: Literal["circle-with-radial-systematic"]
     error_role: Literal["statistical"]
     systematic_error: Annotated[
         UnsignedNumericToken,
@@ -541,7 +562,7 @@ class LocalizationBALROG(LocalizationCircle):
     systematic_unit: UnitAngularDistance
 
 
-class GBMSystematicComponent(_Model):
+class SystematicMixtureComponent(_Model):
     """One Gaussian component of a systematic-error mixture."""
 
     systematic_error: Annotated[
@@ -555,13 +576,16 @@ class GBMSystematicComponent(_Model):
     systematic_unit: UnitAngularDistance
 
 
-class LocalizationGBM(LocalizationCircle):
-    """A circular region with systematics represented by a Gaussian mixture."""
+class CircleWithSystematicMixture(LocalizationCircle):
+    """A circular region with systematics represented by a Gaussian mixture.
 
-    kind: Literal["circle-gbm"]
+    This format is sometimes used by Fermi-GBM.
+    """
+
+    kind: Literal["circle-with-systematic-mixture"]
     error_role: Literal["statistical"]
     systematics: Annotated[
-        list[GBMSystematicComponent],
+        list[SystematicMixtureComponent],
         Field(
             min_length=2,
             description="The Gaussian components of the systematic-error mixture.",
@@ -610,10 +634,13 @@ class LocalizationEllipse(_Model):
         return axis
 
 
-class LocalizationMAXI(LocalizationEllipse):
-    """An elliptical region with a separate radial systematic uncertainty."""
+class EllipseWithRadialSystematic(LocalizationEllipse):
+    """An elliptical region with a separate radial systematic uncertainty.
 
-    kind: Literal["ellipse-maxi"]
+    This format is commonly used by MAXI.
+    """
+
+    kind: Literal["ellipse-with-radial-systematic"]
     error_role: Literal["statistical"]
     systematic_error: Annotated[
         UnsignedNumericToken,
@@ -659,9 +686,9 @@ LocalizationRepresentation = (
     | LocalizationEllipse
     | LocalizationPolygon
     | LocalizationAnnulus
-    | LocalizationGBM
-    | LocalizationBALROG
-    | LocalizationMAXI
+    | CircleWithSystematicMixture
+    | CircleWithRadialSystematic
+    | EllipseWithRadialSystematic
 )
 
 
@@ -674,11 +701,12 @@ class Localization(_Model):
 
 
 class DetectionTime(_Model):
-    """A reported time when an event triggered or was detected by an instrument."""
+    """A reported time at which an instrument independently triggered on or detected
+    an astrophysical event."""
 
     type: Literal["detection_time"] = "detection_time"
     value: Annotated[
-        CalendarDatetime | MjdInstant | ClockTime | SecondsOfDayInstant,
+        CalendarDatetime | MJD | ClockTime | SecondsOfDay,
         Field(
             description=(
                 "The event detection date and time or, if date is not stated in text, "
@@ -740,14 +768,18 @@ class ApparentMagnitude(_Model):
         Field(description="The photometric band label as written in text."),
     ]
     system: PhotometricSystem | None
+    # fmt: off
     time: Annotated[
-        CalendarDatetime | ClockTime | MjdInstant | SecondsOfDayInstant | RelativeInstant | None,
+        TimeRepresentation | None,
         Field(
             description=(
-                "A date time, clock time or a time relative to a reference qualifying when the value was measured."
+                "A time indicating when the value was measured. It may be given as an "
+                "MJD, an ISO-like date and time, a clock time, a seconds-of-day "
+                "value, or,  a time relative to a reference like trigger time."
             )
         ),
     ]
+    # fmt: on
     time_role: Annotated[
         Literal["start", "midpoint"] | None,
         Field(
@@ -765,7 +797,7 @@ class ApparentMagnitude(_Model):
 
     @model_validator(mode="after")
     def validate_time_role(self):
-        if (self.time_role is not None) and (self.time is None):
+        if self.time_role is not None and self.time is None:
             raise ValueError("time role requires a point-like time")
         return self
 
@@ -820,33 +852,18 @@ class Flux(_Model):
     energy_band: Annotated[
         EnergyBand | None,
         Field(
-            description="A bounded or one-sided energy band. A lone start "
-            "is a lower threshold; a lone end is an upper threshold."
-        ),
-    ]
-    peak_timescale: Annotated[
-        UnsignedNumericToken | None,
-        Field(
             description=(
-                "The duration of the bin defining the peak flux; null when unstated. "
-                "Peak start times and endpoint intervals are outside this model."
+                "A bounded or one-sided energy band. A lone start "
+                "is a lower threshold; a lone end is an upper threshold."
             )
         ),
     ]
-    peak_timescale_unit: Literal[UnitTime.SECOND] | Literal[UnitTime.MILLISECOND] | None
+    integration_window: Annotated[
+        TimeInterval | None,
+        Field(description="A time interval over which the flux was computed."),
+    ]
     statistical_level: StatisticalUncertaintyLevel | None
     anchor: Anchor
-
-    @model_validator(mode="after")
-    def validate_timing(self):
-        _validate_optional_quantity(
-            self.peak_timescale,
-            self.peak_timescale_unit,
-            "peak timescale",
-        )
-        if self.peak_timescale is not None and self.kind != "peak":
-            raise ValueError("peak timescale requires a peak flux")
-        return self
 
 
 class Fluence(_Model):
@@ -863,8 +880,13 @@ class Fluence(_Model):
         ),
     ]
     component: Annotated[
-        Literal["whole_event", "pulse", "extended_emission"] | None,
-        Field(description="The stated event component; null when the source does not identify one."),
+        Literal["pulse", "extended_emission"] | None,
+        Field(
+            description=(
+                "The stated pulse or extended-emission component; null for a "
+                "whole-event fluence or when the source does not identify one."
+            )
+        ),
     ]
     energy_band: Annotated[
         EnergyBand | None,

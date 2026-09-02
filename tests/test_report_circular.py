@@ -17,6 +17,9 @@ from report_samples import redshift
 
 from gcn_circular_parser.circulars import CircularReport
 from gcn_circular_parser.reports import Report
+from gcn_circular_parser.reports import TimeInterval
+from gcn_circular_parser.reports import UnitTime
+from gcn_circular_parser.reports import UnsignedNumericToken
 from gcn_circular_parser.segmenter import Segment
 from scripts import report
 
@@ -123,6 +126,26 @@ def test_formats_report_references_as_model_dump_json():
     payload = reference.split(": ", maxsplit=1)[1]
 
     assert json.loads(payload) == extracted_report.model_dump(mode="json")
+
+
+def test_formats_a_flux_integration_window_as_json():
+    """The report CLI exposes the complete integration-window payload."""
+    interval = TimeInterval(
+        start=None,
+        end=None,
+        duration=UnsignedNumericToken(text="10"),
+        duration_unit=UnitTime.SECOND,
+    )
+
+    reference = report._format_report_reference("FLX01", flux([1], integration_window=interval))
+    payload = json.loads(reference.split(": ", maxsplit=1)[1])
+
+    assert payload["integration_window"] == {
+        "start": None,
+        "end": None,
+        "duration": {"text": "10"},
+        "duration_unit": "second",
+    }
 
 
 def test_every_report_type_has_a_prefix_and_color():

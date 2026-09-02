@@ -13,11 +13,11 @@ from gcn_circular_parser.reports import Month
 from gcn_circular_parser.reports import MonthToken
 from gcn_circular_parser.reports import NumericToken
 from gcn_circular_parser.reports import Percent
-from gcn_circular_parser.reports import RelativeInstant
-from gcn_circular_parser.reports import SecondsOfDayInstant
+from gcn_circular_parser.reports import RelativeTimeOffset
+from gcn_circular_parser.reports import SecondsOfDay
 from gcn_circular_parser.reports import SexagesimalCoordinatePair
 from gcn_circular_parser.reports import SigmaLevel
-from gcn_circular_parser.reports import TimeReference
+from gcn_circular_parser.reports import TimeInterval
 from gcn_circular_parser.reports import TimeZone
 from gcn_circular_parser.reports import UnitTime
 from gcn_circular_parser.reports import UnsignedIntegerToken
@@ -144,20 +144,86 @@ def test_clock_time_rejects_out_of_range_components(field, value, message):
 def test_seconds_of_day_rejects_the_next_midnight():
     """Seconds of day end immediately before 86400, including in exponent form."""
     with pytest.raises(ValidationError, match="seconds of day"):
-        SecondsOfDayInstant(kind="seconds_of_day", value=token("8.64e4"), date=None, tz=None)
+        SecondsOfDay(kind="seconds_of_day", value=token("8.64e4"), date=None, tz=None)
 
 
 def test_relative_time_accepts_time_duration_units():
     """Relative instants accept every current time unit."""
-    instant = RelativeInstant(
+    instant = RelativeTimeOffset(
         kind="relative",
         offset=token("1"),
         offset_unit=UnitTime.MONTH,
         direction="after",
-        reference=TimeReference(kind="trigger"),
     )
 
     assert instant.offset_unit is UnitTime.MONTH
+
+
+def test_relative_time_keeps_direction_without_a_named_reference():
+    """An anchor supplies the source context for a relative offset."""
+    instant = RelativeTimeOffset(
+        kind="relative",
+        offset=token("8.7"),
+        offset_unit=UnitTime.SECOND,
+        direction="after",
+    )
+
+    assert instant.model_dump(mode="json") == {
+        "kind": "relative",
+        "offset": {"text": "8.7"},
+        "offset_unit": "second",
+        "direction": "after",
+    }
+
+
+def test_time_interval_accepts_a_duration_without_bounds():
+    """A search-bin duration does not imply either interval bound."""
+    interval = TimeInterval(
+        start=None,
+        end=None,
+        duration=token("10"),
+        duration_unit=UnitTime.SECOND,
+    )
+
+    assert interval.duration.text == "10"
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "message"),
+    [
+        (None, None, "cannot be empty"),
+        (
+            RelativeTimeOffset(
+                kind="relative",
+                offset=token("8.7"),
+                offset_unit=UnitTime.SECOND,
+                direction="after",
+            ),
+            None,
+            "start requires",
+        ),
+        (
+            None,
+            RelativeTimeOffset(
+                kind="relative",
+                offset=token("100"),
+                offset_unit=UnitTime.SECOND,
+                direction="after",
+            ),
+            "end requires",
+        ),
+    ],
+)
+def test_time_interval_rejects_incomplete_bounds(start, end, message):
+    """A bound needs another bound or a duration."""
+    with pytest.raises(ValidationError, match=message):
+        TimeInterval(start=start, end=end, duration=None, duration_unit=None)
+
+
+def test_time_interval_requires_duration_and_unit_together():
+    """An integration duration cannot lose its unit."""
+    with pytest.raises(ValidationError, match="duration unit"):
+        TimeInterval(start=None, end=None, duration=token("10"), duration_unit=None)
 
 
 @pytest.mark.parametrize(

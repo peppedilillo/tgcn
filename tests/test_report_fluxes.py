@@ -9,8 +9,11 @@ from gcn_circular_parser.reports import EnergyBand
 from gcn_circular_parser.reports import Fluence
 from gcn_circular_parser.reports import Flux
 from gcn_circular_parser.reports import IntegerToken
+from gcn_circular_parser.reports import RelativeTimeOffset
 from gcn_circular_parser.reports import Report
 from gcn_circular_parser.reports import SymmetricUncertainty
+from gcn_circular_parser.reports import TimeInterval
+from gcn_circular_parser.reports import UnitTime
 from gcn_circular_parser.reports import UnsignedNumericToken
 
 
@@ -29,8 +32,7 @@ def make_flux(**changes) -> Flux:
         "scale": IntegerToken(text="-12"),
         "absorption": "unabsorbed",
         "energy_band": None,
-        "peak_timescale": None,
-        "peak_timescale_unit": None,
+        "integration_window": None,
         "statistical_level": None,
         "anchor": Anchor(ids=[0]),
     }
@@ -39,12 +41,12 @@ def make_flux(**changes) -> Flux:
 
 
 def make_fluence(**changes) -> Fluence:
-    """Return a scaled whole-event energy fluence."""
+    """Return a scaled energy fluence without a component."""
     fields = {
         "value": token("1.03"),
         "uncertainty": None,
         "scale": IntegerToken(text="-04"),
-        "component": "whole_event",
+        "component": None,
         "energy_band": None,
         "statistical_level": None,
         "anchor": Anchor(ids=[0]),
@@ -108,27 +110,71 @@ def test_flux_accepts_a_one_sided_energy_band():
     assert report.energy_band.end is None
 
 
-def test_ordinary_flux_rejects_a_peak_timescale():
-    """A peak bin length belongs only to peak fluxes."""
-    with pytest.raises(ValidationError, match="peak timescale"):
-        make_flux(peak_timescale=token(), peak_timescale_unit="second")
+def relative_offset(text: str, direction: str = "after") -> RelativeTimeOffset:
+    """Return an event-relative offset whose reference remains in the anchor."""
+    return RelativeTimeOffset(
+        kind="relative",
+        offset=token(text),
+        offset_unit=UnitTime.SECOND,
+        direction=direction,
+    )
 
 
-def test_peak_timescale_requires_its_unit():
-    """A peak bin length and its unit are one optional quantity."""
-    with pytest.raises(ValidationError, match="peak timescale"):
-        make_flux(kind="peak", peak_timescale=token(), peak_timescale_unit=None)
+@pytest.mark.parametrize(
+    "interval",
+    [
+        TimeInterval(start=None, end=None, duration=token("10"), duration_unit=UnitTime.SECOND),
+        TimeInterval(
+            start=relative_offset("20.5", "before"),
+            end=relative_offset("4.5"),
+            duration=None,
+            duration_unit=None,
+        ),
+        TimeInterval(
+            start=relative_offset("8.7"),
+            end=None,
+            duration=token("1"),
+            duration_unit=UnitTime.SECOND,
+        ),
+        TimeInterval(
+            start=None,
+            end=relative_offset("100"),
+            duration=token("100"),
+            duration_unit=UnitTime.SECOND,
+        ),
+        TimeInterval(
+            start=relative_offset("20.5", "before"),
+            end=relative_offset("4.5"),
+            duration=token("25"),
+            duration_unit=UnitTime.SECOND,
+        ),
+    ],
+)
+def test_flux_accepts_supported_integration_window_shapes(interval):
+    """A flux keeps duration-only, bounded, and bound-plus-duration windows."""
+    assert make_flux(integration_window=interval).integration_window == interval
 
 
-def test_peak_timescale_rejects_non_peak_units():
-    """Peak bins use only seconds or milliseconds."""
+def test_integration_window_is_independent_of_flux_kind():
+    """An ordinary flux may retain an explicitly stated integration duration."""
+    interval = TimeInterval(start=None, end=None, duration=token("1"), duration_unit=UnitTime.MONTH)
+
+    assert make_flux(kind="ordinary", integration_window=interval).integration_window == interval
+
+
+def test_peak_flux_allows_an_unstated_integration_window():
+    """A peak flux remains representable when its bin is absent."""
+    assert make_flux(kind="peak").integration_window is None
+
+
+def test_flux_rejects_legacy_peak_timescale_fields():
+    """The report union accepts only the integration-window timing shape."""
+    payload = make_flux(kind="peak").model_dump(mode="json")
+    payload["peak_timescale"] = {"text": "1"}
+    payload["peak_timescale_unit"] = "second"
+
     with pytest.raises(ValidationError):
-        make_flux(kind="peak", peak_timescale=token("1"), peak_timescale_unit="minute")
-
-
-def test_peak_flux_allows_an_unstated_timescale():
-    """A peak flux remains representable when its bin length is absent."""
-    assert make_flux(kind="peak").peak_timescale is None
+        TypeAdapter(Report).validate_python(payload)
 
 
 def test_fluence_has_no_unit_field():
@@ -138,10 +184,16 @@ def test_fluence_has_no_unit_field():
     assert "unit" not in fields
 
 
-@pytest.mark.parametrize("component", ["whole_event", "pulse", "extended_emission", None])
+@pytest.mark.parametrize("component", ["pulse", "extended_emission", None])
 def test_fluence_preserves_supported_event_components(component):
-    """Whole, component, and unspecified fluences remain distinguishable."""
+    """Pulse, extended-emission, and unclassified fluences remain distinguishable."""
     assert make_fluence(component=component).component == component
+
+
+def test_fluence_rejects_a_whole_event_component_tag():
+    """Whole-event and unstated fluences both use a null component."""
+    with pytest.raises(ValidationError, match="component"):
+        make_fluence(component="whole_event")
 
 
 def test_report_rejects_legacy_flux_type_tags():

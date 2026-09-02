@@ -6,9 +6,13 @@ import time
 
 from click.testing import CliRunner
 import pytest
+from report_samples import flux
 
 from gcn_circular_parser.circulars import CircularAnnotatedLine
 from gcn_circular_parser.llm import AnnotatedLine
+from gcn_circular_parser.reports import TimeInterval
+from gcn_circular_parser.reports import UnitTime
+from gcn_circular_parser.reports import UnsignedNumericToken
 from scripts import brun
 
 
@@ -457,6 +461,27 @@ def test_reports_drop_tables_longer_than_the_report_limit(monkeypatch):
 
     assert reports == []
     assert captured == [[]]
+
+
+def test_reports_serialize_flux_integration_windows(monkeypatch):
+    """Benchmark report JSONL uses the current flux timing schema."""
+    interval = TimeInterval(
+        start=None,
+        end=None,
+        duration=UnsignedNumericToken(text="10"),
+        duration_unit=UnitTime.SECOND,
+    )
+    extracted = flux([0], integration_window=interval)
+    monkeypatch.setattr(brun, "extract_reports", lambda segments: [extracted])
+
+    reports = brun.reports_from_annotated_lines([AnnotatedLine(id=0, value="A 10-second bin.", kind="other")])
+
+    assert reports[0]["integration_window"] == {
+        "start": None,
+        "end": None,
+        "duration": {"text": "10"},
+        "duration_unit": "second",
+    }
 
 
 def test_reports_validates_all_lines_before_launching_requests(tmp_path, monkeypatch):

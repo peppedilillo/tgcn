@@ -18,6 +18,7 @@ from gcn_circular_parser.reports import MonthToken
 from gcn_circular_parser.reports import NumericToken
 from gcn_circular_parser.reports import Redshift
 from gcn_circular_parser.reports import SkyPosition
+from gcn_circular_parser.reports import TimeInterval
 from gcn_circular_parser.reports import TimeZone
 from gcn_circular_parser.reports import UnitFlux
 from gcn_circular_parser.reports import UnitTime
@@ -101,6 +102,7 @@ def flux(
     text: str = "1.2e-7",
     kind: str = "ordinary",
     unit: UnitFlux = UnitFlux.PH_CM2_S,
+    integration_window: TimeInterval | None = None,
 ) -> Flux:
     """Return an X-ray or gamma-ray flux."""
     return Flux(
@@ -111,20 +113,19 @@ def flux(
         scale=None,
         absorption=None,
         energy_band=None,
-        peak_timescale=None,
-        peak_timescale_unit=None,
+        integration_window=integration_window,
         statistical_level=None,
         anchor=Anchor(ids=anchor_ids),
     )
 
 
 def fluence(anchor_ids: list[int], text: str = "1.2", exponent: str = "-6") -> Fluence:
-    """Return a scaled whole-event energy fluence."""
+    """Return a scaled energy fluence without a component."""
     return Fluence(
         value=UnsignedNumericToken(text=text),
         uncertainty=None,
         scale=IntegerToken(text=exponent),
-        component="whole_event",
+        component=None,
         energy_band=None,
         statistical_level=None,
         anchor=Anchor(ids=anchor_ids),

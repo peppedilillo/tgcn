@@ -4,15 +4,14 @@ from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest
 
+from gcn_circular_parser.reports import CircleWithRadialSystematic
+from gcn_circular_parser.reports import CircleWithSystematicMixture
 from gcn_circular_parser.reports import CoordinateAxisError
 from gcn_circular_parser.reports import DecimalCoordinatePair
-from gcn_circular_parser.reports import GBMSystematicComponent
+from gcn_circular_parser.reports import EllipseWithRadialSystematic
 from gcn_circular_parser.reports import LocalizationAnnulus
-from gcn_circular_parser.reports import LocalizationBALROG
 from gcn_circular_parser.reports import LocalizationCircle
 from gcn_circular_parser.reports import LocalizationEllipse
-from gcn_circular_parser.reports import LocalizationGBM
-from gcn_circular_parser.reports import LocalizationMAXI
 from gcn_circular_parser.reports import LocalizationPolygon
 from gcn_circular_parser.reports import LocalizationRectangle
 from gcn_circular_parser.reports import LocalizationRepresentation
@@ -20,6 +19,7 @@ from gcn_circular_parser.reports import NumericToken
 from gcn_circular_parser.reports import Percent
 from gcn_circular_parser.reports import SkyPosition
 from gcn_circular_parser.reports import SymmetricUncertainty
+from gcn_circular_parser.reports import SystematicMixtureComponent
 from gcn_circular_parser.reports import UnitAngle
 from gcn_circular_parser.reports import UnitTime
 from gcn_circular_parser.reports import UnsignedNumericToken
@@ -48,7 +48,9 @@ def percent(value: str) -> Percent:
     return Percent(kind="percent", value=UnsignedNumericToken(text=value))
 
 
-def specialized_localizations() -> list[LocalizationBALROG | LocalizationGBM | LocalizationMAXI]:
+def specialized_localizations() -> (
+    list[CircleWithRadialSystematic | CircleWithSystematicMixture | EllipseWithRadialSystematic]
+):
     """Return one valid localization for each systematic-error representation."""
     circle_fields = {
         "position": sky_position(),
@@ -58,30 +60,30 @@ def specialized_localizations() -> list[LocalizationBALROG | LocalizationGBM | L
         "error_role": "statistical",
     }
     return [
-        LocalizationBALROG(
-            kind="circle-balrog",
+        CircleWithRadialSystematic(
+            kind="circle-with-radial-systematic",
             **circle_fields,
             systematic_error=UnsignedNumericToken(text="2"),
             systematic_unit="degree",
         ),
-        LocalizationGBM(
-            kind="circle-gbm",
+        CircleWithSystematicMixture(
+            kind="circle-with-systematic-mixture",
             **circle_fields,
             systematics=[
-                GBMSystematicComponent(
+                SystematicMixtureComponent(
                     systematic_error=UnsignedNumericToken(text="1.8"),
                     systematic_unit="degree",
                     weight=percent("52"),
                 ),
-                GBMSystematicComponent(
+                SystematicMixtureComponent(
                     systematic_error=UnsignedNumericToken(text="4.1"),
                     systematic_unit="degree",
                     weight=percent("47"),
                 ),
             ],
         ),
-        LocalizationMAXI(
-            kind="ellipse-maxi",
+        EllipseWithRadialSystematic(
+            kind="ellipse-with-radial-systematic",
             position=sky_position(),
             semi_major=UnsignedNumericToken(text="0.17"),
             semi_major_unit="degree",
@@ -177,13 +179,26 @@ def test_specialized_localizations_round_trip_through_the_union(localization):
     assert parsed == localization
 
 
-def test_gbm_localization_requires_a_gaussian_mixture():
-    """A GBM localization needs at least two systematic components."""
+def test_systematic_mixture_requires_multiple_components():
+    """A systematic mixture needs at least two components."""
     fields = specialized_localizations()[1].model_dump()
     fields["systematics"] = fields["systematics"][:1]
 
     with pytest.raises(ValidationError, match="systematics"):
-        LocalizationGBM(**fields)
+        CircleWithSystematicMixture(**fields)
+
+
+@pytest.mark.parametrize(
+    ("index", "former_kind"),
+    [(0, "circle-balrog"), (1, "circle-gbm"), (2, "ellipse-maxi")],
+)
+def test_localization_union_rejects_instrument_specific_kinds(index, former_kind):
+    """Structural localizations use structural wire discriminators."""
+    payload = specialized_localizations()[index].model_dump(mode="json")
+    payload["kind"] = former_kind
+
+    with pytest.raises(ValidationError):
+        TypeAdapter(LocalizationRepresentation).validate_python(payload)
 
 
 @pytest.mark.parametrize("localization", specialized_localizations())

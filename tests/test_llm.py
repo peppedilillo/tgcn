@@ -124,6 +124,43 @@ def test_report_prompt_omits_assumed_and_bounded_redshifts():
     assert "redshift boundaries" in prompt
 
 
+def test_report_prompt_omits_results_without_a_supported_model():
+    """Unsupported results are not forced into an unrelated schema."""
+    prompt = " ".join(REPORTS_PROMPT.split())
+
+    assert "Omit the result if the source information does not match any supported model" in prompt
+
+
+def test_report_prompt_requires_an_independent_detection():
+    """Prompted follow-up observations do not become detection times."""
+    prompt = " ".join(REPORTS_PROMPT.split())
+
+    assert "detected the event independently" in prompt
+    assert "Do not issue a detection time for t1" in prompt
+
+
+def test_report_prompt_shares_a_magnitude_statistical_level():
+    """A trailing level qualifies every magnitude on its source line."""
+    prompt = " ".join(REPORTS_PROMPT.split())
+
+    assert "apply the statistical level to all magnitude measurements" in prompt
+
+
+def test_report_prompt_keeps_relative_references_in_anchors():
+    """Relative integration endpoints do not fabricate reference fields."""
+    prompt = " ".join(REPORTS_PROMPT.split())
+
+    assert "report anchor retains the source context for relative offsets" in prompt
+    assert "do not add a named reference field" in prompt
+
+
+def test_report_prompt_collapses_whole_event_fluences_to_null():
+    """Whole-event and unstated fluences share the null component value."""
+    prompt = " ".join(REPORTS_PROMPT.split())
+
+    assert "Set `component` to null for a whole-event fluence" in prompt
+
+
 def test_requests_line_annotations_from_luna_with_medium_reasoning(monkeypatch):
     """Line annotation uses the configured Luna model and structured output."""
     parsed = _LineAnnotations(
