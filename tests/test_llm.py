@@ -19,6 +19,7 @@ from gcn_circular_parser.llm import AnnotatedLine
 from gcn_circular_parser.llm import extract_reports
 from gcn_circular_parser.llm import Line
 from gcn_circular_parser.llm import REPORTS_PROMPT
+from gcn_circular_parser.reports import Instrument
 
 
 class Responses:
@@ -131,6 +132,15 @@ def test_report_prompt_omits_results_without_a_supported_model():
     assert "Omit the result if the source information does not match any supported model" in prompt
 
 
+def test_report_prompt_requires_instrument_tags():
+    """Every report carries curated instrument tags, with a special IPN rule."""
+    prompt = " ".join(REPORTS_PROMPT.split())
+
+    assert "Tag each report with the instruments or facilities responsible" in prompt
+    assert "Only use values defined in the enum" in prompt
+    assert f"tag them only with `{Instrument.IPN}`" in prompt
+
+
 def test_report_prompt_requires_an_independent_detection():
     """Prompted follow-up observations do not become detection times."""
     prompt = " ".join(REPORTS_PROMPT.split())
@@ -183,7 +193,7 @@ def test_requests_line_annotations_from_luna_with_medium_reasoning(monkeypatch):
     ]
     assert responses.request == {
         "model": "gpt-5.6-luna",
-        "reasoning": {"effort": "medium"},
+        "reasoning": {"effort": llm.LINES_LLM.thinking},
         "instructions": ANNOTATE_LINES_PROMPT,
         "input": '{"body":[{"id":0,"value":"First"},{"id":1,"value":"key | value"}]}',
         "text_format": _LineAnnotations,
@@ -243,7 +253,7 @@ def test_requests_structured_reports_from_segments(monkeypatch):
     assert extract_reports(segments) == [report]
     assert responses.request == {
         "model": "gpt-5.6-luna",
-        "reasoning": {"effort": "medium"},
+        "reasoning": {"effort": llm.REPORTS_LLM.thinking},
         "instructions": REPORTS_PROMPT,
         "input": (
             '{"body":[{"id":0,"value":"Authors report:"},'

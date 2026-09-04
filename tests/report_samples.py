@@ -29,6 +29,7 @@ from gcn_circular_parser.reports import UnsignedNumericToken
 def event_time(anchor_ids: list[int], day: str = "02") -> DetectionTime:
     """Return a complete UTC event time."""
     return DetectionTime(
+        instruments=[],
         value=CalendarDatetime(
             kind="datetime",
             date=CalendarDate(
@@ -57,6 +58,7 @@ def magnitude(
 ) -> ApparentMagnitude:
     """Return an apparent magnitude without timing."""
     return ApparentMagnitude(
+        instruments=[],
         value=NumericToken(text=text),
         uncertainty=None,
         kind="upper_limit" if is_upper_limit else "measure",
@@ -72,6 +74,7 @@ def magnitude(
 def redshift(anchor_ids: list[int], text: str = "0.1") -> Redshift:
     """Return a source redshift."""
     return Redshift(
+        instruments=[],
         value=UnsignedNumericToken(text=text),
         uncertainty=None,
         method=None,
@@ -87,6 +90,7 @@ def event_duration(
 ) -> Duration:
     """Return a T90 or T50 duration without an energy band."""
     return Duration(
+        instruments=[],
         value=UnsignedNumericToken(text=text),
         unit=unit,
         uncertainty=None,
@@ -106,6 +110,7 @@ def flux(
 ) -> Flux:
     """Return an X-ray or gamma-ray flux."""
     return Flux(
+        instruments=[],
         kind=kind,
         value=UnsignedNumericToken(text=text),
         unit=unit,
@@ -122,6 +127,7 @@ def flux(
 def fluence(anchor_ids: list[int], text: str = "1.2", exponent: str = "-6") -> Fluence:
     """Return a scaled energy fluence without a component."""
     return Fluence(
+        instruments=[],
         value=UnsignedNumericToken(text=text),
         uncertainty=None,
         scale=IntegerToken(text=exponent),
@@ -144,6 +150,7 @@ def localization(anchor_ids: list[int]) -> Localization:
         ]
     )
     return Localization(
+        instruments=[],
         value=LocalizationPoint(kind="point", position=position),
         anchor=Anchor(ids=anchor_ids),
     )

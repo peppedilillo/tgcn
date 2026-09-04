@@ -14,6 +14,7 @@ from report_samples import redshift
 from gcn_circular_parser.reports import ApparentMagnitude
 from gcn_circular_parser.reports import Duration
 from gcn_circular_parser.reports import Flux
+from gcn_circular_parser.reports import Instrument
 from gcn_circular_parser.reports import NumericToken
 from gcn_circular_parser.reports import Report
 from gcn_circular_parser.reports import UnitTime
@@ -43,6 +44,33 @@ def test_report_union_selects_each_current_report_type(report):
     parsed = TypeAdapter(Report).validate_python(report.model_dump(mode="json"))
 
     assert type(parsed) is type(report)
+
+
+def test_report_allows_an_empty_instrument_list():
+    """A report can retain results from facilities outside the curated enum."""
+    report = event_time([0])
+
+    assert report.instruments == []
+    assert report.model_dump(mode="json")["instruments"] == []
+
+
+def test_report_preserves_distinct_instrument_tags():
+    """A joint measurement keeps every matching curated instrument."""
+    fields = event_time([0]).model_dump()
+    fields["instruments"] = [Instrument.FERMI_GBM, Instrument.FERMI_LAT]
+
+    report = type(event_time([0]))(**fields)
+
+    assert report.instruments == [Instrument.FERMI_GBM, Instrument.FERMI_LAT]
+
+
+def test_report_rejects_duplicate_instrument_tags():
+    """An instrument may appear only once on a report."""
+    fields = event_time([0]).model_dump()
+    fields["instruments"] = [Instrument.FERMI_GBM, Instrument.FERMI_GBM]
+
+    with pytest.raises(ValidationError, match="duplicated instruments"):
+        type(event_time([0]))(**fields)
 
 
 @pytest.mark.parametrize(

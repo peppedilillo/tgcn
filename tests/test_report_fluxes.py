@@ -25,6 +25,7 @@ def token(text: str = "1") -> UnsignedNumericToken:
 def make_flux(**changes) -> Flux:
     """Return an ordinary energy flux with optional field changes."""
     fields = {
+        "instruments": [],
         "kind": "ordinary",
         "value": token("5.51"),
         "unit": "erg/cm2/s",
@@ -43,6 +44,7 @@ def make_flux(**changes) -> Flux:
 def make_fluence(**changes) -> Fluence:
     """Return a scaled energy fluence without a component."""
     fields = {
+        "instruments": [],
         "value": token("1.03"),
         "uncertainty": None,
         "scale": IntegerToken(text="-04"),

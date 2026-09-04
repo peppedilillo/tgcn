@@ -125,6 +125,64 @@ UnitAngularDistance = (
 # fmt: on
 
 
+class Instrument(StrEnum):
+    """An observing instrument represented in multiple benchmark Circulars."""
+
+    # Space observatories
+    ASTROSAT = "ASTROSAT"
+    EINSTEIN_PROBE_FXT = "EINSTEIN_PROBE_FXT"
+    EINSTEIN_PROBE_WXT = "EINSTEIN_PROBE_WXT"
+    FERMI_GBM = "FERMI_GBM"
+    FERMI_LAT = "FERMI_LAT"
+    GECAMB = "GECAM-B"
+    GRID = "GRID"
+    INSIGHT_HXMT = "INSIGHT_HXMT"
+    CALET = "CALET"
+    GLOWBUG = "GLOWBUG"
+    TERI = "TERI"
+    MARS_ODYSSEY = "MARS_ODYSSEY"
+    MAXI = "MAXI"
+    NUSTAR = "NuSTAR"
+    SVOM_ECLAIRs = "SVOM_ECLAIRs"
+    SVOM_GRM = "SVOM_GRM"
+    SVOM_MXT = "SVOM_MXT"
+    SVOM_VT = "SVOM_VT"
+    SWIFT_BAT = "SWIFT_BAT"
+    WIND_KONUS = "WIND_KONUS"
+    IPN = "INTERPLANETARY_NETWORK"
+
+    # Telescopes
+    TELESCOPE_ATLAS = "TELESCOPE_ATLAS"
+    TELESCOPE_AZT_33IK = "TELESCOPE_AZT_33IK"
+    TELESCOPE_COLIBRI = "TELESCOPE_COLIBRI"
+    TELESCOPE_DFOT = "TELESCOPE_DFOT"
+    TELESCOPE_VLT = "TELESCOPE_VLT"
+    TELESCOPE_FTW = "TELESCOPE_FTW"
+    TELESCOPE_GEMINI_SOUTH = "TELESCOPE_GEMINI_SOUTH"
+    TELESCOPE_GTC = "TELESCOPE_GTC"
+    TELESCOPE_GOTO = "TELESCOPE_GOTO"
+    TELESCOPE_GROWTH_INDIA = "TELESCOPE_GROWTH_INDIA"
+    TELESCOPE_VLA = "TELESCOPE_VLA"
+    TELESCOPE_KAIT = "TELESCOPE_KAIT"
+    TELESCOPE_LAST = "TELESCOPE_LAST"
+    TELESCOPE_LAS_CUMBRES = "TELESCOPE_LAS_CUMBRES"
+    TELESCOPE_LIVERPOOL = "TELESCOPE_LIVERPOOL"
+    TELESCOPE_LOT = "TELESCOPE_LOT"
+    TELESCOPE_MASTER = "TELESCOPE_MASTER"
+    TELESCOPE_NOT = "TELESCOPE_NOT"
+    TELESCOPE_OHP_T193 = "TELESCOPE_OHP_T193"
+    TELESCOPE_PALOMAR_WINTER = "TELESCOPE_PALOMAR_WINTER"
+    TELESCOPE_PALOMAR_60_INCH = "TELESCOPE_PALOMAR_60_INCH"
+    TELESCOPE_SAMUEL_OSCHIN = "TELESCOPE_SAMUEL_OSCHIN"
+    TELESCOPE_SEISI_SLT = "TELESCOPE_SEISI_SLT"
+    TELESCOPE_SOAR = "TELESCOPE_SOAR"
+    TELESCOPE_ZEISS_1000 = "TELESCOPE_ZEISS_1000"
+
+    # Other facilities
+    ICECUBE = "ICECUBE"
+    LVK = "LIGO_VIRGO_KAGRA"
+
+
 def _validate_optional_quantity(value: object | None, unit: object | None, name: str) -> None:
     """Require an optional quantity and its unit to appear together."""
     if (value is None) != (unit is None):
@@ -692,15 +750,30 @@ LocalizationRepresentation = (
 )
 
 
-class Localization(_Model):
+class _Report(_Model):
+    """An original scientific result, with instrument tags and anchors."""
+
+    instruments: Annotated[
+        list[Instrument],
+        Field(description=("A list of instruments whose data were used for this report, " "from a curated list.")),
+    ]
+    anchor: Anchor
+
+    @model_validator(mode="after")
+    def validate_not_duplicated_instruments(self):
+        if len(set(self.instruments)) != len(self.instruments):
+            raise ValueError("report contains duplicated instruments.")
+        return self
+
+
+class Localization(_Report):
     """A reported sky coordinate or region."""
 
     type: Literal["localization"] = "localization"
     value: LocalizationRepresentation
-    anchor: Anchor
 
 
-class DetectionTime(_Model):
+class DetectionTime(_Report):
     """A reported time at which an instrument independently triggered on or detected
     an astrophysical event."""
 
@@ -714,10 +787,9 @@ class DetectionTime(_Model):
             ),
         ),
     ]
-    anchor: Anchor
 
 
-class Duration(_Model):
+class Duration(_Report):
     """The reported T90 or T50 duration of an event."""
 
     type: Literal["duration"] = "duration"
@@ -736,7 +808,6 @@ class Duration(_Model):
         StatisticalUncertaintyLevel | None,
         Field(description=("The statistical level associated with the duration or its uncertainty.")),
     ]
-    anchor: Anchor
 
 
 class PhotometricSystem(_Model):
@@ -748,7 +819,7 @@ class PhotometricSystem(_Model):
     ]
 
 
-class ApparentMagnitude(_Model):
+class ApparentMagnitude(_Report):
     """A reported apparent magnitude or an upper limit for a non-detection."""
 
     type: Literal["magnitude"] = "magnitude"
@@ -793,7 +864,6 @@ class ApparentMagnitude(_Model):
         StatisticalUncertaintyLevel | None,
         Field(description=("The statistical level associated with the measurement or magnitude limit.")),
     ]
-    anchor: Anchor
 
     @model_validator(mode="after")
     def validate_time_role(self):
@@ -802,7 +872,7 @@ class ApparentMagnitude(_Model):
         return self
 
 
-class Redshift(_Model):
+class Redshift(_Report):
     """A reported redshift estimate."""
 
     type: Literal["redshift"] = "redshift"
@@ -819,10 +889,9 @@ class Redshift(_Model):
             )
         ),
     ]
-    anchor: Anchor
 
 
-class Flux(_Model):
+class Flux(_Report):
     """A reported photon or energy flux, in X-ray or gamma-ray."""
 
     type: Literal["flux"] = "flux"
@@ -863,10 +932,9 @@ class Flux(_Model):
         Field(description="A time interval over which the flux was computed."),
     ]
     statistical_level: StatisticalUncertaintyLevel | None
-    anchor: Anchor
 
 
-class Fluence(_Model):
+class Fluence(_Report):
     """An X-ray or gamma-ray fluence measurement expressed in erg/cm2 units."""
 
     type: Literal["fluence"] = "fluence"
@@ -896,7 +964,6 @@ class Fluence(_Model):
         ),
     ]
     statistical_level: StatisticalUncertaintyLevel | None
-    anchor: Anchor
 
 
 # fmt: off
