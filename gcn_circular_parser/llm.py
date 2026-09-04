@@ -217,7 +217,7 @@ included in their anchors.
 Ignore redshift values assumed for other calculations (e.g., isotropic energy)
 and redshift boundaries.
 
-For fluxes, follow the following heuristic when setting an integration window:
+For fluxes, follow the following heuristic when setting an integration window interval:
 The report anchor retains the source context for relative offsets; do not add a named
 reference field or fabricate a zero offset for a bare reference such as T0.
 * from T0-20.5 s to T0+4.5 s: set both start and end.
@@ -230,6 +230,11 @@ reference field or fabricate a zero offset for a bare reference such as T0.
   month; leave end null.
 * 10-second peak bin: set only duration.
 * from 2026 May 29 18:45:25.9 to May 30 00:22:29.8 UT: set both calendar endpoints.
+The interval must not be empty. A start time cannot appear by itself: it must be 
+accompanied by either an end time or a duration. Likewise, an end time cannot appear 
+by itself: it must be accompanied by either a start time or a duration. A duration 
+may be reported on its own. Whenever duration is provided, duration_unit must also be 
+provided, and vice versa.
 
 For fluences, use `pulse` or `extended_emission` only when that component is
 explicitly stated. Set `component` to null for a whole-event fluence or when the
