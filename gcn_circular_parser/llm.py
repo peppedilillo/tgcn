@@ -13,7 +13,7 @@ type ReasoningEffort = Literal["none", "minimal", "low", "medium", "high", "xhig
 
 
 LINES_LLM_THINKING: ReasoningEffort = "medium"
-REPORTS_LLM_THINKING: ReasoningEffort = "medium"
+REPORTS_LLM_THINKING: ReasoningEffort = "high"
 REPORTS_LLM_VERBOSITY: Literal["low", "medium", "high"] | None = "medium"
 
 # Actual model choices come from LINES_LLM_MODEL and REPORTS_LLM_MODEL env variables
