@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import os
 from pathlib import Path
 import sys
 import time
@@ -17,6 +16,7 @@ from gcn_circular_parser.circulars import MAX_REPORT_TABLE_LINES
 from gcn_circular_parser.llm import _Segment
 from gcn_circular_parser.llm import AnnotatedLine
 from gcn_circular_parser.llm import extract_reports
+from gcn_circular_parser.llm import missing_llm_settings
 from gcn_circular_parser.segmenter import annotated_lines_to_segments
 from scripts._manifest import ManifestRecord
 from scripts._manifest import read_manifest
@@ -28,9 +28,9 @@ BATCH_SIZE_DEFAULT = 16
 
 def require_llm_configuration() -> None:
     """Ensure generic LLM connection settings are available."""
-    for name in ("LLM_API_KEY", "LLM_BASE_URL"):
-        if not os.environ.get(name, "").strip():
-            raise click.ClickException(f"{name} is not set.")
+    missing = missing_llm_settings()
+    if missing:
+        raise click.ClickException(f"{missing[0]} is not set.")
 
 
 def load_circulars(paths: tuple[Path, ...]) -> dict[int, Circular]:

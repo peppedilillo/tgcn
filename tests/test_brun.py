@@ -21,6 +21,8 @@ def llm_configuration(monkeypatch):
     """Provide generic LLM settings while tests replace annotation requests."""
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     monkeypatch.setenv("LLM_BASE_URL", "https://llm.example/v1")
+    monkeypatch.setenv("LINES_LLM_MODEL", "line-model")
+    monkeypatch.setenv("REPORTS_LLM_MODEL", "report-model")
 
 
 def write_jsonl(path, records):
@@ -213,7 +215,7 @@ def test_lines_requires_at_least_one_circular_source(tmp_path):
     assert "Missing argument 'CIRCULARS...'" in result.output
 
 
-@pytest.mark.parametrize("name", ["LLM_API_KEY", "LLM_BASE_URL"])
+@pytest.mark.parametrize("name", ["LLM_API_KEY", "LLM_BASE_URL", "LINES_LLM_MODEL", "REPORTS_LLM_MODEL"])
 def test_lines_fails_before_reading_inputs_without_llm_configuration(tmp_path, monkeypatch, name):
     """A missing LLM setting is reported before the command reads its inputs."""
     manifest, randomized, _ = benchmark_paths(tmp_path, [1], [circular_record(1)])

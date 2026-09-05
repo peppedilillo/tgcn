@@ -21,6 +21,8 @@ prompt.md
 
 # Secrets and env vars
 .secrets
+.secrets.openai
+.secrets.openrouter
 .env
 
 # Live evaluation call ledger and responses

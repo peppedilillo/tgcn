@@ -6,7 +6,7 @@
 # download 1000 fixtures from nasa as .json
 uv run collect 44415 45416
 
-# load the your LLM API url and keys
+# load your LLM configuration
 export $(xargs < .secrets)
 
 # run print and monitor tools on json files

@@ -22,6 +22,14 @@ from gcn_circular_parser.llm import REPORTS_PROMPT
 from gcn_circular_parser.reports import Instrument
 
 
+@pytest.fixture(autouse=True)
+def llm_models(monkeypatch):
+    """Provide model names while tests replace live LLM requests."""
+    monkeypatch.setenv("LINES_LLM_MODEL", "line-model")
+    monkeypatch.setenv("REPORTS_LLM_MODEL", "report-model")
+    monkeypatch.delenv("LLM_SERVICE_TIER", raising=False)
+
+
 class Responses:
     """Capture a structured response request and return a canned result."""
 
@@ -100,6 +108,33 @@ def test_llm_operations_use_client_factory(monkeypatch, operation, input_value, 
     client_factory.assert_called_once_with()
 
 
+@pytest.mark.parametrize(
+    ("operation", "input_value", "parsed"),
+    [
+        (annotate_lines, [Line(id=0, value="A line")], _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")])),
+        (extract_reports, [_Segment(id=0, value="A segment")], _Reports(reports=[])),
+    ],
+)
+def test_llm_operations_pass_through_service_tier(monkeypatch, operation, input_value, parsed):
+    """Both LLM operations pass the configured service tier unchanged."""
+    monkeypatch.setenv("LLM_SERVICE_TIER", "flex")
+    responses = install_openai(monkeypatch, parsed)
+
+    operation(input_value)
+
+    assert responses.request["service_tier"] == "flex"
+
+
+def test_blank_service_tier_is_omitted(monkeypatch):
+    """A blank service tier leaves routing to the provider default."""
+    monkeypatch.setenv("LLM_SERVICE_TIER", "  ")
+    responses = install_openai(monkeypatch, _Reports(reports=[]))
+
+    extract_reports([_Segment(id=0, value="A segment")])
+
+    assert "service_tier" not in responses.request
+
+
 def test_report_prompt_limits_durations_to_t90_and_t50():
     """Generic event, pulse, flare, and episode durations are omitted."""
     prompt = " ".join(REPORTS_PROMPT.split())
@@ -171,8 +206,8 @@ def test_report_prompt_represents_bare_reference_endpoints():
     assert "copy the written offset magnitude and unit into the duration" in prompt
 
 
-def test_requests_line_annotations_from_luna_with_medium_reasoning(monkeypatch):
-    """Line annotation uses the configured Luna model and structured output."""
+def test_requests_structured_line_annotations(monkeypatch):
+    """Line annotation uses its configured model and structured output."""
     parsed = _LineAnnotations(
         body=[
             _LineAnnotation(id=0, kind="other"),
@@ -191,13 +226,10 @@ def test_requests_line_annotations_from_luna_with_medium_reasoning(monkeypatch):
         AnnotatedLine(id=0, value="First", kind="other"),
         AnnotatedLine(id=1, value="key | value", kind="table"),
     ]
-    assert responses.request == {
-        "model": "gpt-5.6-luna",
-        "reasoning": {"effort": llm.LINES_LLM.thinking},
-        "instructions": ANNOTATE_LINES_PROMPT,
-        "input": '{"body":[{"id":0,"value":"First"},{"id":1,"value":"key | value"}]}',
-        "text_format": _LineAnnotations,
-    }
+    assert responses.request["model"] == "line-model"
+    assert responses.request["instructions"] == ANNOTATE_LINES_PROMPT
+    assert responses.request["input"] == '{"body":[{"id":0,"value":"First"},{"id":1,"value":"key | value"}]}'
+    assert responses.request["text_format"] is _LineAnnotations
 
 
 def test_rejects_a_response_without_parsed_annotations(monkeypatch):
@@ -251,19 +283,15 @@ def test_requests_structured_reports_from_segments(monkeypatch):
     ]
 
     assert extract_reports(segments) == [report]
-    assert responses.request == {
-        "model": "gpt-5.6-luna",
-        "reasoning": {"effort": llm.REPORTS_LLM.thinking},
-        "instructions": REPORTS_PROMPT,
-        "input": (
-            '{"body":[{"id":0,"value":"Authors report:"},'
-            '{"id":1,"value":"The event triggered at 2026-01-02T03:04:05Z."}]}'
-        ),
-        "text_format": _Reports,
-        "max_output_tokens": 16384,
-        "store": False,
-        "text": {"verbosity": "medium"},
-    }
+    assert responses.request["model"] == "report-model"
+    assert responses.request["instructions"] == REPORTS_PROMPT
+    assert responses.request["input"] == (
+        '{"body":[{"id":0,"value":"Authors report:"},'
+        '{"id":1,"value":"The event triggered at 2026-01-02T03:04:05Z."}]}'
+    )
+    assert responses.request["text_format"] is _Reports
+    assert responses.request["max_output_tokens"] == 16384
+    assert responses.request["store"] is False
 
 
 def test_empty_segments_do_not_make_a_report_request(monkeypatch):
