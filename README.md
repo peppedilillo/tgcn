@@ -25,7 +25,7 @@ uv run benchmark tests/fixtures > benchmarks/data/benchmark.jsonl
 uv run bsplit benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl > benchmarks/manifest.jsonl
 
 # create empty templates for manual benchmark labels
-uv run btemplates reports benchmarks/manifest.jsonl > benchmarks/labels/reports.template.jsonl
+uv run btemplates quantities benchmarks/manifest.jsonl > benchmarks/labels/quantities.template.jsonl
 uv run btemplates lines benchmarks/manifest.jsonl benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \
   > benchmarks/labels/lines.template.jsonl
 
@@ -34,9 +34,9 @@ mkdir -p benchmarks/predictions
 uv run brun lines benchmarks/manifest.jsonl benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \
   --batch-size 16 > benchmarks/predictions/lines.jsonl
 
-# extract reports using those line annotations; omit --lines to annotate contextually
-uv run brun reports benchmarks/manifest.jsonl benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \
-  --lines benchmarks/predictions/lines.jsonl --batch-size 16 > benchmarks/predictions/reports.jsonl
+# extract quantities using those line annotations; omit --lines to annotate contextually
+uv run brun quantities benchmarks/manifest.jsonl benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \
+  --lines benchmarks/predictions/lines.jsonl --batch-size 16 > benchmarks/predictions/quantities.jsonl
 
 # rerun repeated manifest entries to check output stability
 uv run brun lines benchmarks/manifest.jsonl benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \
@@ -47,15 +47,15 @@ jq -c 'select(.is_devel == true)' benchmarks/manifest.jsonl | \
   uv run brun lines - benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \
   --batch-size 16 > benchmarks/predictions/lines.devel.jsonl
 jq -c 'select(.is_devel == false)' benchmarks/manifest.jsonl | \
-  uv run brun reports - benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \
-  --lines benchmarks/predictions/lines.jsonl --batch-size 16 > benchmarks/predictions/reports.valid.jsonl
+  uv run brun quantities - benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl \
+  --lines benchmarks/predictions/lines.jsonl --batch-size 16 > benchmarks/predictions/quantities.valid.jsonl
 
 # in zsh, filter the manifest externally to run one split
 uv run brun lines <(jq -c 'select(.is_devel == true)' benchmarks/manifest.jsonl) \
   benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl --batch-size 16 > benchmarks/predictions/lines.devel.jsonl
-uv run brun reports <(jq -c 'select(.is_devel == false)' benchmarks/manifest.jsonl) \
+uv run brun quantities <(jq -c 'select(.is_devel == false)' benchmarks/manifest.jsonl) \
   benchmarks/data/benchmark.jsonl benchmarks/data/curated.jsonl --lines benchmarks/predictions/lines.jsonl \
-  --batch-size 16 > benchmarks/predictions/reports.valid.jsonl
+  --batch-size 16 > benchmarks/predictions/quantities.valid.jsonl
 
 # evaluate development and validation predictions against gold line labels
 uv run beval lines benchmarks/manifest.jsonl benchmarks/labels/lines.jsonl benchmarks/predictions/lines.jsonl

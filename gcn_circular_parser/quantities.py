@@ -1,4 +1,4 @@
-"""Schemas for reports extracted from GCN circulars.
+"""Schemas for quantities extracted from GCN circulars.
 
 Numeric tokens retain their written spelling. Normalized categorical and boolean
 fields are extractor interpretations. Validators enforce local syntax and ranges;
@@ -23,7 +23,7 @@ class _Model(BaseModel):
 
 
 class Anchor(_Model):
-    """Supporting segment IDs for a report."""
+    """Supporting segment IDs for a quantity."""
 
     ids: Annotated[
         list[Annotated[StrictInt, Field(ge=0)]],
@@ -353,7 +353,7 @@ class SecondsOfDay(_Model):
 
 
 class RelativeTimeOffset(_Model):
-    """An offset from a reference time identified by the report anchor."""
+    """An offset from a reference time identified by the quantity anchor."""
 
     kind: Literal["relative"]
     offset: UnsignedNumericToken
@@ -750,30 +750,30 @@ LocalizationRepresentation = (
 )
 
 
-class _Report(_Model):
+class _Quantity(_Model):
     """An original scientific result, with instrument tags and anchors."""
 
     instruments: Annotated[
         list[Instrument],
-        Field(description=("A list of instruments whose data were used for this report, " "from a curated list.")),
+        Field(description=("A list of instruments whose data were used for this quantity, " "from a curated list.")),
     ]
     anchor: Anchor
 
     @model_validator(mode="after")
     def validate_not_duplicated_instruments(self):
         if len(set(self.instruments)) != len(self.instruments):
-            raise ValueError("report contains duplicated instruments.")
+            raise ValueError("quantity contains duplicated instruments.")
         return self
 
 
-class Localization(_Report):
+class Localization(_Quantity):
     """A reported sky coordinate or region."""
 
     type: Literal["localization"] = "localization"
     value: LocalizationRepresentation
 
 
-class DetectionTime(_Report):
+class DetectionTime(_Quantity):
     """A reported time at which an instrument independently triggered on or detected
     an astrophysical event."""
 
@@ -789,7 +789,7 @@ class DetectionTime(_Report):
     ]
 
 
-class Duration(_Report):
+class Duration(_Quantity):
     """The reported T90 or T50 duration of an event."""
 
     type: Literal["duration"] = "duration"
@@ -819,7 +819,7 @@ class PhotometricSystem(_Model):
     ]
 
 
-class ApparentMagnitude(_Report):
+class ApparentMagnitude(_Quantity):
     """A reported apparent magnitude or an upper limit for a non-detection."""
 
     type: Literal["magnitude"] = "magnitude"
@@ -872,7 +872,7 @@ class ApparentMagnitude(_Report):
         return self
 
 
-class Redshift(_Report):
+class Redshift(_Quantity):
     """A reported redshift estimate."""
 
     type: Literal["redshift"] = "redshift"
@@ -891,7 +891,7 @@ class Redshift(_Report):
     ]
 
 
-class Flux(_Report):
+class Flux(_Quantity):
     """A reported photon or energy flux, in X-ray or gamma-ray."""
 
     type: Literal["flux"] = "flux"
@@ -934,7 +934,7 @@ class Flux(_Report):
     statistical_level: StatisticalUncertaintyLevel | None
 
 
-class Fluence(_Report):
+class Fluence(_Quantity):
     """An X-ray or gamma-ray fluence measurement expressed in erg/cm2 units."""
 
     type: Literal["fluence"] = "fluence"
@@ -962,7 +962,7 @@ class Fluence(_Report):
 
 
 # fmt: off
-Report = (
+Quantity = (
         Localization
         | DetectionTime
         | Duration

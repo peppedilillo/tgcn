@@ -51,7 +51,7 @@ jq -c 'select(.circularId == 45035)' benchmarks/*.jsonl | uv run segment -
 | 44430 | Statistical circle with a systematic-error mixture and unsupported photon peak flux. |
 | 44448 | Konus–GRM annulus requiring null geometry, plus a magnetar-burst conclusion. |
 | 44475 | Magnetar burst with event time and unsupported fluence and energy-flux peak. |
-| 44514 | Redshift upper bound that must not become a redshift report. |
+| 44514 | Redshift upper bound that must not become a redshift quantity. |
 | 44526 | Elliptical localization and rotated rectangular error box represented as a four-vertex polygon. |
 | 44565 | Measured redshift with uncertainty plus an intervening system to ignore. |
 | 44589 | Two near-infrared magnitudes with separate sequence start times. |

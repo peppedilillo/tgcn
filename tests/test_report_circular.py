@@ -1,4 +1,4 @@
-"""Tests for the report-annotated circular CLI."""
+"""Tests for the quantity-annotated circular report CLI."""
 
 from datetime import datetime
 from datetime import UTC
@@ -7,26 +7,26 @@ import json
 from click.testing import CliRunner
 from pydantic import TypeAdapter
 import pytest
-from report_samples import event_duration
-from report_samples import event_time
-from report_samples import fluence
-from report_samples import flux
-from report_samples import localization
-from report_samples import magnitude
-from report_samples import redshift
+from quantity_samples import event_duration
+from quantity_samples import event_time
+from quantity_samples import fluence
+from quantity_samples import flux
+from quantity_samples import localization
+from quantity_samples import magnitude
+from quantity_samples import redshift
 
-from gcn_circular_parser.circulars import CircularReport
-from gcn_circular_parser.reports import Report
-from gcn_circular_parser.reports import TimeInterval
-from gcn_circular_parser.reports import UnitTime
-from gcn_circular_parser.reports import UnsignedNumericToken
+from gcn_circular_parser.circulars import CircularQuantity
+from gcn_circular_parser.quantities import Quantity
+from gcn_circular_parser.quantities import TimeInterval
+from gcn_circular_parser.quantities import UnitTime
+from gcn_circular_parser.quantities import UnsignedNumericToken
 from gcn_circular_parser.segmenter import Segment
 from scripts import report
 
 
-def report_circular() -> CircularReport:
-    """Return a circular with overlapping anchored reports."""
-    return CircularReport(
+def quantity_circular() -> CircularQuantity:
+    """Return a circular with overlapping anchored quantities."""
+    return CircularQuantity(
         number=44478,
         subject="GRB 260430B: Glowbug gamma-ray detection",
         date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),
@@ -36,7 +36,7 @@ def report_circular() -> CircularReport:
             Segment(id=1, value="First sentence.", kind="other"),
             Segment(id=2, value="key | value\none | two", kind="table"),
         ],
-        reports=[
+        quantities=[
             localization([0, 2]),
             magnitude([1], "20.1", "r"),
             event_time([2]),
@@ -49,9 +49,9 @@ def report_circular() -> CircularReport:
     )
 
 
-def report_types() -> set[str]:
-    """Return every report type represented by the Report union schema."""
-    schema = TypeAdapter(Report).json_schema()
+def quantity_types() -> set[str]:
+    """Return every quantity type represented by the Quantity union schema."""
+    schema = TypeAdapter(Quantity).json_schema()
 
     def types_from(value: dict[str, object]) -> set[str]:
         reference = value.get("$ref")
@@ -68,8 +68,8 @@ def report_types() -> set[str]:
     return types_from(schema)
 
 
-def test_prints_a_report_annotated_circular(monkeypatch, tmp_path):
-    """The command adds indexed tags and references for every report."""
+def test_prints_a_quantity_annotated_circular(monkeypatch, tmp_path):
+    """The command adds indexed tags and references for every quantity."""
     source = tmp_path / "circular.json"
     source.write_text(
         json.dumps(
@@ -82,9 +82,9 @@ def test_prints_a_report_annotated_circular(monkeypatch, tmp_path):
             }
         )
     )
-    annotated = report_circular()
+    annotated = quantity_circular()
     monkeypatch.setattr(
-        report.CircularReport,
+        report.CircularQuantity,
         "from_circular",
         classmethod(lambda cls, circular: annotated),
     )
@@ -106,30 +106,30 @@ def test_prints_a_report_annotated_circular(monkeypatch, tmp_path):
         "[T02] key | value\n"
         "one | two [LOC01] [TIM01] [RED01] [FLU01]\n"
         "\n"
-        "REPORTS:\n"
-        f"[LOC01]: {annotated.reports[0].model_dump_json(indent=2)}\n"
-        f"[MAG01]: {annotated.reports[1].model_dump_json(indent=2)}\n"
-        f"[TIM01]: {annotated.reports[2].model_dump_json(indent=2)}\n"
-        f"[RED01]: {annotated.reports[3].model_dump_json(indent=2)}\n"
-        f"[DUR01]: {annotated.reports[4].model_dump_json(indent=2)}\n"
-        f"[FLX01]: {annotated.reports[5].model_dump_json(indent=2)}\n"
-        f"[FLU01]: {annotated.reports[6].model_dump_json(indent=2)}\n"
-        f"[MAG02]: {annotated.reports[7].model_dump_json(indent=2)}\n"
+        "QUANTITIES:\n"
+        f"[LOC01]: {annotated.quantities[0].model_dump_json(indent=2)}\n"
+        f"[MAG01]: {annotated.quantities[1].model_dump_json(indent=2)}\n"
+        f"[TIM01]: {annotated.quantities[2].model_dump_json(indent=2)}\n"
+        f"[RED01]: {annotated.quantities[3].model_dump_json(indent=2)}\n"
+        f"[DUR01]: {annotated.quantities[4].model_dump_json(indent=2)}\n"
+        f"[FLX01]: {annotated.quantities[5].model_dump_json(indent=2)}\n"
+        f"[FLU01]: {annotated.quantities[6].model_dump_json(indent=2)}\n"
+        f"[MAG02]: {annotated.quantities[7].model_dump_json(indent=2)}\n"
     )
 
 
-def test_formats_report_references_as_model_dump_json():
-    """A report reference contains its complete JSON model dump."""
-    extracted_report = report_circular().reports[0]
+def test_formats_quantity_references_as_model_dump_json():
+    """A quantity reference contains its complete JSON model dump."""
+    extracted_quantity = quantity_circular().quantities[0]
 
-    reference = report._format_report_reference("LOC01", extracted_report)
+    reference = report._format_quantity_reference("LOC01", extracted_quantity)
     payload = reference.split(": ", maxsplit=1)[1]
 
-    assert json.loads(payload) == extracted_report.model_dump(mode="json")
+    assert json.loads(payload) == extracted_quantity.model_dump(mode="json")
 
 
 def test_formats_a_flux_integration_window_as_json():
-    """The report CLI exposes the complete integration-window payload."""
+    """The report CLI exposes the complete quantity payload."""
     interval = TimeInterval(
         start=None,
         end=None,
@@ -137,7 +137,7 @@ def test_formats_a_flux_integration_window_as_json():
         duration_unit=UnitTime.SECOND,
     )
 
-    reference = report._format_report_reference("FLX01", flux([1], integration_window=interval))
+    reference = report._format_quantity_reference("FLX01", flux([1], integration_window=interval))
     payload = json.loads(reference.split(": ", maxsplit=1)[1])
 
     assert payload["integration_window"] == {
@@ -148,18 +148,18 @@ def test_formats_a_flux_integration_window_as_json():
     }
 
 
-def test_every_report_type_has_a_prefix_and_color():
-    """The renderer has a label and color for every report model."""
-    types = report_types()
+def test_every_quantity_type_has_a_prefix_and_color():
+    """The renderer has a label and color for every quantity model."""
+    types = quantity_types()
 
-    assert types <= set(report.REPORT_PREFIX)
-    assert types <= set(report.REPORT_COLOR)
+    assert types <= set(report.QUANTITY_PREFIX)
+    assert types <= set(report.QUANTITY_COLOR)
 
 
 @pytest.mark.parametrize("kind", ["ordinary", "upper_limit", "peak", "average"])
 def test_formats_every_flux_kind_with_one_label(kind):
     """Every unified flux kind uses the shared FLX label."""
-    circular = report_circular().model_copy(update={"reports": [flux([1], kind=kind)]})
+    circular = quantity_circular().model_copy(update={"quantities": [flux([1], kind=kind)]})
 
     output = report._format_circular(circular)
 
@@ -167,10 +167,10 @@ def test_formats_every_flux_kind_with_one_label(kind):
 
 
 def test_reads_a_circular_from_standard_input(monkeypatch):
-    """A dash passes standard-input JSON to report extraction."""
-    annotated = report_circular()
+    """A dash passes standard-input JSON to quantity extraction."""
+    annotated = quantity_circular()
     monkeypatch.setattr(
-        report.CircularReport,
+        report.CircularQuantity,
         "from_circular",
         classmethod(lambda cls, circular: annotated),
     )
@@ -188,12 +188,12 @@ def test_reads_a_circular_from_standard_input(monkeypatch):
 
     assert result.exit_code == 0
     assert "NUMBER:  44478" in result.output
-    assert "REPORTS:" in result.output
+    assert "QUANTITIES:" in result.output
 
 
-def test_colors_segment_identifiers_and_report_tags():
+def test_colors_segment_identifiers_and_quantity_tags():
     """The formatter colors markers and tags without styling segment values."""
-    output = report._format_circular(report_circular())
+    output = report._format_circular(quantity_circular())
 
     assert "\x1b[33m[A00]\x1b[0m C.C. Cheung reports:" in output
     assert "\x1b[32m[LOC01]\x1b[0m" in output

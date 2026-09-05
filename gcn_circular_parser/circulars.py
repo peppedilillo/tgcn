@@ -11,13 +11,13 @@ from pydantic import StrictInt
 from .llm import _Segment
 from .llm import annotate_lines
 from .llm import AnnotatedLine
-from .llm import extract_reports
+from .llm import extract_quantities
 from .llm import Line
-from .reports import Report
+from .quantities import Quantity
 from .segmenter import annotated_lines_to_segments
 from .segmenter import Segment
 
-MAX_REPORT_TABLE_LINES = 11
+MAX_QUANTITY_TABLE_LINES = 11
 
 
 class Circular(BaseModel):
@@ -96,21 +96,21 @@ class CircularSegment(BaseModel):
         )
 
 
-class CircularReport(BaseModel):
+class CircularQuantity(BaseModel):
     number: Annotated[StrictInt, Field(ge=0)]
     subject: str
     date: AwareDatetime
     submitter: str
     body: list[Segment]
-    reports: list[Report]
+    quantities: list[Quantity]
 
     @classmethod
     def from_circular(cls, circular: Circular) -> Self:
         segments = CircularSegment.from_circular(circular)
-        report_segments = [
+        quantity_segments = [
             _Segment(id=segment.id, value=segment.value)
             for segment in segments.body
-            if segment.kind != "table" or len(segment.value.splitlines()) <= MAX_REPORT_TABLE_LINES
+            if segment.kind != "table" or len(segment.value.splitlines()) <= MAX_QUANTITY_TABLE_LINES
         ]
         return cls(
             number=segments.number,
@@ -118,5 +118,5 @@ class CircularReport(BaseModel):
             date=segments.date,
             submitter=segments.submitter,
             body=segments.body,
-            reports=extract_reports(report_segments),
+            quantities=extract_quantities(quantity_segments),
         )

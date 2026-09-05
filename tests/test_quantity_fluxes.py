@@ -1,20 +1,20 @@
-"""Tests for source-preserving flux and fluence reports."""
+"""Tests for source-preserving flux and fluence quantities."""
 
 from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser.reports import Anchor
-from gcn_circular_parser.reports import EnergyBand
-from gcn_circular_parser.reports import Fluence
-from gcn_circular_parser.reports import Flux
-from gcn_circular_parser.reports import IntegerToken
-from gcn_circular_parser.reports import RelativeTimeOffset
-from gcn_circular_parser.reports import Report
-from gcn_circular_parser.reports import SymmetricUncertainty
-from gcn_circular_parser.reports import TimeInterval
-from gcn_circular_parser.reports import UnitTime
-from gcn_circular_parser.reports import UnsignedNumericToken
+from gcn_circular_parser.quantities import Anchor
+from gcn_circular_parser.quantities import EnergyBand
+from gcn_circular_parser.quantities import Fluence
+from gcn_circular_parser.quantities import Flux
+from gcn_circular_parser.quantities import IntegerToken
+from gcn_circular_parser.quantities import Quantity
+from gcn_circular_parser.quantities import RelativeTimeOffset
+from gcn_circular_parser.quantities import SymmetricUncertainty
+from gcn_circular_parser.quantities import TimeInterval
+from gcn_circular_parser.quantities import UnitTime
+from gcn_circular_parser.quantities import UnsignedNumericToken
 
 
 def token(text: str = "1") -> UnsignedNumericToken:
@@ -59,19 +59,19 @@ def make_fluence(**changes) -> Fluence:
 
 def test_shared_power_of_ten_preserves_its_written_exponent():
     """A shared exponent remains separate from value and uncertainty mantissas."""
-    report = make_fluence(uncertainty=SymmetricUncertainty(kind="symmetric", magnitude=token("0.02")))
+    quantity = make_fluence(uncertainty=SymmetricUncertainty(kind="symmetric", magnitude=token("0.02")))
 
-    assert report.value.text == "1.03"
-    assert report.uncertainty.magnitude.text == "0.02"
-    assert report.scale.text == "-04"
+    assert quantity.value.text == "1.03"
+    assert quantity.uncertainty.magnitude.text == "0.02"
+    assert quantity.scale.text == "-04"
 
 
 def test_inline_scientific_notation_does_not_require_a_scale():
     """An inline exponent stays in the source numeric token."""
-    report = make_flux(value=token("8E-11"), scale=None)
+    quantity = make_flux(value=token("8E-11"), scale=None)
 
-    assert report.value.text == "8E-11"
-    assert report.scale is None
+    assert quantity.value.text == "8E-11"
+    assert quantity.scale is None
 
 
 def test_scale_requires_an_integer_token():
@@ -84,10 +84,10 @@ def test_scale_requires_an_integer_token():
 @pytest.mark.parametrize("kind", ["ordinary", "upper_limit", "peak", "average"])
 def test_every_flux_kind_accepts_each_flux_unit(kind, unit):
     """The current Flux model represents every supported kind and unit."""
-    report = make_flux(kind=kind, unit=unit)
-    parsed = TypeAdapter(Report).validate_python(report.model_dump(mode="json"))
+    quantity = make_flux(kind=kind, unit=unit)
+    parsed = TypeAdapter(Quantity).validate_python(quantity.model_dump(mode="json"))
 
-    assert report.unit.value == unit
+    assert quantity.unit.value == unit
     assert type(parsed) is Flux
 
 
@@ -99,7 +99,7 @@ def test_flux_rejects_non_flux_units():
 
 def test_flux_accepts_a_one_sided_energy_band():
     """A threshold band preserves its written lower boundary."""
-    report = make_flux(
+    quantity = make_flux(
         energy_band=EnergyBand(
             start=token("100"),
             start_unit="megaelectronvolt",
@@ -108,8 +108,8 @@ def test_flux_accepts_a_one_sided_energy_band():
         )
     )
 
-    assert report.energy_band.start.text == "100"
-    assert report.energy_band.end is None
+    assert quantity.energy_band.start.text == "100"
+    assert quantity.energy_band.end is None
 
 
 def relative_offset(text: str, direction: str = "after") -> RelativeTimeOffset:

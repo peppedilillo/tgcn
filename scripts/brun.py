@@ -12,10 +12,10 @@ from pydantic import ValidationError
 
 from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.circulars import CircularAnnotatedLine
-from gcn_circular_parser.circulars import MAX_REPORT_TABLE_LINES
+from gcn_circular_parser.circulars import MAX_QUANTITY_TABLE_LINES
 from gcn_circular_parser.llm import _Segment
 from gcn_circular_parser.llm import AnnotatedLine
-from gcn_circular_parser.llm import extract_reports
+from gcn_circular_parser.llm import extract_quantities
 from gcn_circular_parser.llm import missing_llm_settings
 from gcn_circular_parser.segmenter import annotated_lines_to_segments
 from scripts._manifest import ManifestRecord
@@ -129,22 +129,22 @@ def load_annotated_lines(
     return annotations
 
 
-def reports_from_annotated_lines(lines: list[AnnotatedLine]) -> list[dict[str, Any]]:
-    """Extract reports from annotated body lines."""
+def quantities_from_annotated_lines(lines: list[AnnotatedLine]) -> list[dict[str, Any]]:
+    """Extract quantities from annotated body lines."""
     segments = annotated_lines_to_segments(lines)
-    report_segments = [
+    quantity_segments = [
         _Segment(id=segment.id, value=segment.value)
         for segment in segments
-        if segment.kind != "table" or len(segment.value.splitlines()) <= MAX_REPORT_TABLE_LINES
+        if segment.kind != "table" or len(segment.value.splitlines()) <= MAX_QUANTITY_TABLE_LINES
     ]
-    return [report.model_dump(mode="json") for report in extract_reports(report_segments)]
+    return [quantity.model_dump(mode="json") for quantity in extract_quantities(quantity_segments)]
 
 
-def reports_from_circular(circular: Circular, lines: list[AnnotatedLine] | None) -> list[dict[str, Any]]:
-    """Extract reports from CIRCULAR, annotating it when LINES are absent."""
+def quantities_from_circular(circular: Circular, lines: list[AnnotatedLine] | None) -> list[dict[str, Any]]:
+    """Extract quantities from CIRCULAR, annotating it when LINES are absent."""
     if lines is None:
         lines = CircularAnnotatedLine.from_circular(circular).body
-    return reports_from_annotated_lines(lines)
+    return quantities_from_annotated_lines(lines)
 
 
 async def annotate_circulars(circulars: list[tuple[int, Circular]], batch_size: int) -> None:
@@ -222,12 +222,12 @@ async def annotate_circulars(circulars: list[tuple[int, Circular]], batch_size: 
     )
 
 
-async def extract_circular_reports(
+async def extract_circular_quantities(
     circulars: list[tuple[int, Circular]], annotations: dict[int, list[AnnotatedLine]] | None, batch_size: int
 ) -> None:
-    """Extract reports concurrently and emit them in manifest order."""
+    """Extract quantities concurrently and emit them in manifest order."""
     total = len(circulars)
-    click.echo(f"Extracting reports from {total} circulars with concurrency {batch_size}...", err=True)
+    click.echo(f"Extracting quantities from {total} circulars with concurrency {batch_size}...", err=True)
     started_at = time.monotonic()
     successes = 0
     failures = 0
@@ -243,7 +243,7 @@ async def extract_circular_reports(
 
     progress = click.progressbar(
         length=total,
-        label="Extracting reports",
+        label="Extracting quantities",
         file=sys.stderr,
         fill_char="█",
         empty_char="░",
@@ -260,7 +260,7 @@ async def extract_circular_reports(
         except StopIteration:
             return False
         lines = annotations[identifier] if annotations is not None else None
-        task = asyncio.create_task(asyncio.to_thread(reports_from_circular, circular, lines))
+        task = asyncio.create_task(asyncio.to_thread(quantities_from_circular, circular, lines))
         in_flight[task] = (index, identifier)
         return True
 
@@ -288,8 +288,8 @@ async def extract_circular_reports(
 
             while next_output in completed:
                 identifier, _ = circulars[next_output]
-                reports = completed.pop(next_output)
-                click.echo(json.dumps({"circularId": identifier, "reports": reports}, separators=(",", ":")))
+                quantities = completed.pop(next_output)
+                click.echo(json.dumps({"circularId": identifier, "quantities": quantities}, separators=(",", ":")))
                 next_output += 1
 
     elapsed = time.monotonic() - started_at
@@ -356,7 +356,7 @@ def lines(manifest: Path, circulars: tuple[Path, ...], allow_duplicate: bool, ba
     type=click.IntRange(min=1),
     default=BATCH_SIZE_DEFAULT,
     show_default=True,
-    help="Maximum number of report requests in flight.",
+    help="Maximum number of quantity requests in flight.",
 )
 @click.option(
     "--lines",
@@ -364,20 +364,20 @@ def lines(manifest: Path, circulars: tuple[Path, ...], allow_duplicate: bool, ba
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
     help="JSONL file containing precomputed annotated lines.",
 )
-def reports(
+def quantities(
     manifest: Path,
     circulars: tuple[Path, ...],
     allow_duplicate: bool,
     batch_size: int,
     lines_path: Path | None,
 ) -> None:
-    """Write extracted reports for every circular in MANIFEST; use - for standard input."""
+    """Write extracted quantities for every circular in MANIFEST; use - for standard input."""
     require_llm_configuration()
     source_circulars = load_circulars(circulars)
     records = read_brun_manifest(manifest, allow_duplicate)
     selected = manifest_circulars(records, source_circulars)
     annotations = load_annotated_lines(lines_path, records, source_circulars) if lines_path is not None else None
-    asyncio.run(extract_circular_reports(selected, annotations, batch_size))
+    asyncio.run(extract_circular_quantities(selected, annotations, batch_size))
 
 
 if __name__ == "__main__":

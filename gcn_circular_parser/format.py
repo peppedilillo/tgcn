@@ -4,7 +4,7 @@ from pydantic import AwareDatetime
 
 
 def _format_datetime(value: AwareDatetime) -> str:
-    """Return VALUE in the display format used by reports."""
+    """Return VALUE in the display format used by quantities."""
     return value.strftime("%Y-%m-%d %H:%M:%S UTC")
 
 

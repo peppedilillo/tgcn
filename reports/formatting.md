@@ -5,8 +5,7 @@
 This report audits the complete development split selected by
 `benchmarks/manifest.jsonl`: 170 unique circulars, made up of 137 records from
 `data/benchmark.jsonl` and 33 from `data/curated.jsonl`. The raw circular bodies
-were treated as the source of truth. Existing report labels could not be used
-because every entry in `benchmarks/labels/reports.jsonl` is currently `null`.
+were treated as the source of truth.
 
 The audit includes every mention of times, angles, sky coordinates, magnitudes,
 redshifts, X-ray or gamma-ray fluxes and fluences, and physical event
@@ -654,7 +653,7 @@ band for the limit, so the preceding WXT band must not be copied to it.
 
 LAT upper limits combine an explicit `<`, a threshold band, a confidence
 level, and several integration times. Shared context must be copied into one
-structured report per value.
+structured quantity per value.
 
 > `< 2.7e-9 ph cm^-2 s^-1 for ~18-years ...,
 > <1.2e-08 (<2.6e-07) ... for a 1-month (1-day) integration time`
@@ -673,14 +672,14 @@ require an instrument response and an assumed spectrum.
 > `upper limit of 20 mCrab`
 
 Examples: GCN 44176 and 44526. GCN 44176 gives the same contextual upper limit
-for two separate transits; these are two reports even though their values are
+for two separate transits; these are two quantities even though their values are
 equal. The 4-10 keV band is shared from the scan context where the source makes
 that association clear.
 
 #### F10. Shared context and prose layout
 
 Bands, units, confidence levels, and integration windows can precede or follow
-the value, or apply to several values through words such as `both`. A report's
+the value, or apply to several values through words such as `both`. A quantity's
 anchor may therefore span several lines or paragraphs, but each structured
 field is copied onto the measurement that it qualifies.
 
@@ -805,7 +804,7 @@ The unit and energy band may appear only after all values.
 > `T90 and T50 ... 13.4 +/- 0.9 s and 7.1 +/- 0.6 s ... respectively`
 
 Examples: GCN 45347, 44997, 44608, and 44504. These produce one `Duration`
-report per value, with `definition="t90"` or `definition="t50"` and copied
+quantity per value, with `definition="t90"` or `definition="t50"` and copied
 shared context.
 
 #### D6. Generic whole-event duration
@@ -860,7 +859,7 @@ band.
 Some prose gives two event-relative instants but no duration value. For
 example, GCN 43712 says that extended emission starts at `T0+9 s` and lasts to
 about `T0+95 s`; GCN 45355 says the burst is detected from `T0-20 s` to `T0`.
-These map to time intervals and do not produce `Duration` reports. No direct
+These map to time intervals and do not produce `Duration` quantities. No direct
 duration inequality was found; the bound-like phrase `lasting up to` applies
 to an endpoint, not to a duration scalar.
 

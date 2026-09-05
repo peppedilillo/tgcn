@@ -43,10 +43,10 @@ def main() -> None:
     "manifest",
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
 )
-def reports(manifest: Path) -> None:
-    """Write an empty reports template for every record in MANIFEST."""
+def quantities(manifest: Path) -> None:
+    """Write an empty quantities template for every record in MANIFEST."""
     for record in read_jsonl(manifest):
-        click.echo(json.dumps({"circularId": circular_id(record, manifest), "reports": None}, separators=(",", ":")))
+        click.echo(json.dumps({"circularId": circular_id(record, manifest), "quantities": None}, separators=(",", ":")))
 
 
 @main.command()

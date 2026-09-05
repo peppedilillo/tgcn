@@ -1,27 +1,27 @@
-"""Tests for foundational source-report value models."""
+"""Tests for foundational source-quantity value models."""
 
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser.reports import Anchor
-from gcn_circular_parser.reports import CalendarDate
-from gcn_circular_parser.reports import ClockTime
-from gcn_circular_parser.reports import DecimalCoordinatePair
-from gcn_circular_parser.reports import EnergyBand
-from gcn_circular_parser.reports import IntegerToken
-from gcn_circular_parser.reports import Month
-from gcn_circular_parser.reports import MonthToken
-from gcn_circular_parser.reports import NumericToken
-from gcn_circular_parser.reports import Percent
-from gcn_circular_parser.reports import RelativeTimeOffset
-from gcn_circular_parser.reports import SecondsOfDay
-from gcn_circular_parser.reports import SexagesimalCoordinatePair
-from gcn_circular_parser.reports import SigmaLevel
-from gcn_circular_parser.reports import TimeInterval
-from gcn_circular_parser.reports import TimeZone
-from gcn_circular_parser.reports import UnitTime
-from gcn_circular_parser.reports import UnsignedIntegerToken
-from gcn_circular_parser.reports import UnsignedNumericToken
+from gcn_circular_parser.quantities import Anchor
+from gcn_circular_parser.quantities import CalendarDate
+from gcn_circular_parser.quantities import ClockTime
+from gcn_circular_parser.quantities import DecimalCoordinatePair
+from gcn_circular_parser.quantities import EnergyBand
+from gcn_circular_parser.quantities import IntegerToken
+from gcn_circular_parser.quantities import Month
+from gcn_circular_parser.quantities import MonthToken
+from gcn_circular_parser.quantities import NumericToken
+from gcn_circular_parser.quantities import Percent
+from gcn_circular_parser.quantities import RelativeTimeOffset
+from gcn_circular_parser.quantities import SecondsOfDay
+from gcn_circular_parser.quantities import SexagesimalCoordinatePair
+from gcn_circular_parser.quantities import SigmaLevel
+from gcn_circular_parser.quantities import TimeInterval
+from gcn_circular_parser.quantities import TimeZone
+from gcn_circular_parser.quantities import UnitTime
+from gcn_circular_parser.quantities import UnsignedIntegerToken
+from gcn_circular_parser.quantities import UnsignedNumericToken
 
 
 def token(text: str) -> UnsignedNumericToken:

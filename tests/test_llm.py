@@ -4,29 +4,29 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from report_samples import event_time
-from report_samples import magnitude
-from report_samples import redshift
+from quantity_samples import event_time
+from quantity_samples import magnitude
+from quantity_samples import redshift
 
 from gcn_circular_parser import llm
 from gcn_circular_parser.llm import _LineAnnotation
 from gcn_circular_parser.llm import _LineAnnotations
-from gcn_circular_parser.llm import _Reports
+from gcn_circular_parser.llm import _Quantities
 from gcn_circular_parser.llm import _Segment
 from gcn_circular_parser.llm import annotate_lines
 from gcn_circular_parser.llm import ANNOTATE_LINES_PROMPT
 from gcn_circular_parser.llm import AnnotatedLine
-from gcn_circular_parser.llm import extract_reports
+from gcn_circular_parser.llm import extract_quantities
 from gcn_circular_parser.llm import Line
-from gcn_circular_parser.llm import REPORTS_PROMPT
-from gcn_circular_parser.reports import Instrument
+from gcn_circular_parser.llm import QUANTITIES_PROMPT
+from gcn_circular_parser.quantities import Instrument
 
 
 @pytest.fixture(autouse=True)
 def llm_models(monkeypatch):
     """Provide model names while tests replace live LLM requests."""
     monkeypatch.setenv("LINES_LLM_MODEL", "line-model")
-    monkeypatch.setenv("REPORTS_LLM_MODEL", "report-model")
+    monkeypatch.setenv("QUANTITIES_LLM_MODEL", "quantity-model")
     monkeypatch.delenv("LLM_SERVICE_TIER", raising=False)
 
 
@@ -94,7 +94,7 @@ def test_get_client_passes_configured_provider_settings(monkeypatch):
     ("operation", "input_value", "parsed"),
     [
         (annotate_lines, [Line(id=0, value="A line")], _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")])),
-        (extract_reports, [_Segment(id=0, value="A segment")], _Reports(reports=[])),
+        (extract_quantities, [_Segment(id=0, value="A segment")], _Quantities(quantities=[])),
     ],
 )
 def test_llm_operations_use_client_factory(monkeypatch, operation, input_value, parsed):
@@ -112,7 +112,7 @@ def test_llm_operations_use_client_factory(monkeypatch, operation, input_value, 
     ("operation", "input_value", "parsed"),
     [
         (annotate_lines, [Line(id=0, value="A line")], _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")])),
-        (extract_reports, [_Segment(id=0, value="A segment")], _Reports(reports=[])),
+        (extract_quantities, [_Segment(id=0, value="A segment")], _Quantities(quantities=[])),
     ],
 )
 def test_llm_operations_pass_through_service_tier(monkeypatch, operation, input_value, parsed):
@@ -128,79 +128,79 @@ def test_llm_operations_pass_through_service_tier(monkeypatch, operation, input_
 def test_blank_service_tier_is_omitted(monkeypatch):
     """A blank service tier leaves routing to the provider default."""
     monkeypatch.setenv("LLM_SERVICE_TIER", "  ")
-    responses = install_openai(monkeypatch, _Reports(reports=[]))
+    responses = install_openai(monkeypatch, _Quantities(quantities=[]))
 
-    extract_reports([_Segment(id=0, value="A segment")])
+    extract_quantities([_Segment(id=0, value="A segment")])
 
     assert "service_tier" not in responses.request
 
 
-def test_report_prompt_limits_durations_to_t90_and_t50():
+def test_quantity_prompt_limits_durations_to_t90_and_t50():
     """Generic event, pulse, flare, and episode durations are omitted."""
-    prompt = " ".join(REPORTS_PROMPT.split())
+    prompt = " ".join(QUANTITIES_PROMPT.split())
 
     assert "only when the source explicitly identifies them as T90 or T50" in prompt
     assert "Omit generic whole-event, pulse, flare, and emission-episode durations" in prompt
 
 
-def test_report_prompt_preserves_inline_and_shared_exponents_differently():
+def test_quantity_prompt_preserves_inline_and_shared_exponents_differently():
     """Scientific notation has distinct inline and shared-scale representations."""
-    prompt = " ".join(REPORTS_PROMPT.split())
+    prompt = " ".join(QUANTITIES_PROMPT.split())
 
     assert "keep an exponent inside a numeric token" in prompt
     assert "put only the written exponent" in prompt
     assert "Never store the same exponent in both places" in prompt
 
 
-def test_report_prompt_omits_assumed_and_bounded_redshifts():
+def test_quantity_prompt_omits_assumed_and_bounded_redshifts():
     """Assumed and bounded redshifts are outside the extraction schema."""
-    prompt = " ".join(REPORTS_PROMPT.split())
+    prompt = " ".join(QUANTITIES_PROMPT.split())
 
     assert "Ignore redshift values assumed for other calculations" in prompt
     assert "redshift boundaries" in prompt
 
 
-def test_report_prompt_omits_results_without_a_supported_model():
+def test_quantity_prompt_omits_results_without_a_supported_model():
     """Unsupported results are not forced into an unrelated schema."""
-    prompt = " ".join(REPORTS_PROMPT.split())
+    prompt = " ".join(QUANTITIES_PROMPT.split())
 
     assert "Omit the result if the source information does not match any supported model" in prompt
 
 
-def test_report_prompt_requires_instrument_tags():
-    """Every report carries curated instrument tags, with a special IPN rule."""
-    prompt = " ".join(REPORTS_PROMPT.split())
+def test_quantity_prompt_requires_instrument_tags():
+    """Every quantity carries curated instrument tags, with a special IPN rule."""
+    prompt = " ".join(QUANTITIES_PROMPT.split())
 
-    assert "Tag each report with the instruments or facilities responsible" in prompt
+    assert "Tag each quantity with the instruments or facilities responsible" in prompt
     assert "Only use values defined in the enum" in prompt
     assert f"tag them only with `{Instrument.IPN}`" in prompt
 
 
-def test_report_prompt_requires_an_independent_detection():
+def test_quantity_prompt_requires_an_independent_detection():
     """Prompted follow-up observations do not become detection times."""
-    prompt = " ".join(REPORTS_PROMPT.split())
+    prompt = " ".join(QUANTITIES_PROMPT.split())
 
     assert "detected the event independently" in prompt
     assert "Do not issue a detection time for t1" in prompt
 
 
-def test_report_prompt_shares_a_magnitude_statistical_level():
+def test_quantity_prompt_shares_a_magnitude_statistical_level():
     """A trailing level qualifies every magnitude on its source line."""
-    prompt = " ".join(REPORTS_PROMPT.split())
+    prompt = " ".join(QUANTITIES_PROMPT.split())
 
     assert "apply the statistical level to all magnitude measurements" in prompt
 
 
-def test_report_prompt_applies_integration_windows_to_fluences():
+def test_quantity_prompt_applies_integration_windows_to_fluences():
     """Fluxes and fluences use the same integration-window rules."""
-    prompt = " ".join(REPORTS_PROMPT.split())
+    prompt = " ".join(QUANTITIES_PROMPT.split())
 
     assert "For fluxes and fluences, follow the following heuristic" in prompt
 
 
-def test_report_prompt_represents_bare_reference_endpoints():
+def test_quantity_prompt_represents_bare_reference_endpoints():
     """A bare reference uses a null endpoint and the written offset as duration."""
-    prompt = " ".join(REPORTS_PROMPT.split())
+    prompt = " ".join(QUANTITIES_PROMPT.split())
 
     assert "leave the bare-reference endpoint null" in prompt
     assert "copy the written offset magnitude and unit into the duration" in prompt
@@ -273,92 +273,92 @@ def test_rejects_incomplete_or_invalid_line_annotations(
         annotate_lines([Line(id=0, value="First"), Line(id=1, value="Second")])
 
 
-def test_requests_structured_reports_from_segments(monkeypatch):
-    """Report extraction sends segment values without line-kind annotations."""
-    report = event_time([1])
-    responses = install_openai(monkeypatch, _Reports(reports=[report]))
+def test_requests_structured_quantities_from_segments(monkeypatch):
+    """Quantity extraction sends segment values without line-kind annotations."""
+    quantity = event_time([1])
+    responses = install_openai(monkeypatch, _Quantities(quantities=[quantity]))
     segments = [
         _Segment(id=0, value="Authors report:"),
         _Segment(id=1, value="The event triggered at 2026-01-02T03:04:05Z."),
     ]
 
-    assert extract_reports(segments) == [report]
-    assert responses.request["model"] == "report-model"
-    assert responses.request["instructions"] == REPORTS_PROMPT
+    assert extract_quantities(segments) == [quantity]
+    assert responses.request["model"] == "quantity-model"
+    assert responses.request["instructions"] == QUANTITIES_PROMPT
     assert responses.request["input"] == (
         '{"body":[{"id":0,"value":"Authors report:"},'
         '{"id":1,"value":"The event triggered at 2026-01-02T03:04:05Z."}]}'
     )
-    assert responses.request["text_format"] is _Reports
+    assert responses.request["text_format"] is _Quantities
     assert responses.request["max_output_tokens"] == 16384
     assert responses.request["store"] is False
 
 
-def test_empty_segments_do_not_make_a_report_request(monkeypatch):
-    """Empty report input has a deterministic empty result."""
+def test_empty_segments_do_not_make_a_quantity_request(monkeypatch):
+    """Empty quantity input has a deterministic empty result."""
     monkeypatch.setattr(llm, "get_client", lambda: pytest.fail("A client should not be created"))
 
-    assert extract_reports([]) == []
+    assert extract_quantities([]) == []
 
 
 def test_rejects_duplicate_segment_ids():
-    """Segment IDs must identify report anchors unambiguously."""
+    """Segment IDs must identify quantity anchors unambiguously."""
     segments = [_Segment(id=0, value="First"), _Segment(id=0, value="Second")]
 
     with pytest.raises(ValueError, match="IDs must be unique"):
-        extract_reports(segments)
+        extract_quantities(segments)
 
 
-def test_rejects_a_report_anchor_outside_the_input(monkeypatch):
-    """Every report anchor ID must identify a segment supplied to the model."""
-    report = event_time([0, 2])
-    install_openai(monkeypatch, _Reports(reports=[report]))
+def test_rejects_a_quantity_anchor_outside_the_input(monkeypatch):
+    """Every quantity anchor ID must identify a segment supplied to the model."""
+    quantity = event_time([0, 2])
+    install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
     with pytest.raises(ValueError, match="anchor outside"):
-        extract_reports([_Segment(id=0, value="A segment")])
+        extract_quantities([_Segment(id=0, value="A segment")])
 
 
-def test_discards_exact_duplicate_reports(monkeypatch):
-    """Repeated identical model output becomes one report."""
-    report = event_time([0])
-    install_openai(monkeypatch, _Reports(reports=[report, report]))
+def test_discards_exact_duplicate_quantities(monkeypatch):
+    """Repeated identical model output becomes one quantity."""
+    quantity = event_time([0])
+    install_openai(monkeypatch, _Quantities(quantities=[quantity, quantity]))
 
-    assert extract_reports([_Segment(id=0, value="An ambiguous trigger time")]) == [report]
+    assert extract_quantities([_Segment(id=0, value="An ambiguous trigger time")]) == [quantity]
 
 
 def test_preserves_a_magnitude_without_time_or_band(monkeypatch):
-    """Incomplete magnitude reports remain available to downstream logic."""
-    report = magnitude([0])
-    install_openai(monkeypatch, _Reports(reports=[report]))
+    """Incomplete magnitude quantities remain available to downstream logic."""
+    quantity = magnitude([0])
+    install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    assert extract_reports([_Segment(id=0, value="The source has magnitude 20.1")]) == [report]
+    assert extract_quantities([_Segment(id=0, value="The source has magnitude 20.1")]) == [quantity]
 
 
 def test_preserves_distinct_event_times_and_redshifts(monkeypatch):
-    """Extraction does not impose per-type report limits."""
-    reports = [
+    """Extraction does not impose per-type quantity limits."""
+    quantities = [
         event_time([0], day="02"),
         event_time([1], day="03"),
         redshift([2], "0.1"),
         redshift([3], "0.2"),
     ]
-    install_openai(monkeypatch, _Reports(reports=reports))
+    install_openai(monkeypatch, _Quantities(quantities=quantities))
     segments = [_Segment(id=id_, value=f"Result {id_}") for id_ in range(4)]
 
-    assert extract_reports(segments) == reports
+    assert extract_quantities(segments) == quantities
 
 
 def test_preserves_a_contextual_magnitude_upper_limit(monkeypatch):
     """A semantic upper limit remains a distinct magnitude kind."""
-    report = magnitude([0], "19.37", "J", is_upper_limit=True)
-    install_openai(monkeypatch, _Reports(reports=[report]))
+    quantity = magnitude([0], "19.37", "J", is_upper_limit=True)
+    install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    assert extract_reports([_Segment(id=0, value="5-sigma upper limit: J = 19.37")]) == [report]
+    assert extract_quantities([_Segment(id=0, value="5-sigma upper limit: J = 19.37")]) == [quantity]
 
 
-def test_rejects_an_incomplete_report_response(monkeypatch):
-    """Incomplete structured output cannot become public reports."""
-    responses = install_openai(monkeypatch, _Reports(reports=[]))
+def test_rejects_an_incomplete_quantity_response(monkeypatch):
+    """Incomplete structured output cannot become public quantities."""
+    responses = install_openai(monkeypatch, _Quantities(quantities=[]))
     original_parse = responses.parse
     responses.parse = lambda **request: SimpleNamespace(
         output_parsed=original_parse(**request).output_parsed,
@@ -366,12 +366,12 @@ def test_rejects_an_incomplete_report_response(monkeypatch):
     )
 
     with pytest.raises(ValueError, match="incomplete response"):
-        extract_reports([_Segment(id=0, value="A segment")])
+        extract_quantities([_Segment(id=0, value="A segment")])
 
 
-def test_rejects_a_response_without_parsed_reports(monkeypatch):
-    """An absent structured response cannot become public reports."""
+def test_rejects_a_response_without_parsed_quantities(monkeypatch):
+    """An absent structured response cannot become public quantities."""
     install_openai(monkeypatch, None)
 
-    with pytest.raises(ValueError, match="no reports"):
-        extract_reports([_Segment(id=0, value="A segment")])
+    with pytest.raises(ValueError, match="no quantities"):
+        extract_quantities([_Segment(id=0, value="A segment")])

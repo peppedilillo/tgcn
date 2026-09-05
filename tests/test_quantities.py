@@ -1,23 +1,23 @@
-"""Tests for complete report models and their union."""
+"""Tests for complete quantity models and their union."""
 
 from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest
-from report_samples import event_duration
-from report_samples import event_time
-from report_samples import fluence
-from report_samples import flux
-from report_samples import localization
-from report_samples import magnitude
-from report_samples import redshift
+from quantity_samples import event_duration
+from quantity_samples import event_time
+from quantity_samples import fluence
+from quantity_samples import flux
+from quantity_samples import localization
+from quantity_samples import magnitude
+from quantity_samples import redshift
 
-from gcn_circular_parser.reports import ApparentMagnitude
-from gcn_circular_parser.reports import Duration
-from gcn_circular_parser.reports import Flux
-from gcn_circular_parser.reports import Instrument
-from gcn_circular_parser.reports import NumericToken
-from gcn_circular_parser.reports import Report
-from gcn_circular_parser.reports import UnitTime
+from gcn_circular_parser.quantities import ApparentMagnitude
+from gcn_circular_parser.quantities import Duration
+from gcn_circular_parser.quantities import Flux
+from gcn_circular_parser.quantities import Instrument
+from gcn_circular_parser.quantities import NumericToken
+from gcn_circular_parser.quantities import Quantity
+from gcn_circular_parser.quantities import UnitTime
 
 
 def make_magnitude(**changes) -> ApparentMagnitude:
@@ -28,7 +28,7 @@ def make_magnitude(**changes) -> ApparentMagnitude:
 
 
 @pytest.mark.parametrize(
-    "report",
+    "quantity",
     [
         localization([0]),
         event_time([0]),
@@ -39,33 +39,33 @@ def make_magnitude(**changes) -> ApparentMagnitude:
         fluence([0]),
     ],
 )
-def test_report_union_selects_each_current_report_type(report):
-    """A raw current report payload selects its concrete model."""
-    parsed = TypeAdapter(Report).validate_python(report.model_dump(mode="json"))
+def test_quantity_union_selects_each_current_quantity_type(quantity):
+    """A raw current quantity payload selects its concrete model."""
+    parsed = TypeAdapter(Quantity).validate_python(quantity.model_dump(mode="json"))
 
-    assert type(parsed) is type(report)
-
-
-def test_report_allows_an_empty_instrument_list():
-    """A report can retain results from facilities outside the curated enum."""
-    report = event_time([0])
-
-    assert report.instruments == []
-    assert report.model_dump(mode="json")["instruments"] == []
+    assert type(parsed) is type(quantity)
 
 
-def test_report_preserves_distinct_instrument_tags():
+def test_quantity_allows_an_empty_instrument_list():
+    """A quantity can retain results from facilities outside the curated enum."""
+    quantity = event_time([0])
+
+    assert quantity.instruments == []
+    assert quantity.model_dump(mode="json")["instruments"] == []
+
+
+def test_quantity_preserves_distinct_instrument_tags():
     """A joint measurement keeps every matching curated instrument."""
     fields = event_time([0]).model_dump()
     fields["instruments"] = [Instrument.FERMI_GBM, Instrument.FERMI_LAT]
 
-    report = type(event_time([0]))(**fields)
+    quantity = type(event_time([0]))(**fields)
 
-    assert report.instruments == [Instrument.FERMI_GBM, Instrument.FERMI_LAT]
+    assert quantity.instruments == [Instrument.FERMI_GBM, Instrument.FERMI_LAT]
 
 
-def test_report_rejects_duplicate_instrument_tags():
-    """An instrument may appear only once on a report."""
+def test_quantity_rejects_duplicate_instrument_tags():
+    """An instrument may appear only once on a quantity."""
     fields = event_time([0]).model_dump()
     fields["instruments"] = [Instrument.FERMI_GBM, Instrument.FERMI_GBM]
 
@@ -74,15 +74,15 @@ def test_report_rejects_duplicate_instrument_tags():
 
 
 @pytest.mark.parametrize(
-    ("report", "expected_type"),
+    ("quantity", "expected_type"),
     [
         (event_time([0]), "detection_time"),
         (event_duration([0]), "duration"),
     ],
 )
-def test_reports_use_current_type_names(report, expected_type):
+def test_quantities_use_current_type_names(quantity, expected_type):
     """Detection times and durations expose their current wire names."""
-    assert report.type == expected_type
+    assert quantity.type == expected_type
 
 
 def test_magnitude_uses_kind_for_an_upper_limit():
@@ -99,18 +99,18 @@ def test_magnitude_time_role_requires_time():
 def test_magnitude_allows_time_without_a_role():
     """A magnitude may retain a time without assigning a start or midpoint."""
     time = event_time([0]).value
-    report = make_magnitude(time=time)
+    quantity = make_magnitude(time=time)
 
-    assert report.time == time
-    assert report.time_role is None
+    assert quantity.time == time
+    assert quantity.time_role is None
 
 
 def test_redshift_is_a_point_estimate_without_unit_or_relation_fields():
     """A redshift stores only its point estimate and related metadata."""
-    report = redshift([0])
-    fields = report.model_dump()
+    quantity = redshift([0])
+    fields = quantity.model_dump()
 
-    assert report.value.text == "0.1"
+    assert quantity.value.text == "0.1"
     assert "unit" not in fields
     assert "relation" not in fields
 
@@ -126,13 +126,13 @@ def test_duration_requires_t90_or_t50():
 
 def test_duration_accepts_milliseconds():
     """A T90 or T50 duration may use milliseconds."""
-    report = event_duration([0], text="220", unit=UnitTime.MILLISECOND)
+    quantity = event_duration([0], text="220", unit=UnitTime.MILLISECOND)
 
-    assert report.value.text == "220"
-    assert report.unit is UnitTime.MILLISECOND
+    assert quantity.value.text == "220"
+    assert quantity.unit is UnitTime.MILLISECOND
 
 
-def test_primary_report_values_reject_signed_unsigned_tokens():
+def test_primary_quantity_values_reject_signed_unsigned_tokens():
     """A duration value cannot hide a sign in its unsigned token."""
     fields = event_duration([0]).model_dump()
     fields["value"] = NumericToken(text="-18")
@@ -141,8 +141,8 @@ def test_primary_report_values_reject_signed_unsigned_tokens():
         Duration(**fields)
 
 
-def test_flux_kinds_share_one_report_model():
+def test_flux_kinds_share_one_quantity_model():
     """All flux kinds are represented by the Flux model."""
-    reports = [flux([0], kind=kind) for kind in ("ordinary", "upper_limit", "peak", "average")]
+    quantities = [flux([0], kind=kind) for kind in ("ordinary", "upper_limit", "peak", "average")]
 
-    assert all(type(report) is Flux for report in reports)
+    assert all(type(quantity) is Flux for quantity in quantities)

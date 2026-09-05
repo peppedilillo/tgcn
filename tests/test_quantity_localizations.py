@@ -4,25 +4,25 @@ from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser.reports import CircleWithRadialSystematic
-from gcn_circular_parser.reports import CircleWithSystematicMixture
-from gcn_circular_parser.reports import CoordinateAxisError
-from gcn_circular_parser.reports import DecimalCoordinatePair
-from gcn_circular_parser.reports import EllipseWithRadialSystematic
-from gcn_circular_parser.reports import LocalizationAnnulus
-from gcn_circular_parser.reports import LocalizationCircle
-from gcn_circular_parser.reports import LocalizationEllipse
-from gcn_circular_parser.reports import LocalizationPolygon
-from gcn_circular_parser.reports import LocalizationRectangle
-from gcn_circular_parser.reports import LocalizationRepresentation
-from gcn_circular_parser.reports import NumericToken
-from gcn_circular_parser.reports import Percent
-from gcn_circular_parser.reports import SkyPosition
-from gcn_circular_parser.reports import SymmetricUncertainty
-from gcn_circular_parser.reports import SystematicMixtureComponent
-from gcn_circular_parser.reports import UnitAngle
-from gcn_circular_parser.reports import UnitTime
-from gcn_circular_parser.reports import UnsignedNumericToken
+from gcn_circular_parser.quantities import CircleWithRadialSystematic
+from gcn_circular_parser.quantities import CircleWithSystematicMixture
+from gcn_circular_parser.quantities import CoordinateAxisError
+from gcn_circular_parser.quantities import DecimalCoordinatePair
+from gcn_circular_parser.quantities import EllipseWithRadialSystematic
+from gcn_circular_parser.quantities import LocalizationAnnulus
+from gcn_circular_parser.quantities import LocalizationCircle
+from gcn_circular_parser.quantities import LocalizationEllipse
+from gcn_circular_parser.quantities import LocalizationPolygon
+from gcn_circular_parser.quantities import LocalizationRectangle
+from gcn_circular_parser.quantities import LocalizationRepresentation
+from gcn_circular_parser.quantities import NumericToken
+from gcn_circular_parser.quantities import Percent
+from gcn_circular_parser.quantities import SkyPosition
+from gcn_circular_parser.quantities import SymmetricUncertainty
+from gcn_circular_parser.quantities import SystematicMixtureComponent
+from gcn_circular_parser.quantities import UnitAngle
+from gcn_circular_parser.quantities import UnitTime
+from gcn_circular_parser.quantities import UnsignedNumericToken
 
 
 def sky_position() -> SkyPosition:

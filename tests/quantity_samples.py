@@ -1,29 +1,29 @@
-"""Small source-report factories shared by tests."""
+"""Small source-quantity factories shared by tests."""
 
-from gcn_circular_parser.reports import Anchor
-from gcn_circular_parser.reports import ApparentMagnitude
-from gcn_circular_parser.reports import CalendarDate
-from gcn_circular_parser.reports import CalendarDatetime
-from gcn_circular_parser.reports import ClockTime
-from gcn_circular_parser.reports import DecimalCoordinatePair
-from gcn_circular_parser.reports import DetectionTime
-from gcn_circular_parser.reports import Duration
-from gcn_circular_parser.reports import Fluence
-from gcn_circular_parser.reports import Flux
-from gcn_circular_parser.reports import IntegerToken
-from gcn_circular_parser.reports import Localization
-from gcn_circular_parser.reports import LocalizationPoint
-from gcn_circular_parser.reports import Month
-from gcn_circular_parser.reports import MonthToken
-from gcn_circular_parser.reports import NumericToken
-from gcn_circular_parser.reports import Redshift
-from gcn_circular_parser.reports import SkyPosition
-from gcn_circular_parser.reports import TimeInterval
-from gcn_circular_parser.reports import TimeZone
-from gcn_circular_parser.reports import UnitFlux
-from gcn_circular_parser.reports import UnitTime
-from gcn_circular_parser.reports import UnsignedIntegerToken
-from gcn_circular_parser.reports import UnsignedNumericToken
+from gcn_circular_parser.quantities import Anchor
+from gcn_circular_parser.quantities import ApparentMagnitude
+from gcn_circular_parser.quantities import CalendarDate
+from gcn_circular_parser.quantities import CalendarDatetime
+from gcn_circular_parser.quantities import ClockTime
+from gcn_circular_parser.quantities import DecimalCoordinatePair
+from gcn_circular_parser.quantities import DetectionTime
+from gcn_circular_parser.quantities import Duration
+from gcn_circular_parser.quantities import Fluence
+from gcn_circular_parser.quantities import Flux
+from gcn_circular_parser.quantities import IntegerToken
+from gcn_circular_parser.quantities import Localization
+from gcn_circular_parser.quantities import LocalizationPoint
+from gcn_circular_parser.quantities import Month
+from gcn_circular_parser.quantities import MonthToken
+from gcn_circular_parser.quantities import NumericToken
+from gcn_circular_parser.quantities import Redshift
+from gcn_circular_parser.quantities import SkyPosition
+from gcn_circular_parser.quantities import TimeInterval
+from gcn_circular_parser.quantities import TimeZone
+from gcn_circular_parser.quantities import UnitFlux
+from gcn_circular_parser.quantities import UnitTime
+from gcn_circular_parser.quantities import UnsignedIntegerToken
+from gcn_circular_parser.quantities import UnsignedNumericToken
 
 
 def event_time(anchor_ids: list[int], day: str = "02") -> DetectionTime:

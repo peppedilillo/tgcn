@@ -7,14 +7,14 @@ from pathlib import Path
 
 from pydantic import ValidationError
 import pytest
-from report_samples import event_time
+from quantity_samples import event_time
 
 from gcn_circular_parser import circulars
 from gcn_circular_parser import segmenter
 from gcn_circular_parser.circulars import _CircularLine
 from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.circulars import CircularAnnotatedLine
-from gcn_circular_parser.circulars import CircularReport
+from gcn_circular_parser.circulars import CircularQuantity
 from gcn_circular_parser.circulars import CircularSegment
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -130,7 +130,7 @@ def test_blank_other_lines_keep_consecutive_tables_separate():
     ]
 
 
-def test_report_extraction_drops_only_tables_longer_than_eleven_lines(monkeypatch):
+def test_quantity_extraction_drops_only_tables_longer_than_eleven_lines(monkeypatch):
     """Long tables are omitted without losing their surrounding context."""
     segmented = CircularSegment(
         **circular_data(
@@ -149,21 +149,21 @@ def test_report_extraction_drops_only_tables_longer_than_eleven_lines(monkeypatc
         classmethod(lambda cls, circular: segmented),
     )
     captured = []
-    report = event_time([2, 4])
+    quantity = event_time([2, 4])
 
     def fake_extract(segments):
         captured.extend(segments)
-        return [report]
+        return [quantity]
 
-    monkeypatch.setattr(circulars, "extract_reports", fake_extract)
+    monkeypatch.setattr(circulars, "extract_quantities", fake_extract)
 
-    result = CircularReport.from_circular(Circular(**circular_data()))
+    result = CircularQuantity.from_circular(Circular(**circular_data()))
 
     assert [segment.id for segment in captured] == [0, 1, 2, 4]
     assert all(set(segment.model_dump()) == {"id", "value"} for segment in captured)
     assert result.body == segmented.body
-    assert result.reports == [report]
-    assert result.model_dump(exclude={"body", "reports"}) == segmented.model_dump(exclude={"body"})
+    assert result.quantities == [quantity]
+    assert result.model_dump(exclude={"body", "quantities"}) == segmented.model_dump(exclude={"body"})
 
 
 @pytest.mark.parametrize("fixture", sorted(FIXTURES.glob("0444*_circular.json")))
