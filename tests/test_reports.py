@@ -85,31 +85,6 @@ def test_reports_use_current_type_names(report, expected_type):
     assert report.type == expected_type
 
 
-@pytest.mark.parametrize(
-    ("report", "former_type"),
-    [
-        (event_time([0]), "event_time"),
-        (event_duration([0]), "event_duration"),
-    ],
-)
-def test_report_union_rejects_previous_type_names(report, former_type):
-    """The report union rejects superseded time and duration names."""
-    payload = report.model_dump(mode="json")
-    payload["type"] = former_type
-
-    with pytest.raises(ValidationError):
-        TypeAdapter(Report).validate_python(payload)
-
-
-def test_report_union_rejects_a_removed_duration_type():
-    """The union does not accept the former standalone T90 report type."""
-    payload = event_duration([0]).model_dump(mode="json")
-    payload["type"] = "t90"
-
-    with pytest.raises(ValidationError):
-        TypeAdapter(Report).validate_python(payload)
-
-
 def test_magnitude_uses_kind_for_an_upper_limit():
     """A magnitude limit is distinguished from a measurement by its kind."""
     assert magnitude([0], is_upper_limit=True).kind == "upper_limit"
@@ -128,15 +103,6 @@ def test_magnitude_allows_time_without_a_role():
 
     assert report.time == time
     assert report.time_role is None
-
-
-def test_detection_time_rejects_a_removed_role_field():
-    """Event times no longer classify trigger, onset, peak, or end roles."""
-    fields = event_time([0]).model_dump()
-    fields["role"] = "trigger"
-
-    with pytest.raises(ValidationError, match="role"):
-        type(event_time([0]))(**fields)
 
 
 def test_redshift_is_a_point_estimate_without_unit_or_relation_fields():

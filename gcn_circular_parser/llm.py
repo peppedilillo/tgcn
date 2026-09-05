@@ -217,28 +217,28 @@ included in their anchors.
 Ignore redshift values assumed for other calculations (e.g., isotropic energy)
 and redshift boundaries.
 
-For fluxes, follow the following heuristic when setting an integration window interval:
-The report anchor retains the source context for relative offsets; do not add a named
-reference field or fabricate a zero offset for a bare reference such as T0.
+For fluxes and fluences, follow the following heuristic when setting an integration
+window interval:
 * from T0-20.5 s to T0+4.5 s: set both start and end.
 * 500-3000 s after the GBM trigger: set start to 500 seconds after and end to 3000
   seconds after.
-* from T0 to T0+100 s, described as over the 100-s interval: leave start null, set
-  end to 100 seconds after, and set duration to 100 seconds.
 * 1-sec peak flux starting from T0+8.7 s: set start and duration.
 * 1-month integration before T0: set start to one month before and duration to one
   month; leave end null.
 * 10-second peak bin: set only duration.
 * from 2026 May 29 18:45:25.9 to May 30 00:22:29.8 UT: set both calendar endpoints.
+When one interval endpoint is a bare reference such as T0 and the other is an offset
+from that same reference, leave the bare-reference endpoint null and copy the written
+offset magnitude and unit into the duration.
+* from T0 to T0+100 s: leave start null, set end to 100 seconds after, and set duration
+  to 100 seconds.
+* from T0-20 s to T0: set start to 20 seconds before, leave end null, and set duration
+  to 20 seconds.
 The interval must not be empty. A start time cannot appear by itself: it must be 
 accompanied by either an end time or a duration. Likewise, an end time cannot appear 
 by itself: it must be accompanied by either a start time or a duration. A duration 
 may be reported on its own. Whenever duration is provided, duration_unit must also be 
 provided, and vice versa.
-
-For fluences, use `pulse` or `extended_emission` only when that component is
-explicitly stated. Set `component` to null for a whole-event fluence or when the
-source does not identify a component.
 
 For fluxes and fluences, keep an exponent inside a numeric token when it is written
 as part of that token and set `scale` to null. When one exponent applies to both the 

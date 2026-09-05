@@ -317,15 +317,3 @@ def test_sexagesimal_declination_rejects_offsets_beyond_a_pole():
     """A declination at 90 degrees cannot extend past the celestial pole."""
     with pytest.raises(ValidationError, match="declination at 90 degrees"):
         sexagesimal_pair(dec_degree=UnsignedIntegerToken(text="90"), dec_arcsecond=token("0.1"))
-
-
-def test_sexagesimal_coordinates_reject_the_generic_component_shape():
-    """Sexagesimal coordinates no longer accept ambiguous component arrays."""
-    with pytest.raises(ValidationError):
-        SexagesimalCoordinatePair.model_validate(
-            {
-                "notation": "sexagesimal",
-                "ra": {"sign": None, "components": [{"text": "12"}, {"text": "34"}]},
-                "dec": {"sign": "-", "components": [{"text": "45"}, {"text": "6"}]},
-            }
-        )

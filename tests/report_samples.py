@@ -124,15 +124,20 @@ def flux(
     )
 
 
-def fluence(anchor_ids: list[int], text: str = "1.2", exponent: str = "-6") -> Fluence:
-    """Return a scaled energy fluence without a component."""
+def fluence(
+    anchor_ids: list[int],
+    text: str = "1.2",
+    exponent: str = "-6",
+    integration_window: TimeInterval | None = None,
+) -> Fluence:
+    """Return an X-ray or gamma-ray fluence."""
     return Fluence(
         instruments=[],
         value=UnsignedNumericToken(text=text),
         uncertainty=None,
         scale=IntegerToken(text=exponent),
-        component=None,
         energy_band=None,
+        integration_window=integration_window,
         statistical_level=None,
         anchor=Anchor(ids=anchor_ids),
     )

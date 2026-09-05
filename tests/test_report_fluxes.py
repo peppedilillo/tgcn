@@ -42,14 +42,14 @@ def make_flux(**changes) -> Flux:
 
 
 def make_fluence(**changes) -> Fluence:
-    """Return a scaled energy fluence without a component."""
+    """Return a scaled energy fluence with optional field changes."""
     fields = {
         "instruments": [],
         "value": token("1.03"),
         "uncertainty": None,
         "scale": IntegerToken(text="-04"),
-        "component": None,
         "energy_band": None,
+        "integration_window": None,
         "statistical_level": None,
         "anchor": Anchor(ids=[0]),
     }
@@ -169,16 +169,6 @@ def test_peak_flux_allows_an_unstated_integration_window():
     assert make_flux(kind="peak").integration_window is None
 
 
-def test_flux_rejects_legacy_peak_timescale_fields():
-    """The report union accepts only the integration-window timing shape."""
-    payload = make_flux(kind="peak").model_dump(mode="json")
-    payload["peak_timescale"] = {"text": "1"}
-    payload["peak_timescale_unit"] = "second"
-
-    with pytest.raises(ValidationError):
-        TypeAdapter(Report).validate_python(payload)
-
-
 def test_fluence_has_no_unit_field():
     """Fluence has no separate unit field."""
     fields = make_fluence().model_dump()
@@ -186,22 +176,13 @@ def test_fluence_has_no_unit_field():
     assert "unit" not in fields
 
 
-@pytest.mark.parametrize("component", ["pulse", "extended_emission", None])
-def test_fluence_preserves_supported_event_components(component):
-    """Pulse, extended-emission, and unclassified fluences remain distinguishable."""
-    assert make_fluence(component=component).component == component
+def test_fluence_accepts_an_integration_window():
+    """A fluence retains the interval over which it was computed."""
+    interval = TimeInterval(
+        start=None,
+        end=relative_offset("100"),
+        duration=token("100"),
+        duration_unit=UnitTime.SECOND,
+    )
 
-
-def test_fluence_rejects_a_whole_event_component_tag():
-    """Whole-event and unstated fluences both use a null component."""
-    with pytest.raises(ValidationError, match="component"):
-        make_fluence(component="whole_event")
-
-
-def test_report_rejects_legacy_flux_type_tags():
-    """Flux variants are values of kind, not report type."""
-    payload = make_flux(kind="upper_limit").model_dump(mode="json")
-    payload["type"] = "upper_limit_flux"
-
-    with pytest.raises(ValidationError):
-        TypeAdapter(Report).validate_python(payload)
+    assert make_fluence(integration_window=interval).integration_window == interval

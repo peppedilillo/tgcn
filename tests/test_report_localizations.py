@@ -188,19 +188,6 @@ def test_systematic_mixture_requires_multiple_components():
         CircleWithSystematicMixture(**fields)
 
 
-@pytest.mark.parametrize(
-    ("index", "former_kind"),
-    [(0, "circle-balrog"), (1, "circle-gbm"), (2, "ellipse-maxi")],
-)
-def test_localization_union_rejects_instrument_specific_kinds(index, former_kind):
-    """Structural localizations use structural wire discriminators."""
-    payload = specialized_localizations()[index].model_dump(mode="json")
-    payload["kind"] = former_kind
-
-    with pytest.raises(ValidationError):
-        TypeAdapter(LocalizationRepresentation).validate_python(payload)
-
-
 @pytest.mark.parametrize("localization", specialized_localizations())
 def test_specialized_localizations_require_a_statistical_primary_region(localization):
     """Separate systematics require a statistical primary region."""

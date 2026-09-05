@@ -947,21 +947,16 @@ class Fluence(_Report):
             "null for inline scientific notation."
         ),
     ]
-    component: Annotated[
-        Literal["pulse", "extended_emission"] | None,
-        Field(
-            description=(
-                "The stated pulse or extended-emission component; null for a "
-                "whole-event fluence or when the source does not identify one."
-            )
-        ),
-    ]
     energy_band: Annotated[
         EnergyBand | None,
         Field(
             description="A bounded or one-sided energy band. A lone start "
             "is a lower threshold; a lone end is an upper threshold."
         ),
+    ]
+    integration_window: Annotated[
+        TimeInterval | None,
+        Field(description="A time interval over which the fluence was computed."),
     ]
     statistical_level: StatisticalUncertaintyLevel | None
 

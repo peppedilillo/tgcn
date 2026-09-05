@@ -156,19 +156,19 @@ def test_report_prompt_shares_a_magnitude_statistical_level():
     assert "apply the statistical level to all magnitude measurements" in prompt
 
 
-def test_report_prompt_keeps_relative_references_in_anchors():
-    """Relative integration endpoints do not fabricate reference fields."""
+def test_report_prompt_applies_integration_windows_to_fluences():
+    """Fluxes and fluences use the same integration-window rules."""
     prompt = " ".join(REPORTS_PROMPT.split())
 
-    assert "report anchor retains the source context for relative offsets" in prompt
-    assert "do not add a named reference field" in prompt
+    assert "For fluxes and fluences, follow the following heuristic" in prompt
 
 
-def test_report_prompt_collapses_whole_event_fluences_to_null():
-    """Whole-event and unstated fluences share the null component value."""
+def test_report_prompt_represents_bare_reference_endpoints():
+    """A bare reference uses a null endpoint and the written offset as duration."""
     prompt = " ".join(REPORTS_PROMPT.split())
 
-    assert "Set `component` to null for a whole-event fluence" in prompt
+    assert "leave the bare-reference endpoint null" in prompt
+    assert "copy the written offset magnitude and unit into the duration" in prompt
 
 
 def test_requests_line_annotations_from_luna_with_medium_reasoning(monkeypatch):
