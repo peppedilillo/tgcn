@@ -9,10 +9,10 @@ import pytest
 
 from scripts import _circular
 from scripts import print as print_circular
-from scripts import report
+from scripts import quantity
 from scripts import segment
 
-COMMANDS = [print_circular.main, report.main, segment.main]
+COMMANDS = [print_circular.main, quantity.main, segment.main]
 
 
 @pytest.mark.parametrize("command", COMMANDS)

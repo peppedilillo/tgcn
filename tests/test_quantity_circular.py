@@ -1,4 +1,4 @@
-"""Tests for the quantity-annotated circular report CLI."""
+"""Tests for the quantity-annotated circular CLI."""
 
 from datetime import datetime
 from datetime import UTC
@@ -23,7 +23,7 @@ from gcn_circular_parser.quantities import UnitTime
 from gcn_circular_parser.quantities import UnsignedNumericToken
 from gcn_circular_parser.segmenter import Segment
 from scripts import _circular
-from scripts import report
+from scripts import quantity
 
 
 def quantity_circular() -> CircularQuantity:
@@ -90,12 +90,12 @@ def test_downloads_and_prints_a_quantity_annotated_circular(monkeypatch):
 
     monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
     monkeypatch.setattr(
-        report.CircularQuantity,
+        quantity.CircularQuantity,
         "from_circular",
         classmethod(lambda cls, circular: annotated),
     )
 
-    result = CliRunner().invoke(report.main, ["44478"])
+    result = CliRunner().invoke(quantity.main, ["44478"])
 
     assert result.exit_code == 0
     assert requested_urls == ["https://gcn.nasa.gov/circulars/44478.json"]
@@ -129,14 +129,14 @@ def test_formats_quantity_references_as_model_dump_json():
     """A quantity reference contains its complete JSON model dump."""
     extracted_quantity = quantity_circular().quantities[0]
 
-    reference = report._format_quantity_reference("LOC01", extracted_quantity)
+    reference = quantity._format_quantity_reference("LOC01", extracted_quantity)
     payload = reference.split(": ", maxsplit=1)[1]
 
     assert json.loads(payload) == extracted_quantity.model_dump(mode="json")
 
 
 def test_formats_a_flux_integration_window_as_json():
-    """The report CLI exposes the complete quantity payload."""
+    """The quantity CLI exposes the complete quantity payload."""
     interval = TimeInterval(
         start=None,
         end=None,
@@ -144,7 +144,7 @@ def test_formats_a_flux_integration_window_as_json():
         duration_unit=UnitTime.SECOND,
     )
 
-    reference = report._format_quantity_reference("FLX01", flux([1], integration_window=interval))
+    reference = quantity._format_quantity_reference("FLX01", flux([1], integration_window=interval))
     payload = json.loads(reference.split(": ", maxsplit=1)[1])
 
     assert payload["integration_window"] == {
@@ -159,8 +159,8 @@ def test_every_quantity_type_has_a_prefix_and_color():
     """The renderer has a label and color for every quantity model."""
     types = quantity_types()
 
-    assert types <= set(report.QUANTITY_PREFIX)
-    assert types <= set(report.QUANTITY_COLOR)
+    assert types <= set(quantity.QUANTITY_PREFIX)
+    assert types <= set(quantity.QUANTITY_COLOR)
 
 
 @pytest.mark.parametrize("kind", ["ordinary", "upper_limit", "peak", "average"])
@@ -168,7 +168,7 @@ def test_formats_every_flux_kind_with_one_label(kind):
     """Every unified flux kind uses the shared FLX label."""
     circular = quantity_circular().model_copy(update={"quantities": [flux([1], kind=kind)]})
 
-    output = report._format_circular(circular)
+    output = quantity._format_circular(circular)
 
     assert "\x1b[96m[FLX01]\x1b[0m" in output
 
@@ -177,7 +177,7 @@ def test_reads_a_circular_from_standard_input(monkeypatch):
     """A dash passes standard-input JSON to quantity extraction."""
     annotated = quantity_circular()
     monkeypatch.setattr(
-        report.CircularQuantity,
+        quantity.CircularQuantity,
         "from_circular",
         classmethod(lambda cls, circular: annotated),
     )
@@ -191,7 +191,7 @@ def test_reads_a_circular_from_standard_input(monkeypatch):
         }
     )
 
-    result = CliRunner().invoke(report.main, ["-"], input=payload)
+    result = CliRunner().invoke(quantity.main, ["-"], input=payload)
 
     assert result.exit_code == 0
     assert "NUMBER:  44478" in result.output
@@ -200,7 +200,7 @@ def test_reads_a_circular_from_standard_input(monkeypatch):
 
 def test_colors_segment_identifiers_and_quantity_tags():
     """The formatter colors markers and tags without styling segment values."""
-    output = report._format_circular(quantity_circular())
+    output = quantity._format_circular(quantity_circular())
 
     assert "\x1b[33m[A00]\x1b[0m C.C. Cheung reports:" in output
     assert "\x1b[32m[LOC01]\x1b[0m" in output
@@ -231,7 +231,7 @@ def test_reports_invalid_circular_data_from_standard_input(payload):
     """Invalid standard-input circular data is shown as a command error."""
     input_payload = payload if isinstance(payload, str) else json.dumps(payload)
 
-    result = CliRunner().invoke(report.main, ["-"], input=input_payload)
+    result = CliRunner().invoke(quantity.main, ["-"], input=input_payload)
 
     assert result.exit_code != 0
     assert "Error: Could not read circular:" in result.output
