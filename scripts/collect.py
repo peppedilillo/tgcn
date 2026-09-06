@@ -11,16 +11,7 @@ BASE_URL = "https://gcn.nasa.gov/circulars"
 
 
 def circular_path(output: Path, circular_id: int, circular_format: str) -> Path:
-    """Return the fixture path for a circular.
-
-    Args:
-        output: Directory where fixtures are stored.
-        circular_id: NASA GCN circular identifier.
-        circular_format: Circular format and file extension.
-
-    Returns:
-        The path where the circular should be stored.
-    """
+    """Return the fixture path for a circular."""
     return output / f"{circular_id:06d}_circular.{circular_format}"
 
 
