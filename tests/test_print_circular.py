@@ -1,31 +1,38 @@
 """Tests for the circular printing CLI."""
 
+from io import BytesIO
 import json
 
 from click.testing import CliRunner
 import pytest
 
+from scripts import _circular
 from scripts import print as print_circular
 
 
-def test_prints_a_circular(tmp_path):
-    """The command renders GCN metadata and the original body."""
-    source = tmp_path / "circular.json"
-    source.write_text(
-        json.dumps(
-            {
-                "circularId": 45423,
-                "subject": "GRB 260822A: GOTO optical upper limit",
-                "createdOn": 1787425398000,
-                "submitter": "d.s.oneill@bham.ac.uk",
-                "body": "D. O'Neill reports:\n\nNo counterpart was detected.",
-            }
-        )
-    )
+def test_downloads_and_prints_a_circular(monkeypatch):
+    """A circular ID downloads JSON before rendering it."""
+    requested_urls = []
+    payload = json.dumps(
+        {
+            "circularId": 45423,
+            "subject": "GRB 260822A: GOTO optical upper limit",
+            "createdOn": 1787425398000,
+            "submitter": "d.s.oneill@bham.ac.uk",
+            "body": "D. O'Neill reports:\n\nNo counterpart was detected.",
+        }
+    ).encode()
 
-    result = CliRunner().invoke(print_circular.main, [str(source)])
+    def fake_urlopen(url):
+        requested_urls.append(url)
+        return BytesIO(payload)
+
+    monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
+
+    result = CliRunner().invoke(print_circular.main, ["45423"])
 
     assert result.exit_code == 0
+    assert requested_urls == ["https://gcn.nasa.gov/circulars/45423.json"]
     assert result.output == (
         "TITLE:   GCN CIRCULAR\n"
         "NUMBER:  45423\n"
@@ -82,12 +89,11 @@ def test_reports_invalid_standard_input(payload):
         },
     ],
 )
-def test_reports_invalid_circular_data(tmp_path, payload):
-    """Invalid circular input is shown as a command error."""
-    source = tmp_path / "invalid.json"
-    source.write_text(payload if isinstance(payload, str) else json.dumps(payload))
+def test_reports_invalid_circular_data_from_standard_input(payload):
+    """Invalid standard-input circular data is shown as a command error."""
+    input_payload = payload if isinstance(payload, str) else json.dumps(payload)
 
-    result = CliRunner().invoke(print_circular.main, [str(source)])
+    result = CliRunner().invoke(print_circular.main, ["-"], input=input_payload)
 
     assert result.exit_code != 0
     assert "Error: Could not read circular:" in result.output

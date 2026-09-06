@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from datetime import UTC
+from io import BytesIO
 import json
 
 from click.testing import CliRunner
@@ -21,6 +22,7 @@ from gcn_circular_parser.quantities import TimeInterval
 from gcn_circular_parser.quantities import UnitTime
 from gcn_circular_parser.quantities import UnsignedNumericToken
 from gcn_circular_parser.segmenter import Segment
+from scripts import _circular
 from scripts import report
 
 
@@ -68,30 +70,35 @@ def quantity_types() -> set[str]:
     return types_from(schema)
 
 
-def test_prints_a_quantity_annotated_circular(monkeypatch, tmp_path):
-    """The command adds indexed tags and references for every quantity."""
-    source = tmp_path / "circular.json"
-    source.write_text(
-        json.dumps(
-            {
-                "circularId": 44478,
-                "subject": "GRB 260430B: Glowbug gamma-ray detection",
-                "createdOn": 1777997199000,
-                "submitter": "C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
-                "body": "original body",
-            }
-        )
-    )
+def test_downloads_and_prints_a_quantity_annotated_circular(monkeypatch):
+    """A circular ID downloads JSON before quantity extraction."""
+    requested_urls = []
+    payload = json.dumps(
+        {
+            "circularId": 44478,
+            "subject": "GRB 260430B: Glowbug gamma-ray detection",
+            "createdOn": 1777997199000,
+            "submitter": "C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
+            "body": "original body",
+        }
+    ).encode()
     annotated = quantity_circular()
+
+    def fake_urlopen(url):
+        requested_urls.append(url)
+        return BytesIO(payload)
+
+    monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
     monkeypatch.setattr(
         report.CircularQuantity,
         "from_circular",
         classmethod(lambda cls, circular: annotated),
     )
 
-    result = CliRunner().invoke(report.main, [str(source)])
+    result = CliRunner().invoke(report.main, ["44478"])
 
     assert result.exit_code == 0
+    assert requested_urls == ["https://gcn.nasa.gov/circulars/44478.json"]
     assert result.output == (
         "TITLE:   GCN CIRCULAR\n"
         "NUMBER:  44478\n"
@@ -220,12 +227,11 @@ def test_colors_segment_identifiers_and_quantity_tags():
         },
     ],
 )
-def test_reports_invalid_circular_data(tmp_path, payload):
-    """Invalid circular input is shown as a command error."""
-    source = tmp_path / "invalid.json"
-    source.write_text(payload if isinstance(payload, str) else json.dumps(payload))
+def test_reports_invalid_circular_data_from_standard_input(payload):
+    """Invalid standard-input circular data is shown as a command error."""
+    input_payload = payload if isinstance(payload, str) else json.dumps(payload)
 
-    result = CliRunner().invoke(report.main, [str(source)])
+    result = CliRunner().invoke(report.main, ["-"], input=input_payload)
 
     assert result.exit_code != 0
     assert "Error: Could not read circular:" in result.output

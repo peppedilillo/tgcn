@@ -1,12 +1,11 @@
 """Print a circular with identifiers for its detected segments."""
 
 from datetime import UTC
-from typing import BinaryIO
 
 import click
 
 from gcn_circular_parser.circulars import CircularSegment
-from scripts._circular import read_circular
+from scripts._circular import read_circular_source
 
 KIND_PREFIX = {
     "authors": "A",
@@ -41,11 +40,14 @@ def _format_circular(circular: CircularSegment) -> str:
 @click.command()
 @click.argument(
     "source",
-    type=click.File("rb"),
+    metavar="CIRCULAR_ID_OR_STDIN",
 )
-def main(source: BinaryIO) -> None:
-    """Print SOURCE with segment identifiers; use - for standard input."""
-    circular = read_circular(source)
+def main(source: str) -> None:
+    """Print a circular with segment identifiers.
+
+    SOURCE must be its integer GCN ID or - for standard input.
+    """
+    circular = read_circular_source(source)
     click.echo(_format_circular(CircularSegment.from_circular(circular)))
 
 

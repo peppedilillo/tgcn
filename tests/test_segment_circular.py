@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from datetime import UTC
+from io import BytesIO
 import json
 
 from click.testing import CliRunner
@@ -9,23 +10,22 @@ import pytest
 
 from gcn_circular_parser.circulars import CircularSegment
 from gcn_circular_parser.segmenter import Segment
+from scripts import _circular
 from scripts import segment
 
 
-def test_prints_a_segmented_circular(monkeypatch, tmp_path):
-    """The command renders GCN metadata and numbered segments."""
-    source = tmp_path / "circular.json"
-    source.write_text(
-        json.dumps(
-            {
-                "circularId": 44478,
-                "subject": "GRB 260430B: Glowbug gamma-ray detection",
-                "createdOn": 1777997199000,
-                "submitter": "C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
-                "body": "original body",
-            }
-        )
-    )
+def test_downloads_and_prints_a_segmented_circular(monkeypatch):
+    """A circular ID downloads JSON before segmentation."""
+    requested_urls = []
+    payload = json.dumps(
+        {
+            "circularId": 44478,
+            "subject": "GRB 260430B: Glowbug gamma-ray detection",
+            "createdOn": 1777997199000,
+            "submitter": "C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
+            "body": "original body",
+        }
+    ).encode()
     segmented = CircularSegment(
         number=44478,
         subject="GRB 260430B: Glowbug gamma-ray detection",
@@ -37,15 +37,22 @@ def test_prints_a_segmented_circular(monkeypatch, tmp_path):
             Segment(id=2, value="key | value\none | two", kind="table"),
         ],
     )
+
+    def fake_urlopen(url):
+        requested_urls.append(url)
+        return BytesIO(payload)
+
+    monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
     monkeypatch.setattr(
         segment.CircularSegment,
         "from_circular",
         classmethod(lambda cls, circular: segmented),
     )
 
-    result = CliRunner().invoke(segment.main, [str(source)])
+    result = CliRunner().invoke(segment.main, ["44478"])
 
     assert result.exit_code == 0
+    assert requested_urls == ["https://gcn.nasa.gov/circulars/44478.json"]
     assert result.output == (
         "TITLE:   GCN CIRCULAR\n"
         "NUMBER:  44478\n"
@@ -93,12 +100,9 @@ def test_reads_a_circular_from_standard_input(monkeypatch):
     assert "[S00] A segment." in result.output
 
 
-def test_reports_invalid_circular_data(tmp_path):
-    """Invalid circular JSON is shown as a command error."""
-    source = tmp_path / "invalid.json"
-    source.write_text("not json")
-
-    result = CliRunner().invoke(segment.main, [str(source)])
+def test_reports_invalid_circular_data_from_standard_input():
+    """Invalid standard-input circular JSON is shown as a command error."""
+    result = CliRunner().invoke(segment.main, ["-"], input="not json")
 
     assert result.exit_code != 0
     assert "Error: Could not read circular:" in result.output
@@ -118,12 +122,9 @@ def test_reports_invalid_circular_data(tmp_path):
         },
     ],
 )
-def test_reports_malformed_json_data_without_a_traceback(tmp_path, payload):
-    """Parseable JSON with an invalid circular shape is a command error."""
-    source = tmp_path / "invalid.json"
-    source.write_text(json.dumps(payload))
-
-    result = CliRunner().invoke(segment.main, [str(source)])
+def test_reports_malformed_json_data_without_a_traceback_from_standard_input(payload):
+    """Malformed standard-input circular data is a command error."""
+    result = CliRunner().invoke(segment.main, ["-"], input=json.dumps(payload))
 
     assert result.exit_code != 0
     assert "Error: Could not read circular:" in result.output
