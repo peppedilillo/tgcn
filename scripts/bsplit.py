@@ -3,40 +3,15 @@
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, NamedTuple, TextIO
+from typing import Any
 
 import click
 
+from scripts._manifest import JsonlRecord
+from scripts._manifest import read_jsonl
+
 DEVEL_SPLIT_DEFAULT = 70
 RANDOM_SEED_DEFAULT = 42
-
-
-class JsonlRecord(NamedTuple):
-    """A JSONL object together with its source line number."""
-
-    content: dict[str, Any]
-    line_number: int
-
-
-def read_jsonl(path: Path, source: TextIO | None = None) -> list[JsonlRecord]:
-    """Read JSON objects from PATH or SOURCE, ignoring blank lines."""
-    records = []
-    try:
-        lines = (source.read() if source is not None else path.read_text()).splitlines()
-    except (OSError, UnicodeDecodeError) as error:
-        raise click.ClickException(f"Could not read {path}: {error}") from error
-
-    for line_number, line in enumerate(lines, start=1):
-        if not line.strip():
-            continue
-        try:
-            content = json.loads(line)
-        except json.JSONDecodeError as error:
-            raise click.ClickException(f"Could not read {path}:{line_number}: {error}") from error
-        if not isinstance(content, dict):
-            raise click.ClickException(f"Could not read {path}:{line_number}: expected a JSON object")
-        records.append(JsonlRecord(content, line_number))
-    return records
 
 
 def nonempty_event_id(record: JsonlRecord, path: Path) -> str | None:

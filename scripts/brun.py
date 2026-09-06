@@ -18,10 +18,10 @@ from gcn_circular_parser.llm import AnnotatedLine
 from gcn_circular_parser.llm import extract_quantities
 from gcn_circular_parser.llm import missing_llm_settings
 from gcn_circular_parser.segmenter import annotated_lines_to_segments
+from scripts._manifest import circular_id
 from scripts._manifest import ManifestRecord
+from scripts._manifest import read_jsonl
 from scripts._manifest import read_manifest
-from scripts.bsplit import read_jsonl
-from scripts.btemplates import circular_id
 
 BATCH_SIZE_DEFAULT = 16
 

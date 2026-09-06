@@ -7,11 +7,11 @@ from typing import get_args
 import click
 
 from gcn_circular_parser.llm import LineKind
+from scripts._manifest import circular_id
+from scripts._manifest import JsonlRecord
 from scripts._manifest import ManifestRecord
+from scripts._manifest import read_jsonl
 from scripts._manifest import read_manifest
-from scripts.bsplit import JsonlRecord
-from scripts.bsplit import read_jsonl
-from scripts.btemplates import circular_id
 
 LINE_KINDS = get_args(LineKind)
 

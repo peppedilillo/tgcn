@@ -5,15 +5,8 @@ from pathlib import Path
 
 import click
 
-from scripts.bsplit import read_jsonl
-
-
-def circular_id(record, path: Path) -> int:
-    """Return RECORD's circular ID, ensuring it is an integer."""
-    value = record.content.get("circularId")
-    if type(value) is not int:
-        raise click.ClickException(f"Could not read {path}:{record.line_number}: circularId must be an integer")
-    return value
+from scripts._manifest import circular_id
+from scripts._manifest import read_jsonl
 
 
 def circular_bodies(paths: tuple[Path, ...]) -> dict[int, str]:
