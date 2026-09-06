@@ -8,6 +8,10 @@ from pydantic import StrictInt
 
 from .quantities import Instrument
 from .quantities import Quantity
+from .segmenter import AnnotatedLine
+from .segmenter import Line
+from .segmenter import LineKind
+from .segmenter import Segment
 
 type ReasoningEffort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 
@@ -59,18 +63,6 @@ to a table, including heading, data row, separators and blank lines inside
 it. Standalone quantitative statements such as `r = 23.1` or `z~0.9+-0.1` are 
 not tables. Use `other` for everything else. Return exactly one annotation 
 for every original line id."""
-
-
-LineKind = Literal["authors", "table", "other"]
-
-
-class Line(BaseModel):
-    id: Annotated[StrictInt, Field(ge=0)]
-    value: str
-
-
-class AnnotatedLine(Line):
-    kind: LineKind
 
 
 class _Lines(BaseModel):
@@ -284,11 +276,11 @@ class _Quantities(BaseModel):
     quantities: list[Quantity]
 
 
-def extract_quantities(segments: list[_Segment]) -> list[Quantity]:
+def extract_quantities(segments: list[Segment]) -> list[Quantity]:
     """Extract contributed scientific quantities from circular segments.
 
     Args:
-        segments: Ordered circular segments without line-kind annotations.
+        segments: Ordered, classified circular segments.
 
     Returns:
         Validated quantities.
@@ -297,7 +289,8 @@ def extract_quantities(segments: list[_Segment]) -> list[Quantity]:
         ValueError: Input IDs are not unique, or the response is incomplete or
             contains an anchor outside the input.
     """
-    segment_ids = [segment.id for segment in segments]
+    quantity_segments = [_Segment(id=segment.id, value=segment.value) for segment in segments]
+    segment_ids = [segment.id for segment in quantity_segments]
     if len(segment_ids) != len(set(segment_ids)):
         raise ValueError("Circular segment IDs must be unique")
     if not segments:
@@ -307,7 +300,7 @@ def extract_quantities(segments: list[_Segment]) -> list[Quantity]:
         "model": _required_llm_setting("QUANTITIES_LLM_MODEL"),
         "reasoning": {"effort": QUANTITIES_LLM_THINKING},
         "instructions": QUANTITIES_PROMPT,
-        "input": _Segments(body=segments).model_dump_json(),
+        "input": _Segments(body=quantity_segments).model_dump_json(),
         "text_format": _Quantities,
         "max_output_tokens": 16384,
         "store": False,

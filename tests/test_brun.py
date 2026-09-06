@@ -8,11 +8,14 @@ from click.testing import CliRunner
 import pytest
 from quantity_samples import flux
 
+from gcn_circular_parser import circulars
 from gcn_circular_parser.circulars import CircularAnnotatedLine
-from gcn_circular_parser.llm import AnnotatedLine
+from gcn_circular_parser.circulars import CircularQuantity
 from gcn_circular_parser.quantities import TimeInterval
 from gcn_circular_parser.quantities import UnitTime
 from gcn_circular_parser.quantities import UnsignedNumericToken
+from gcn_circular_parser.segmenter import AnnotatedLine
+from gcn_circular_parser.segmenter import Segment
 from scripts import brun
 
 
@@ -423,13 +426,23 @@ def test_quantities_reuse_validated_precomputed_lines(tmp_path, monkeypatch):
         "from_circular",
         classmethod(lambda cls, circular: pytest.fail("precomputed lines should be used")),
     )
-    monkeypatch.setattr(brun, "extract_quantities", lambda segments: captured.append(segments) or [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda segments: captured.append(segments) or [])
 
     result = invoke_quantities(manifest, randomized, "--lines", lines_path)
 
     assert result.exit_code == 0
-    assert [json.loads(line) for line in result.stdout.splitlines()] == [{"circularId": 1, "quantities": []}]
+    assert [json.loads(line) for line in result.stdout.splitlines()] == [
+        {
+            "circularId": 1,
+            "segments": [
+                {"id": 0, "value": "First.", "kind": "other"},
+                {"id": 1, "value": "Second.", "kind": "other"},
+            ],
+            "quantities": [],
+        }
+    ]
     assert [(segment.id, segment.value) for segment in captured[0]] == [(0, "First."), (1, "Second.")]
+    assert [segment.kind for segment in captured[0]] == ["other", "other"]
 
 
 def test_quantities_annotate_contextually_without_lines_file(tmp_path, monkeypatch):
@@ -444,29 +457,24 @@ def test_quantities_annotate_contextually_without_lines_file(tmp_path, monkeypat
     monkeypatch.setattr(
         brun.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: fake_annotation(circular))
     )
-    monkeypatch.setattr(brun, "extract_quantities", lambda segments: [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda segments: [])
 
     result = invoke_quantities(manifest, randomized)
 
     assert result.exit_code == 0
     assert attempted == [1]
-    assert [json.loads(line) for line in result.stdout.splitlines()] == [{"circularId": 1, "quantities": []}]
+    assert [json.loads(line) for line in result.stdout.splitlines()] == [
+        {
+            "circularId": 1,
+            "segments": [{"id": 0, "value": "One line", "kind": "other"}],
+            "quantities": [],
+        }
+    ]
 
 
-def test_quantities_drop_tables_longer_than_the_quantity_limit(monkeypatch):
-    """Long table segments are omitted before quantity extraction."""
-    captured = []
-    lines = [AnnotatedLine(id=index, value=f"row {index}", kind="table") for index in range(12)]
-    monkeypatch.setattr(brun, "extract_quantities", lambda segments: captured.append(segments) or [])
-
-    quantities = brun.quantities_from_annotated_lines(lines)
-
-    assert quantities == []
-    assert captured == [[]]
-
-
-def test_quantities_serialize_flux_integration_windows(monkeypatch):
+def test_quantities_serialize_flux_integration_windows(tmp_path, monkeypatch):
     """Benchmark quantity JSONL uses the current flux timing schema."""
+    manifest, randomized, _ = benchmark_paths(tmp_path, [1], [circular_record(1, "A 10-second bin.")])
     interval = TimeInterval(
         start=None,
         end=None,
@@ -474,11 +482,16 @@ def test_quantities_serialize_flux_integration_windows(monkeypatch):
         duration_unit=UnitTime.SECOND,
     )
     extracted = flux([0], integration_window=interval)
-    monkeypatch.setattr(brun, "extract_quantities", lambda segments: [extracted])
+    monkeypatch.setattr(
+        brun.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: annotated(circular))
+    )
+    monkeypatch.setattr(circulars, "extract_quantities", lambda segments: [extracted])
 
-    quantities = brun.quantities_from_annotated_lines([AnnotatedLine(id=0, value="A 10-second bin.", kind="other")])
+    result = invoke_quantities(manifest, randomized)
 
-    assert quantities[0]["integration_window"] == {
+    assert result.exit_code == 0
+    quantity = json.loads(result.stdout)["quantities"][0]
+    assert quantity["integration_window"] == {
         "start": None,
         "end": None,
         "duration": {"text": "10"},
@@ -539,7 +552,7 @@ def test_quantities_require_each_manifest_id_once_and_accept_extra_annotations(t
             {"circularId": 2, "lines": [{"id": 0, "value": "One line", "kind": "other"}]},
         ],
     )
-    monkeypatch.setattr(brun, "extract_quantities", lambda segments: [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda segments: [])
 
     accepted = invoke_quantities(manifest, randomized, "--lines", lines_path)
 
@@ -565,7 +578,7 @@ def test_quantities_process_every_manifest_record_in_order(tmp_path, monkeypatch
         [circular_record(identifier) for identifier in [1, 2, 3]],
         is_devel=[False, True, False],
     )
-    monkeypatch.setattr(brun, "extract_quantities", lambda segments: [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda segments: [])
 
     result = invoke_quantities(*paths)
 
@@ -579,7 +592,7 @@ def test_quantities_allow_duplicate_manifest_records_when_requested(tmp_path, mo
     lines_path = tmp_path / "lines.jsonl"
     write_jsonl(lines_path, [{"circularId": 1, "lines": [{"id": 0, "value": "One line", "kind": "other"}]}])
     calls = []
-    monkeypatch.setattr(brun, "extract_quantities", lambda segments: calls.append(segments) or [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda segments: calls.append(segments) or [])
 
     rejected = invoke_quantities(manifest, randomized, "--lines", lines_path)
     accepted = invoke_quantities(manifest, randomized, "--lines", lines_path, "--allow-duplicate")
@@ -593,8 +606,8 @@ def test_quantities_allow_duplicate_manifest_records_when_requested(tmp_path, mo
 
 def test_quantities_read_a_filtered_manifest_from_standard_input(tmp_path, monkeypatch):
     """Standard-input manifests process only their supplied records in order."""
-    circulars = tmp_path / "circulars.jsonl"
-    write_jsonl(circulars, [circular_record(identifier) for identifier in [1, 2, 3]])
+    circulars_path = tmp_path / "circulars.jsonl"
+    write_jsonl(circulars_path, [circular_record(identifier) for identifier in [1, 2, 3]])
     manifest = "\n".join(
         json.dumps(record)
         for record in [
@@ -602,9 +615,9 @@ def test_quantities_read_a_filtered_manifest_from_standard_input(tmp_path, monke
             {"circularId": 1, "is_devel": False},
         ]
     )
-    monkeypatch.setattr(brun, "extract_quantities", lambda segments: [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda segments: [])
 
-    result = invoke_quantities("-", circulars, standard_input=manifest)
+    result = invoke_quantities("-", circulars_path, standard_input=manifest)
 
     assert result.exit_code == 0
     assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [3, 1]
@@ -633,7 +646,14 @@ def test_quantities_replenish_the_pool_without_exceeding_batch_size(tmp_path, mo
         else:
             await asyncio.sleep(0)
         active -= 1
-        return []
+        return CircularQuantity(
+            number=circular.number,
+            subject=circular.subject,
+            date=circular.date,
+            submitter=circular.submitter,
+            body=[Segment(id=0, value="One line", kind="other")],
+            quantities=[],
+        )
 
     monkeypatch.setattr(brun.asyncio, "to_thread", fake_to_thread)
 
@@ -667,15 +687,19 @@ def test_quantities_preserve_order_and_continue_after_annotation_and_quantity_fa
     monkeypatch.setattr(
         brun.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: fake_annotation(circular))
     )
-    monkeypatch.setattr(brun, "extract_quantities", fake_extract)
+    monkeypatch.setattr(circulars, "extract_quantities", fake_extract)
 
     result = invoke_quantities(manifest, randomized)
 
     assert result.exit_code == 0
     assert [json.loads(line) for line in result.stdout.splitlines()] == [
-        {"circularId": 1, "quantities": None},
-        {"circularId": 2, "quantities": None},
-        {"circularId": 3, "quantities": []},
+        {"circularId": 1, "segments": None, "quantities": None},
+        {"circularId": 2, "segments": None, "quantities": None},
+        {
+            "circularId": 3,
+            "segments": [{"id": 0, "value": "One line", "kind": "other"}],
+            "quantities": [],
+        },
     ]
     assert "Failed circular 1: annotation timed out" in result.stderr
     assert "Failed circular 2: quantity timed out" in result.stderr

@@ -12,14 +12,14 @@ from gcn_circular_parser import llm
 from gcn_circular_parser.llm import _LineAnnotation
 from gcn_circular_parser.llm import _LineAnnotations
 from gcn_circular_parser.llm import _Quantities
-from gcn_circular_parser.llm import _Segment
 from gcn_circular_parser.llm import annotate_lines
 from gcn_circular_parser.llm import ANNOTATE_LINES_PROMPT
-from gcn_circular_parser.llm import AnnotatedLine
 from gcn_circular_parser.llm import extract_quantities
-from gcn_circular_parser.llm import Line
 from gcn_circular_parser.llm import QUANTITIES_PROMPT
 from gcn_circular_parser.quantities import Instrument
+from gcn_circular_parser.segmenter import AnnotatedLine
+from gcn_circular_parser.segmenter import Line
+from gcn_circular_parser.segmenter import Segment
 
 
 @pytest.fixture(autouse=True)
@@ -94,7 +94,7 @@ def test_get_client_passes_configured_provider_settings(monkeypatch):
     ("operation", "input_value", "parsed"),
     [
         (annotate_lines, [Line(id=0, value="A line")], _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")])),
-        (extract_quantities, [_Segment(id=0, value="A segment")], _Quantities(quantities=[])),
+        (extract_quantities, [Segment(id=0, value="A segment", kind="other")], _Quantities(quantities=[])),
     ],
 )
 def test_llm_operations_use_client_factory(monkeypatch, operation, input_value, parsed):
@@ -112,7 +112,7 @@ def test_llm_operations_use_client_factory(monkeypatch, operation, input_value, 
     ("operation", "input_value", "parsed"),
     [
         (annotate_lines, [Line(id=0, value="A line")], _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")])),
-        (extract_quantities, [_Segment(id=0, value="A segment")], _Quantities(quantities=[])),
+        (extract_quantities, [Segment(id=0, value="A segment", kind="other")], _Quantities(quantities=[])),
     ],
 )
 def test_llm_operations_pass_through_service_tier(monkeypatch, operation, input_value, parsed):
@@ -130,7 +130,7 @@ def test_blank_service_tier_is_omitted(monkeypatch):
     monkeypatch.setenv("LLM_SERVICE_TIER", "  ")
     responses = install_openai(monkeypatch, _Quantities(quantities=[]))
 
-    extract_quantities([_Segment(id=0, value="A segment")])
+    extract_quantities([Segment(id=0, value="A segment", kind="other")])
 
     assert "service_tier" not in responses.request
 
@@ -278,8 +278,8 @@ def test_requests_structured_quantities_from_segments(monkeypatch):
     quantity = event_time([1])
     responses = install_openai(monkeypatch, _Quantities(quantities=[quantity]))
     segments = [
-        _Segment(id=0, value="Authors report:"),
-        _Segment(id=1, value="The event triggered at 2026-01-02T03:04:05Z."),
+        Segment(id=0, value="Authors report:", kind="authors"),
+        Segment(id=1, value="The event triggered at 2026-01-02T03:04:05Z.", kind="other"),
     ]
 
     assert extract_quantities(segments) == [quantity]
@@ -303,7 +303,7 @@ def test_empty_segments_do_not_make_a_quantity_request(monkeypatch):
 
 def test_rejects_duplicate_segment_ids():
     """Segment IDs must identify quantity anchors unambiguously."""
-    segments = [_Segment(id=0, value="First"), _Segment(id=0, value="Second")]
+    segments = [Segment(id=0, value="First", kind="other"), Segment(id=0, value="Second", kind="other")]
 
     with pytest.raises(ValueError, match="IDs must be unique"):
         extract_quantities(segments)
@@ -315,7 +315,7 @@ def test_rejects_a_quantity_anchor_outside_the_input(monkeypatch):
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
     with pytest.raises(ValueError, match="anchor outside"):
-        extract_quantities([_Segment(id=0, value="A segment")])
+        extract_quantities([Segment(id=0, value="A segment", kind="other")])
 
 
 def test_discards_exact_duplicate_quantities(monkeypatch):
@@ -323,7 +323,7 @@ def test_discards_exact_duplicate_quantities(monkeypatch):
     quantity = event_time([0])
     install_openai(monkeypatch, _Quantities(quantities=[quantity, quantity]))
 
-    assert extract_quantities([_Segment(id=0, value="An ambiguous trigger time")]) == [quantity]
+    assert extract_quantities([Segment(id=0, value="An ambiguous trigger time", kind="other")]) == [quantity]
 
 
 def test_preserves_a_magnitude_without_time_or_band(monkeypatch):
@@ -331,7 +331,7 @@ def test_preserves_a_magnitude_without_time_or_band(monkeypatch):
     quantity = magnitude([0])
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    assert extract_quantities([_Segment(id=0, value="The source has magnitude 20.1")]) == [quantity]
+    assert extract_quantities([Segment(id=0, value="The source has magnitude 20.1", kind="other")]) == [quantity]
 
 
 def test_preserves_distinct_event_times_and_redshifts(monkeypatch):
@@ -343,7 +343,7 @@ def test_preserves_distinct_event_times_and_redshifts(monkeypatch):
         redshift([3], "0.2"),
     ]
     install_openai(monkeypatch, _Quantities(quantities=quantities))
-    segments = [_Segment(id=id_, value=f"Result {id_}") for id_ in range(4)]
+    segments = [Segment(id=id_, value=f"Result {id_}", kind="other") for id_ in range(4)]
 
     assert extract_quantities(segments) == quantities
 
@@ -353,7 +353,9 @@ def test_preserves_a_contextual_magnitude_upper_limit(monkeypatch):
     quantity = magnitude([0], "19.37", "J", is_upper_limit=True)
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    assert extract_quantities([_Segment(id=0, value="5-sigma upper limit: J = 19.37")]) == [quantity]
+    segments = [Segment(id=0, value="5-sigma upper limit: J = 19.37", kind="other")]
+
+    assert extract_quantities(segments) == [quantity]
 
 
 def test_rejects_an_incomplete_quantity_response(monkeypatch):
@@ -366,7 +368,7 @@ def test_rejects_an_incomplete_quantity_response(monkeypatch):
     )
 
     with pytest.raises(ValueError, match="incomplete response"):
-        extract_quantities([_Segment(id=0, value="A segment")])
+        extract_quantities([Segment(id=0, value="A segment", kind="other")])
 
 
 def test_rejects_a_response_without_parsed_quantities(monkeypatch):
@@ -374,4 +376,4 @@ def test_rejects_a_response_without_parsed_quantities(monkeypatch):
     install_openai(monkeypatch, None)
 
     with pytest.raises(ValueError, match="no quantities"):
-        extract_quantities([_Segment(id=0, value="A segment")])
+        extract_quantities([Segment(id=0, value="A segment", kind="other")])

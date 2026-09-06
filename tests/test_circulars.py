@@ -69,8 +69,9 @@ def test_accepts_timezone_aware_date_string():
     assert circular.date == datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
-def test_blank_lines_separate_prose_blocks(monkeypatch):
-    """Blank prose lines delimit blocks without becoming segments."""
+def test_segments_from_annotated_lines_preserve_metadata_and_prose_blocks():
+    """Precomputed annotations retain metadata and prose boundaries."""
+    circular = Circular(**circular_data())
     annotated = CircularAnnotatedLine(
         **circular_data(
             body=[
@@ -80,18 +81,14 @@ def test_blank_lines_separate_prose_blocks(monkeypatch):
             ]
         )
     )
-    monkeypatch.setattr(
-        circulars.CircularAnnotatedLine,
-        "from_circular",
-        classmethod(lambda cls, circular: annotated),
-    )
 
-    segmented = CircularSegment.from_circular(Circular(**circular_data()))
+    segmented = CircularSegment.from_annotated_lines(circular, annotated.body)
 
     assert [segment.value for segment in segmented.body] == [
         "First block",
         "Second block",
     ]
+    assert segmented.model_dump(exclude={"body"}) == circular.model_dump(exclude={"body"})
 
 
 def test_blank_table_lines_remain_in_the_table_segment():
@@ -143,11 +140,6 @@ def test_quantity_extraction_drops_only_tables_longer_than_eleven_lines(monkeypa
             ]
         )
     )
-    monkeypatch.setattr(
-        circulars.CircularSegment,
-        "from_circular",
-        classmethod(lambda cls, circular: segmented),
-    )
     captured = []
     quantity = event_time([2, 4])
 
@@ -157,10 +149,10 @@ def test_quantity_extraction_drops_only_tables_longer_than_eleven_lines(monkeypa
 
     monkeypatch.setattr(circulars, "extract_quantities", fake_extract)
 
-    result = CircularQuantity.from_circular(Circular(**circular_data()))
+    result = CircularQuantity.from_segmented(segmented)
 
     assert [segment.id for segment in captured] == [0, 1, 2, 4]
-    assert all(set(segment.model_dump()) == {"id", "value"} for segment in captured)
+    assert [segment.kind for segment in captured] == ["authors", "table", "other", "other"]
     assert result.body == segmented.body
     assert result.quantities == [quantity]
     assert result.model_dump(exclude={"body", "quantities"}) == segmented.model_dump(exclude={"body"})

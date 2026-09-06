@@ -1,6 +1,6 @@
 from itertools import groupby
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
 from linkify_it import LinkifyIt
 from pydantic import BaseModel
@@ -9,8 +9,23 @@ from pydantic import StrictInt
 import pysbd
 from pysbd.lang.english import English
 
-from .llm import AnnotatedLine
-from .llm import LineKind
+LineKind = Literal["authors", "table", "other"]
+
+
+class Line(BaseModel):
+    id: Annotated[StrictInt, Field(ge=0)]
+    value: str
+
+
+class AnnotatedLine(Line):
+    kind: LineKind
+
+
+class Segment(BaseModel):
+    id: Annotated[StrictInt, Field(ge=0)]
+    value: str
+    kind: LineKind
+
 
 _COORDINATE_LABEL = re.compile(
     r"\b(?:dec|decl)\.(?=\s*(?:=|\(\s*(?:j?2000(?:\.0)?)\s*\)))",
@@ -109,12 +124,6 @@ class _Segmenter(pysbd.Segmenter):
         for placeholder, value in replacements.items():
             sentence = sentence.replace(placeholder, value)
         return sentence
-
-
-class Segment(BaseModel):
-    id: Annotated[StrictInt, Field(ge=0)]
-    value: str
-    kind: LineKind
 
 
 def annotated_lines_to_segments(lines: list[AnnotatedLine]) -> list[Segment]:

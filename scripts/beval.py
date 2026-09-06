@@ -6,7 +6,7 @@ from typing import get_args
 
 import click
 
-from gcn_circular_parser.llm import LineKind
+from gcn_circular_parser.segmenter import LineKind
 from scripts._manifest import circular_id
 from scripts._manifest import JsonlRecord
 from scripts._manifest import ManifestRecord

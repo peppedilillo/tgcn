@@ -8,13 +8,12 @@ from pydantic import BaseModel
 from pydantic import Field
 from pydantic import StrictInt
 
-from .llm import _Segment
 from .llm import annotate_lines
-from .llm import AnnotatedLine
 from .llm import extract_quantities
-from .llm import Line
 from .quantities import Quantity
 from .segmenter import annotated_lines_to_segments
+from .segmenter import AnnotatedLine
+from .segmenter import Line
 from .segmenter import Segment
 
 MAX_QUANTITY_TABLE_LINES = 11
@@ -85,15 +84,20 @@ class CircularSegment(BaseModel):
     body: list[Segment]
 
     @classmethod
+    def from_annotated_lines(cls, circular: Circular, lines: list[AnnotatedLine]) -> Self:
+        """Build a segmented circular from precomputed line annotations."""
+        return cls(
+            number=circular.number,
+            subject=circular.subject,
+            date=circular.date,
+            submitter=circular.submitter,
+            body=annotated_lines_to_segments(lines),
+        )
+
+    @classmethod
     def from_circular(cls, circular: Circular) -> Self:
         annotated = CircularAnnotatedLine.from_circular(circular)
-        return cls(
-            number=annotated.number,
-            subject=annotated.subject,
-            date=annotated.date,
-            submitter=annotated.submitter,
-            body=annotated_lines_to_segments(annotated.body),
-        )
+        return cls.from_annotated_lines(circular, annotated.body)
 
 
 class CircularQuantity(BaseModel):
@@ -105,18 +109,22 @@ class CircularQuantity(BaseModel):
     quantities: list[Quantity]
 
     @classmethod
-    def from_circular(cls, circular: Circular) -> Self:
-        segments = CircularSegment.from_circular(circular)
-        quantity_segments = [
-            _Segment(id=segment.id, value=segment.value)
-            for segment in segments.body
+    def from_segmented(cls, circular: CircularSegment) -> Self:
+        """Extract quantities from a segmented circular."""
+        segments_for_quantities = [
+            segment
+            for segment in circular.body
             if segment.kind != "table" or len(segment.value.splitlines()) <= MAX_QUANTITY_TABLE_LINES
         ]
         return cls(
-            number=segments.number,
-            subject=segments.subject,
-            date=segments.date,
-            submitter=segments.submitter,
-            body=segments.body,
-            quantities=extract_quantities(quantity_segments),
+            number=circular.number,
+            subject=circular.subject,
+            date=circular.date,
+            submitter=circular.submitter,
+            body=circular.body,
+            quantities=extract_quantities(segments_for_quantities),
         )
+
+    @classmethod
+    def from_circular(cls, circular: Circular) -> Self:
+        return cls.from_segmented(CircularSegment.from_circular(circular))

@@ -12,12 +12,10 @@ from pydantic import ValidationError
 
 from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.circulars import CircularAnnotatedLine
-from gcn_circular_parser.circulars import MAX_QUANTITY_TABLE_LINES
-from gcn_circular_parser.llm import _Segment
-from gcn_circular_parser.llm import AnnotatedLine
-from gcn_circular_parser.llm import extract_quantities
+from gcn_circular_parser.circulars import CircularQuantity
+from gcn_circular_parser.circulars import CircularSegment
 from gcn_circular_parser.llm import missing_llm_settings
-from gcn_circular_parser.segmenter import annotated_lines_to_segments
+from gcn_circular_parser.segmenter import AnnotatedLine
 from scripts._manifest import circular_id
 from scripts._manifest import ManifestRecord
 from scripts._manifest import read_jsonl
@@ -129,22 +127,11 @@ def load_annotated_lines(
     return annotations
 
 
-def quantities_from_annotated_lines(lines: list[AnnotatedLine]) -> list[dict[str, Any]]:
-    """Extract quantities from annotated body lines."""
-    segments = annotated_lines_to_segments(lines)
-    quantity_segments = [
-        _Segment(id=segment.id, value=segment.value)
-        for segment in segments
-        if segment.kind != "table" or len(segment.value.splitlines()) <= MAX_QUANTITY_TABLE_LINES
-    ]
-    return [quantity.model_dump(mode="json") for quantity in extract_quantities(quantity_segments)]
-
-
-def quantities_from_circular(circular: Circular, lines: list[AnnotatedLine] | None) -> list[dict[str, Any]]:
+def quantities_from_circular(circular: Circular, lines: list[AnnotatedLine] | None) -> CircularQuantity:
     """Extract quantities from CIRCULAR, annotating it when LINES are absent."""
     if lines is None:
-        lines = CircularAnnotatedLine.from_circular(circular).body
-    return quantities_from_annotated_lines(lines)
+        return CircularQuantity.from_circular(circular)
+    return CircularQuantity.from_segmented(CircularSegment.from_annotated_lines(circular, lines))
 
 
 async def annotate_circulars(circulars: list[tuple[int, Circular]], batch_size: int) -> None:
@@ -231,10 +218,10 @@ async def extract_circular_quantities(
     started_at = time.monotonic()
     successes = 0
     failures = 0
-    completed: dict[int, list[dict[str, Any]] | None] = {}
+    completed: dict[int, CircularQuantity | None] = {}
     next_output = 0
     pending = iter(enumerate(circulars))
-    in_flight: dict[asyncio.Task[list[dict[str, Any]]], tuple[int, int]] = {}
+    in_flight: dict[asyncio.Task[CircularQuantity], tuple[int, int]] = {}
 
     def status(_: object | None) -> str:
         """Return the dynamic progress-bar status."""
@@ -288,8 +275,21 @@ async def extract_circular_quantities(
 
             while next_output in completed:
                 identifier, _ = circulars[next_output]
-                quantities = completed.pop(next_output)
-                click.echo(json.dumps({"circularId": identifier, "quantities": quantities}, separators=(",", ":")))
+                extraction = completed.pop(next_output)
+                segments = (
+                    [segment.model_dump(mode="json") for segment in extraction.body] if extraction is not None else None
+                )
+                quantities = (
+                    [quantity.model_dump(mode="json") for quantity in extraction.quantities]
+                    if extraction is not None
+                    else None
+                )
+                click.echo(
+                    json.dumps(
+                        {"circularId": identifier, "segments": segments, "quantities": quantities},
+                        separators=(",", ":"),
+                    )
+                )
                 next_output += 1
 
     elapsed = time.monotonic() - started_at
