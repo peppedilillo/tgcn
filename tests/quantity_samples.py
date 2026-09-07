@@ -1,6 +1,5 @@
 """Small source-quantity factories shared by tests."""
 
-from gcn_circular_parser.quantities import Anchor
 from gcn_circular_parser.quantities import ApparentMagnitude
 from gcn_circular_parser.quantities import CalendarDate
 from gcn_circular_parser.quantities import CalendarDatetime
@@ -26,7 +25,7 @@ from gcn_circular_parser.quantities import UnsignedIntegerToken
 from gcn_circular_parser.quantities import UnsignedNumericToken
 
 
-def event_time(anchor_ids: list[int], day: str = "02") -> DetectionTime:
+def event_time(segment_id: int, day: str = "02") -> DetectionTime:
     """Return a complete UTC event time."""
     return DetectionTime(
         instruments=[],
@@ -34,24 +33,23 @@ def event_time(anchor_ids: list[int], day: str = "02") -> DetectionTime:
             kind="datetime",
             date=CalendarDate(
                 kind="date",
-                year=UnsignedIntegerToken(text="2026"),
-                month=MonthToken(text="01", value=Month.JANUARY),
-                day=UnsignedIntegerToken(text=day),
+                year=UnsignedIntegerToken(text="2026", segment_id=segment_id),
+                month=MonthToken(text="01", value=Month.JANUARY, segment_id=segment_id),
+                day=UnsignedIntegerToken(text=day, segment_id=segment_id),
             ),
             clock=ClockTime(
                 kind="time",
-                hour=UnsignedIntegerToken(text="03"),
-                minute=UnsignedIntegerToken(text="04"),
-                second=UnsignedNumericToken(text="05"),
-                tz=TimeZone(text="Z", is_ut=True),
+                hour=UnsignedIntegerToken(text="03", segment_id=segment_id),
+                minute=UnsignedIntegerToken(text="04", segment_id=segment_id),
+                second=UnsignedNumericToken(text="05", segment_id=segment_id),
+                tz=TimeZone(text="Z", is_ut=True, segment_id=segment_id),
             ),
         ),
-        anchor=Anchor(ids=anchor_ids),
     )
 
 
 def magnitude(
-    anchor_ids: list[int],
+    segment_id: int,
     text: str = "20.1",
     band: str | None = None,
     is_upper_limit: bool = False,
@@ -59,7 +57,7 @@ def magnitude(
     """Return an apparent magnitude without timing."""
     return ApparentMagnitude(
         instruments=[],
-        value=NumericToken(text=text),
+        value=NumericToken(text=text, segment_id=segment_id),
         uncertainty=None,
         kind="upper_limit" if is_upper_limit else "measure",
         band=band,
@@ -67,23 +65,21 @@ def magnitude(
         time=None,
         time_role=None,
         statistical_level=None,
-        anchor=Anchor(ids=anchor_ids),
     )
 
 
-def redshift(anchor_ids: list[int], text: str = "0.1") -> Redshift:
+def redshift(segment_id: int, text: str = "0.1") -> Redshift:
     """Return a source redshift."""
     return Redshift(
         instruments=[],
-        value=UnsignedNumericToken(text=text),
+        value=UnsignedNumericToken(text=text, segment_id=segment_id),
         uncertainty=None,
         method=None,
-        anchor=Anchor(ids=anchor_ids),
     )
 
 
 def event_duration(
-    anchor_ids: list[int],
+    segment_id: int,
     text: str = "18",
     definition: str = "t90",
     unit: UnitTime = UnitTime.SECOND,
@@ -91,18 +87,17 @@ def event_duration(
     """Return a T90 or T50 duration without an energy band."""
     return Duration(
         instruments=[],
-        value=UnsignedNumericToken(text=text),
+        value=UnsignedNumericToken(text=text, segment_id=segment_id),
         unit=unit,
         uncertainty=None,
         definition=definition,
         energy_band=None,
         statistical_level=None,
-        anchor=Anchor(ids=anchor_ids),
     )
 
 
 def flux(
-    anchor_ids: list[int],
+    segment_id: int,
     text: str = "1.2e-7",
     kind: str = "ordinary",
     unit: UnitFlux = UnitFlux.PH_CM2_S,
@@ -112,7 +107,7 @@ def flux(
     return Flux(
         instruments=[],
         kind=kind,
-        value=UnsignedNumericToken(text=text),
+        value=UnsignedNumericToken(text=text, segment_id=segment_id),
         unit=unit,
         uncertainty=None,
         scale=None,
@@ -120,12 +115,11 @@ def flux(
         energy_band=None,
         integration_window=integration_window,
         statistical_level=None,
-        anchor=Anchor(ids=anchor_ids),
     )
 
 
 def fluence(
-    anchor_ids: list[int],
+    segment_id: int,
     text: str = "1.2",
     exponent: str = "-6",
     integration_window: TimeInterval | None = None,
@@ -133,29 +127,27 @@ def fluence(
     """Return an X-ray or gamma-ray fluence."""
     return Fluence(
         instruments=[],
-        value=UnsignedNumericToken(text=text),
+        value=UnsignedNumericToken(text=text, segment_id=segment_id),
         uncertainty=None,
-        scale=IntegerToken(text=exponent),
+        scale=IntegerToken(text=exponent, segment_id=segment_id),
         energy_band=None,
         integration_window=integration_window,
         statistical_level=None,
-        anchor=Anchor(ids=anchor_ids),
     )
 
 
-def localization(anchor_ids: list[int]) -> Localization:
+def localization(segment_id: int) -> Localization:
     """Return a point localization."""
     position = SkyPosition(
         representations=[
             DecimalCoordinatePair(
                 notation="decimal",
-                ra=NumericToken(text="1"),
-                dec=NumericToken(text="2"),
+                ra=NumericToken(text="1", segment_id=segment_id),
+                dec=NumericToken(text="2", segment_id=segment_id),
             )
         ]
     )
     return Localization(
         instruments=[],
         value=LocalizationPoint(kind="point", position=position),
-        anchor=Anchor(ids=anchor_ids),
     )

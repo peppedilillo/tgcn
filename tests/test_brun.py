@@ -218,7 +218,7 @@ def test_lines_requires_at_least_one_circular_source(tmp_path):
     assert "Missing argument 'CIRCULARS...'" in result.output
 
 
-@pytest.mark.parametrize("name", ["LLM_API_KEY", "LLM_BASE_URL", "LINES_LLM_MODEL", "QUANTITIES_LLM_MODEL"])
+@pytest.mark.parametrize("name", ["LLM_API_KEY", "LLM_BASE_URL"])
 def test_lines_fails_before_reading_inputs_without_llm_configuration(tmp_path, monkeypatch, name):
     """A missing LLM setting is reported before the command reads its inputs."""
     manifest, randomized, _ = benchmark_paths(tmp_path, [1], [circular_record(1)])
@@ -294,13 +294,13 @@ def test_lines_replenishes_the_pool_without_exceeding_batch_size(tmp_path, monke
     assert maximum_active == 2
 
 
-def test_lines_uses_default_and_custom_batch_size(tmp_path, monkeypatch):
-    """The command passes its default and explicit concurrency to the runner."""
+def test_lines_uses_default_and_custom_execution_options(tmp_path, monkeypatch):
+    """The command passes default and explicit execution options to the runner."""
     paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
-    batch_sizes = []
+    options = []
 
     async def fake_annotate(circulars, batch_size):
-        batch_sizes.append(batch_size)
+        options.append(batch_size)
 
     monkeypatch.setattr(brun, "annotate_circulars", fake_annotate)
 
@@ -309,7 +309,7 @@ def test_lines_uses_default_and_custom_batch_size(tmp_path, monkeypatch):
 
     assert default.exit_code == 0
     assert custom.exit_code == 0
-    assert batch_sizes == [16, 3]
+    assert options == [16, 3]
 
 
 def test_lines_emits_null_for_failed_requests_and_monitors_stderr(tmp_path, monkeypatch):
@@ -426,7 +426,7 @@ def test_quantities_reuse_validated_precomputed_lines(tmp_path, monkeypatch):
         "from_circular",
         classmethod(lambda cls, circular: pytest.fail("precomputed lines should be used")),
     )
-    monkeypatch.setattr(circulars, "extract_quantities", lambda segments: captured.append(segments) or [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda segments, **_context: captured.append(segments) or [])
 
     result = invoke_quantities(manifest, randomized, "--lines", lines_path)
 
@@ -457,7 +457,7 @@ def test_quantities_annotate_contextually_without_lines_file(tmp_path, monkeypat
     monkeypatch.setattr(
         brun.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: fake_annotation(circular))
     )
-    monkeypatch.setattr(circulars, "extract_quantities", lambda segments: [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda segments, **_context: [])
 
     result = invoke_quantities(manifest, randomized)
 
@@ -478,14 +478,14 @@ def test_quantities_serialize_flux_integration_windows(tmp_path, monkeypatch):
     interval = TimeInterval(
         start=None,
         end=None,
-        duration=UnsignedNumericToken(text="10"),
+        duration=UnsignedNumericToken(text="10", segment_id=0),
         duration_unit=UnitTime.SECOND,
     )
-    extracted = flux([0], integration_window=interval)
+    extracted = flux(0, integration_window=interval)
     monkeypatch.setattr(
         brun.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: annotated(circular))
     )
-    monkeypatch.setattr(circulars, "extract_quantities", lambda segments: [extracted])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda segments, **_context: [extracted])
 
     result = invoke_quantities(manifest, randomized)
 
@@ -494,7 +494,7 @@ def test_quantities_serialize_flux_integration_windows(tmp_path, monkeypatch):
     assert quantity["integration_window"] == {
         "start": None,
         "end": None,
-        "duration": {"text": "10"},
+        "duration": {"text": "10", "segment_id": 0},
         "duration_unit": "second",
     }
 
@@ -552,7 +552,7 @@ def test_quantities_require_each_manifest_id_once_and_accept_extra_annotations(t
             {"circularId": 2, "lines": [{"id": 0, "value": "One line", "kind": "other"}]},
         ],
     )
-    monkeypatch.setattr(circulars, "extract_quantities", lambda segments: [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda segments, **_context: [])
 
     accepted = invoke_quantities(manifest, randomized, "--lines", lines_path)
 
@@ -578,7 +578,7 @@ def test_quantities_process_every_manifest_record_in_order(tmp_path, monkeypatch
         [circular_record(identifier) for identifier in [1, 2, 3]],
         is_devel=[False, True, False],
     )
-    monkeypatch.setattr(circulars, "extract_quantities", lambda segments: [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda segments, **_context: [])
 
     result = invoke_quantities(*paths)
 
@@ -592,7 +592,7 @@ def test_quantities_allow_duplicate_manifest_records_when_requested(tmp_path, mo
     lines_path = tmp_path / "lines.jsonl"
     write_jsonl(lines_path, [{"circularId": 1, "lines": [{"id": 0, "value": "One line", "kind": "other"}]}])
     calls = []
-    monkeypatch.setattr(circulars, "extract_quantities", lambda segments: calls.append(segments) or [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda segments, **_context: calls.append(segments) or [])
 
     rejected = invoke_quantities(manifest, randomized, "--lines", lines_path)
     accepted = invoke_quantities(manifest, randomized, "--lines", lines_path, "--allow-duplicate")
@@ -615,7 +615,7 @@ def test_quantities_read_a_filtered_manifest_from_standard_input(tmp_path, monke
             {"circularId": 1, "is_devel": False},
         ]
     )
-    monkeypatch.setattr(circulars, "extract_quantities", lambda segments: [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda segments, **_context: [])
 
     result = invoke_quantities("-", circulars_path, standard_input=manifest)
 
@@ -679,7 +679,7 @@ def test_quantities_preserve_order_and_continue_after_annotation_and_quantity_fa
             raise RuntimeError("annotation timed out")
         return annotated(circular)
 
-    def fake_extract(segments):
+    def fake_extract(segments, **_context):
         if any(segment.value == "Quantity failure" for segment in segments):
             raise RuntimeError("quantity timed out")
         return []

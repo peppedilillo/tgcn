@@ -27,7 +27,7 @@ from scripts import quantity
 
 
 def quantity_circular() -> CircularQuantity:
-    """Return a circular with overlapping anchored quantities."""
+    """Return a circular with overlapping sourced quantities."""
     return CircularQuantity(
         number=44478,
         subject="GRB 260430B: Glowbug gamma-ray detection",
@@ -39,14 +39,14 @@ def quantity_circular() -> CircularQuantity:
             Segment(id=2, value="key | value\none | two", kind="table"),
         ],
         quantities=[
-            localization([0, 2]),
-            magnitude([1], "20.1", "r"),
-            event_time([2]),
-            redshift([2]),
-            event_duration([1]),
-            flux([1]),
-            fluence([2]),
-            magnitude([1], "19.9", "i"),
+            localization(2),
+            magnitude(1, "20.1", "r"),
+            event_time(2),
+            redshift(2),
+            event_duration(1),
+            flux(1),
+            fluence(2),
+            magnitude(1, "19.9", "i"),
         ],
     )
 
@@ -106,7 +106,7 @@ def test_downloads_and_prints_a_quantity_annotated_circular(monkeypatch):
         "DATE:    26/05/05 16:06:39 GMT\n"
         "FROM:    C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>\n"
         "\n"
-        "[A00] C.C. Cheung reports: [LOC01]\n"
+        "[A00] C.C. Cheung reports:\n"
         "\n"
         "[S01] First sentence. [MAG01] [DUR01] [FLX01] [MAG02]\n"
         "\n"
@@ -140,17 +140,17 @@ def test_formats_a_flux_integration_window_as_json():
     interval = TimeInterval(
         start=None,
         end=None,
-        duration=UnsignedNumericToken(text="10"),
+        duration=UnsignedNumericToken(text="10", segment_id=1),
         duration_unit=UnitTime.SECOND,
     )
 
-    reference = quantity._format_quantity_reference("FLX01", flux([1], integration_window=interval))
+    reference = quantity._format_quantity_reference("FLX01", flux(1, integration_window=interval))
     payload = json.loads(reference.split(": ", maxsplit=1)[1])
 
     assert payload["integration_window"] == {
         "start": None,
         "end": None,
-        "duration": {"text": "10"},
+        "duration": {"text": "10", "segment_id": 1},
         "duration_unit": "second",
     }
 
@@ -166,7 +166,7 @@ def test_every_quantity_type_has_a_prefix_and_color():
 @pytest.mark.parametrize("kind", ["ordinary", "upper_limit", "peak", "average"])
 def test_formats_every_flux_kind_with_one_label(kind):
     """Every unified flux kind uses the shared FLX label."""
-    circular = quantity_circular().model_copy(update={"quantities": [flux([1], kind=kind)]})
+    circular = quantity_circular().model_copy(update={"quantities": [flux(1, kind=kind)]})
 
     output = quantity._format_circular(circular)
 

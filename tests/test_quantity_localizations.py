@@ -31,8 +31,8 @@ def sky_position() -> SkyPosition:
         representations=[
             DecimalCoordinatePair(
                 notation="decimal",
-                ra=NumericToken(text="12.5"),
-                dec=NumericToken(text="-4.2"),
+                ra=NumericToken(text="12.5", segment_id=0),
+                dec=NumericToken(text="-4.2", segment_id=0),
             )
         ]
     )
@@ -40,12 +40,12 @@ def sky_position() -> SkyPosition:
 
 def uncertainty() -> SymmetricUncertainty:
     """Return one valid symmetric coordinate uncertainty."""
-    return SymmetricUncertainty(kind="symmetric", magnitude=UnsignedNumericToken(text="0.1"))
+    return SymmetricUncertainty(kind="symmetric", magnitude=UnsignedNumericToken(text="0.1", segment_id=0))
 
 
 def percent(value: str) -> Percent:
     """Return a percentage preserving VALUE's spelling."""
-    return Percent(kind="percent", value=UnsignedNumericToken(text=value))
+    return Percent(kind="percent", value=UnsignedNumericToken(text=value, segment_id=0))
 
 
 def specialized_localizations() -> (
@@ -54,7 +54,7 @@ def specialized_localizations() -> (
     """Return one valid localization for each systematic-error representation."""
     circle_fields = {
         "position": sky_position(),
-        "radius": UnsignedNumericToken(text="2.61"),
+        "radius": UnsignedNumericToken(text="2.61", segment_id=0),
         "radius_unit": "degree",
         "level": percent("68"),
         "error_role": "statistical",
@@ -63,7 +63,7 @@ def specialized_localizations() -> (
         CircleWithRadialSystematic(
             kind="circle-with-radial-systematic",
             **circle_fields,
-            systematic_error=UnsignedNumericToken(text="2"),
+            systematic_error=UnsignedNumericToken(text="2", segment_id=0),
             systematic_unit="degree",
         ),
         CircleWithSystematicMixture(
@@ -71,12 +71,12 @@ def specialized_localizations() -> (
             **circle_fields,
             systematics=[
                 SystematicMixtureComponent(
-                    systematic_error=UnsignedNumericToken(text="1.8"),
+                    systematic_error=UnsignedNumericToken(text="1.8", segment_id=0),
                     systematic_unit="degree",
                     weight=percent("52"),
                 ),
                 SystematicMixtureComponent(
-                    systematic_error=UnsignedNumericToken(text="4.1"),
+                    systematic_error=UnsignedNumericToken(text="4.1", segment_id=0),
                     systematic_unit="degree",
                     weight=percent("47"),
                 ),
@@ -85,14 +85,14 @@ def specialized_localizations() -> (
         EllipseWithRadialSystematic(
             kind="ellipse-with-radial-systematic",
             position=sky_position(),
-            semi_major=UnsignedNumericToken(text="0.17"),
+            semi_major=UnsignedNumericToken(text="0.17", segment_id=0),
             semi_major_unit="degree",
-            semi_minor=UnsignedNumericToken(text="0.14"),
+            semi_minor=UnsignedNumericToken(text="0.14", segment_id=0),
             semi_minor_unit="degree",
             rotation=None,
             level=percent("90"),
             error_role="statistical",
-            systematic_error=UnsignedNumericToken(text="0.1"),
+            systematic_error=UnsignedNumericToken(text="0.1", segment_id=0),
             systematic_unit="degree",
             systematic_level=percent("90"),
         ),
@@ -105,7 +105,7 @@ def test_circle_requires_an_angular_radius(unit):
     circle = LocalizationCircle(
         kind="circle",
         position=sky_position(),
-        radius=UnsignedNumericToken(text="1"),
+        radius=UnsignedNumericToken(text="1", segment_id=0),
         radius_unit=unit,
         level=None,
         error_role="statistical",
@@ -140,9 +140,9 @@ def test_ellipse_rejects_a_zero_axis():
         LocalizationEllipse(
             kind="ellipse",
             position=sky_position(),
-            semi_major=UnsignedNumericToken(text="0"),
+            semi_major=UnsignedNumericToken(text="0", segment_id=0),
             semi_major_unit="degree",
-            semi_minor=UnsignedNumericToken(text="0.5"),
+            semi_minor=UnsignedNumericToken(text="0.5", segment_id=0),
             semi_minor_unit="arcminute",
             rotation=None,
             error_role=None,
@@ -161,7 +161,7 @@ def test_annulus_retains_radius_uncertainty():
     annulus = LocalizationAnnulus(
         kind="annulus",
         center=sky_position(),
-        radius=UnsignedNumericToken(text="1"),
+        radius=UnsignedNumericToken(text="1", segment_id=0),
         radius_unit="arcminute",
         radius_uncertainty=uncertainty(),
         level=None,

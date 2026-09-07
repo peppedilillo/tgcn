@@ -122,7 +122,13 @@ class CircularQuantity(BaseModel):
             date=circular.date,
             submitter=circular.submitter,
             body=circular.body,
-            quantities=extract_quantities(segments_for_quantities),
+            quantities=extract_quantities(
+                segments_for_quantities,
+                number=circular.number,
+                subject=circular.subject,
+                date=circular.date,
+                submitter=circular.submitter,
+            ),
         )
 
     @classmethod

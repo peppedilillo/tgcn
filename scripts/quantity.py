@@ -6,6 +6,7 @@ import click
 
 from gcn_circular_parser.circulars import CircularQuantity
 from gcn_circular_parser.quantities import Quantity
+from gcn_circular_parser.quantities import quantity_source_ids
 from scripts._circular import read_circular_source
 
 KIND_PREFIX = {
@@ -51,8 +52,8 @@ def _indexed_quantities(circular: CircularQuantity) -> list[tuple[str, Quantity]
 def _quantities_for_segment(
     indexed_quantities: list[tuple[str, Quantity]], segment_id: int
 ) -> list[tuple[str, Quantity]]:
-    """Return indexed quantities whose anchors include SEGMENT_ID."""
-    return [(index, quantity) for index, quantity in indexed_quantities if segment_id in quantity.anchor.ids]
+    """Return indexed quantities whose tokens reference SEGMENT_ID."""
+    return [(index, quantity) for index, quantity in indexed_quantities if segment_id in quantity_source_ids(quantity)]
 
 
 def _format_circular(circular: CircularQuantity) -> str:

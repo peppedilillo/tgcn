@@ -22,7 +22,7 @@ from gcn_circular_parser.quantities import UnitTime
 
 def make_magnitude(**changes) -> ApparentMagnitude:
     """Return a magnitude with optional field changes."""
-    fields = magnitude([0]).model_dump()
+    fields = magnitude(0).model_dump()
     fields.update(changes)
     return ApparentMagnitude(**fields)
 
@@ -30,13 +30,13 @@ def make_magnitude(**changes) -> ApparentMagnitude:
 @pytest.mark.parametrize(
     "quantity",
     [
-        localization([0]),
-        event_time([0]),
-        magnitude([0]),
-        redshift([0]),
-        event_duration([0]),
-        flux([0]),
-        fluence([0]),
+        localization(0),
+        event_time(0),
+        magnitude(0),
+        redshift(0),
+        event_duration(0),
+        flux(0),
+        fluence(0),
     ],
 )
 def test_quantity_union_selects_each_current_quantity_type(quantity):
@@ -48,7 +48,7 @@ def test_quantity_union_selects_each_current_quantity_type(quantity):
 
 def test_quantity_allows_an_empty_instrument_list():
     """A quantity can retain results from facilities outside the curated enum."""
-    quantity = event_time([0])
+    quantity = event_time(0)
 
     assert quantity.instruments == []
     assert quantity.model_dump(mode="json")["instruments"] == []
@@ -56,28 +56,28 @@ def test_quantity_allows_an_empty_instrument_list():
 
 def test_quantity_preserves_distinct_instrument_tags():
     """A joint measurement keeps every matching curated instrument."""
-    fields = event_time([0]).model_dump()
+    fields = event_time(0).model_dump()
     fields["instruments"] = [Instrument.FERMI_GBM, Instrument.FERMI_LAT]
 
-    quantity = type(event_time([0]))(**fields)
+    quantity = type(event_time(0))(**fields)
 
     assert quantity.instruments == [Instrument.FERMI_GBM, Instrument.FERMI_LAT]
 
 
 def test_quantity_rejects_duplicate_instrument_tags():
     """An instrument may appear only once on a quantity."""
-    fields = event_time([0]).model_dump()
+    fields = event_time(0).model_dump()
     fields["instruments"] = [Instrument.FERMI_GBM, Instrument.FERMI_GBM]
 
     with pytest.raises(ValidationError, match="duplicated instruments"):
-        type(event_time([0]))(**fields)
+        type(event_time(0))(**fields)
 
 
 @pytest.mark.parametrize(
     ("quantity", "expected_type"),
     [
-        (event_time([0]), "detection_time"),
-        (event_duration([0]), "duration"),
+        (event_time(0), "detection_time"),
+        (event_duration(0), "duration"),
     ],
 )
 def test_quantities_use_current_type_names(quantity, expected_type):
@@ -87,7 +87,7 @@ def test_quantities_use_current_type_names(quantity, expected_type):
 
 def test_magnitude_uses_kind_for_an_upper_limit():
     """A magnitude limit is distinguished from a measurement by its kind."""
-    assert magnitude([0], is_upper_limit=True).kind == "upper_limit"
+    assert magnitude(0, is_upper_limit=True).kind == "upper_limit"
 
 
 def test_magnitude_time_role_requires_time():
@@ -98,7 +98,7 @@ def test_magnitude_time_role_requires_time():
 
 def test_magnitude_allows_time_without_a_role():
     """A magnitude may retain a time without assigning a start or midpoint."""
-    time = event_time([0]).value
+    time = event_time(0).value
     quantity = make_magnitude(time=time)
 
     assert quantity.time == time
@@ -107,7 +107,7 @@ def test_magnitude_allows_time_without_a_role():
 
 def test_redshift_is_a_point_estimate_without_unit_or_relation_fields():
     """A redshift stores only its point estimate and related metadata."""
-    quantity = redshift([0])
+    quantity = redshift(0)
     fields = quantity.model_dump()
 
     assert quantity.value.text == "0.1"
@@ -117,7 +117,7 @@ def test_redshift_is_a_point_estimate_without_unit_or_relation_fields():
 
 def test_duration_requires_t90_or_t50():
     """Generic event durations are outside the extraction schema."""
-    fields = event_duration([0]).model_dump()
+    fields = event_duration(0).model_dump()
     fields["definition"] = "pulse"
 
     with pytest.raises(ValidationError, match="definition"):
@@ -126,7 +126,7 @@ def test_duration_requires_t90_or_t50():
 
 def test_duration_accepts_milliseconds():
     """A T90 or T50 duration may use milliseconds."""
-    quantity = event_duration([0], text="220", unit=UnitTime.MILLISECOND)
+    quantity = event_duration(0, text="220", unit=UnitTime.MILLISECOND)
 
     assert quantity.value.text == "220"
     assert quantity.unit is UnitTime.MILLISECOND
@@ -134,8 +134,8 @@ def test_duration_accepts_milliseconds():
 
 def test_primary_quantity_values_reject_signed_unsigned_tokens():
     """A duration value cannot hide a sign in its unsigned token."""
-    fields = event_duration([0]).model_dump()
-    fields["value"] = NumericToken(text="-18")
+    fields = event_duration(0).model_dump()
+    fields["value"] = NumericToken(text="-18", segment_id=0)
 
     with pytest.raises(ValidationError, match="value"):
         Duration(**fields)
@@ -143,6 +143,6 @@ def test_primary_quantity_values_reject_signed_unsigned_tokens():
 
 def test_flux_kinds_share_one_quantity_model():
     """All flux kinds are represented by the Flux model."""
-    quantities = [flux([0], kind=kind) for kind in ("ordinary", "upper_limit", "peak", "average")]
+    quantities = [flux(0, kind=kind) for kind in ("ordinary", "upper_limit", "peak", "average")]
 
     assert all(type(quantity) is Flux for quantity in quantities)

@@ -141,10 +141,12 @@ def test_quantity_extraction_drops_only_tables_longer_than_eleven_lines(monkeypa
         )
     )
     captured = []
-    quantity = event_time([2, 4])
+    captured_context = {}
+    quantity = event_time(2)
 
-    def fake_extract(segments):
+    def fake_extract(segments, **context):
         captured.extend(segments)
+        captured_context.update(context)
         return [quantity]
 
     monkeypatch.setattr(circulars, "extract_quantities", fake_extract)
@@ -153,6 +155,12 @@ def test_quantity_extraction_drops_only_tables_longer_than_eleven_lines(monkeypa
 
     assert [segment.id for segment in captured] == [0, 1, 2, 4]
     assert [segment.kind for segment in captured] == ["authors", "table", "other", "other"]
+    assert captured_context == {
+        "number": segmented.number,
+        "subject": segmented.subject,
+        "date": segmented.date,
+        "submitter": segmented.submitter,
+    }
     assert result.body == segmented.body
     assert result.quantities == [quantity]
     assert result.model_dump(exclude={"body", "quantities"}) == segmented.model_dump(exclude={"body"})

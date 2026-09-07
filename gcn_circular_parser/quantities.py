@@ -1,10 +1,12 @@
 """Schemas for quantities extracted from GCN circulars.
 
-Numeric tokens retain their written spelling. Normalized categorical and boolean
-fields are extractor interpretations. Validators enforce local syntax and ranges;
-they do not verify normalized interpretations against the source text.
+Source tokens retain their written spelling and segment provenance. Normalized
+categorical and boolean fields are extractor interpretations. Validators enforce
+local syntax and ranges; they do not verify normalized interpretations against
+the source text.
 """
 
+from collections.abc import Iterator
 from decimal import Decimal
 from enum import IntEnum
 from enum import StrEnum
@@ -22,30 +24,18 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class Anchor(_Model):
-    """Supporting segment IDs for a quantity."""
+class _Token(_Model):
+    """An atomic substring copied from one source segment."""
 
-    ids: Annotated[
-        list[Annotated[StrictInt, Field(ge=0)]],
-        Field(
-            min_length=1,
-            description="Unique supporting segment IDs; order is not significant.",
-        ),
-    ]
-
-    @field_validator("ids")
-    @classmethod
-    def validate_ids(cls, ids: list[int]) -> list[int]:
-        if len(ids) != len(set(ids)):
-            raise ValueError("anchor IDs must be unique")
-        return sorted(ids)
+    text: Annotated[str, Field(min_length=1)]
+    segment_id: Annotated[StrictInt, Field(ge=0)]
 
 
 _INTEGER = r"\d+"
 _NUMBER = r"(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?"
 
 
-class IntegerToken(_Model):
+class IntegerToken(_Token):
     """One integer numeric token, as written in text."""
 
     text: Annotated[
@@ -63,7 +53,7 @@ class UnsignedIntegerToken(IntegerToken):
     ]
 
 
-class NumericToken(_Model):
+class NumericToken(_Token):
     """One numeric token with an optional leading sign, in decimal or scientific
     notation, as written in text."""
 
@@ -172,8 +162,7 @@ class Instrument(StrEnum):
     TELESCOPE_MASTER = "TELESCOPE_MASTER"
     TELESCOPE_NOT = "TELESCOPE_NOT"
     TELESCOPE_OHP_T193 = "TELESCOPE_OHP_T193"
-    TELESCOPE_PALOMAR_WINTER = "TELESCOPE_PALOMAR_WINTER"
-    TELESCOPE_PALOMAR_60_INCH = "TELESCOPE_PALOMAR_60_INCH"
+    TELESCOPE_PALOMAR = "TELESCOPE_PALOMAR"
     TELESCOPE_SAMUEL_OSCHIN = "TELESCOPE_SAMUEL_OSCHIN"
     TELESCOPE_SEISI_SLT = "TELESCOPE_SEISI_SLT"
     TELESCOPE_SOAR = "TELESCOPE_SOAR"
@@ -225,6 +214,22 @@ class AsymmetricUncertainty(_Model):
 Uncertainty = SymmetricUncertainty | AsymmetricUncertainty
 
 
+def _validate_shared_scale(
+    value: UnsignedNumericToken,
+    uncertainty: Uncertainty | None,
+    scale: IntegerToken | None,
+) -> None:
+    """Reject a shared scale when a mantissa already contains an exponent."""
+    tokens = [value]
+    if isinstance(uncertainty, SymmetricUncertainty):
+        tokens.append(uncertainty.magnitude)
+    elif isinstance(uncertainty, AsymmetricUncertainty):
+        tokens.extend((uncertainty.upper, uncertainty.lower))
+
+    if scale is not None and any("e" in token.text.lower() for token in tokens):
+        raise ValueError("scale must be null when value or uncertainty uses scientific notation")
+
+
 class Month(IntEnum):
     """A normalized calendar month."""
 
@@ -242,10 +247,9 @@ class Month(IntEnum):
     DECEMBER = 12
 
 
-class MonthToken(_Model):
+class MonthToken(_Token):
     """A calendar month as written in text and normalized to its number."""
 
-    text: str
     value: Month
 
 
@@ -269,10 +273,9 @@ class CalendarDate(_Model):
         return day
 
 
-class TimeZone(_Model):
+class TimeZone(_Token):
     """A time-zone designation as written in text."""
 
-    text: str
     is_ut: Annotated[
         bool,
         Field(description="Whether the designation represents UT or UTC."),
@@ -292,8 +295,8 @@ class ClockTime(_Model):
         Field(description="Clock minute from 0 through 59."),
     ]
     second: Annotated[
-        UnsignedNumericToken,
-        Field(description="Clock second greater than or equal to 0 and less than 60."),
+        UnsignedNumericToken | None,
+        Field(description="Clock second from 0 inclusive to 60 exclusive; null when omitted."),
     ]
     tz: TimeZone | None
 
@@ -313,7 +316,9 @@ class ClockTime(_Model):
 
     @field_validator("second")
     @classmethod
-    def validate_second(cls, second: UnsignedNumericToken) -> UnsignedNumericToken:
+    def validate_second(cls, second: UnsignedNumericToken | None) -> UnsignedNumericToken | None:
+        if second is None:
+            return None
         if not 0 <= Decimal(second.text) < 60:
             raise ValueError("clock second must be greater than or equal to 0 and less than 60")
         return second
@@ -354,7 +359,7 @@ class SecondsOfDay(_Model):
 
 
 class RelativeTimeOffset(_Model):
-    """An offset from a reference time identified by the quantity anchor."""
+    """An offset from a reference time stated in the source."""
 
     kind: Literal["relative"]
     offset: UnsignedNumericToken
@@ -485,13 +490,9 @@ class SexagesimalCoordinatePair(_Model):
         UnsignedNumericToken | None,
         Field(description="Right ascension second from 0 inclusive to 60 exclusive; null when omitted."),
     ]
-    dec_sign: Annotated[
-        Literal["+", "-"] | None,
-        Field(description="The explicitly written declination sign; null when absent."),
-    ]
     dec_degree: Annotated[
-        UnsignedIntegerToken,
-        Field(description="Absolute declination degree from 0 through 90."),
+        IntegerToken,
+        Field(description="Signed declination degree from -90 through 90."),
     ]
     dec_arcminute: Annotated[
         UnsignedNumericToken,
@@ -525,9 +526,9 @@ class SexagesimalCoordinatePair(_Model):
 
     @field_validator("dec_degree")
     @classmethod
-    def validate_dec_degree(cls, degree: UnsignedIntegerToken) -> UnsignedIntegerToken:
-        if not 0 <= int(degree.text) <= 90:
-            raise ValueError("declination degree must be between 0 and 90")
+    def validate_dec_degree(cls, degree: IntegerToken) -> IntegerToken:
+        if not -90 <= int(degree.text) <= 90:
+            raise ValueError("declination degree must be between -90 and 90")
         return degree
 
     @model_validator(mode="after")
@@ -541,7 +542,7 @@ class SexagesimalCoordinatePair(_Model):
     @model_validator(mode="after")
     def validate_declination_pole(self):
         arcsecond = Decimal(self.dec_arcsecond.text) if self.dec_arcsecond is not None else Decimal(0)
-        if int(self.dec_degree.text) == 90 and (Decimal(self.dec_arcminute.text) != 0 or arcsecond != 0):
+        if abs(int(self.dec_degree.text)) == 90 and (Decimal(self.dec_arcminute.text) != 0 or arcsecond != 0):
             raise ValueError("declination at 90 degrees cannot have nonzero arcminutes or arcseconds")
         return self
 
@@ -752,13 +753,12 @@ LocalizationRepresentation = (
 
 
 class _Quantity(_Model):
-    """An original scientific result, with instrument tags and anchors."""
+    """An original scientific result with instrument tags."""
 
     instruments: Annotated[
         list[Instrument],
         Field(description=("A list of instruments whose data were used for this quantity, " "from a curated list.")),
     ]
-    anchor: Anchor
 
     @model_validator(mode="after")
     def validate_not_duplicated_instruments(self):
@@ -837,7 +837,7 @@ class ApparentMagnitude(_Quantity):
     ]
     band: Annotated[
         str | None,
-        Field(description="The photometric band label as written in text."),
+        Field(description=("The photometric band designation stated in the source.")),
     ]
     system: PhotometricSystem | None
     # fmt: off
@@ -934,6 +934,11 @@ class Flux(_Quantity):
     ]
     statistical_level: StatisticalUncertaintyLevel | None
 
+    @model_validator(mode="after")
+    def validate_scale(self):
+        _validate_shared_scale(self.value, self.uncertainty, self.scale)
+        return self
+
 
 class Fluence(_Quantity):
     """An X-ray or gamma-ray fluence measurement expressed in erg/cm2 units."""
@@ -961,6 +966,11 @@ class Fluence(_Quantity):
     ]
     statistical_level: StatisticalUncertaintyLevel | None
 
+    @model_validator(mode="after")
+    def validate_scale(self):
+        _validate_shared_scale(self.value, self.uncertainty, self.scale)
+        return self
+
 
 # fmt: off
 Quantity = (
@@ -973,3 +983,23 @@ Quantity = (
         | Fluence
 )
 # fmt: on
+
+
+def _iter_quantity_tokens(value: object) -> Iterator[_Token]:
+    """Yield every source token nested in a quantity."""
+    if isinstance(value, _Token):
+        yield value
+    elif isinstance(value, BaseModel):
+        for name in type(value).model_fields:
+            yield from _iter_quantity_tokens(getattr(value, name))
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _iter_quantity_tokens(item)
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _iter_quantity_tokens(item)
+
+
+def quantity_source_ids(quantity: Quantity) -> frozenset[int]:
+    """Return the source segment IDs referenced by QUANTITY's tokens."""
+    return frozenset(token.segment_id for token in _iter_quantity_tokens(quantity))

@@ -4,7 +4,7 @@ from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser.quantities import Anchor
+from gcn_circular_parser.quantities import AsymmetricUncertainty
 from gcn_circular_parser.quantities import EnergyBand
 from gcn_circular_parser.quantities import Fluence
 from gcn_circular_parser.quantities import Flux
@@ -17,9 +17,9 @@ from gcn_circular_parser.quantities import UnitTime
 from gcn_circular_parser.quantities import UnsignedNumericToken
 
 
-def token(text: str = "1") -> UnsignedNumericToken:
+def token(text: str = "1", segment_id: int = 0) -> UnsignedNumericToken:
     """Return one unsigned numeric token."""
-    return UnsignedNumericToken(text=text)
+    return UnsignedNumericToken(text=text, segment_id=segment_id)
 
 
 def make_flux(**changes) -> Flux:
@@ -30,12 +30,11 @@ def make_flux(**changes) -> Flux:
         "value": token("5.51"),
         "unit": "erg/cm2/s",
         "uncertainty": None,
-        "scale": IntegerToken(text="-12"),
+        "scale": IntegerToken(text="-12", segment_id=0),
         "absorption": "unabsorbed",
         "energy_band": None,
         "integration_window": None,
         "statistical_level": None,
-        "anchor": Anchor(ids=[0]),
     }
     fields.update(changes)
     return Flux(**fields)
@@ -47,11 +46,10 @@ def make_fluence(**changes) -> Fluence:
         "instruments": [],
         "value": token("1.03"),
         "uncertainty": None,
-        "scale": IntegerToken(text="-04"),
+        "scale": IntegerToken(text="-04", segment_id=0),
         "energy_band": None,
         "integration_window": None,
         "statistical_level": None,
-        "anchor": Anchor(ids=[0]),
     }
     fields.update(changes)
     return Fluence(**fields)
@@ -74,10 +72,31 @@ def test_inline_scientific_notation_does_not_require_a_scale():
     assert quantity.scale is None
 
 
+@pytest.mark.parametrize("make_quantity", [make_flux, make_fluence])
+def test_inline_scientific_notation_rejects_a_scale(make_quantity):
+    """An inline exponent cannot also be stored as a shared scale."""
+    with pytest.raises(ValidationError, match="scale must be null"):
+        make_quantity(value=token("8E-11"), scale=IntegerToken(text="-11", segment_id=0))
+
+
+@pytest.mark.parametrize("make_quantity", [make_flux, make_fluence])
+@pytest.mark.parametrize(
+    "uncertainty",
+    [
+        SymmetricUncertainty(kind="symmetric", magnitude=token("2e-12")),
+        AsymmetricUncertainty(kind="asymmetric", upper=token("0.2"), lower=token("3e-12")),
+    ],
+)
+def test_inline_scientific_notation_in_uncertainty_rejects_a_scale(make_quantity, uncertainty):
+    """An uncertainty exponent cannot also receive a shared scale."""
+    with pytest.raises(ValidationError, match="scale must be null"):
+        make_quantity(uncertainty=uncertainty)
+
+
 def test_scale_requires_an_integer_token():
     """A shared base-ten exponent cannot contain a decimal part."""
     with pytest.raises(ValidationError):
-        IntegerToken(text="-6.0")
+        IntegerToken(text="-6.0", segment_id=0)
 
 
 @pytest.mark.parametrize("unit", ["erg/cm2/s", "ph/cm2/s", "millicrab"])
@@ -113,7 +132,7 @@ def test_flux_accepts_a_one_sided_energy_band():
 
 
 def relative_offset(text: str, direction: str = "after") -> RelativeTimeOffset:
-    """Return an event-relative offset whose reference remains in the anchor."""
+    """Return an event-relative offset."""
     return RelativeTimeOffset(
         kind="relative",
         offset=token(text),
