@@ -3,28 +3,22 @@
 from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest
-from quantity_samples import event_duration
-from quantity_samples import event_time
-from quantity_samples import fluence
-from quantity_samples import flux
-from quantity_samples import localization
-from quantity_samples import magnitude
-from quantity_samples import redshift
+from reported_samples import event_duration
+from reported_samples import event_time
+from reported_samples import fluence
+from reported_samples import flux
+from reported_samples import localization
+from reported_samples import magnitude
+from reported_samples import redshift
 
-from gcn_circular_parser.quantities import ApparentMagnitude
-from gcn_circular_parser.quantities import Duration
-from gcn_circular_parser.quantities import Flux
-from gcn_circular_parser.quantities import Instrument
-from gcn_circular_parser.quantities import NumericToken
-from gcn_circular_parser.quantities import Quantity
-from gcn_circular_parser.quantities import UnitTime
+from gcn_circular_parser import reported
 
 
-def make_magnitude(**changes) -> ApparentMagnitude:
+def make_magnitude(**changes) -> reported.ApparentMagnitude:
     """Return a magnitude with optional field changes."""
     fields = magnitude(0).model_dump()
     fields.update(changes)
-    return ApparentMagnitude(**fields)
+    return reported.ApparentMagnitude(**fields)
 
 
 @pytest.mark.parametrize(
@@ -41,7 +35,7 @@ def make_magnitude(**changes) -> ApparentMagnitude:
 )
 def test_quantity_union_selects_each_current_quantity_type(quantity):
     """A raw current quantity payload selects its concrete model."""
-    parsed = TypeAdapter(Quantity).validate_python(quantity.model_dump(mode="json"))
+    parsed = TypeAdapter(reported.Quantity).validate_python(quantity.model_dump(mode="json"))
 
     assert type(parsed) is type(quantity)
 
@@ -57,17 +51,17 @@ def test_quantity_allows_an_empty_instrument_list():
 def test_quantity_preserves_distinct_instrument_tags():
     """A joint measurement keeps every matching curated instrument."""
     fields = event_time(0).model_dump()
-    fields["instruments"] = [Instrument.FERMI_GBM, Instrument.FERMI_LAT]
+    fields["instruments"] = [reported.Instrument.FERMI_GBM, reported.Instrument.FERMI_LAT]
 
     quantity = type(event_time(0))(**fields)
 
-    assert quantity.instruments == [Instrument.FERMI_GBM, Instrument.FERMI_LAT]
+    assert quantity.instruments == [reported.Instrument.FERMI_GBM, reported.Instrument.FERMI_LAT]
 
 
 def test_quantity_rejects_duplicate_instrument_tags():
     """An instrument may appear only once on a quantity."""
     fields = event_time(0).model_dump()
-    fields["instruments"] = [Instrument.FERMI_GBM, Instrument.FERMI_GBM]
+    fields["instruments"] = [reported.Instrument.FERMI_GBM, reported.Instrument.FERMI_GBM]
 
     with pytest.raises(ValidationError, match="duplicated instruments"):
         type(event_time(0))(**fields)
@@ -121,28 +115,28 @@ def test_duration_requires_t90_or_t50():
     fields["definition"] = "pulse"
 
     with pytest.raises(ValidationError, match="definition"):
-        Duration(**fields)
+        reported.Duration(**fields)
 
 
 def test_duration_accepts_milliseconds():
     """A T90 or T50 duration may use milliseconds."""
-    quantity = event_duration(0, text="220", unit=UnitTime.MILLISECOND)
+    quantity = event_duration(0, text="220", unit=reported.UnitTime.MILLISECOND)
 
     assert quantity.value.text == "220"
-    assert quantity.unit is UnitTime.MILLISECOND
+    assert quantity.unit is reported.UnitTime.MILLISECOND
 
 
 def test_primary_quantity_values_reject_signed_unsigned_tokens():
     """A duration value cannot hide a sign in its unsigned token."""
     fields = event_duration(0).model_dump()
-    fields["value"] = NumericToken(text="-18", segment_id=0)
+    fields["value"] = reported.NumericToken(text="-18", segment_id=0)
 
     with pytest.raises(ValidationError, match="value"):
-        Duration(**fields)
+        reported.Duration(**fields)
 
 
 def test_flux_kinds_share_one_quantity_model():
     """All flux kinds are represented by the Flux model."""
     quantities = [flux(0, kind=kind) for kind in ("ordinary", "upper_limit", "peak", "average")]
 
-    assert all(type(quantity) is Flux for quantity in quantities)
+    assert all(type(quantity) is reported.Flux for quantity in quantities)

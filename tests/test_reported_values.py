@@ -3,62 +3,41 @@
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser.quantities import CalendarDate
-from gcn_circular_parser.quantities import ClockTime
-from gcn_circular_parser.quantities import DecimalCoordinatePair
-from gcn_circular_parser.quantities import EnergyBand
-from gcn_circular_parser.quantities import IntegerToken
-from gcn_circular_parser.quantities import Localization
-from gcn_circular_parser.quantities import LocalizationPoint
-from gcn_circular_parser.quantities import Month
-from gcn_circular_parser.quantities import MonthToken
-from gcn_circular_parser.quantities import NumericToken
-from gcn_circular_parser.quantities import Percent
-from gcn_circular_parser.quantities import quantity_source_ids
-from gcn_circular_parser.quantities import RelativeTimeOffset
-from gcn_circular_parser.quantities import SecondsOfDay
-from gcn_circular_parser.quantities import SexagesimalCoordinatePair
-from gcn_circular_parser.quantities import SigmaLevel
-from gcn_circular_parser.quantities import SkyPosition
-from gcn_circular_parser.quantities import TimeInterval
-from gcn_circular_parser.quantities import TimeZone
-from gcn_circular_parser.quantities import UnitTime
-from gcn_circular_parser.quantities import UnsignedIntegerToken
-from gcn_circular_parser.quantities import UnsignedNumericToken
+from gcn_circular_parser import reported
 
 
-def token(text: str, segment_id: int = 0) -> UnsignedNumericToken:
+def token(text: str, segment_id: int = 0) -> reported.UnsignedNumericToken:
     """Return an unsigned numeric token."""
-    return UnsignedNumericToken(text=text, segment_id=segment_id)
+    return reported.UnsignedNumericToken(text=text, segment_id=segment_id)
 
 
-def sexagesimal_pair(**changes) -> SexagesimalCoordinatePair:
+def sexagesimal_pair(**changes) -> reported.SexagesimalCoordinatePair:
     """Return a valid sexagesimal coordinate pair with selected changes."""
     fields = {
         "notation": "sexagesimal",
-        "ra_hour": UnsignedIntegerToken(text="12", segment_id=0),
+        "ra_hour": reported.UnsignedIntegerToken(text="12", segment_id=0),
         "ra_minute": token("34"),
         "ra_second": token("56.7"),
-        "dec_degree": IntegerToken(text="+45", segment_id=0),
+        "dec_degree": reported.IntegerToken(text="+45", segment_id=0),
         "dec_arcminute": token("6"),
         "dec_arcsecond": token("7.8"),
     }
     fields.update(changes)
-    return SexagesimalCoordinatePair(**fields)
+    return reported.SexagesimalCoordinatePair(**fields)
 
 
 @pytest.mark.parametrize("segment_id", [-1, True, 1.5, "1"])
 def test_token_rejects_invalid_segment_ids(segment_id):
     """A token requires one strict non-negative segment ID."""
     with pytest.raises(ValidationError):
-        NumericToken(text="1", segment_id=segment_id)
+        reported.NumericToken(text="1", segment_id=segment_id)
 
 
 @pytest.mark.parametrize(
     ("token_type", "fields"),
     [
-        (MonthToken, {"value": Month.JANUARY}),
-        (TimeZone, {"is_ut": True}),
+        (reported.MonthToken, {"value": reported.Month.JANUARY}),
+        (reported.TimeZone, {"is_ut": True}),
     ],
 )
 def test_tokens_reject_empty_text(token_type, fields):
@@ -70,14 +49,14 @@ def test_tokens_reject_empty_text(token_type, fields):
 @pytest.mark.parametrize("text", ["0", "42", "3.14", "2.", ".5", "+7", "-0.25", "1e3", "1.E+3", "-2.5E-4"])
 def test_numeric_token_preserves_valid_source_text(text):
     """A numeric token keeps decimal and scientific spelling exactly."""
-    assert NumericToken(text=text, segment_id=3).text == text
+    assert reported.NumericToken(text=text, segment_id=3).text == text
 
 
 @pytest.mark.parametrize("text", ["", "one", " 1", "1 ", "+", "-", "1e", "1e+", ".e1"])
 def test_numeric_token_rejects_non_numeric_source_text(text):
     """A numeric token rejects text that is not one complete number."""
     with pytest.raises(ValidationError, match="text"):
-        NumericToken(text=text, segment_id=0)
+        reported.NumericToken(text=text, segment_id=0)
 
 
 @pytest.mark.parametrize("text", ["0", "3.2e-4", ".5E+2"])
@@ -96,37 +75,37 @@ def test_unsigned_numeric_token_rejects_a_sign(text):
 @pytest.mark.parametrize("text", ["0", "+12", "-04"])
 def test_integer_token_accepts_signed_integers(text):
     """A scale token may retain its explicitly written integer sign."""
-    assert IntegerToken(text=text, segment_id=0).text == text
+    assert reported.IntegerToken(text=text, segment_id=0).text == text
 
 
 def test_calendar_date_rejects_days_outside_the_calendar_range():
     """Calendar days must fall between one and thirty-one."""
     fields = {
         "kind": "date",
-        "year": UnsignedIntegerToken(text="2026", segment_id=0),
-        "month": MonthToken(text="01", value=Month.JANUARY, segment_id=0),
+        "year": reported.UnsignedIntegerToken(text="2026", segment_id=0),
+        "month": reported.MonthToken(text="01", value=reported.Month.JANUARY, segment_id=0),
     }
 
     for day in ("0", "32"):
         with pytest.raises(ValidationError, match="calendar day"):
-            CalendarDate(day=UnsignedIntegerToken(text=day, segment_id=0), **fields)
+            reported.CalendarDate(day=reported.UnsignedIntegerToken(text=day, segment_id=0), **fields)
 
 
 def test_energy_band_requires_a_boundary():
     """An energy band cannot omit both boundaries."""
     with pytest.raises(ValidationError, match="start and end"):
-        EnergyBand(start=None, start_unit=None, end=None, end_unit=None)
+        reported.EnergyBand(start=None, start_unit=None, end=None, end_unit=None)
 
 
 def test_energy_band_requires_each_value_and_unit_together():
     """An endpoint cannot lose either its numeric token or unit."""
     with pytest.raises(ValidationError, match="start unit"):
-        EnergyBand(start=token("15"), start_unit=None, end=None, end_unit=None)
+        reported.EnergyBand(start=token("15"), start_unit=None, end=None, end_unit=None)
 
 
 def test_timezone_retains_its_written_ut_meaning():
     """A timezone keeps both its spelling and normalized UT meaning."""
-    zone = TimeZone(text="UT", is_ut=True, segment_id=4)
+    zone = reported.TimeZone(text="UT", is_ut=True, segment_id=4)
 
     assert zone.text == "UT"
     assert zone.is_ut is True
@@ -134,10 +113,10 @@ def test_timezone_retains_its_written_ut_meaning():
 
 def test_clock_time_allows_omitted_seconds():
     """A source written only to the minute does not gain synthetic seconds."""
-    clock = ClockTime(
+    clock = reported.ClockTime(
         kind="time",
-        hour=UnsignedIntegerToken(text="18", segment_id=4),
-        minute=UnsignedIntegerToken(text="24", segment_id=4),
+        hour=reported.UnsignedIntegerToken(text="18", segment_id=4),
+        minute=reported.UnsignedIntegerToken(text="24", segment_id=4),
         second=None,
         tz=None,
     )
@@ -153,41 +132,41 @@ def test_clock_time_rejects_out_of_range_components(field, value, message):
     """Clock components stay within one day."""
     fields = {
         "kind": "time",
-        "hour": UnsignedIntegerToken(text="03", segment_id=0),
-        "minute": UnsignedIntegerToken(text="04", segment_id=0),
+        "hour": reported.UnsignedIntegerToken(text="03", segment_id=0),
+        "minute": reported.UnsignedIntegerToken(text="04", segment_id=0),
         "second": token("05"),
         "tz": None,
     }
-    fields[field] = token(value) if field == "second" else UnsignedIntegerToken(text=value, segment_id=0)
+    fields[field] = token(value) if field == "second" else reported.UnsignedIntegerToken(text=value, segment_id=0)
 
     with pytest.raises(ValidationError, match=message):
-        ClockTime(**fields)
+        reported.ClockTime(**fields)
 
 
 def test_seconds_of_day_rejects_the_next_midnight():
     """Seconds of day end immediately before 86400, including in exponent form."""
     with pytest.raises(ValidationError, match="seconds of day"):
-        SecondsOfDay(kind="seconds_of_day", value=token("8.64e4"), date=None, tz=None)
+        reported.SecondsOfDay(kind="seconds_of_day", value=token("8.64e4"), date=None, tz=None)
 
 
 def test_relative_time_accepts_time_duration_units():
     """Relative instants accept every current time unit."""
-    instant = RelativeTimeOffset(
+    instant = reported.RelativeTimeOffset(
         kind="relative",
         offset=token("1"),
-        offset_unit=UnitTime.MONTH,
+        offset_unit=reported.UnitTime.MONTH,
         direction="after",
     )
 
-    assert instant.offset_unit is UnitTime.MONTH
+    assert instant.offset_unit is reported.UnitTime.MONTH
 
 
 def test_relative_time_keeps_direction_without_a_named_reference():
     """A relative offset does not invent a semantic reference field."""
-    instant = RelativeTimeOffset(
+    instant = reported.RelativeTimeOffset(
         kind="relative",
         offset=token("8.7"),
-        offset_unit=UnitTime.SECOND,
+        offset_unit=reported.UnitTime.SECOND,
         direction="after",
     )
 
@@ -201,11 +180,11 @@ def test_relative_time_keeps_direction_without_a_named_reference():
 
 def test_time_interval_accepts_a_duration_without_bounds():
     """A search-bin duration does not imply either interval bound."""
-    interval = TimeInterval(
+    interval = reported.TimeInterval(
         start=None,
         end=None,
         duration=token("10"),
-        duration_unit=UnitTime.SECOND,
+        duration_unit=reported.UnitTime.SECOND,
     )
 
     assert interval.duration.text == "10"
@@ -216,10 +195,10 @@ def test_time_interval_accepts_a_duration_without_bounds():
     [
         (None, None, "cannot be empty"),
         (
-            RelativeTimeOffset(
+            reported.RelativeTimeOffset(
                 kind="relative",
                 offset=token("8.7"),
-                offset_unit=UnitTime.SECOND,
+                offset_unit=reported.UnitTime.SECOND,
                 direction="after",
             ),
             None,
@@ -227,10 +206,10 @@ def test_time_interval_accepts_a_duration_without_bounds():
         ),
         (
             None,
-            RelativeTimeOffset(
+            reported.RelativeTimeOffset(
                 kind="relative",
                 offset=token("100"),
-                offset_unit=UnitTime.SECOND,
+                offset_unit=reported.UnitTime.SECOND,
                 direction="after",
             ),
             "end requires",
@@ -240,26 +219,26 @@ def test_time_interval_accepts_a_duration_without_bounds():
 def test_time_interval_rejects_incomplete_bounds(start, end, message):
     """A bound needs another bound or a duration."""
     with pytest.raises(ValidationError, match=message):
-        TimeInterval(start=start, end=end, duration=None, duration_unit=None)
+        reported.TimeInterval(start=start, end=end, duration=None, duration_unit=None)
 
 
 def test_time_interval_requires_duration_and_unit_together():
     """An integration duration cannot lose its unit."""
     with pytest.raises(ValidationError, match="duration unit"):
-        TimeInterval(start=None, end=None, duration=token("10"), duration_unit=None)
+        reported.TimeInterval(start=None, end=None, duration=token("10"), duration_unit=None)
 
 
 @pytest.mark.parametrize(
     ("level", "value", "message"),
     [
-        (Percent, "0", "percentage"),
-        (Percent, "100.1", "percentage"),
-        (SigmaLevel, "0", "sigma level"),
+        (reported.Percent, "0", "percentage"),
+        (reported.Percent, "100.1", "percentage"),
+        (reported.SigmaLevel, "0", "sigma level"),
     ],
 )
 def test_percent_and_sigma_levels_reject_invalid_ranges(level, value, message):
     """Percentages and sigma levels must be positive and bounded."""
-    kind = "percent" if level is Percent else "sigma"
+    kind = "percent" if level is reported.Percent else "sigma"
 
     with pytest.raises(ValidationError, match=message):
         level(kind=kind, value=token(value))
@@ -272,10 +251,10 @@ def test_percent_and_sigma_levels_reject_invalid_ranges(level, value, message):
 def test_decimal_coordinates_reject_out_of_range_values(ra, dec, message):
     """Decimal coordinates enforce the RA and declination domains."""
     with pytest.raises(ValidationError, match=message):
-        DecimalCoordinatePair(
+        reported.DecimalCoordinatePair(
             notation="decimal",
-            ra=NumericToken(text=ra, segment_id=0),
-            dec=NumericToken(text=dec, segment_id=0),
+            ra=reported.NumericToken(text=ra, segment_id=0),
+            dec=reported.NumericToken(text=dec, segment_id=0),
         )
 
 
@@ -297,7 +276,7 @@ def test_sexagesimal_coordinates_allow_omitted_seconds():
     pair = sexagesimal_pair(
         ra_minute=token("34.5"),
         ra_second=None,
-        dec_degree=IntegerToken(text="45", segment_id=0),
+        dec_degree=reported.IntegerToken(text="45", segment_id=0),
         dec_arcminute=token("6.25"),
         dec_arcsecond=None,
     )
@@ -321,9 +300,9 @@ def test_sexagesimal_coordinates_allow_omitted_seconds():
 def test_sexagesimal_coordinates_reject_out_of_range_components(field, value, message):
     """Every sexagesimal component stays within its coordinate domain."""
     component = (
-        IntegerToken(text=value, segment_id=0)
+        reported.IntegerToken(text=value, segment_id=0)
         if field == "dec_degree"
-        else (UnsignedIntegerToken(text=value, segment_id=0) if field == "ra_hour" else token(value))
+        else (reported.UnsignedIntegerToken(text=value, segment_id=0) if field == "ra_hour" else token(value))
     )
 
     with pytest.raises(ValidationError, match=message):
@@ -346,15 +325,15 @@ def test_sexagesimal_coordinates_require_integral_minutes_before_seconds(minute_
 def test_sexagesimal_declination_rejects_offsets_beyond_a_pole():
     """A declination at 90 degrees cannot extend past the celestial pole."""
     with pytest.raises(ValidationError, match="declination at 90 degrees"):
-        sexagesimal_pair(dec_degree=IntegerToken(text="-90", segment_id=0), dec_arcsecond=token("0.1"))
+        sexagesimal_pair(dec_degree=reported.IntegerToken(text="-90", segment_id=0), dec_arcsecond=token("0.1"))
 
 
 def test_quantity_source_ids_collects_nested_token_sources():
     """Quantity source IDs are derived from all nested tokens."""
     pair = sexagesimal_pair(ra_second=token("56.7", segment_id=2), dec_arcsecond=token("7.8", segment_id=4))
-    quantity = Localization(
+    quantity = reported.Localization(
         instruments=[],
-        value=LocalizationPoint(kind="point", position=SkyPosition(representations=[pair])),
+        value=reported.LocalizationPoint(kind="point", position=reported.SkyPosition(representations=[pair])),
     )
 
-    assert quantity_source_ids(quantity) == frozenset({0, 2, 4})
+    assert reported.quantity_source_ids(quantity) == frozenset({0, 2, 4})

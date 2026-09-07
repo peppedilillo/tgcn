@@ -1,9 +1,10 @@
-"""Schemas for quantities extracted from GCN circulars.
+"""Models for scientific information as reported in GCN circulars.
 
-Source tokens retain their written spelling and segment provenance. Normalized
-categorical and boolean fields are extractor interpretations. Validators enforce
-local syntax and ranges; they do not verify normalized interpretations against
-the source text.
+These models combine source tokens with interpreted attributes. They are not
+normalized quantity models. Source tokens retain their written spelling and
+segment provenance. Categorical and boolean fields are extractor
+interpretations. Validators enforce local syntax and ranges; they do not verify
+interpreted attributes against the source text.
 """
 
 from collections.abc import Iterator

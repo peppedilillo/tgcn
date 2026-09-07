@@ -9,10 +9,10 @@ uv run collect 44415 45416
 # load your LLM configuration
 export $(xargs < .secrets)
 
-# run display, quantity, and segment tools by GCN circular ID
+# run display, report, and segment tools by GCN circular ID
 uv run print 45521
 uv run segment 45521
-uv run quantity 45521
+uv run report 45521
 
 # run print and monitor tools on stdin
 jq -c 'select(.circularId == 44915)' benchmarks/data/*.jsonl | uv run segment -

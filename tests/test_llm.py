@@ -6,9 +6,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from quantity_samples import event_time
-from quantity_samples import magnitude
-from quantity_samples import redshift
+from reported_samples import event_time
+from reported_samples import magnitude
+from reported_samples import redshift
 
 from gcn_circular_parser import llm
 from gcn_circular_parser.llm import _LineAnnotation

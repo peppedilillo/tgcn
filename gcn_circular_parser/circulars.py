@@ -8,9 +8,9 @@ from pydantic import BaseModel
 from pydantic import Field
 from pydantic import StrictInt
 
+from . import reported
 from .llm import annotate_lines
 from .llm import extract_quantities
-from .quantities import Quantity
 from .segmenter import annotated_lines_to_segments
 from .segmenter import AnnotatedLine
 from .segmenter import Line
@@ -106,7 +106,7 @@ class CircularQuantity(BaseModel):
     date: AwareDatetime
     submitter: str
     body: list[Segment]
-    quantities: list[Quantity]
+    quantities: list[reported.Quantity]
 
     @classmethod
     def from_segmented(cls, circular: CircularSegment) -> Self:

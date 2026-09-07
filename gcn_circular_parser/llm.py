@@ -8,9 +8,7 @@ from pydantic import BaseModel
 from pydantic import Field
 from pydantic import StrictInt
 
-from .quantities import _iter_quantity_tokens
-from .quantities import Instrument
-from .quantities import Quantity
+from . import reported
 from .segmenter import AnnotatedLine
 from .segmenter import Line
 from .segmenter import LineKind
@@ -165,7 +163,7 @@ each identified instrument or facility to the corresponding entry in the `Instru
 enum. Only use values defined in the enum. If a quantity describes a joint measurement
 involving multiple instruments, tag all matching instruments. Treat InterPlanetary
 Network (IPN) circulars as a special case: tag them only with
-`{Instrument.IPN}`. Do not attempt to identify or tag the individual instruments
+`{reported.Instrument.IPN}`. Do not attempt to identify or tag the individual instruments
 participating in the IPN measurement.
 
 Choose localization geometry from the reported region. One position with one
@@ -279,7 +277,7 @@ class _QuantityInput(BaseModel):
 
 
 class _Quantities(BaseModel):
-    quantities: list[Quantity]
+    quantities: list[reported.Quantity]
 
 
 def extract_quantities(
@@ -289,7 +287,7 @@ def extract_quantities(
     subject: str,
     date: datetime,
     submitter: str,
-) -> list[Quantity]:
+) -> list[reported.Quantity]:
     """Extract contributed scientific quantities from circular segments.
 
     Args:
@@ -345,10 +343,10 @@ def extract_quantities(
         parsed = _Quantities.model_validate(parsed)
 
     segments_by_id = {segment.id: segment.value for segment in quantity_segments}
-    quantities: list[Quantity] = []
+    quantities: list[reported.Quantity] = []
     seen: set[str] = set()
     for quantity in parsed.quantities:
-        for token in _iter_quantity_tokens(quantity):
+        for token in reported._iter_quantity_tokens(quantity):
             try:
                 source = segments_by_id[token.segment_id]
             except KeyError as error:

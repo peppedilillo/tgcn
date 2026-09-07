@@ -4,9 +4,8 @@ from datetime import UTC
 
 import click
 
+from gcn_circular_parser import reported
 from gcn_circular_parser.circulars import CircularQuantity
-from gcn_circular_parser.quantities import Quantity
-from gcn_circular_parser.quantities import quantity_source_ids
 from scripts._circular import read_circular_source
 
 KIND_PREFIX = {
@@ -39,7 +38,7 @@ QUANTITY_PREFIX = {
 }
 
 
-def _indexed_quantities(circular: CircularQuantity) -> list[tuple[str, Quantity]]:
+def _indexed_quantities(circular: CircularQuantity) -> list[tuple[str, reported.Quantity]]:
     """Return quantities labeled with a consecutive index for their type."""
     counts: dict[str, int] = {}
     indexed_quantities = []
@@ -50,10 +49,14 @@ def _indexed_quantities(circular: CircularQuantity) -> list[tuple[str, Quantity]
 
 
 def _quantities_for_segment(
-    indexed_quantities: list[tuple[str, Quantity]], segment_id: int
-) -> list[tuple[str, Quantity]]:
+    indexed_quantities: list[tuple[str, reported.Quantity]], segment_id: int
+) -> list[tuple[str, reported.Quantity]]:
     """Return indexed quantities whose tokens reference SEGMENT_ID."""
-    return [(index, quantity) for index, quantity in indexed_quantities if segment_id in quantity_source_ids(quantity)]
+    return [
+        (index, quantity)
+        for index, quantity in indexed_quantities
+        if segment_id in reported.quantity_source_ids(quantity)
+    ]
 
 
 def _format_circular(circular: CircularQuantity) -> str:
@@ -79,7 +82,7 @@ def _format_circular(circular: CircularQuantity) -> str:
     return "\n".join([*header, "", body, "", "QUANTITIES:", references])
 
 
-def _format_quantity_tags(indexed_quantities: list[tuple[str, Quantity]]) -> str:
+def _format_quantity_tags(indexed_quantities: list[tuple[str, reported.Quantity]]) -> str:
     """Return colorized quantity tags prefixed by a separating space."""
     if not indexed_quantities:
         return ""
@@ -88,7 +91,7 @@ def _format_quantity_tags(indexed_quantities: list[tuple[str, Quantity]]) -> str
     )
 
 
-def _format_quantity_reference(index: str, quantity: Quantity) -> str:
+def _format_quantity_reference(index: str, quantity: reported.Quantity) -> str:
     """Return an indexed quantity reference with a JSON payload."""
     prefix = click.style(f"[{index}]", fg=QUANTITY_COLOR[quantity.type])
     return f"{prefix}: {quantity.model_dump_json(indent=2)}"

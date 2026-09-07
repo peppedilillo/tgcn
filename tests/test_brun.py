@@ -6,14 +6,12 @@ import time
 
 from click.testing import CliRunner
 import pytest
-from quantity_samples import flux
+from reported_samples import flux
 
 from gcn_circular_parser import circulars
+from gcn_circular_parser import reported
 from gcn_circular_parser.circulars import CircularAnnotatedLine
 from gcn_circular_parser.circulars import CircularQuantity
-from gcn_circular_parser.quantities import TimeInterval
-from gcn_circular_parser.quantities import UnitTime
-from gcn_circular_parser.quantities import UnsignedNumericToken
 from gcn_circular_parser.segmenter import AnnotatedLine
 from gcn_circular_parser.segmenter import Segment
 from scripts import brun
@@ -475,11 +473,11 @@ def test_quantities_annotate_contextually_without_lines_file(tmp_path, monkeypat
 def test_quantities_serialize_flux_integration_windows(tmp_path, monkeypatch):
     """Benchmark quantity JSONL uses the current flux timing schema."""
     manifest, randomized, _ = benchmark_paths(tmp_path, [1], [circular_record(1, "A 10-second bin.")])
-    interval = TimeInterval(
+    interval = reported.TimeInterval(
         start=None,
         end=None,
-        duration=UnsignedNumericToken(text="10", segment_id=0),
-        duration_unit=UnitTime.SECOND,
+        duration=reported.UnsignedNumericToken(text="10", segment_id=0),
+        duration_unit=reported.UnitTime.SECOND,
     )
     extracted = flux(0, integration_window=interval)
     monkeypatch.setattr(

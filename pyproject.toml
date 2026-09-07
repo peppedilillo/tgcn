@@ -26,7 +26,7 @@ dev = [
 
 [project.scripts]
 print = 'scripts.print:main'
-quantity = 'scripts.quantity:main'
+report = 'scripts.report:main'
 segment = 'scripts.segment:main'
 collect = 'scripts.collect:main'
 benchmark = 'scripts.benchmark:main'
