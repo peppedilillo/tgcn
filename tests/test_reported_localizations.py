@@ -5,6 +5,7 @@ from pydantic import ValidationError
 import pytest
 
 from gcn_circular_parser import reported
+from gcn_circular_parser import units
 
 
 def sky_position() -> reported.SkyPosition:
@@ -105,7 +106,7 @@ def test_circle_requires_an_angular_radius(unit):
 def test_coordinate_axis_error_rejects_nonangular_units():
     """A coordinate-axis error is always angular."""
     with pytest.raises(ValidationError, match="unit"):
-        reported.CoordinateAxisError(unit=reported.UnitTime.SECOND, uncertainty=uncertainty())
+        reported.CoordinateAxisError(unit=units.UnitTime.SECOND, uncertainty=uncertainty())
 
 
 def test_rectangle_accepts_sexagesimal_seconds_for_ra_error():
@@ -113,13 +114,13 @@ def test_rectangle_accepts_sexagesimal_seconds_for_ra_error():
     rectangle = reported.LocalizationRectangle(
         kind="rectangle",
         position=sky_position(),
-        ra_error=reported.CoordinateAxisError(unit=reported.UnitAngle.SEXAGESIMAL_SECOND, uncertainty=uncertainty()),
-        dec_error=reported.CoordinateAxisError(unit=reported.UnitAngle.ARCSECOND, uncertainty=uncertainty()),
+        ra_error=reported.CoordinateAxisError(unit=units.UnitAngle.SEXAGESIMAL_SECOND, uncertainty=uncertainty()),
+        dec_error=reported.CoordinateAxisError(unit=units.UnitAngle.ARCSECOND, uncertainty=uncertainty()),
         error_role=None,
         level=None,
     )
 
-    assert rectangle.ra_error.unit is reported.UnitAngle.SEXAGESIMAL_SECOND
+    assert rectangle.ra_error.unit is units.UnitAngle.SEXAGESIMAL_SECOND
 
 
 def test_ellipse_rejects_a_zero_axis():

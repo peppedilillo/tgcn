@@ -10,7 +10,6 @@ interpreted attributes against the source text.
 from collections.abc import Iterator
 from decimal import Decimal
 from enum import IntEnum
-from enum import StrEnum
 from typing import Annotated, Literal
 
 from pydantic import BaseModel
@@ -19,6 +18,13 @@ from pydantic import Field
 from pydantic import field_validator
 from pydantic import model_validator
 from pydantic import StrictInt
+
+from .instruments import Instrument
+from .units import UnitAngle
+from .units import UnitAngularDistance
+from .units import UnitEnergy
+from .units import UnitFlux
+from .units import UnitTime
 
 
 class _Model(BaseModel):
@@ -74,106 +80,6 @@ class UnsignedNumericToken(NumericToken):
     ]
 
 
-class UnitTime(StrEnum):
-    MILLISECOND = "millisecond"
-    SECOND = "second"
-    KILOSECOND = "kilosecond"
-    MINUTE = "minute"
-    HOUR = "hour"
-    DAY = "day"
-    MONTH = "month"
-    YEAR = "year"
-
-
-class UnitAngle(StrEnum):
-    DEGREE = "degree"
-    ARCMINUTE = "arcminute"
-    ARCSECOND = "arcsecond"
-    SEXAGESIMAL_HOUR = "sexagesimal_hour"
-    SEXAGESIMAL_MINUTE = "sexagesimal_minute"
-    SEXAGESIMAL_SECOND = "sexagesimal_second"
-
-
-class UnitEnergy(StrEnum):
-    KILOELECTRONVOLT = "kiloelectronvolt"
-    MEGAELECTRONVOLT = "megaelectronvolt"
-    GIGAELECTRONVOLT = "gigaelectronvolt"
-    TERAELECTRONVOLT = "teraelectronvolt"
-
-
-class UnitFlux(StrEnum):
-    PH_CM2_S = "ph/cm2/s"
-    ERG_CM2_S = "erg/cm2/s"
-    MILLICRAB = "millicrab"
-
-
-# fmt: off
-UnitAngularDistance = (
-    Literal[UnitAngle.DEGREE]
-    | Literal[UnitAngle.ARCSECOND]
-    | Literal[UnitAngle.ARCMINUTE]
-)
-# fmt: on
-
-
-class Instrument(StrEnum):
-    """An observing instrument represented in multiple benchmark Circulars."""
-
-    # Space observatories
-    ASTROSAT = "ASTROSAT"
-    EINSTEIN_PROBE_FXT = "EINSTEIN_PROBE_FXT"
-    EINSTEIN_PROBE_WXT = "EINSTEIN_PROBE_WXT"
-    FERMI_GBM = "FERMI_GBM"
-    FERMI_LAT = "FERMI_LAT"
-    GECAMB = "GECAM-B"
-    GRID = "GRID"
-    INSIGHT_HXMT = "INSIGHT_HXMT"
-    CALET = "CALET"
-    GLOWBUG = "GLOWBUG"
-    TERI = "TERI"
-    MARS_ODYSSEY = "MARS_ODYSSEY"
-    MAXI = "MAXI"
-    NUSTAR = "NuSTAR"
-    SVOM_ECLAIRs = "SVOM_ECLAIRs"
-    SVOM_GRM = "SVOM_GRM"
-    SVOM_MXT = "SVOM_MXT"
-    SVOM_VT = "SVOM_VT"
-    SWIFT_BAT = "SWIFT_BAT"
-    WIND_KONUS = "WIND_KONUS"
-    IPN = "INTERPLANETARY_NETWORK"
-
-    # Telescopes
-    TELESCOPE_ATLAS = "TELESCOPE_ATLAS"
-    TELESCOPE_AZT_33IK = "TELESCOPE_AZT_33IK"
-    TELESCOPE_COLIBRI = "TELESCOPE_COLIBRI"
-    TELESCOPE_DFOT = "TELESCOPE_DFOT"
-    TELESCOPE_VLT = "TELESCOPE_VLT"
-    TELESCOPE_FTW = "TELESCOPE_FTW"
-    TELESCOPE_GEMINI_SOUTH = "TELESCOPE_GEMINI_SOUTH"
-    TELESCOPE_GTC = "TELESCOPE_GTC"
-    TELESCOPE_GOTO = "TELESCOPE_GOTO"
-    TELESCOPE_GROWTH_INDIA = "TELESCOPE_GROWTH_INDIA"
-    TELESCOPE_VLA = "TELESCOPE_VLA"
-    TELESCOPE_KAIT = "TELESCOPE_KAIT"
-    TELESCOPE_LAST = "TELESCOPE_LAST"
-    TELESCOPE_LAS_CUMBRES = "TELESCOPE_LAS_CUMBRES"
-    TELESCOPE_LBT = "TELESCOPE_LBT"
-    TELESCOPE_LIVERPOOL = "TELESCOPE_LIVERPOOL"
-    TELESCOPE_LOT = "TELESCOPE_LOT"
-    TELESCOPE_MASTER = "TELESCOPE_MASTER"
-    TELESCOPE_NOT = "TELESCOPE_NOT"
-    TELESCOPE_OHP_T193 = "TELESCOPE_OHP_T193"
-    TELESCOPE_PALOMAR = "TELESCOPE_PALOMAR"
-    TELESCOPE_SAMUEL_OSCHIN = "TELESCOPE_SAMUEL_OSCHIN"
-    TELESCOPE_SEISI_SLT = "TELESCOPE_SEISI_SLT"
-    TELESCOPE_SOAR = "TELESCOPE_SOAR"
-    TELESCOPE_ZEISS_1000 = "TELESCOPE_ZEISS_1000"
-
-    # Other facilities
-    ICECUBE = "ICECUBE"
-    LVK = "LIGO_VIRGO_KAGRA"
-
-
 def _validate_optional_quantity(value: object | None, unit: object | None, name: str) -> None:
     """Require an optional quantity and its unit to appear together."""
     if (value is None) != (unit is None):
@@ -212,7 +118,7 @@ class AsymmetricUncertainty(_Model):
     lower: UnsignedNumericToken
 
 
-Uncertainty = SymmetricUncertainty | AsymmetricUncertainty
+type Uncertainty = SymmetricUncertainty | AsymmetricUncertainty
 
 
 def _validate_shared_scale(
@@ -272,6 +178,15 @@ class CalendarDate(_Model):
         if not 1 <= int(day.text) <= 31:
             raise ValueError("calendar day must be between 1 and 31")
         return day
+
+    @field_validator("year")
+    @classmethod
+    def validate_year(cls, year: UnsignedIntegerToken | None) -> UnsignedIntegerToken | None:
+        if year is None:
+            return None
+        if len(year.text) not in (2, 4):
+            raise ValueError("calendar year must have either 4 or 2 digits")
+        return year
 
 
 class TimeZone(_Token):
@@ -372,7 +287,7 @@ class RelativeTimeOffset(_Model):
 
 
 # fmt: off
-TimeRepresentation = (
+type TimeRepresentation = (
     MJD
     | CalendarDatetime
     | SecondsOfDay
@@ -437,7 +352,7 @@ class SigmaLevel(_Model):
         return value
 
 
-StatisticalUncertaintyLevel = (
+type StatisticalUncertaintyLevel = (
     Annotated[
         Percent,
         Field(description="A confidence or containment percentage level."),
@@ -548,7 +463,7 @@ class SexagesimalCoordinatePair(_Model):
         return self
 
 
-CoordinatePair = DecimalCoordinatePair | SexagesimalCoordinatePair
+type CoordinatePair = DecimalCoordinatePair | SexagesimalCoordinatePair
 
 
 class SkyPosition(_Model):
@@ -570,13 +485,13 @@ class CoordinateAxisError(_Model):
     uncertainty: Uncertainty
 
 
-LocalizationErrorRole = Annotated[
+type LocalizationErrorRole = Annotated[
     Literal["statistical", "systematic", "combined"] | None,
     Field(
         description=("Whether the region includes statistical error, systematic error, or both. Not set if unstated.")
     ),
 ]
-LocalizationStatisticalLevel = Annotated[
+type LocalizationStatisticalLevel = Annotated[
     StatisticalUncertaintyLevel | None,
     Field(description=("The confidence or containment level associated with the region.")),
 ]
@@ -740,7 +655,7 @@ class LocalizationAnnulus(_Model):
     level: LocalizationStatisticalLevel
 
 
-LocalizationRepresentation = (
+type LocalizationRepresentation = (
     LocalizationPoint
     | LocalizationCircle
     | LocalizationRectangle
@@ -781,7 +696,7 @@ class DetectionTime(_Quantity):
 
     type: Literal["detection_time"] = "detection_time"
     value: Annotated[
-        CalendarDatetime | MJD | ClockTime | SecondsOfDay,
+        CalendarDatetime | ClockTime | MJD | SecondsOfDay,
         Field(
             description=(
                 "The event detection date and time or, if date is not stated in text, "
@@ -974,7 +889,7 @@ class Fluence(_Quantity):
 
 
 # fmt: off
-Quantity = (
+type Quantity = (
         Localization
         | DetectionTime
         | Duration

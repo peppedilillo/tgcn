@@ -5,6 +5,7 @@ from pydantic import ValidationError
 import pytest
 
 from gcn_circular_parser import reported
+from gcn_circular_parser import units
 
 
 def token(text: str = "1", segment_id: int = 0) -> reported.UnsignedNumericToken:
@@ -126,7 +127,7 @@ def relative_offset(text: str, direction: str = "after") -> reported.RelativeTim
     return reported.RelativeTimeOffset(
         kind="relative",
         offset=token(text),
-        offset_unit=reported.UnitTime.SECOND,
+        offset_unit=units.UnitTime.SECOND,
         direction=direction,
     )
 
@@ -134,7 +135,7 @@ def relative_offset(text: str, direction: str = "after") -> reported.RelativeTim
 @pytest.mark.parametrize(
     "interval",
     [
-        reported.TimeInterval(start=None, end=None, duration=token("10"), duration_unit=reported.UnitTime.SECOND),
+        reported.TimeInterval(start=None, end=None, duration=token("10"), duration_unit=units.UnitTime.SECOND),
         reported.TimeInterval(
             start=relative_offset("20.5", "before"),
             end=relative_offset("4.5"),
@@ -145,19 +146,19 @@ def relative_offset(text: str, direction: str = "after") -> reported.RelativeTim
             start=relative_offset("8.7"),
             end=None,
             duration=token("1"),
-            duration_unit=reported.UnitTime.SECOND,
+            duration_unit=units.UnitTime.SECOND,
         ),
         reported.TimeInterval(
             start=None,
             end=relative_offset("100"),
             duration=token("100"),
-            duration_unit=reported.UnitTime.SECOND,
+            duration_unit=units.UnitTime.SECOND,
         ),
         reported.TimeInterval(
             start=relative_offset("20.5", "before"),
             end=relative_offset("4.5"),
             duration=token("25"),
-            duration_unit=reported.UnitTime.SECOND,
+            duration_unit=units.UnitTime.SECOND,
         ),
     ],
 )
@@ -172,7 +173,7 @@ def test_integration_window_is_independent_of_flux_kind():
         start=None,
         end=None,
         duration=token("1"),
-        duration_unit=reported.UnitTime.MONTH,
+        duration_unit=units.UnitTime.MONTH,
     )
 
     assert make_flux(kind="ordinary", integration_window=interval).integration_window == interval
@@ -196,7 +197,7 @@ def test_fluence_accepts_an_integration_window():
         start=None,
         end=relative_offset("100"),
         duration=token("100"),
-        duration_unit=reported.UnitTime.SECOND,
+        duration_unit=units.UnitTime.SECOND,
     )
 
     assert make_fluence(integration_window=interval).integration_window == interval

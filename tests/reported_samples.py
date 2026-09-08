@@ -1,6 +1,7 @@
 """Small source-preserving factories shared by tests."""
 
 from gcn_circular_parser import reported
+from gcn_circular_parser import units
 
 
 def event_time(segment_id: int, day: str = "02") -> reported.DetectionTime:
@@ -60,7 +61,7 @@ def event_duration(
     segment_id: int,
     text: str = "18",
     definition: str = "t90",
-    unit: reported.UnitTime = reported.UnitTime.SECOND,
+    unit: units.UnitTime = units.UnitTime.SECOND,
 ) -> reported.Duration:
     """Return a T90 or T50 duration without an energy band."""
     return reported.Duration(
@@ -78,7 +79,7 @@ def flux(
     segment_id: int,
     text: str = "1.2e-7",
     kind: str = "ordinary",
-    unit: reported.UnitFlux = reported.UnitFlux.PH_CM2_S,
+    unit: units.UnitFlux = units.UnitFlux.PH_CM2_S,
     integration_window: reported.TimeInterval | None = None,
 ) -> reported.Flux:
     """Return an X-ray or gamma-ray flux."""

@@ -17,6 +17,7 @@ from reported_samples import magnitude
 from reported_samples import redshift
 
 from gcn_circular_parser import reported
+from gcn_circular_parser import units
 from gcn_circular_parser.circulars import CircularQuantity
 from gcn_circular_parser.segmenter import Segment
 from scripts import _circular
@@ -138,7 +139,7 @@ def test_formats_a_flux_integration_window_as_json():
         start=None,
         end=None,
         duration=reported.UnsignedNumericToken(text="10", segment_id=1),
-        duration_unit=reported.UnitTime.SECOND,
+        duration_unit=units.UnitTime.SECOND,
     )
 
     reference = report._format_quantity_reference("FLX01", flux(1, integration_window=interval))

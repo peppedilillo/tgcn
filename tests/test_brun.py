@@ -10,6 +10,7 @@ from reported_samples import flux
 
 from gcn_circular_parser import circulars
 from gcn_circular_parser import reported
+from gcn_circular_parser import units
 from gcn_circular_parser.circulars import CircularAnnotatedLine
 from gcn_circular_parser.circulars import CircularQuantity
 from gcn_circular_parser.segmenter import AnnotatedLine
@@ -477,7 +478,7 @@ def test_quantities_serialize_flux_integration_windows(tmp_path, monkeypatch):
         start=None,
         end=None,
         duration=reported.UnsignedNumericToken(text="10", segment_id=0),
-        duration_unit=reported.UnitTime.SECOND,
+        duration_unit=units.UnitTime.SECOND,
     )
     extracted = flux(0, integration_window=interval)
     monkeypatch.setattr(

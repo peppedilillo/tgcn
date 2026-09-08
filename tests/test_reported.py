@@ -11,7 +11,9 @@ from reported_samples import localization
 from reported_samples import magnitude
 from reported_samples import redshift
 
+from gcn_circular_parser import instruments
 from gcn_circular_parser import reported
+from gcn_circular_parser import units
 
 
 def make_magnitude(**changes) -> reported.ApparentMagnitude:
@@ -51,17 +53,17 @@ def test_quantity_allows_an_empty_instrument_list():
 def test_quantity_preserves_distinct_instrument_tags():
     """A joint measurement keeps every matching curated instrument."""
     fields = event_time(0).model_dump()
-    fields["instruments"] = [reported.Instrument.FERMI_GBM, reported.Instrument.FERMI_LAT]
+    fields["instruments"] = [instruments.Instrument.FERMI_GBM, instruments.Instrument.FERMI_LAT]
 
     quantity = type(event_time(0))(**fields)
 
-    assert quantity.instruments == [reported.Instrument.FERMI_GBM, reported.Instrument.FERMI_LAT]
+    assert quantity.instruments == [instruments.Instrument.FERMI_GBM, instruments.Instrument.FERMI_LAT]
 
 
 def test_quantity_rejects_duplicate_instrument_tags():
     """An instrument may appear only once on a quantity."""
     fields = event_time(0).model_dump()
-    fields["instruments"] = [reported.Instrument.FERMI_GBM, reported.Instrument.FERMI_GBM]
+    fields["instruments"] = [instruments.Instrument.FERMI_GBM, instruments.Instrument.FERMI_GBM]
 
     with pytest.raises(ValidationError, match="duplicated instruments"):
         type(event_time(0))(**fields)
@@ -120,10 +122,10 @@ def test_duration_requires_t90_or_t50():
 
 def test_duration_accepts_milliseconds():
     """A T90 or T50 duration may use milliseconds."""
-    quantity = event_duration(0, text="220", unit=reported.UnitTime.MILLISECOND)
+    quantity = event_duration(0, text="220", unit=units.UnitTime.MILLISECOND)
 
     assert quantity.value.text == "220"
-    assert quantity.unit is reported.UnitTime.MILLISECOND
+    assert quantity.unit is units.UnitTime.MILLISECOND
 
 
 def test_primary_quantity_values_reject_signed_unsigned_tokens():

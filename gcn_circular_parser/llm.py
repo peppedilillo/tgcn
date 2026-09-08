@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from pydantic import Field
 from pydantic import StrictInt
 
+from . import instruments
 from . import reported
 from .segmenter import AnnotatedLine
 from .segmenter import Line
@@ -163,7 +164,7 @@ each identified instrument or facility to the corresponding entry in the `Instru
 enum. Only use values defined in the enum. If a quantity describes a joint measurement
 involving multiple instruments, tag all matching instruments. Treat InterPlanetary
 Network (IPN) circulars as a special case: tag them only with
-`{reported.Instrument.IPN}`. Do not attempt to identify or tag the individual instruments
+`{instruments.Instrument.IPN}`. Do not attempt to identify or tag the individual instruments
 participating in the IPN measurement.
 
 Choose localization geometry from the reported region. One position with one

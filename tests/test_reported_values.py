@@ -4,6 +4,7 @@ from pydantic import ValidationError
 import pytest
 
 from gcn_circular_parser import reported
+from gcn_circular_parser import units
 
 
 def token(text: str, segment_id: int = 0) -> reported.UnsignedNumericToken:
@@ -97,10 +98,20 @@ def test_energy_band_requires_a_boundary():
         reported.EnergyBand(start=None, start_unit=None, end=None, end_unit=None)
 
 
-def test_energy_band_requires_each_value_and_unit_together():
+# this behaviour is taken for guaranted by `normalized.normalize_energy_band`
+@pytest.mark.parametrize(
+    ("start", "start_unit", "end", "end_unit"),
+    [
+        (token("15"), None, token("30"), units.UnitEnergy.KILOELECTRONVOLT),
+        (None, units.UnitEnergy.MEGAELECTRONVOLT, token("30"), units.UnitEnergy.KILOELECTRONVOLT),
+        (token("15"), units.UnitEnergy.KILOELECTRONVOLT, token("30"), None),
+        (token("15"), units.UnitEnergy.KILOELECTRONVOLT, None, units.UnitEnergy.MEGAELECTRONVOLT),
+    ],
+)
+def test_energy_band_requires_each_value_and_unit_together(start, start_unit, end, end_unit):
     """An endpoint cannot lose either its numeric token or unit."""
-    with pytest.raises(ValidationError, match="start unit"):
-        reported.EnergyBand(start=token("15"), start_unit=None, end=None, end_unit=None)
+    with pytest.raises(ValidationError):
+        reported.EnergyBand(start=start, start_unit=start_unit, end=end, end_unit=end_unit)
 
 
 def test_timezone_retains_its_written_ut_meaning():
@@ -154,11 +165,11 @@ def test_relative_time_accepts_time_duration_units():
     instant = reported.RelativeTimeOffset(
         kind="relative",
         offset=token("1"),
-        offset_unit=reported.UnitTime.MONTH,
+        offset_unit=units.UnitTime.MONTH,
         direction="after",
     )
 
-    assert instant.offset_unit is reported.UnitTime.MONTH
+    assert instant.offset_unit is units.UnitTime.MONTH
 
 
 def test_relative_time_keeps_direction_without_a_named_reference():
@@ -166,7 +177,7 @@ def test_relative_time_keeps_direction_without_a_named_reference():
     instant = reported.RelativeTimeOffset(
         kind="relative",
         offset=token("8.7"),
-        offset_unit=reported.UnitTime.SECOND,
+        offset_unit=units.UnitTime.SECOND,
         direction="after",
     )
 
@@ -184,7 +195,7 @@ def test_time_interval_accepts_a_duration_without_bounds():
         start=None,
         end=None,
         duration=token("10"),
-        duration_unit=reported.UnitTime.SECOND,
+        duration_unit=units.UnitTime.SECOND,
     )
 
     assert interval.duration.text == "10"
@@ -198,7 +209,7 @@ def test_time_interval_accepts_a_duration_without_bounds():
             reported.RelativeTimeOffset(
                 kind="relative",
                 offset=token("8.7"),
-                offset_unit=reported.UnitTime.SECOND,
+                offset_unit=units.UnitTime.SECOND,
                 direction="after",
             ),
             None,
@@ -209,7 +220,7 @@ def test_time_interval_accepts_a_duration_without_bounds():
             reported.RelativeTimeOffset(
                 kind="relative",
                 offset=token("100"),
-                offset_unit=reported.UnitTime.SECOND,
+                offset_unit=units.UnitTime.SECOND,
                 direction="after",
             ),
             "end requires",
