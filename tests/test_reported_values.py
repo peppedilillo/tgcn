@@ -233,10 +233,32 @@ def test_time_interval_rejects_incomplete_bounds(start, end, message):
         reported.TimeInterval(start=start, end=end, duration=None, duration_unit=None)
 
 
-def test_time_interval_requires_duration_and_unit_together():
-    """An integration duration cannot lose its unit."""
+@pytest.mark.parametrize(
+    ("start", "end", "duration", "duration_unit"),
+    [
+        (None, None, token("10"), None),
+        (
+            reported.RelativeTimeOffset(
+                kind="relative",
+                offset=token("8.7"),
+                offset_unit=units.UnitTime.SECOND,
+                direction="before",
+            ),
+            reported.RelativeTimeOffset(
+                kind="relative",
+                offset=token("100"),
+                offset_unit=units.UnitTime.SECOND,
+                direction="after",
+            ),
+            None,
+            units.UnitTime.SECOND,
+        ),
+    ],
+)
+def test_time_interval_requires_duration_and_unit_together(start, end, duration, duration_unit):
+    """An integration duration and its unit must be supplied together."""
     with pytest.raises(ValidationError, match="duration unit"):
-        reported.TimeInterval(start=None, end=None, duration=token("10"), duration_unit=None)
+        reported.TimeInterval(start=start, end=end, duration=duration, duration_unit=duration_unit)
 
 
 @pytest.mark.parametrize(

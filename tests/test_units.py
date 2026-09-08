@@ -16,6 +16,8 @@ from gcn_circular_parser import units
         (units.UnitTime.MINUTE, Decimal("120")),
         (units.UnitTime.HOUR, Decimal("7200")),
         (units.UnitTime.DAY, Decimal("172800")),
+        (units.UnitTime.MONTH, Decimal("5259600")),
+        (units.UnitTime.YEAR, Decimal("63115200")),
     ],
 )
 def test_time_to_second_converts_fixed_units(unit, expected):

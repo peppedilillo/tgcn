@@ -6,6 +6,9 @@ from decimal import Decimal
 import pytest
 from reported_samples import event_duration
 from reported_samples import event_time
+from reported_samples import fluence
+from reported_samples import flux
+from reported_samples import localization
 from reported_samples import magnitude
 from reported_samples import redshift
 
@@ -13,6 +16,33 @@ from gcn_circular_parser import instruments
 from gcn_circular_parser import normalized
 from gcn_circular_parser import reported
 from gcn_circular_parser import units
+
+
+def test_map_optional_skips_transform_for_absent_value():
+    """An absent value never reaches the conversion function."""
+
+    def unexpected_transform(value):
+        pytest.fail("The transform must not run for an absent value.")
+
+    assert normalized._mopt(None, unexpected_transform) is None
+
+
+def test_map_optional_transforms_zero():
+    """Zero is a present value and must be converted."""
+    assert normalized._mopt(0, str) == "0"
+
+
+def test_map_optional_propagates_conversion_errors():
+    """Failed conversions remain errors rather than becoming missing values."""
+    error = ValueError("Conversion failed")
+
+    def failing_transform(value):
+        raise error
+
+    with pytest.raises(ValueError) as caught:
+        normalized._mopt(1, failing_transform)
+
+    assert caught.value is error
 
 
 def make_redshift(**changes) -> reported.Redshift:
@@ -32,6 +62,435 @@ def make_duration(**changes) -> reported.Duration:
 def token(text: str) -> reported.UnsignedNumericToken:
     """Return one unsigned numeric source token."""
     return reported.UnsignedNumericToken(text=text, segment_id=0)
+
+
+def make_magnitude(**changes) -> reported.ApparentMagnitude:
+    """Return a reported magnitude with selected observation attributes."""
+    fields = magnitude(0).model_dump()
+    fields.update(changes)
+    return reported.ApparentMagnitude(**fields)
+
+
+def make_flux(**changes) -> reported.Flux:
+    """Return a reported flux with selected changes."""
+    fields = flux(0).model_dump()
+    fields.update(changes)
+    return reported.Flux(**fields)
+
+
+def make_fluence(**changes) -> reported.Fluence:
+    """Return a reported fluence with selected changes."""
+    fields = fluence(0).model_dump()
+    fields.update(changes)
+    return reported.Fluence(**fields)
+
+
+def relative_time(text: str, direction: str = "after") -> reported.RelativeTimeOffset:
+    """Return an event-relative offset in seconds."""
+    return reported.RelativeTimeOffset(
+        kind="relative",
+        offset=token(text),
+        offset_unit=units.UnitTime.SECOND,
+        direction=direction,
+    )
+
+
+def test_normalize_magnitude_limit_wraps_the_same_scientific_information():
+    """Limit interpretation changes the wrapper, not the reported attributes."""
+    measurement = make_magnitude(
+        value=reported.NumericToken(text="2.15e1", segment_id=0),
+        band="r",
+        system=reported.PhotometricSystem(kind="ab"),
+        time=event_time(0).value,
+        time_role="midpoint",
+        statistical_level=reported.SigmaLevel(kind="sigma", value=token("5")),
+        instruments=[instruments.Instrument.TELESCOPE_LIVERPOOL],
+    )
+    expected = normalized.normalize(measurement)
+    limit = normalized.normalize(make_magnitude(**{**measurement.model_dump(), "kind": "upper_limit"}))
+
+    assert isinstance(expected, normalized.Magnitude)
+    assert expected.value == Decimal("21.5")
+    assert isinstance(expected.value, Decimal)
+    assert isinstance(limit, normalized.UpperLimit)
+    assert limit.quantity == expected
+
+
+def test_normalize_magnitude_preserves_missing_attributes():
+    """Absent observation information stays absent rather than inferred."""
+    result = normalized.normalize(magnitude(0))
+
+    assert result == normalized.Magnitude(
+        value=Decimal("20.1"),
+        uncertainty=None,
+        band=None,
+        system=None,
+        time=None,
+        time_role=None,
+        confidence=None,
+        instruments=(),
+    )
+
+
+@pytest.mark.parametrize(
+    ("uncertainty", "expected"),
+    [
+        (
+            reported.SymmetricUncertainty(kind="symmetric", magnitude=token("0.02")),
+            normalized.Uncertainty(upper=Decimal("0.02"), lower=Decimal("0.02")),
+        ),
+        (
+            reported.AsymmetricUncertainty(kind="asymmetric", upper=token("0.03"), lower=token("0.01")),
+            normalized.Uncertainty(upper=Decimal("0.03"), lower=Decimal("0.01")),
+        ),
+    ],
+)
+def test_normalize_magnitude_preserves_uncertainty(uncertainty, expected):
+    """Magnitude uncertainty retains its magnitudes without unit scaling."""
+    result = normalized.normalize(make_magnitude(uncertainty=uncertainty))
+
+    assert result.uncertainty == expected
+
+
+@pytest.mark.parametrize("system", ["ab", "vega"])
+def test_normalize_magnitude_preserves_band_and_system(system):
+    """Normalization does not transform photometric bands or systems."""
+    result = normalized.normalize(make_magnitude(band="Rc", system=reported.PhotometricSystem(kind=system)))
+
+    assert result.band == "Rc"
+    assert result.system == system
+
+
+@pytest.mark.parametrize("kind", ["percent", "sigma"])
+def test_normalize_magnitude_preserves_statistical_level(kind):
+    """Percent and sigma levels remain distinct interpretations."""
+    level_type = reported.Percent if kind == "percent" else reported.SigmaLevel
+    result = normalized.normalize(make_magnitude(statistical_level=level_type(kind=kind, value=token("3"))))
+
+    assert result.confidence == normalized.Confidence(kind=kind, value=Decimal("3"))
+
+
+def test_normalize_magnitude_preserves_instrument_members():
+    """Multiple observing instruments remain enum members in a tuple."""
+    members = [instruments.Instrument.TELESCOPE_LIVERPOOL, instruments.Instrument.TELESCOPE_VLT]
+    result = normalized.normalize(make_magnitude(instruments=members))
+
+    assert result.instruments == tuple(members)
+
+
+@pytest.mark.parametrize("role", [None, "start", "midpoint"])
+def test_normalize_magnitude_preserves_observation_role(role):
+    """An observation's start or midpoint role is not changed by conversion."""
+    result = normalized.normalize(make_magnitude(time=event_time(0).value, time_role=role))
+
+    assert result.time_role == role
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "direction", "expected"),
+    [
+        ("1.5", units.UnitTime.HOUR, "after", "5400"),
+        ("1.5", units.UnitTime.MINUTE, "before", "-90"),
+        ("0", units.UnitTime.SECOND, "before", "0"),
+        ("0", units.UnitTime.SECOND, "after", "0"),
+        ("0.5", units.UnitTime.DAY, "after", "43200"),
+        ("1", units.UnitTime.MONTH, "after", "2629800"),
+        ("1", units.UnitTime.YEAR, "before", "-31557600"),
+    ],
+)
+def test_normalize_magnitude_relative_time(value, unit, direction, expected):
+    """Offsets retain their direction using the fixed Julian unit convention."""
+    relative = reported.RelativeTimeOffset(kind="relative", offset=token(value), offset_unit=unit, direction=direction)
+    result = normalized.normalize(make_magnitude(time=relative))
+
+    assert result.time == normalized.RelativeTime(offset=Decimal(expected))
+
+
+@pytest.mark.parametrize("kind", ["datetime", "date", "time", "seconds_of_day", "mjd"])
+def test_normalize_magnitude_calendar_representations(kind):
+    """All absolute observation formats enter the common calendar model."""
+    calendar = event_time(0).value
+    values = {
+        "datetime": calendar,
+        "date": calendar.date,
+        "time": calendar.clock,
+        "seconds_of_day": reported.SecondsOfDay(kind="seconds_of_day", value=token("11045"), date=None, tz=None),
+        "mjd": reported.MJD(kind="mjd", value=token("51544.5")),
+    }
+    expected = {
+        "datetime": normalized.CalendarTime(2026, 1, 2, 3, 4, Decimal("5"), timezone.utc),
+        "date": normalized.CalendarTime(year=2026, month=1, day=2),
+        "time": normalized.CalendarTime(hour=3, minute=4, second=Decimal("5"), timezone=timezone.utc),
+        "seconds_of_day": normalized.CalendarTime(hour=3, minute=4, second=Decimal("5")),
+        "mjd": normalized.CalendarTime(2000, 1, 1, 12, 0, Decimal("0"), timezone.utc),
+    }
+
+    result = normalized.normalize(make_magnitude(time=values[kind]))
+
+    assert result.time == expected[kind]
+
+
+@pytest.mark.parametrize(("year", "expected"), [(None, None), ("26", 2026)])
+def test_normalize_magnitude_date_year(year, expected):
+    """Date-only observations resolve stated short years but do not invent one."""
+    date = reported.CalendarDate(
+        kind="date",
+        year=None if year is None else reported.UnsignedIntegerToken(text=year, segment_id=0),
+        month=reported.MonthToken(text="02", value=2, segment_id=0),
+        day=reported.UnsignedIntegerToken(text="3", segment_id=0),
+    )
+    result = normalized.normalize(make_magnitude(time=date), reference_year=2026)
+
+    assert result.time == normalized.CalendarTime(year=expected, month=2, day=3)
+
+
+@pytest.mark.parametrize(
+    ("kind", "is_peak"),
+    [("ordinary", False), ("average", False), ("peak", True)],
+)
+def test_normalize_flux_peak_role(kind, is_peak):
+    """Only a flux explicitly reported as peak receives the peak flag."""
+    result = normalized.normalize(make_flux(kind=kind))
+
+    assert isinstance(result, normalized.Flux)
+    assert result.is_peak is is_peak
+
+
+def test_normalize_flux_upper_limit_wraps_one_flux():
+    """An upper limit wraps a non-peak flux with the same measurements."""
+    measurement = make_flux(kind="ordinary")
+    expected = normalized.normalize(measurement)
+    result = normalized.normalize(make_flux(**{**measurement.model_dump(), "kind": "upper_limit"}))
+
+    assert isinstance(result, normalized.UpperLimit)
+    assert result.quantity == expected
+    assert result.quantity.is_peak is False
+
+
+def test_normalize_fluence_returns_erg_per_square_centimeter_measurement():
+    """Fluence normalization returns its scaled value without a unit field."""
+    result = normalized.normalize(make_fluence())
+
+    assert result == normalized.Fluence(
+        value=Decimal("0.0000012"),
+        uncertainty=None,
+        energy_band=None,
+        integration_duration=None,
+        integration_bounds=None,
+        confidence=None,
+        instruments=(),
+    )
+
+
+@pytest.mark.parametrize("make_quantity", [make_flux, make_fluence])
+@pytest.mark.parametrize(
+    ("uncertainty", "expected"),
+    [
+        (
+            reported.SymmetricUncertainty(kind="symmetric", magnitude=token("0.2")),
+            normalized.Uncertainty(upper=Decimal("0.0002"), lower=Decimal("0.0002")),
+        ),
+        (
+            reported.AsymmetricUncertainty(kind="asymmetric", upper=token("0.3"), lower=token("0.1")),
+            normalized.Uncertainty(upper=Decimal("0.0003"), lower=Decimal("0.0001")),
+        ),
+    ],
+)
+def test_normalize_flux_and_fluence_apply_shared_scale_once(make_quantity, uncertainty, expected):
+    """A shared exponent scales the value and every uncertainty magnitude once."""
+    result = normalized.normalize(
+        make_quantity(
+            value=token("1.2"),
+            uncertainty=uncertainty,
+            scale=reported.IntegerToken(text="-3", segment_id=0),
+        )
+    )
+
+    assert result.value == Decimal("0.0012")
+    assert result.uncertainty == expected
+
+
+@pytest.mark.parametrize("make_quantity", [make_flux, make_fluence])
+def test_normalize_flux_and_fluence_preserve_inline_exponents(make_quantity):
+    """Inline scientific notation keeps its numerical meaning without a shared scale."""
+    result = normalized.normalize(make_quantity(value=token("8.2e-11"), scale=None))
+
+    assert result.value == Decimal("8.2e-11")
+
+
+@pytest.mark.parametrize("unit", list(units.UnitFlux))
+def test_normalize_flux_preserves_units(unit):
+    """Flux normalization does not convert between physical flux units."""
+    result = normalized.normalize(make_flux(unit=unit))
+
+    assert result.unit is unit
+
+
+@pytest.mark.parametrize("absorption", [None, "absorbed", "unabsorbed"])
+def test_normalize_flux_preserves_absorption(absorption):
+    """The reported absorption treatment remains unchanged."""
+    result = normalized.normalize(make_flux(absorption=absorption))
+
+    assert result.absorption == absorption
+
+
+def test_normalize_flux_preserves_energy_band_confidence_and_instruments():
+    """Flux attributes use the existing public normalization conventions."""
+    source_instruments = [instruments.Instrument.FERMI_GBM, instruments.Instrument.FERMI_LAT]
+    energy_band = reported.EnergyBand(
+        start=token("2"),
+        start_unit=units.UnitEnergy.MEGAELECTRONVOLT,
+        end=token("4"),
+        end_unit=units.UnitEnergy.GIGAELECTRONVOLT,
+    )
+    level = reported.Percent(kind="percent", value=token("95"))
+
+    result = normalized.normalize(
+        make_flux(
+            energy_band=energy_band,
+            statistical_level=level,
+            instruments=source_instruments,
+        )
+    )
+
+    assert result.energy_band == normalized.EnergyBand(start=Decimal("2000"), end=Decimal("4000000"))
+    assert result.confidence == normalized.Confidence(kind="percent", value=Decimal("95"))
+    assert result.instruments == tuple(source_instruments)
+
+
+@pytest.mark.parametrize(
+    ("level", "expected"),
+    [
+        (reported.Percent(kind="percent", value=token("90")), normalized.Confidence("percent", Decimal("90"))),
+        (reported.SigmaLevel(kind="sigma", value=token("5")), normalized.Confidence("sigma", Decimal("5"))),
+    ],
+)
+def test_normalize_flux_preserves_statistical_levels(level, expected):
+    """Flux confidence keeps percentage and sigma interpretations distinct."""
+    result = normalized.normalize(make_flux(statistical_level=level))
+
+    assert result.confidence == expected
+
+
+@pytest.mark.parametrize("make_quantity", [make_flux, make_fluence])
+def test_normalize_flux_and_fluence_keep_optional_attributes_absent(make_quantity):
+    """Missing common attributes remain absent."""
+    result = normalized.normalize(make_quantity(scale=None))
+
+    assert result.uncertainty is None
+    assert result.energy_band is None
+    assert result.integration_duration is None
+    assert result.integration_bounds is None
+    assert result.confidence is None
+
+
+def test_normalize_duration_only_flux_window():
+    """A 64 millisecond window produces seconds without invented bounds."""
+    window = reported.TimeInterval(
+        start=None,
+        end=None,
+        duration=token("64"),
+        duration_unit=units.UnitTime.MILLISECOND,
+    )
+
+    result = normalized.normalize(make_flux(integration_window=window))
+
+    assert result.integration_duration == Decimal("0.064")
+    assert result.integration_bounds is None
+
+
+@pytest.mark.parametrize(
+    ("make_quantity", "unit", "expected"),
+    [
+        (make_flux, units.UnitTime.MONTH, Decimal("2629800")),
+        (make_fluence, units.UnitTime.YEAR, Decimal("31557600")),
+    ],
+)
+def test_normalize_integration_duration_uses_julian_convention(make_quantity, unit, expected):
+    """Month and year integrations use the existing fixed Julian factors."""
+    window = reported.TimeInterval(start=None, end=None, duration=token("1"), duration_unit=unit)
+
+    result = normalized.normalize(make_quantity(integration_window=window))
+
+    assert result.integration_duration == expected
+    assert result.integration_bounds is None
+
+
+def test_normalize_flux_start_and_duration_do_not_invent_end():
+    """A supplied start and duration remain exactly those two facts."""
+    window = reported.TimeInterval(
+        start=relative_time("2.5", "before"),
+        end=None,
+        duration=token("4"),
+        duration_unit=units.UnitTime.SECOND,
+    )
+
+    result = normalized.normalize(make_flux(integration_window=window))
+
+    assert result.integration_duration == Decimal("4")
+    assert result.integration_bounds == normalized.TimeBounds(
+        start=normalized.RelativeTime(Decimal("-2.5")),
+    )
+
+
+def test_normalize_fluence_end_and_duration_forward_reference_year():
+    """A short calendar year uses the caller's policy without inventing a start."""
+    end = reported.CalendarDate(
+        kind="date",
+        year=reported.UnsignedIntegerToken(text="99", segment_id=0),
+        month=reported.MonthToken(text="01", value=reported.Month.JANUARY, segment_id=0),
+        day=reported.UnsignedIntegerToken(text="02", segment_id=0),
+    )
+    window = reported.TimeInterval(
+        start=None,
+        end=end,
+        duration=token("3"),
+        duration_unit=units.UnitTime.MINUTE,
+    )
+
+    result = normalized.normalize(make_fluence(integration_window=window), reference_year=2001)
+
+    assert result.integration_duration == Decimal("180")
+    assert result.integration_bounds == normalized.TimeBounds(
+        end=normalized.CalendarTime(year=1999, month=1, day=2),
+    )
+
+
+def test_normalize_supplied_flux_bounds_do_not_create_duration_or_ordering():
+    """Both relative endpoints are preserved even when their order looks reversed."""
+    window = reported.TimeInterval(
+        start=relative_time("10", "after"),
+        end=relative_time("5", "before"),
+        duration=None,
+        duration_unit=None,
+    )
+
+    result = normalized.normalize(make_flux(integration_window=window))
+
+    assert result.integration_duration is None
+    assert result.integration_bounds == normalized.TimeBounds(
+        start=normalized.RelativeTime(Decimal("10")),
+        end=normalized.RelativeTime(Decimal("-5")),
+    )
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        (normalized.RelativeTime(Decimal("1")), None),
+        (None, normalized.RelativeTime(Decimal("2"))),
+        (normalized.RelativeTime(Decimal("1")), normalized.RelativeTime(Decimal("2"))),
+    ],
+)
+def test_time_bounds_accept_supplied_boundaries(start, end):
+    """Either boundary alone or both boundaries form valid time bounds."""
+    assert normalized.TimeBounds(start=start, end=end) == normalized.TimeBounds(start, end)
+
+
+def test_time_bounds_reject_empty_construction():
+    """Time bounds cannot represent an empty interval."""
+    with pytest.raises(ValueError):
+        normalized.TimeBounds()
 
 
 @pytest.mark.parametrize(
@@ -117,7 +576,7 @@ def test_normalize_uncertainty_rejects_unsupported_input():
 def test_normalize_rejects_an_unimplemented_reported_quantity():
     """Reported quantities without a normalizer remain explicitly unsupported."""
     with pytest.raises(NotImplementedError):
-        normalized.normalize(magnitude(0))
+        normalized.normalize(localization(0))
 
 
 def test_normalize_duration_converts_minutes_to_seconds_once():
