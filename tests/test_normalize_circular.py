@@ -1,0 +1,277 @@
+"""Tests for the normalize CLI."""
+
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
+from decimal import Decimal
+from io import BytesIO
+import json
+
+import click
+from click.testing import CliRunner
+import pytest
+from reported_samples import event_duration
+from reported_samples import event_time
+from reported_samples import fluence
+from reported_samples import flux
+from reported_samples import localization
+from reported_samples import magnitude
+from reported_samples import redshift
+
+from gcn_circular_parser import normalized
+from gcn_circular_parser import units
+from gcn_circular_parser.circulars import CircularQuantity
+from gcn_circular_parser.segmenter import Segment
+from scripts import _circular
+from scripts import normalize
+
+
+def quantity_circular() -> CircularQuantity:
+    """Return a circular with quantities from multiple source segments."""
+    return CircularQuantity(
+        number=44478,
+        subject="GRB 260430B: Glowbug gamma-ray detection",
+        date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=timezone.utc),
+        submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
+        body=[
+            Segment(id=0, value="C.C. Cheung reports:", kind="authors"),
+            Segment(id=1, value="First sentence.", kind="other"),
+            Segment(id=2, value="key | value\none | two", kind="table"),
+        ],
+        quantities=[
+            localization(2),
+            magnitude(1, "20.1", "r"),
+            event_time(2),
+            redshift(2),
+            event_duration(1),
+            flux(1),
+            fluence(2),
+            magnitude(1, "19.9", "i"),
+        ],
+    )
+
+
+def circular_payload() -> bytes:
+    """Return one downloadable circular payload."""
+    return json.dumps(
+        {
+            "circularId": 44478,
+            "subject": "GRB 260430B: Glowbug gamma-ray detection",
+            "createdOn": 1777997199000,
+            "submitter": "C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
+            "body": "original body",
+        }
+    ).encode()
+
+
+def test_downloads_and_prints_a_normalized_circular(monkeypatch):
+    """A circular ID downloads JSON before extraction and normalization."""
+    requested_urls = []
+    annotated = quantity_circular()
+
+    def fake_urlopen(url):
+        requested_urls.append(url)
+        return BytesIO(circular_payload())
+
+    monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
+    monkeypatch.setattr(
+        normalize.CircularQuantity,
+        "from_circular",
+        classmethod(lambda cls, circular: annotated),
+    )
+
+    result = CliRunner().invoke(normalize.main, ["44478"])
+
+    assert result.exit_code == 0
+    assert requested_urls == ["https://gcn.nasa.gov/circulars/44478.json"]
+    assert "[S01] First sentence. [MAG01] [DUR01] [FLX01] [MAG02]" in result.output
+    assert "one | two [LOC01] [TIM01] [RED01] [FLU01]" in result.output
+    assert "NORMALIZED QUANTITIES:" in result.output
+    assert '"type": "Localization"' in result.output
+    assert '"type": "Point"' in result.output
+    assert '"value": "20.1"' in result.output
+    assert '"value_seconds": "18"' in result.output
+    assert '"value_erg_per_cm2": "1.2E-6"' in result.output
+    assert '"unit": "ph/cm2/s"' in result.output
+    assert "segment_id" not in result.output
+
+
+def test_reads_a_circular_from_standard_input(monkeypatch):
+    """A dash passes standard-input JSON to extraction and normalization."""
+    monkeypatch.setattr(
+        normalize.CircularQuantity,
+        "from_circular",
+        classmethod(lambda cls, circular: quantity_circular()),
+    )
+
+    result = CliRunner().invoke(normalize.main, ["-"], input=circular_payload().decode())
+
+    assert result.exit_code == 0
+    assert "NUMBER:  44478" in result.output
+    assert "NORMALIZED QUANTITIES:" in result.output
+
+
+def test_colors_identifiers_and_tags_from_the_reported_quantities():
+    """Normalized references retain reported labels, colors, and source tags."""
+    output = normalize._format_circular(quantity_circular())
+
+    assert "\x1b[37m[S01]\x1b[0m First sentence." in output
+    assert "\x1b[32m[LOC01]\x1b[0m" in output
+    assert "\x1b[34m[MAG01]\x1b[0m" in output
+    assert "\x1b[36m[TIM01]\x1b[0m" in output
+    assert "\x1b[33m[RED01]\x1b[0m" in output
+    assert "\x1b[31m[DUR01]\x1b[0m" in output
+    assert "\x1b[96m[FLX01]\x1b[0m" in output
+    assert "\x1b[95m[FLU01]\x1b[0m" in output
+    assert "\x1b[34m[MAG02]\x1b[0m" in output
+
+
+def test_forwards_the_utc_publication_year_to_every_normalization(monkeypatch):
+    """A publication near midnight is normalized against its UTC year."""
+    circular = quantity_circular().model_copy(
+        update={"date": datetime(2027, 1, 1, 0, 30, tzinfo=timezone(timedelta(hours=1)))}
+    )
+    calls = []
+
+    def fake_normalize(quantity, *, reference_year):
+        calls.append((quantity, reference_year))
+        return normalized.Redshift(
+            value=Decimal("0.1"),
+            uncertainty=None,
+            method=None,
+            instruments=(),
+        )
+
+    monkeypatch.setattr(normalize.normalized, "normalize", fake_normalize)
+
+    normalize._format_circular(circular)
+
+    assert [quantity for quantity, _ in calls] == circular.quantities
+    assert [reference_year for _, reference_year in calls] == [2026] * len(circular.quantities)
+
+
+def test_display_values_preserve_precision_units_and_geometry_types():
+    """The display-only serializer names concrete values and canonical units."""
+    position = normalized.SkyPosition(ra=Decimal("1.20"), dec=Decimal("-2.30"))
+    geometries = [
+        normalized.Point(position),
+        normalized.Circle(position, Decimal("0.50")),
+        normalized.Rectangle(position, Decimal("0.1"), Decimal("0.2"), Decimal("0.3"), Decimal("0.4")),
+        normalized.Ellipse(position, Decimal("0.5"), Decimal("0.4"), Decimal("30.0")),
+        normalized.Polygon(
+            vertices=(
+                position,
+                normalized.SkyPosition(Decimal("2"), Decimal("3")),
+                normalized.SkyPosition(Decimal("3"), Decimal("4")),
+            ),
+            center=None,
+        ),
+        normalized.Annulus(position, Decimal("0.1"), Decimal("0.2")),
+    ]
+    fluence_value = normalized.Fluence(
+        value=Decimal("1.20"),
+        uncertainty=normalized.Uncertainty(upper=Decimal("0.03"), lower=Decimal("0.02")),
+        energy_band=normalized.EnergyBand(start=Decimal("15.0"), end=Decimal("150.00")),
+        integration_duration=Decimal("0.50"),
+        integration_bounds=None,
+        confidence=None,
+        instruments=(),
+    )
+    flux_value = normalized.Flux(
+        value=Decimal("1.20"),
+        unit=units.UnitFlux.ERG_CM2_S,
+        uncertainty=normalized.Uncertainty(upper=Decimal("0.030"), lower=Decimal("0.02")),
+        is_peak=False,
+        absorption=None,
+        energy_band=None,
+        integration_duration=None,
+        integration_bounds=None,
+        confidence=None,
+        instruments=(),
+    )
+
+    rendered_fluence = normalize._display_value(fluence_value)
+    rendered_flux = normalize._display_value(flux_value)
+    rendered_geometries = [normalize._display_value(geometry) for geometry in geometries]
+
+    assert rendered_fluence == {
+        "type": "Fluence",
+        "value_erg_per_cm2": "1.20E+0",
+        "uncertainty_erg_per_cm2": {"type": "Uncertainty", "upper": "3E-2", "lower": "2E-2"},
+        "energy_band": {"type": "EnergyBand", "start_keV": "15.0", "end_keV": "150.00"},
+        "integration_duration_seconds": "0.50",
+        "integration_bounds": None,
+        "confidence": None,
+        "instruments": [],
+    }
+    assert rendered_flux["value"] == "1.20E+0"
+    assert rendered_flux["uncertainty"] == {"type": "Uncertainty", "upper": "3.0E-2", "lower": "2E-2"}
+    assert rendered_flux["unit"] == "erg/cm2/s"
+    assert [geometry["type"] for geometry in rendered_geometries] == [
+        "Point",
+        "Circle",
+        "Rectangle",
+        "Ellipse",
+        "Polygon",
+        "Annulus",
+    ]
+    assert rendered_geometries[1]["radius_degrees"] == "0.50"
+    assert rendered_geometries[0]["position"]["ra_degrees"] == "1.20"
+
+
+@pytest.mark.parametrize(
+    ("index", "quantity"),
+    [
+        ("MAG01", magnitude(1, is_upper_limit=True)),
+        ("FLX01", flux(1, kind="upper_limit", unit=units.UnitFlux.ERG_CM2_S)),
+    ],
+)
+def test_formats_upper_limits_with_their_wrapped_type(index, quantity):
+    """Upper limits retain both their wrapper and underlying quantity type."""
+    reference = normalize._format_quantity_reference(index, quantity, 2026)
+    payload = json.loads(reference.split(": ", maxsplit=1)[1])
+
+    assert payload["type"] == "UpperLimit"
+    assert payload["quantity"]["type"] in {"Magnitude", "Flux"}
+
+
+def test_displays_unsupported_normalization_and_continues(monkeypatch):
+    """One unsupported quantity does not hide later normalized quantities."""
+    unsupported = localization(1)
+    supported = magnitude(2)
+    circular = quantity_circular().model_copy(update={"quantities": [unsupported, supported]})
+
+    def fake_normalize(quantity, *, reference_year):
+        if quantity is unsupported:
+            raise NotImplementedError("Circle systematic mixtures are not supported.")
+        return normalized.Magnitude(
+            value=Decimal("20.1"),
+            uncertainty=None,
+            band=None,
+            system=None,
+            time=None,
+            time_role=None,
+            confidence=None,
+            instruments=(),
+        )
+
+    monkeypatch.setattr(normalize.normalized, "normalize", fake_normalize)
+
+    output = normalize._format_circular(circular)
+
+    unstyled_output = click.unstyle(output)
+
+    assert "[LOC01]: Unsupported normalization: Circle systematic mixtures are not supported." in unstyled_output
+    assert '[MAG01]: {\n  "type": "Magnitude"' in unstyled_output
+
+
+def test_propagates_unexpected_normalization_errors(monkeypatch):
+    """Only explicit unsupported-normalization errors are handled per quantity."""
+    monkeypatch.setattr(
+        normalize.normalized,
+        "normalize",
+        lambda quantity, *, reference_year: (_ for _ in ()).throw(ValueError("broken quantity")),
+    )
+
+    with pytest.raises(ValueError, match="broken quantity"):
+        normalize._format_circular(quantity_circular())

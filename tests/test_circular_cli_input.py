@@ -8,11 +8,12 @@ from click.testing import CliRunner
 import pytest
 
 from scripts import _circular
+from scripts import normalize
 from scripts import print as print_circular
 from scripts import report
 from scripts import segment
 
-COMMANDS = [print_circular.main, report.main, segment.main]
+COMMANDS = [print_circular.main, report.main, normalize.main, segment.main]
 
 
 @pytest.mark.parametrize("command", COMMANDS)

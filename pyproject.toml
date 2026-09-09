@@ -28,6 +28,7 @@ dev = [
 [project.scripts]
 print = 'scripts.print:main'
 report = 'scripts.report:main'
+normalize = 'scripts.normalize:main'
 segment = 'scripts.segment:main'
 collect = 'scripts.collect:main'
 benchmark = 'scripts.benchmark:main'
