@@ -72,6 +72,15 @@ _TIME_TO_SECONDS = {
     UnitTime.YEAR: Decimal("3.15576e7"),
 }
 
+_ANGLE_TO_DEGREES = {
+    UnitAngle.DEGREE: (Decimal("1"), Decimal("1")),
+    UnitAngle.ARCMINUTE: (Decimal("1"), Decimal("60")),
+    UnitAngle.ARCSECOND: (Decimal("1"), Decimal("3600")),
+    UnitAngle.SEXAGESIMAL_HOUR: (Decimal("15"), Decimal("1")),
+    UnitAngle.SEXAGESIMAL_MINUTE: (Decimal("15"), Decimal("60")),
+    UnitAngle.SEXAGESIMAL_SECOND: (Decimal("15"), Decimal("3600")),
+}
+
 
 def energy_to_kev(value: Decimal, unit: UnitEnergy) -> Decimal:
     return value * _ENERGY_TO_KEV[unit]
@@ -79,3 +88,9 @@ def energy_to_kev(value: Decimal, unit: UnitEnergy) -> Decimal:
 
 def time_to_second(value: Decimal, unit: UnitTime) -> Decimal:
     return value * _TIME_TO_SECONDS[unit]
+
+
+def angle_to_degree(value: Decimal, unit: UnitAngle) -> Decimal:
+    """Convert an angle to degrees without passing Decimal through a float."""
+    numerator, denominator = _ANGLE_TO_DEGREES[unit]
+    return value * numerator / denominator

@@ -95,6 +95,52 @@ def relative_time(text: str, direction: str = "after") -> reported.RelativeTimeO
     )
 
 
+def numeric_token(text: str) -> reported.NumericToken:
+    """Return one signed numeric source token."""
+    return reported.NumericToken(text=text, segment_id=0)
+
+
+def decimal_pair(ra: str, dec: str) -> reported.DecimalCoordinatePair:
+    """Return one decimal coordinate pair."""
+    return reported.DecimalCoordinatePair(
+        notation="decimal",
+        ra=numeric_token(ra),
+        dec=numeric_token(dec),
+    )
+
+
+def sexagesimal_pair(**changes) -> reported.SexagesimalCoordinatePair:
+    """Return one sexagesimal coordinate pair with selected changes."""
+    fields = {
+        "notation": "sexagesimal",
+        "ra_hour": reported.UnsignedIntegerToken(text="12", segment_id=0),
+        "ra_minute": token("30"),
+        "ra_second": token("0"),
+        "dec_degree": reported.IntegerToken(text="-00", segment_id=0),
+        "dec_arcminute": token("30"),
+        "dec_arcsecond": token("0"),
+    }
+    fields.update(changes)
+    return reported.SexagesimalCoordinatePair(**fields)
+
+
+def sky_position(*pairs: reported.CoordinatePair) -> reported.SkyPosition:
+    """Return a position containing the supplied representations."""
+    return reported.SkyPosition(representations=list(pairs))
+
+
+def normalized_localization(value: reported.LocalizationRepresentation) -> normalized.Localization:
+    """Normalize one localization representation."""
+    result = normalized.normalize(
+        reported.Localization(
+            value=value,
+            instruments=[instruments.Instrument.TELESCOPE_LIVERPOOL],
+        )
+    )
+    assert isinstance(result, normalized.Localization)
+    return result
+
+
 def test_normalize_magnitude_limit_wraps_the_same_scientific_information():
     """Limit interpretation changes the wrapper, not the reported attributes."""
     measurement = make_magnitude(
@@ -573,10 +619,14 @@ def test_normalize_uncertainty_rejects_unsupported_input():
         normalized._normalize_uncertainty(object())
 
 
-def test_normalize_rejects_an_unimplemented_reported_quantity():
-    """Reported quantities without a normalizer remain explicitly unsupported."""
-    with pytest.raises(NotImplementedError):
-        normalized.normalize(localization(0))
+def test_normalize_dispatches_localizations():
+    """Localization quantities reach the localization normalizer."""
+    assert normalized.normalize(localization(0)) == normalized.Localization(
+        geometry=normalized.Point(normalized.SkyPosition(Decimal("1"), Decimal("2"))),
+        confidence=None,
+        error_role=None,
+        instruments=(),
+    )
 
 
 def test_normalize_duration_converts_minutes_to_seconds_once():
@@ -928,3 +978,362 @@ def test_normalize_dated_seconds_of_day_resolves_two_digit_year():
     )
 
     assert result.value.year == 1999
+
+
+def test_position_selector_uses_the_coarser_axis_step_without_mixing_pairs():
+    """A representation is ranked as a whole by its least precise axis."""
+    first = decimal_pair("10.000", "20.0")
+    second = decimal_pair("11.00", "21.00")
+
+    result = normalized._normalize_sky_position(sky_position(first, second))
+
+    assert result == normalized.SkyPosition(ra=Decimal("11.00"), dec=Decimal("21.00"))
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("12.300", Decimal("0.001")), ("1.2e2", Decimal("10")), ("1e-3", Decimal("0.001"))],
+)
+def test_last_written_digit_step_supports_decimal_and_exponent_notation(text, expected):
+    """The source token exponent defines its final written digit step."""
+    assert normalized._last_written_digit_step(numeric_token(text)) == expected
+
+
+def test_coordinate_pair_step_converts_fractional_terminal_minutes_by_axis():
+    """Sexagesimal terminal-minute precision is compared in degrees."""
+    pair = sexagesimal_pair(
+        ra_minute=token("34.50"),
+        ra_second=None,
+        dec_arcminute=token("6.2"),
+        dec_arcsecond=None,
+    )
+
+    assert normalized._coordinate_pair_step(pair) == Decimal("0.0025")
+
+
+def test_position_selector_prefers_decimal_notation_when_steps_tie(monkeypatch):
+    """Decimal notation wins a precision tie even when written second."""
+    sexagesimal = sexagesimal_pair()
+    decimal = decimal_pair("187.5", "-0.5")
+    monkeypatch.setattr(normalized, "_coordinate_pair_step", lambda pair: Decimal("0.1"))
+
+    assert normalized._select_position_representation(sky_position(sexagesimal, decimal)) is decimal
+
+
+def test_position_selector_retains_source_order_after_other_ties():
+    """Equal-precision representations retain their original order."""
+    first = decimal_pair("10.0", "20.0")
+    second = decimal_pair("11.0", "21.0")
+
+    assert normalized._select_position_representation(sky_position(first, second)) is first
+
+
+def test_convert_position_supports_fractional_minutes_and_negative_zero_declination():
+    """Terminal fractional minutes convert without losing a negative-zero sign."""
+    pair = sexagesimal_pair(
+        ra_minute=token("34.5"),
+        ra_second=None,
+        dec_arcminute=token("6.25"),
+        dec_arcsecond=None,
+    )
+
+    result = normalized._convert_position(pair)
+
+    assert result == normalized.SkyPosition(
+        ra=Decimal("188.625"),
+        dec=Decimal("-0.1041666666666666666666666667"),
+    )
+
+
+def test_normalize_point_preserves_instruments_without_metadata():
+    """A point carries its position and quantity instruments only."""
+    result = normalized_localization(
+        reported.LocalizationPoint(kind="point", position=sky_position(decimal_pair("12.5", "-4.2")))
+    )
+
+    assert result == normalized.Localization(
+        geometry=normalized.Point(position=normalized.SkyPosition(Decimal("12.5"), Decimal("-4.2"))),
+        confidence=None,
+        error_role=None,
+        instruments=(instruments.Instrument.TELESCOPE_LIVERPOOL,),
+    )
+
+
+@pytest.mark.parametrize("error_role", ["systematic", "combined"])
+def test_normalize_circle_converts_units_and_preserves_ordinary_error_roles(error_role):
+    """Ordinary circular regions support non-statistical error roles."""
+    result = normalized_localization(
+        reported.LocalizationCircle(
+            kind="circle",
+            position=sky_position(decimal_pair("12.5", "-4.2")),
+            radius=token("30"),
+            radius_unit=units.UnitAngle.ARCMINUTE,
+            level=reported.Percent(kind="percent", value=token("90")),
+            error_role=error_role,
+        )
+    )
+
+    assert result.geometry == normalized.Circle(
+        position=normalized.SkyPosition(Decimal("12.5"), Decimal("-4.2")),
+        radius=Decimal("0.5"),
+    )
+    assert result.confidence == normalized.Confidence(kind="percent", value=Decimal("90"))
+    assert result.error_role == error_role
+
+
+def test_normalize_rectangle_converts_asymmetric_coordinate_offsets():
+    """RA time errors and declination angular errors become degree offsets."""
+    asymmetric = reported.AsymmetricUncertainty(kind="asymmetric", upper=token("2"), lower=token("1"))
+    result = normalized_localization(
+        reported.LocalizationRectangle(
+            kind="rectangle",
+            position=sky_position(decimal_pair("12.5", "-4.2")),
+            ra_error=reported.CoordinateAxisError(
+                unit=units.UnitAngle.SEXAGESIMAL_SECOND,
+                uncertainty=asymmetric,
+            ),
+            dec_error=reported.CoordinateAxisError(unit=units.UnitAngle.ARCSECOND, uncertainty=asymmetric),
+            error_role=None,
+            level=None,
+        )
+    )
+
+    assert result.geometry == normalized.Rectangle(
+        position=normalized.SkyPosition(Decimal("12.5"), Decimal("-4.2")),
+        ra_minus=Decimal(1) / 240,
+        ra_plus=Decimal(1) / 120,
+        dec_minus=Decimal(1) / 3600,
+        dec_plus=Decimal(1) / 1800,
+    )
+
+
+@pytest.mark.parametrize(
+    ("direction", "angle", "expected"),
+    [("counterclockwise", "253", Decimal("73")), ("clockwise", "73", Decimal("107"))],
+)
+def test_normalize_ellipse_converts_axes_and_orientation(direction, angle, expected):
+    """Ellipse orientation is north-through-east modulo 180 degrees."""
+    result = normalized_localization(
+        reported.LocalizationEllipse(
+            kind="ellipse",
+            position=sky_position(decimal_pair("12.5", "-4.2")),
+            semi_major=token("60"),
+            semi_major_unit=units.UnitAngle.ARCMINUTE,
+            semi_minor=token("1800"),
+            semi_minor_unit=units.UnitAngle.ARCSECOND,
+            rotation=reported.RotationAngle(
+                angle=numeric_token(angle),
+                zero_direction="north",
+                rotation=direction,
+            ),
+            error_role="statistical",
+            level=None,
+        )
+    )
+
+    assert result.geometry == normalized.Ellipse(
+        position=normalized.SkyPosition(Decimal("12.5"), Decimal("-4.2")),
+        semi_major=Decimal("1"),
+        semi_minor=Decimal("0.5"),
+        orientation=expected,
+    )
+
+
+def test_normalize_ellipse_does_not_infer_missing_orientation():
+    """An unstated ellipse orientation remains absent."""
+    result = normalized_localization(
+        reported.LocalizationEllipse(
+            kind="ellipse",
+            position=sky_position(decimal_pair("12.5", "-4.2")),
+            semi_major=token("1"),
+            semi_major_unit=units.UnitAngle.DEGREE,
+            semi_minor=token("0.5"),
+            semi_minor_unit=units.UnitAngle.DEGREE,
+            rotation=None,
+            error_role=None,
+            level=None,
+        )
+    )
+
+    assert isinstance(result.geometry, normalized.Ellipse)
+    assert result.geometry.orientation is None
+
+
+def test_normalize_polygon_removes_normalized_closing_vertex_and_keeps_center():
+    """Closing equality is checked after each vertex is normalized."""
+    first = sky_position(decimal_pair("10", "20"))
+    second = sky_position(decimal_pair("11", "21"))
+    third = sky_position(decimal_pair("12", "22"))
+    closing = sky_position(
+        sexagesimal_pair(
+            ra_hour=reported.UnsignedIntegerToken(text="0", segment_id=0),
+            ra_minute=token("40"),
+            ra_second=None,
+            dec_degree=reported.IntegerToken(text="+20", segment_id=0),
+            dec_arcminute=token("0"),
+            dec_arcsecond=None,
+        )
+    )
+    result = normalized_localization(
+        reported.LocalizationPolygon(
+            kind="polygon",
+            vertices=[first, second, third, closing],
+            center=second,
+            level=None,
+        )
+    )
+
+    assert result.geometry == normalized.Polygon(
+        vertices=(
+            normalized.SkyPosition(Decimal("10"), Decimal("20")),
+            normalized.SkyPosition(Decimal("11"), Decimal("21")),
+            normalized.SkyPosition(Decimal("12"), Decimal("22")),
+        ),
+        center=normalized.SkyPosition(Decimal("11"), Decimal("21")),
+    )
+
+
+def test_normalize_annulus_derives_asymmetric_boundaries():
+    """Annulus uncertainty defines lower and upper radial boundaries."""
+    result = normalized_localization(
+        reported.LocalizationAnnulus(
+            kind="annulus",
+            center=sky_position(decimal_pair("12.5", "-4.2")),
+            radius=token("60"),
+            radius_unit=units.UnitAngle.ARCMINUTE,
+            radius_uncertainty=reported.AsymmetricUncertainty(
+                kind="asymmetric",
+                upper=token("12"),
+                lower=token("6"),
+            ),
+            level=None,
+        )
+    )
+
+    assert result.geometry == normalized.Annulus(
+        center=normalized.SkyPosition(Decimal("12.5"), Decimal("-4.2")),
+        inner_radius=Decimal("0.9"),
+        outer_radius=Decimal("1.2"),
+    )
+
+
+def test_normalize_polygon_rejects_too_few_vertices_after_closing_removal():
+    """A closing duplicate cannot disguise a two-vertex polygon."""
+    first = sky_position(decimal_pair("10", "20"))
+    second = sky_position(decimal_pair("11", "21"))
+    polygon = reported.LocalizationPolygon(
+        kind="polygon",
+        vertices=[first, second, first],
+        center=None,
+        level=None,
+    )
+
+    with pytest.raises(ValueError, match="at least three vertices"):
+        normalized_localization(polygon)
+
+
+def test_normalized_geometries_reject_invalid_relationships():
+    """Invalid radii and axis ordering fail instead of being repaired."""
+    position = normalized.SkyPosition(Decimal("1"), Decimal("2"))
+    with pytest.raises(ValueError, match="Circle radius"):
+        normalized.Circle(position, Decimal("0"))
+    with pytest.raises(ValueError, match="semi-major"):
+        normalized.Ellipse(position, Decimal("1"), Decimal("2"), None)
+    with pytest.raises(ValueError, match="inner radius"):
+        normalized.Annulus(position, Decimal("-0.1"), Decimal("1"))
+    with pytest.raises(ValueError, match="outer radius"):
+        normalized.Annulus(position, Decimal("1"), Decimal("1"))
+
+
+def test_circle_accepts_a_radius_of_180_degrees():
+    """The maximum angular radius is a valid boundary value."""
+    position = normalized.SkyPosition(Decimal("1"), Decimal("2"))
+
+    assert normalized.Circle(position, Decimal("180")).radius == Decimal("180")
+
+
+def test_circle_rejects_a_radius_above_180_degrees():
+    """A radius cannot exceed the maximum angular separation."""
+    position = normalized.SkyPosition(Decimal("1"), Decimal("2"))
+
+    with pytest.raises(ValueError, match="at most 180"):
+        normalized.Circle(position, Decimal("180.001"))
+
+
+def test_annulus_accepts_an_outer_radius_of_180_degrees():
+    """An annulus may extend to the maximum angular radius."""
+    position = normalized.SkyPosition(Decimal("1"), Decimal("2"))
+
+    assert normalized.Annulus(position, Decimal("179"), Decimal("180")).outer_radius == Decimal("180")
+
+
+def test_normalize_annulus_rejects_an_outer_radius_above_180_degrees():
+    """Adding the reported uncertainty must not produce an invalid outer radius."""
+    annulus = reported.LocalizationAnnulus(
+        kind="annulus",
+        center=sky_position(decimal_pair("1", "2")),
+        radius=token("179"),
+        radius_unit=units.UnitAngle.DEGREE,
+        radius_uncertainty=reported.SymmetricUncertainty(kind="symmetric", magnitude=token("2")),
+        level=None,
+    )
+
+    with pytest.raises(ValueError, match="at most 180"):
+        normalized_localization(annulus)
+
+
+def unsupported_localizations() -> list[reported.LocalizationRepresentation]:
+    """Return the three separate-systematics localization variants."""
+    position = sky_position(decimal_pair("12.5", "-4.2"))
+    circle_fields = {
+        "position": position,
+        "radius": token("1"),
+        "radius_unit": units.UnitAngle.DEGREE,
+        "level": None,
+        "error_role": "statistical",
+    }
+    return [
+        reported.CircleWithRadialSystematic(
+            kind="circle-with-radial-systematic",
+            **circle_fields,
+            systematic_error=token("0.1"),
+            systematic_unit=units.UnitAngle.DEGREE,
+        ),
+        reported.CircleWithSystematicMixture(
+            kind="circle-with-systematic-mixture",
+            **circle_fields,
+            systematics=[
+                reported.SystematicMixtureComponent(
+                    systematic_error=token("0.1"),
+                    weight=reported.Percent(kind="percent", value=token("50")),
+                    systematic_unit=units.UnitAngle.DEGREE,
+                ),
+                reported.SystematicMixtureComponent(
+                    systematic_error=token("0.2"),
+                    weight=reported.Percent(kind="percent", value=token("50")),
+                    systematic_unit=units.UnitAngle.DEGREE,
+                ),
+            ],
+        ),
+        reported.EllipseWithRadialSystematic(
+            kind="ellipse-with-radial-systematic",
+            position=position,
+            semi_major=token("1"),
+            semi_major_unit=units.UnitAngle.DEGREE,
+            semi_minor=token("0.5"),
+            semi_minor_unit=units.UnitAngle.DEGREE,
+            rotation=None,
+            error_role="statistical",
+            level=None,
+            systematic_error=token("0.1"),
+            systematic_unit=units.UnitAngle.DEGREE,
+            systematic_level=None,
+        ),
+    ]
+
+
+@pytest.mark.parametrize("value", unsupported_localizations())
+def test_normalize_explicitly_rejects_separate_systematics(value):
+    """Specialized models cannot fall through to their base geometry cases."""
+    with pytest.raises(NotImplementedError):
+        normalized_localization(value)

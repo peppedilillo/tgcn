@@ -10,6 +10,7 @@ from astropy.time import Time
 
 from . import reported
 from .instruments import Instrument
+from .units import angle_to_degree
 from .units import energy_to_kev
 from .units import time_to_second
 from .units import UnitFlux
@@ -196,19 +197,148 @@ class Fluence:
     instruments: tuple[Instrument, ...]
 
 
-# fmt: off
-type Quantity = (
-    DetectionTime
-    | T90
-    | T50
-    | Magnitude
-    | UpperLimit[Magnitude]
-    | Redshift
-    | Flux
-    | UpperLimit[Flux]
-    | Fluence
-)
-# fmt: on
+def _require_finite(value: Decimal, name: str) -> None:
+    if not value.is_finite():
+        raise ValueError(f"{name} must be finite.")
+
+
+@dataclass(frozen=True)
+class SkyPosition:
+    """Equatorial coordinates in decimal degrees in an unspecified frame."""
+
+    ra: Decimal
+    dec: Decimal
+
+    def __post_init__(self) -> None:
+        _require_finite(self.ra, "Right ascension")
+        _require_finite(self.dec, "Declination")
+        if not 0 <= self.ra < 360:
+            raise ValueError("Right ascension must be between 0 inclusive and 360 exclusive.")
+        if not -90 <= self.dec <= 90:
+            raise ValueError("Declination must be between -90 and 90.")
+
+
+@dataclass(frozen=True)
+class Point:
+    """A single equatorial position, without an extent."""
+
+    position: SkyPosition
+
+
+@dataclass(frozen=True)
+class Circle:
+    """A region within an angular radius of its position, in degrees."""
+
+    position: SkyPosition
+    radius: Decimal
+
+    def __post_init__(self) -> None:
+        _require_finite(self.radius, "Circle radius")
+        if not 0 < self.radius <= 180:
+            raise ValueError("Circle radius must be greater than 0 and at most 180 degrees.")
+
+
+@dataclass(frozen=True)
+class Rectangle:
+    """A coordinate-aligned region around a position.
+
+    Offsets are non-negative magnitudes in degrees of RA or declination,
+    not sky-projected distances. Minus offsets subtract from the corresponding
+    coordinate; plus offsets add to it. RA offsets are retained without wrapping.
+    """
+
+    position: SkyPosition
+    ra_minus: Decimal
+    ra_plus: Decimal
+    dec_minus: Decimal
+    dec_plus: Decimal
+
+    def __post_init__(self) -> None:
+        for name, value in (
+            ("RA minus offset", self.ra_minus),
+            ("RA plus offset", self.ra_plus),
+            ("declination minus offset", self.dec_minus),
+            ("declination plus offset", self.dec_plus),
+        ):
+            _require_finite(value, name)
+            if value < 0:
+                raise ValueError(f"{name} must be non-negative.")
+
+
+@dataclass(frozen=True)
+class Ellipse:
+    """An elliptical region with semi-axis lengths in degrees.
+
+    Orientation is the semi-major axis angle from north through east in
+    [0, 180) degrees. None means the orientation was not reported.
+    """
+
+    position: SkyPosition
+    semi_major: Decimal
+    semi_minor: Decimal
+    orientation: Decimal | None
+
+    def __post_init__(self) -> None:
+        _require_finite(self.semi_major, "Ellipse semi-major axis")
+        _require_finite(self.semi_minor, "Ellipse semi-minor axis")
+        if self.semi_major <= 0 or self.semi_minor <= 0:
+            raise ValueError("Ellipse axes must be greater than 0.")
+        if self.semi_major < self.semi_minor:
+            raise ValueError("Ellipse semi-major axis must not be smaller than its semi-minor axis.")
+        if self.orientation is not None:
+            _require_finite(self.orientation, "Ellipse orientation")
+            if not 0 <= self.orientation < 180:
+                raise ValueError("Ellipse orientation must be between 0 inclusive and 180 exclusive.")
+
+
+@dataclass(frozen=True)
+class Polygon:
+    """An ordered sequence of sky vertices with implicit closure.
+
+    The center is retained only when reported; it is not a computed centroid.
+    """
+
+    vertices: tuple[SkyPosition, ...]
+    center: SkyPosition | None
+
+    def __post_init__(self) -> None:
+        if len(self.vertices) < 3:
+            raise ValueError("Polygon requires at least three vertices.")
+
+
+@dataclass(frozen=True)
+class Annulus:
+    """A region between inner and outer angular radii in degrees.
+
+    The center defines the ring, not an estimated source position.
+    """
+
+    center: SkyPosition
+    inner_radius: Decimal
+    outer_radius: Decimal
+
+    def __post_init__(self) -> None:
+        _require_finite(self.inner_radius, "Annulus inner radius")
+        _require_finite(self.outer_radius, "Annulus outer radius")
+        if self.inner_radius < 0:
+            raise ValueError("Annulus inner radius must be non-negative.")
+        if self.inner_radius >= self.outer_radius:
+            raise ValueError("Annulus outer radius must be greater than its inner radius.")
+        if self.outer_radius > 180:
+            raise ValueError("Annulus outer radius must be at most 180 degrees.")
+
+
+type Geometry = Point | Circle | Rectangle | Ellipse | Polygon | Annulus
+
+
+@dataclass(frozen=True)
+class Localization:
+    """A sky geometry with its reported statistical interpretation and instruments."""
+
+    geometry: Geometry
+    confidence: Confidence | None
+    error_role: Literal["statistical", "systematic", "combined"] | None
+    instruments: tuple[Instrument, ...]
 
 
 def _mopt[T, U](value: T | None, transform: Callable[[T], U]) -> U | None:
@@ -251,6 +381,63 @@ def _normalize_statistical_level(level: reported.StatisticalUncertaintyLevel) ->
         kind=level.kind,
         value=Decimal(level.value.text),
     )
+
+
+def _last_written_digit_step(token: reported.NumericToken) -> Decimal:
+    return Decimal(1).scaleb(Decimal(token.text).as_tuple().exponent)
+
+
+def _coordinate_pair_step(pair: reported.CoordinatePair) -> Decimal:
+    if isinstance(pair, reported.DecimalCoordinatePair):
+        ra_step = _last_written_digit_step(pair.ra)
+        dec_step = _last_written_digit_step(pair.dec)
+    else:
+        ra_token = pair.ra_second if pair.ra_second is not None else pair.ra_minute
+        ra_unit = (
+            reported.UnitAngle.SEXAGESIMAL_SECOND
+            if pair.ra_second is not None
+            else reported.UnitAngle.SEXAGESIMAL_MINUTE
+        )
+        dec_token = pair.dec_arcsecond if pair.dec_arcsecond is not None else pair.dec_arcminute
+        dec_unit = reported.UnitAngle.ARCSECOND if pair.dec_arcsecond is not None else reported.UnitAngle.ARCMINUTE
+
+        ra_step = angle_to_degree(_last_written_digit_step(ra_token), ra_unit)
+        dec_step = angle_to_degree(_last_written_digit_step(dec_token), dec_unit)
+    return max(ra_step, dec_step)
+
+
+def _select_position_representation(position: reported.SkyPosition) -> reported.CoordinatePair:
+    """Choose the most precise complete pair, retaining source order for ties."""
+    return min(
+        position.representations,
+        key=lambda pair: (
+            _coordinate_pair_step(pair),
+            pair.notation != "decimal",
+        ),
+    )
+
+
+def _convert_position(pair: reported.CoordinatePair) -> SkyPosition:
+    """Convert one coordinate pair without assigning it a coordinate frame."""
+    if isinstance(pair, reported.DecimalCoordinatePair):
+        return SkyPosition(ra=Decimal(pair.ra.text), dec=Decimal(pair.dec.text))
+
+    ra = Decimal(pair.ra_hour.text) * 15
+    ra += angle_to_degree(Decimal(pair.ra_minute.text), reported.UnitAngle.SEXAGESIMAL_MINUTE)
+    if pair.ra_second is not None:
+        ra += angle_to_degree(Decimal(pair.ra_second.text), reported.UnitAngle.SEXAGESIMAL_SECOND)
+
+    dec = abs(Decimal(pair.dec_degree.text))
+    dec += angle_to_degree(Decimal(pair.dec_arcminute.text), reported.UnitAngle.ARCMINUTE)
+    if pair.dec_arcsecond is not None:
+        dec += angle_to_degree(Decimal(pair.dec_arcsecond.text), reported.UnitAngle.ARCSECOND)
+    if pair.dec_degree.text.startswith("-"):
+        dec = -dec
+    return SkyPosition(ra=ra, dec=dec)
+
+
+def _normalize_sky_position(position: reported.SkyPosition) -> SkyPosition:
+    return _convert_position(_select_position_representation(position))
 
 
 def _normalize_year(
@@ -532,12 +719,112 @@ def _normalize_fluence(
     )
 
 
+def _normalize_rotation(rotation: reported.RotationAngle) -> Decimal:
+    orientation = Decimal(rotation.angle.text)
+    if rotation.rotation == "clockwise":
+        orientation = -orientation
+    orientation %= 180
+    return orientation if orientation >= 0 else orientation + 180
+
+
+def _normalize_localization(quantity: reported.Localization) -> Localization:
+    value = quantity.value
+    confidence = None
+    error_role = None
+
+    match value:
+        case reported.CircleWithSystematicMixture():
+            raise NotImplementedError("Circle systematic mixtures are not supported.")
+        case reported.CircleWithRadialSystematic():
+            raise NotImplementedError("Circles with separate radial systematics are not supported.")
+        case reported.EllipseWithRadialSystematic():
+            raise NotImplementedError("Ellipses with separate radial systematics are not supported.")
+        case reported.LocalizationPoint():
+            geometry = Point(position=_normalize_sky_position(value.position))
+        case reported.LocalizationCircle():
+            geometry = Circle(
+                position=_normalize_sky_position(value.position),
+                radius=angle_to_degree(Decimal(value.radius.text), value.radius_unit),
+            )
+            confidence = _mopt(value.level, _normalize_statistical_level)
+            error_role = value.error_role
+        case reported.LocalizationRectangle():
+            ra_uncertainty = _normalize_uncertainty(value.ra_error.uncertainty)
+            dec_uncertainty = _normalize_uncertainty(value.dec_error.uncertainty)
+            geometry = Rectangle(
+                position=_normalize_sky_position(value.position),
+                ra_minus=angle_to_degree(ra_uncertainty.lower, value.ra_error.unit),
+                ra_plus=angle_to_degree(ra_uncertainty.upper, value.ra_error.unit),
+                dec_minus=angle_to_degree(dec_uncertainty.lower, value.dec_error.unit),
+                dec_plus=angle_to_degree(dec_uncertainty.upper, value.dec_error.unit),
+            )
+            confidence = _mopt(value.level, _normalize_statistical_level)
+            error_role = value.error_role
+        case reported.LocalizationEllipse():
+            geometry = Ellipse(
+                position=_normalize_sky_position(value.position),
+                semi_major=angle_to_degree(Decimal(value.semi_major.text), value.semi_major_unit),
+                semi_minor=angle_to_degree(Decimal(value.semi_minor.text), value.semi_minor_unit),
+                orientation=_mopt(value.rotation, _normalize_rotation),
+            )
+            confidence = _mopt(value.level, _normalize_statistical_level)
+            error_role = value.error_role
+        case reported.LocalizationPolygon():
+            vertices = tuple(_normalize_sky_position(vertex) for vertex in value.vertices)
+            if vertices[-1] == vertices[0]:
+                vertices = vertices[:-1]
+            geometry = Polygon(
+                vertices=vertices,
+                center=_mopt(value.center, _normalize_sky_position),
+            )
+            confidence = _mopt(value.level, _normalize_statistical_level)
+        case reported.LocalizationAnnulus():
+            radius = angle_to_degree(Decimal(value.radius.text), value.radius_unit)
+            uncertainty = _convert_uncertainty(
+                _normalize_uncertainty(value.radius_uncertainty),
+                partial(angle_to_degree, unit=value.radius_unit),
+            )
+            geometry = Annulus(
+                center=_normalize_sky_position(value.center),
+                inner_radius=radius - uncertainty.lower,
+                outer_radius=radius + uncertainty.upper,
+            )
+            confidence = _mopt(value.level, _normalize_statistical_level)
+        case _:
+            raise NotImplementedError("Unsupported localization geometry.")
+
+    return Localization(
+        geometry=geometry,
+        confidence=confidence,
+        error_role=error_role,
+        instruments=tuple(quantity.instruments),
+    )
+
+
+# fmt: off
+type Quantity = (
+    Localization
+    | DetectionTime
+    | T90
+    | T50
+    | Magnitude
+    | UpperLimit[Magnitude]
+    | Redshift
+    | Flux
+    | UpperLimit[Flux]
+    | Fluence
+)
+# fmt: on
+
+
 def normalize(
     rq: reported.Quantity,
     *,
     reference_year: int | None = None,
 ) -> Quantity:
     match rq:
+        case reported.Localization():
+            return _normalize_localization(rq)
         case reported.DetectionTime():
             return _normalize_detection_time(rq, reference_year)
         case reported.Duration():

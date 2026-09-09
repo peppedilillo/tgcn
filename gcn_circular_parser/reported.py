@@ -649,7 +649,7 @@ class LocalizationAnnulus(_Model):
     ]
     radius_unit: UnitAngularDistance
     radius_uncertainty: Annotated[
-        Uncertainty | None,
+        Uncertainty,
         Field(description="The uncertainty defining the inner and outer boundaries."),
     ]
     level: LocalizationStatisticalLevel

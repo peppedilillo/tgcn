@@ -159,6 +159,23 @@ def test_annulus_retains_radius_uncertainty():
     assert annulus.radius_uncertainty == uncertainty()
 
 
+@pytest.mark.parametrize("radius_uncertainty", [pytest.param(None, id="null"), pytest.param("missing", id="missing")])
+def test_annulus_requires_radius_uncertainty(radius_uncertainty):
+    """An annulus cannot be defined without its radial uncertainty."""
+    fields = {
+        "kind": "annulus",
+        "center": sky_position(),
+        "radius": reported.UnsignedNumericToken(text="1", segment_id=0),
+        "radius_unit": "degree",
+        "level": None,
+    }
+    if radius_uncertainty != "missing":
+        fields["radius_uncertainty"] = radius_uncertainty
+
+    with pytest.raises(ValidationError, match="radius_uncertainty"):
+        reported.LocalizationAnnulus(**fields)
+
+
 @pytest.mark.parametrize("localization", specialized_localizations())
 def test_specialized_localizations_round_trip_through_the_union(localization):
     """Each systematic-error representation retains its concrete model."""
