@@ -24,6 +24,13 @@ dev = [
     "pre-commit>=4.6.2",
     "pytest>=9.1.1",
 ]
+notebooks = [
+    "jupyterlab>=4.6.3",
+    "jupytext>=1.19.5",
+    "matplotlib>=3.11.1",
+    "pandas>=3.0.5",
+    "scikit-learn>=1.9.0",
+]
 
 [project.scripts]
 print = 'scripts.print:main'
@@ -35,7 +42,6 @@ benchmark = 'scripts.benchmark:main'
 bsplit = 'scripts.bsplit:main'
 btemplates = 'scripts.btemplates:main'
 brun = 'scripts.brun:main'
-beval = 'scripts.beval:main'
 
 [tool.pytest.ini_options]
 pythonpath = ["tests"]

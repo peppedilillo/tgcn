@@ -19,3 +19,5 @@ Guidelines:
 * When you commit yourself, commit as codex.
 * Document in `reports` directory are references and implementation details are 
   out of their scope.
+* Do not waste tokens on .ipynb notebooks. We are working with paired .py  
+  jupytext notebook to avoid this.

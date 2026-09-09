@@ -84,6 +84,6 @@ uv run brun quantities <(jq -c 'select(.is_devel == false)' benchmarks/manifest.
   --batch-size 16 > benchmarks/predictions/quantities.valid.jsonl
   
 
-# evaluate development and validation predictions against gold line labels
-uv run beval lines benchmarks/manifest.jsonl benchmarks/labels/lines.jsonl benchmarks/predictions/lines.jsonl
+# evaluate line segmentation predictions interactively
+uv run --group notebooks jupyter lab benchmarks/_notebooks
 ```
