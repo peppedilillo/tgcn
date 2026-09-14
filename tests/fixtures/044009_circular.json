@@ -1,9 +1,0 @@
-{
-  "submitter": "Wenxiong Li at NAOC <liwenxiong1992@gmail.com>",
-  "body": "Wenxiong Li, Runduo Liang (NAOC), Iair Arcavi, Ido Keinan (TAU), David Sand (U of Arizona)\nWe observed the position of the EP-WXT trigger 01709258851 with a Las Cumbres 1m telescope at Sutherland Observatory, South Africa, 50 mins after the Einstein Probe WXT trigger. We took 4x300s exposures in the broad optical w band.\nWe didn’t detect any uncataloged source within the EP-WXT error circle down to a limiting r-band mag of 21.5 mag.",
-  "createdOn": 1773536855604,
-  "submittedHow": "web",
-  "subject": "The EP-WXT trigger 01709258851: Las Cumbres upper limit",
-  "format": "text/plain",
-  "circularId": 44009
-}

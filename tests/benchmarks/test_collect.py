@@ -1,0 +1,130 @@
+"""Tests for downloading and selecting a benchmark corpus."""
+
+from io import BytesIO
+import json
+from urllib.error import HTTPError
+from urllib.error import URLError
+
+from click.testing import CliRunner
+import pytest
+
+from gcn_circular_tools import _circular
+from gcn_circular_tools.benchmarks import collect
+
+
+@pytest.fixture
+def downloads(monkeypatch):
+    """Serve a small corpus with duplicate bodies and repeated metadata."""
+    records = [
+        {"circularId": 1, "body": "one", "eventId": "a", "submitter": "x", "subject": "First"},
+        {"circularId": 2, "body": "two", "eventId": "b", "submitter": "x"},
+        {"circularId": 3, "body": "one", "eventId": "c", "submitter": "y"},
+        {"circularId": 4, "body": "four", "eventId": "a", "submitter": "y"},
+        {"circularId": 5, "body": "five", "eventId": "d", "submitter": "z"},
+    ]
+    monkeypatch.setattr(collect, "download_circular", lambda identifier, **kwargs: json.dumps(records[identifier - 1]))
+    return records
+
+
+def test_writes_complete_records_and_keeps_first_duplicate_body(downloads):
+    """The selected JSONL retains all source fields and the first repeated body."""
+    result = CliRunner().invoke(collect.main, ["1", "6"])
+
+    assert result.exit_code == 0
+    records = [json.loads(line) for line in result.stdout.splitlines()]
+    assert {row["circularId"] for row in records} == {1, 2, 4, 5}
+    assert all(row == downloads[row["circularId"] - 1] for row in records)
+    assert "Removed 1 circulars with duplicate body." in result.stderr
+
+
+def test_selection_is_repeatable(downloads):
+    """Identical downloads and seeds produce identical JSONL in the same order."""
+    runner = CliRunner()
+    first = runner.invoke(collect.main, ["1", "6", "--seed", "7", "--min-diverse", "1"])
+    second = runner.invoke(collect.main, ["1", "6", "--seed", "7", "--min-diverse", "1"])
+
+    assert first.exit_code == second.exit_code == 0
+    assert first.stdout == second.stdout
+
+
+def test_lower_diversity_benchmark_is_a_subset(downloads):
+    """Increasing the target adds records without replacing existing ones."""
+    runner = CliRunner()
+    lower = runner.invoke(collect.main, ["1", "6", "--min-diverse", "1"])
+    higher = runner.invoke(collect.main, ["1", "6", "--min-diverse", "2"])
+
+    assert lower.exit_code == higher.exit_code == 0
+    lower_ids = {row["circularId"] for row in map(json.loads, lower.stdout.splitlines())}
+    higher_ids = {row["circularId"] for row in map(json.loads, higher.stdout.splitlines())}
+    assert lower_ids < higher_ids
+
+
+def test_defaults_retain_original_range_and_selection(monkeypatch):
+    """The defaults download the original range and use its sampling settings."""
+    requested = []
+
+    def download(identifier, **kwargs):
+        requested.append(identifier)
+        return json.dumps({"circularId": identifier, "body": str(identifier), "eventId": str(identifier)})
+
+    monkeypatch.setattr(collect, "download_circular", download)
+    result = CliRunner().invoke(collect.main, [])
+
+    assert result.exit_code == 0
+    assert requested == list(range(43705, 45434))
+    records = [{"circularId": i, "body": str(i), "eventId": str(i)} for i in requested]
+    assert [json.loads(line) for line in result.stdout.splitlines()] == collect.build_benchmark(records, 100, 42)
+
+
+def test_skips_missing_circulars(monkeypatch):
+    """A 404 does not prevent subsequent circulars from being collected."""
+
+    def download(url):
+        if url.endswith("1.json"):
+            raise HTTPError(url, 404, "Not Found", None, None)
+        return BytesIO(b'{"circularId":2,"body":"two","eventId":"a"}')
+
+    monkeypatch.setattr(_circular, "urlopen", download)
+    result = CliRunner().invoke(collect.main, ["1", "3"])
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["circularId"] == 2
+    assert "Skipping 1: circular not found." in result.stderr
+
+
+@pytest.mark.parametrize("error", [HTTPError("url", 503, "Unavailable", None, None), URLError("offline")])
+def test_download_failure_emits_no_partial_corpus(monkeypatch, error):
+    """A failed download stops collection before any JSONL is emitted."""
+
+    def download(url):
+        if url.endswith("2.json"):
+            raise error
+        return BytesIO(b'{"circularId":1,"body":"one","eventId":"a"}')
+
+    monkeypatch.setattr(_circular, "urlopen", download)
+    result = CliRunner().invoke(collect.main, ["1", "3"])
+
+    assert result.exit_code != 0
+    assert not result.stdout
+    assert "Could not download" in result.stderr
+
+
+@pytest.mark.parametrize("payload", [b"bad json", b"[]", b'{"circularId":1}', b'{"circularId":2,"body":"wrong ID"}'])
+def test_rejects_malformed_circulars(monkeypatch, payload):
+    """Malformed source records fail with a circular-specific diagnostic."""
+    monkeypatch.setattr(collect, "download_circular", lambda *args, **kwargs: payload)
+    result = CliRunner().invoke(collect.main, ["1", "2"])
+
+    assert result.exit_code != 0
+    assert not result.stdout
+    assert "Could not read circular 1" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "arguments", [["--", "-1", "2"], ["2", "2"], ["3", "2"], ["--min-diverse", "-1"], ["--seed", "bad"]]
+)
+def test_rejects_invalid_options_before_downloading(monkeypatch, arguments):
+    """Invalid ranges and sampling options fail without network requests."""
+    monkeypatch.setattr(collect, "download_circular", lambda *args, **kwargs: pytest.fail("Unexpected download"))
+
+    assert CliRunner().invoke(collect.main, arguments).exit_code != 0

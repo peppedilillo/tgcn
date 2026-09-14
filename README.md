@@ -23,9 +23,6 @@ review API tests are skipped when FastAPI is unavailable.
 ## Spell book
 
 ```shell
-# download 1000 fixtures from nasa as .json
-uv run collect 44415 45416
-
 # load your LLM configuration
 export $(xargs < .secrets)
 
@@ -37,22 +34,23 @@ uv run report 45521
 # run print and monitor tools on stdin
 jq -c 'select(.circularId == 44915)' benchmarks/dataset/data/*.jsonl | uv run segment -
 
-# build randomized benchmark from fixture corpus
-uv run benchmark tests/fixtures > benchmarks/dataset/data/benchmark.jsonl
+# download and select the randomized benchmark (defaults: 43705 through 45433)
+uv run collect > benchmarks/dataset/data/benchmark.jsonl
+# optionally specify a different range, diversity target, or seed
+# uv run collect 43705 45434 --min-diverse 100 --seed 42
 
-# split randomized and curated benchmarks and outputs manifest
-# ! you are supposed to fill the manifest line with `is_devel` set yourself !
-uv run bsplit benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
-  > benchmarks/dataset/manifest.jsonl
+# build a metadata manifest; --curated-benchmark is optional
+uv run manifest benchmarks/dataset/data/benchmark.jsonl \
+  --curated-benchmark benchmarks/dataset/data/curated.jsonl > benchmarks/dataset/manifest.jsonl
 
 # annotate every manifest record with the line classifier
 mkdir -p benchmarks/dataset/predictions
-uv run brun lines benchmarks/dataset/manifest.jsonl \
+uv run run lines benchmarks/dataset/manifest.jsonl \
   benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
   --batch-size 16 > benchmarks/dataset/predictions/lines.jsonl
 
 # extract quantities using those line annotations; omit --lines to annotate contextually
-uv run brun quantities benchmarks/dataset/manifest.jsonl \
+uv run run quantities benchmarks/dataset/manifest.jsonl \
   benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
   --lines benchmarks/dataset/predictions/lines.jsonl --batch-size 16 > benchmarks/dataset/predictions/quantities.jsonl
 
@@ -65,7 +63,7 @@ jq -c --slurpfile previous benchmarks/dataset/predictions/quantities.tmp.jsonl '
   ($previous | map(select(.segments == null or .quantities == null) | .circularId)) as $failed
   | select(.circularId as $id | $failed | index($id))
 ' benchmarks/dataset/manifest.jsonl > "$retry_manifest"
-uv run brun quantities "$retry_manifest" benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
+uv run run quantities "$retry_manifest" benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
   --lines benchmarks/dataset/labels/lines.jsonl --batch-size 4 > "$retry_output"
 # merge retries back in manifest order, retaining escaped non-ASCII characters
 jq -can --slurpfile manifest benchmarks/dataset/manifest.jsonl \
@@ -83,31 +81,18 @@ jq -can --slurpfile manifest benchmarks/dataset/manifest.jsonl \
 ' > benchmarks/dataset/predictions/quantities.jsonl
 
 # rerun repeated manifest entries to check output stability
-uv run brun lines benchmarks/dataset/manifest.jsonl \
+uv run run lines benchmarks/dataset/manifest.jsonl \
   benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
   --allow-duplicate > benchmarks/dataset/predictions/lines.stability.jsonl
 
-# filter the manifest externally to run one split
-jq -c 'select(.is_devel == true)' benchmarks/dataset/manifest.jsonl | \
-  uv run brun lines - benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
-  --batch-size 16 > benchmarks/dataset/predictions/lines.devel.jsonl
-jq -c 'select(.is_devel == false)' benchmarks/dataset/manifest.jsonl | \
-  uv run brun quantities - benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
-  --lines benchmarks/dataset/predictions/lines.jsonl --batch-size 16 \
-  > benchmarks/dataset/predictions/quantities.valid.jsonl
-
-# in zsh, filter the manifest externally to run one split
-uv run brun lines <(jq -c 'select(.is_devel == true)' benchmarks/dataset/manifest.jsonl) \
-  benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
-  --batch-size 16 > benchmarks/dataset/predictions/lines.devel.jsonl
-uv run brun quantities <(jq -c 'select(.is_devel == false)' benchmarks/dataset/manifest.jsonl) \
-  benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
-  --lines benchmarks/dataset/predictions/lines.jsonl \
-  --batch-size 16 > benchmarks/dataset/predictions/quantities.valid.jsonl
+# filter the manifest externally to annotate only curated circulars
+jq -c 'select(.is_curated)' benchmarks/dataset/manifest.jsonl | \
+  uv run run lines - benchmarks/dataset/data/curated.jsonl \
+  --batch-size 16 > benchmarks/dataset/predictions/lines.curated.jsonl
 
 # review predictions and edit labels in a local browser
 # omit the circular ID to start from the first manifest entry
-uv run --group tools breview 44370 \
+uv run --group tools review 44370 \
   --manifest benchmarks/dataset/manifest.jsonl \
   --labels benchmarks/dataset/labels/quantities.astra.9b2ccf5b.jsonl \
   --predictions benchmarks/dataset/predictions/quantities.jsonl

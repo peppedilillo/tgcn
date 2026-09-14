@@ -2,8 +2,6 @@
 
 from datetime import datetime
 from datetime import timezone
-import json
-from pathlib import Path
 
 from _reported_samples import event_time
 from pydantic import ValidationError
@@ -16,8 +14,6 @@ from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.circulars import CircularAnnotatedLine
 from gcn_circular_parser.circulars import CircularQuantity
 from gcn_circular_parser.circulars import CircularSegment
-
-FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def circular_data(**overrides):
@@ -166,15 +162,11 @@ def test_quantity_extraction_drops_only_tables_longer_than_eleven_lines(monkeypa
     assert result.model_dump(exclude={"body", "quantities"}) == segmented.model_dump(exclude={"body"})
 
 
-@pytest.mark.parametrize("fixture", sorted(FIXTURES.glob("0444*_circular.json")))
-def test_parses_circular_fixture(fixture):
+def test_parses_circular_fixture(circular_json):
     """Fixture JSON maps to Circular model."""
-    source = json.loads(fixture.read_bytes())
-    Circular.from_json(fixture.read_bytes())
+    Circular.from_json(circular_json)
 
 
-@pytest.mark.parametrize("fixture", sorted(FIXTURES.glob("0444*_circular.json")))
-def test_parses_circularline_fixture(fixture):
+def test_parses_circularline_fixture(circular_json):
     """Fixture JSON maps to CircularLine model."""
-    source = json.loads(fixture.read_bytes())
-    _CircularLine.from_circular(Circular.from_json(fixture.read_bytes()))
+    _CircularLine.from_circular(Circular.from_json(circular_json))

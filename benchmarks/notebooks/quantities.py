@@ -22,7 +22,6 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
 
-SHOW_VALID = False
 LINE_KINDS = ["authoright", "table", "other"]
 
 
@@ -42,7 +41,6 @@ predictions_path = ROOT / "benchmarks/dataset/predictions/quantities.jsonl"
 
 sep = lambda s: "\n" + "-" * (80 - len(s))
 
-datasets = ("devel", "valid") if SHOW_VALID else ("devel",)
 
 # %% [markdown]
 # # Quantities extraction evaluation
@@ -66,11 +64,11 @@ def read_jsonl(path: Path) -> list[dict[str, object]]:
 
 
 manifest = read_jsonl(manifest_path)
-dataset_by_circular = {record["circularId"]: "devel" if record["is_devel"] else "valid" for record in manifest}
+manifest_ids = {record["circularId"] for record in manifest}
 
-labels = read_jsonl(label_path)
+labels = [record for record in read_jsonl(label_path) if record["circularId"] in manifest_ids]
 assert not any([l["quantities"] is None for l in labels])
-predictions = read_jsonl(predictions_path)
+predictions = [record for record in read_jsonl(predictions_path) if record["circularId"] in manifest_ids]
 # these are the
 predictions_missing_ids = [
     *map(
@@ -87,9 +85,9 @@ predictions = [*filter(lambda l: l["circularId"] not in predictions_missing_ids,
 # %%
 from pydantic import TypeAdapter
 
-from gcn_circular_benchmarks import central_value
-from gcn_circular_benchmarks import match_quantities
-from gcn_circular_benchmarks import Quantity
+from gcn_circular_tools.benchmarks import central_value
+from gcn_circular_tools.benchmarks import match_quantities
+from gcn_circular_tools.benchmarks import Quantity
 from gcn_circular_parser import normalized
 from gcn_circular_parser import reported
 
@@ -124,7 +122,6 @@ _l = len(quantities)
 quantities = [q for q in quantities if q.normalized is not None]
 print(f"Quantities with unsupported types: {_l - len(quantities)}.")
 quantity_df = pd.DataFrame(quantities, columns=Quantity._fields)
-quantity_df["dataset"] = [dataset_by_circular[q.circular_id] for q in quantities]
 quantity_df
 
 
@@ -162,7 +159,6 @@ matches_df = pd.DataFrame(
         "ambiguous",
     ],
 )
-matches_df["dataset"] = matches_df.circular_id.map(dataset_by_circular)
 matches_df["ambiguous"] = matches_df.ambiguous.astype(bool)
 matches_df
 
@@ -199,26 +195,12 @@ def match_statistics(quantity_df, pairs):
     return stats
 
 
-exact_stats = {}
-match_stats = {}
-for dataset in datasets:
-    dataset_quantities = quantity_df.loc[quantity_df.dataset == dataset]
-    dataset_matches = matches_df.loc[matches_df.dataset == dataset]
-    exact_stats[dataset] = match_statistics(
-        dataset_quantities,
-        dataset_matches.loc[dataset_matches.match_rule == "full"],
-    )
-    match_stats[dataset] = match_statistics(dataset_quantities, dataset_matches)
+exact_stats = match_statistics(quantity_df, matches_df.loc[matches_df.match_rule == "full"])
+match_stats = match_statistics(quantity_df, matches_df)
 
-for title, tables in (("EXACT MATCHES", exact_stats), ("CV MATCHES", match_stats)):
+for title, stats in (("EXACT MATCHES", exact_stats), ("CV MATCHES", match_stats)):
     print(f"{sep(title)}{title}:")
-    for dataset, stats in tables.items():
-        print(f"\n{dataset}:")
-        print(
-            stats.to_string(
-                formatters={column: "{:.1%}".format for column in ("precision", "recall", "F1")}, na_rep="—"
-            )
-        )
+    print(stats.to_string(formatters={column: "{:.1%}".format for column in ("precision", "recall", "F1")}, na_rep="—"))
 
 # %% [markdown]
 # ## Non-central attribute agreement
@@ -271,19 +253,12 @@ attribute_matches = pd.DataFrame(
         "matched",
     ],
 )
-attribute_matches["dataset"] = attribute_matches.label_id.map(quantity_df.set_index("id").dataset)
-attribute_stats = {}
+attribute_stats = attribute_matches.groupby(["type", "attribute"]).matched.agg(compared="size", matched="sum")
+attribute_stats["different"] = attribute_stats.compared - attribute_stats.matched
+attribute_stats["agreement"] = attribute_stats.matched / attribute_stats.compared
 
 print(f"{sep(_s:='SEMANTIC MATCHES')}{_s}:")
-for dataset in datasets:
-    dataset_attributes = attribute_matches.loc[attribute_matches.dataset == dataset]
-    stats = dataset_attributes.groupby(["type", "attribute"]).matched.agg(compared="size", matched="sum")
-    stats["different"] = stats.compared - stats.matched
-    stats["agreement"] = stats.matched / stats.compared
-    attribute_stats[dataset] = stats
-    ambiguous_count = matches_df.loc[matches_df.dataset == dataset, "ambiguous"].sum()
-    print(f"\n{dataset}:")
-    print(f"Ambiguous pairs excluded: {ambiguous_count}")
-    print(stats.to_string(formatters={"agreement": "{:.1%}".format}))
+print(f"Ambiguous pairs excluded: {matches_df.ambiguous.sum()}")
+print(attribute_stats.to_string(formatters={"agreement": "{:.1%}".format}))
 
 # %%

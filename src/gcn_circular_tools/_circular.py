@@ -28,13 +28,15 @@ def parse_circular_source(source: str) -> int | None:
     return int(source)
 
 
-def download_circular(circular_id: int) -> bytes:
-    """Download the JSON payload for one circular."""
+def download_circular(circular_id: int, *, missing_ok: bool = False) -> bytes | None:
+    """Download circular JSON, optionally returning None for a missing ID."""
     url = circular_url(circular_id)
     try:
         with urlopen(url) as response:
             return response.read()
     except HTTPError as error:
+        if missing_ok and error.code == 404:
+            return None
         raise click.ClickException(f"Could not download {url}: HTTP {error.code}") from error
     except URLError as error:
         raise click.ClickException(f"Could not download {url}: {error.reason}") from error

@@ -1,4 +1,7 @@
-"""Explicit opt-in for the browser smoke test."""
+"""Shared circular samples and explicit opt-in for browser tests."""
+
+import json
+from pathlib import Path
 
 import pytest
 
@@ -13,3 +16,12 @@ def pytest_collection_modifyitems(config, items):
         for item in items:
             if "browser" in item.keywords:
                 item.add_marker(skip)
+
+
+@pytest.fixture(
+    params=Path(__file__).with_name("fixtures.jsonl").read_text().splitlines(),
+    ids=lambda line: str(json.loads(line)["circularId"]),
+)
+def circular_json(request):
+    """Return one saved circular as JSON bytes."""
+    return request.param.encode("utf-8")

@@ -1,9 +1,0 @@
-{
-  "subject": "Swift BAT trigger 1500287: A solar flare",
-  "body": "P. A. Evans (U Leicester), C. Gronwall (PSU), R. Gupta (NASA GSFC) and\nA. Y. Lien (U Tampa) report on behalf of the Neil Gehrels Swift\nObservatory Team:\n\nBAT trigger 1500287 is not a GRB, but was caused by a solar flare.\n\nSwift's automatic slews are currently disabled, so there will be no XRT or UVOT data for this trigger.\n\n",
-  "circularId": 43985,
-  "submitter": "Amy <yarleen@gmail.com>",
-  "bibcode": "2026GCN.43985....1E",
-  "submittedHow": "email",
-  "createdOn": 1773401297603
-}

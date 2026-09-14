@@ -1,9 +1,0 @@
-{
-  "body": "WeiKang Zheng (UCB), Xuhui Han (NAOC), Pinpin Zhang (NAOC) and\n\nAlexei V. Filippenko (UCB) report on behalf of the KAIT GRB team:\n\n\nThe 0.76-m Katzman Automatic Imaging Telescope (KAIT), located at\n\nLick Observatory, automatically responded to the EP-WXT trigger\n\n01709259586 (Wu et al., GCN 44213) starting at 05:46 UT, about 27\n\nminutes after the trigger. A set of B,V,R,I and clear (roughly R)\n\nfilter images were obtained and lasted for ~1.5 hours. We performed\n\nphotometry on the suggested flare star UCAC4 498-055345 and did not\n\nfind obvious variability on its brightness at 0.1 mag level.\n",
-  "bibcode": "2026GCN.44322....1Z",
-  "subject": "EP-WXT trigger 01709259586: KAIT optical observations",
-  "submittedHow": "email",
-  "createdOn": 1776409065631,
-  "circularId": 44322,
-  "submitter": "Weikang Zheng at UC Berkeley <weikang@berkeley.edu>"
-}

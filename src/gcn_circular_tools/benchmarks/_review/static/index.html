@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="review-token" content="REVIEW_SESSION_TOKEN">
+    <title>Benchmark review</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+    <h1>Benchmark review</h1>
+    <form id="lookup"><label>Circular ID <input id="circular-id"
+                                                inputmode="numeric"
+                                                size="8"></label>
+        <button>Open</button>
+    </form>
+    <button id="previous">Previous</button>
+    <button id="next">Next</button>
+    <div class="filters" aria-label="Filters">
+        <strong>Filter:</strong>
+        <label><input type="checkbox" id="differences-only"> Differences or
+            errors</label>
+        <span class="filter-separator" aria-hidden="true"></span>
+        <label><strong>Select:</strong> <select id="circulars"
+                                                aria-label="Circulars"></select></label>
+    </div>
+</header>
+<p id="message" role="status">Loading annotations…</p>
+<main>
+    <section>
+        <h2>Source</h2>
+        <p id="source-note"></p>
+        <div id="source"></div>
+    </section>
+    <section>
+        <div class="comparison-heading">
+            <h2>Comparison</h2>
+            <label>View <select id="view">
+                <option value="raw">Reported</option>
+                <option value="normalized">Normalized</option>
+            </select></label>
+        </div>
+        <p id="record-note"></p>
+        <div id="comparison-diagnostics"></div>
+        <div id="rows"></div>
+    </section>
+    <section>
+        <h2>Label editor <span id="dirty"></span></h2>
+        <div class="actions">
+            <button id="add">Add</button>
+            <button id="duplicate">Duplicate</button>
+            <button id="delete">Delete</button>
+            <button id="copy">Copy prediction</button>
+            <button id="revert">Revert item</button>
+        </div>
+        <label for="editor">Selected quantity JSON</label>
+        <textarea id="editor" spellcheck="false"
+                  aria-label="Selected quantity JSON"></textarea>
+        <div class="actions">
+            <button id="validate">Validate &amp; preview</button>
+            <button id="save" disabled>Save label</button>
+            <button id="discard">Discard draft</button>
+            <button id="reload">Reload file</button>
+        </div>
+        <p>Saving checks every quantity. Normalization diagnostics do not block
+            saving. Review the source to judge scientific correctness.</p>
+        <div id="validation"></div>
+        <h3>Changes to label</h3>
+        <div id="changes"></div>
+        <details>
+            <summary>Complete draft JSON (copy before reloading)</summary>
+            <pre id="draft"></pre>
+        </details>
+        <details id="schema-details">
+            <summary>Current quantity JSON Schema</summary>
+            <pre id="schema"></pre>
+        </details>
+    </section>
+</main>
+</body>
+</html>

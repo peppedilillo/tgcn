@@ -82,11 +82,6 @@ for name, records, lines in [("labels", label_records, label), ("predictions", p
     kinds = ", ".join(f"{kind}={count:,}" for kind, count in lines["kind"].value_counts().items())
     print(f"{name:12} {len(records):,} circulars, {len(lines):,} lines ({kinds})")
 
-print("\nSPLITS:")
-for name, is_devel in [("devel", True), ("valid", False)]:
-    count = manifest["is_devel"].eq(is_devel).sum()
-    print(f"{name:12} {count:,}/{len(manifest):,} circulars ({count / len(manifest):.1%})")
-
 print("\nMISSING FROM MANIFEST:")
 for name, records in [("gold", label_records), ("predictions", prediction_records)]:
     print(f"{name:12} {len(manifest_ids - set(records['circularId'])):,} circulars")
@@ -103,7 +98,6 @@ circulars = circulars[
         "circularId",
         "eventId",
         "value",
-        "is_devel",
         "kind_label",
         "kind_predictions",
     ]
@@ -133,18 +127,14 @@ from sklearn.metrics import precision_score
 from sklearn.metrics import recall_score
 
 print(f"{sep(_s:='SCORE RECAP')}{_s}:")
-for split in ("DEVEL", "VALID"):
-    for mode in ("macro", "micro", "weighted"):
-        y_true, y_pred = (
-            (_c := circulars[circulars["is_devel"] == (split == "DEVEL")])["kind_label"],
-            _c["kind_predictions"],
-        )
-        precision = precision_score(y_true, y_pred, average=mode)
-        recall = recall_score(y_true, y_pred, average=mode)
-        f1 = f1_score(y_true, y_pred, average=mode)
+for mode in ("macro", "micro", "weighted"):
+    y_true, y_pred = circulars["kind_label"], circulars["kind_predictions"]
+    precision = precision_score(y_true, y_pred, average=mode)
+    recall = recall_score(y_true, y_pred, average=mode)
+    f1 = f1_score(y_true, y_pred, average=mode)
 
-        print(f"{split}.{mode} precision: {100 * precision:.2f}%")
-        print(f"{split}.{mode} recall:    {100 * recall:.2f}%")
-        print(f"{split}.{mode} f1:        {100 * f1:.2f}%\n")
+    print(f"{mode} precision: {100 * precision:.2f}%")
+    print(f"{mode} recall:    {100 * recall:.2f}%")
+    print(f"{mode} f1:        {100 * f1:.2f}%\n")
 
 # %%
