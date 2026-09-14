@@ -4,7 +4,7 @@ import json
 
 from click.testing import CliRunner
 
-from scripts import bsplit
+from gcn_circular_tools import bsplit
 
 
 def write_jsonl(path, records):

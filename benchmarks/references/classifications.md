@@ -3,9 +3,9 @@
 ## Scope and counting
 
 This reference audits the complete development split selected by
-`benchmarks/manifest.jsonl`: 170 unique Circulars, made up of 137 records from
-`benchmarks/data/benchmark.jsonl` and 33 from
-`benchmarks/data/curated.jsonl`. Every development record was matched by
+`dataset/manifest.jsonl`: 170 unique Circulars, made up of 137 records from
+`dataset/data/benchmark.jsonl` and 33 from
+`dataset/data/curated.jsonl`. Every development record was matched by
 `circularId`, and its complete subject and body were examined. The manifest
 `eventId` field was used only to select records, not as evidence for a class.
 

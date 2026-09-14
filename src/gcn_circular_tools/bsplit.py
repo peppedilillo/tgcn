@@ -7,8 +7,8 @@ from typing import Any
 
 import click
 
-from scripts._manifest import JsonlRecord
-from scripts._manifest import read_jsonl
+from ._manifest import JsonlRecord
+from ._manifest import read_jsonl
 
 DEVEL_SPLIT_DEFAULT = 70
 RANDOM_SEED_DEFAULT = 42

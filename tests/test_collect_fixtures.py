@@ -4,7 +4,7 @@ from urllib.error import HTTPError
 
 from click.testing import CliRunner
 
-from scripts import collect
+from gcn_circular_tools import collect
 
 
 class Response:

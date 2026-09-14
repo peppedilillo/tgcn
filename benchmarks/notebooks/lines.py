@@ -31,9 +31,9 @@ def repository_root() -> Path:
 
 
 ROOT = repository_root()
-manifest_path = ROOT / "benchmarks/manifest.jsonl"
-label_path = ROOT / "benchmarks/labels/lines.jsonl"
-predictions_path = ROOT / "benchmarks/predictions/lines.jsonl"
+manifest_path = ROOT / "benchmarks/dataset/manifest.jsonl"
+label_path = ROOT / "benchmarks/dataset/labels/lines.jsonl"
+predictions_path = ROOT / "benchmarks/dataset/predictions/lines.jsonl"
 
 
 sep = lambda s: "\n" + "-" * (80 - len(s))

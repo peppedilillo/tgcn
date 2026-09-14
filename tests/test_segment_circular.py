@@ -10,8 +10,8 @@ import pytest
 
 from gcn_circular_parser.circulars import CircularSegment
 from gcn_circular_parser.segmenter import Segment
-from scripts import _circular
-from scripts import segment
+from gcn_circular_tools import _circular
+from gcn_circular_tools import segment
 
 
 def test_downloads_and_prints_a_segmented_circular(monkeypatch):

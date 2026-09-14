@@ -13,8 +13,9 @@ import click
 from gcn_circular_parser import normalized
 from gcn_circular_parser import reported
 from gcn_circular_parser.circulars import CircularQuantity
-from scripts import _quantity_display
-from scripts._circular import read_circular_source
+
+from . import _quantity_display
+from ._circular import read_circular_source
 
 DISPLAY_FIELD_NAMES: dict[type[object], dict[str, str]] = {
     normalized.EnergyBand: {"start": "start_keV", "end": "end_keV"},

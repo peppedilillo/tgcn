@@ -7,11 +7,11 @@ from urllib.error import URLError
 from click.testing import CliRunner
 import pytest
 
-from scripts import _circular
-from scripts import normalize
-from scripts import print as print_circular
-from scripts import report
-from scripts import segment
+from gcn_circular_tools import _circular
+from gcn_circular_tools import normalize
+from gcn_circular_tools import print as print_circular
+from gcn_circular_tools import report
+from gcn_circular_tools import segment
 
 COMMANDS = [print_circular.main, report.main, normalize.main, segment.main]
 

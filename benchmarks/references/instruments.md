@@ -1,8 +1,8 @@
 # Observing facilities and instruments in the benchmark GCN corpus
 
 This catalogue is derived only from the 250 unique GCN Circulars listed in
-`benchmarks/manifest.jsonl`. Every manifest record was joined to its raw body in
-`benchmarks/data/benchmark.jsonl` or `benchmarks/data/curated.jsonl` and examined.
+`dataset/manifest.jsonl`. Every manifest record was joined to its raw body in
+`dataset/data/benchmark.jsonl` or `dataset/data/curated.jsonl` and examined.
 A facility is included only when a Circular reports a scientific result from it;
 mere citations, catalog values, calibration data, future plans, and contextual
 mentions do not qualify.

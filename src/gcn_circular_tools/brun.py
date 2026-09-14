@@ -16,10 +16,11 @@ from gcn_circular_parser.circulars import CircularQuantity
 from gcn_circular_parser.circulars import CircularSegment
 from gcn_circular_parser.llm import missing_llm_settings
 from gcn_circular_parser.segmenter import AnnotatedLine
-from scripts._manifest import circular_id
-from scripts._manifest import ManifestRecord
-from scripts._manifest import read_jsonl
-from scripts._manifest import read_manifest
+
+from ._manifest import circular_id
+from ._manifest import ManifestRecord
+from ._manifest import read_jsonl
+from ._manifest import read_manifest
 
 BATCH_SIZE_DEFAULT = 16
 

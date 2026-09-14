@@ -6,8 +6,8 @@ import json
 from click.testing import CliRunner
 import pytest
 
-from scripts import _circular
-from scripts import print as print_circular
+from gcn_circular_tools import _circular
+from gcn_circular_tools import print as print_circular
 
 
 def test_downloads_and_prints_a_circular(monkeypatch):

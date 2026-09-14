@@ -4,7 +4,7 @@ import json
 
 from click.testing import CliRunner
 
-from scripts import benchmark
+from gcn_circular_tools import benchmark
 
 
 def write_fixture(path, circular_id, body, event_id, submitter):

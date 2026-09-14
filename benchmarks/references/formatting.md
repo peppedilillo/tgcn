@@ -3,8 +3,8 @@
 ## Summary
 
 This report audits the complete development split selected by
-`benchmarks/manifest.jsonl`: 170 unique circulars, made up of 137 records from
-`data/benchmark.jsonl` and 33 from `data/curated.jsonl`. The raw circular bodies
+`dataset/manifest.jsonl`: 170 unique circulars, made up of 137 records from
+`dataset/data/benchmark.jsonl` and 33 from `dataset/data/curated.jsonl`. The raw circular bodies
 were treated as the source of truth.
 
 The audit includes every mention of times, angles, sky coordinates, magnitudes,

@@ -5,7 +5,8 @@ from datetime import UTC
 import click
 
 from gcn_circular_parser.circulars import CircularSegment
-from scripts._circular import read_circular_source
+
+from ._circular import read_circular_source
 
 KIND_PREFIX = {
     "authors": "A",

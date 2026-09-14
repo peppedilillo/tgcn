@@ -17,7 +17,7 @@ Guidelines:
 * Commit only when asked to, with meaningful subject-body messages.
   Commit messages should stay small (up to one short paragraph).
 * When you commit yourself, commit as codex.
-* Document in `reports` directory are references and implementation details are 
-  out of their scope.
-* Do not waste tokens on .ipynb notebooks. We are working with paired .py  
+* Documents in the `benchmarks/references` directory are references and
+  implementation details are out of their scope.
+* Do not waste tokens on .ipynb notebooks. We are working with paired .py
   jupytext notebook to avoid this.

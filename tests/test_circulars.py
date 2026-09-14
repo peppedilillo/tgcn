@@ -5,9 +5,9 @@ from datetime import timezone
 import json
 from pathlib import Path
 
+from _reported_samples import event_time
 from pydantic import ValidationError
 import pytest
-from reported_samples import event_time
 
 from gcn_circular_parser import circulars
 from gcn_circular_parser import segmenter

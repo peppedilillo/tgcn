@@ -1,0 +1,202 @@
+"""Reviewer HTTP contracts, exercised without opening server sockets."""
+
+import json
+
+from _review_samples import annotation
+from _review_samples import raw_magnitude
+from _review_samples import store
+from click.testing import CliRunner
+import pytest
+
+pytest.importorskip("fastapi")
+from fastapi.testclient import TestClient
+from gcn_circular_tools import breview
+from gcn_circular_tools._review.api import create_app
+
+ORIGIN = "http://127.0.0.1:8000"
+
+
+@pytest.fixture
+def client(store):
+    with TestClient(create_app(store, ORIGIN), base_url=ORIGIN) as client:
+        html = client.get("/").text
+        token = html.split('name="review-token" content="')[1].split('"')[0]
+        client.headers["X-Review-Token"] = token
+        yield client
+
+
+def test_read_validate_save_round_trip(client):
+    record = client.get("/api/circulars/1").json()
+    payload = {"draft": json.dumps([raw_magnitude("r")]), "revision": record["revision"]}
+    checked = client.post("/api/circulars/1/validate", json=payload)
+    assert checked.status_code == 200
+    assert checked.json()["valid"]
+    assert checked.json()["changes"][0]["after_text"] == '"r"'
+    saved = client.post("/api/circulars/1/save", json=payload)
+    assert saved.status_code == 200
+    assert saved.json()["label"]["quantities"][0]["band"] == "r"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"draft": [], "revision": "x"},
+        {"draft": "[]"},
+        {"draft": "[]", "revision": "x", "unknown": True},
+    ],
+)
+def test_request_envelope_errors_are_readable(client, payload):
+    response = client.post("/api/circulars/1/validate", json=payload)
+    assert response.status_code == 422
+    assert response.json()["details"]["diagnostics"]
+
+
+def test_post_requires_session_token(client):
+    del client.headers["X-Review-Token"]
+    assert client.post("/api/circulars/1/save", json={"draft": "[]", "revision": "x"}).status_code == 403
+
+
+def test_foreign_origin_is_rejected(client):
+    assert client.get("/", headers={"Origin": "https://example.com"}).status_code == 403
+
+
+def test_foreign_host_is_rejected(client):
+    assert client.get("/", headers={"Host": "example.com"}).status_code == 403
+
+
+def test_missing_circular_has_readable_error(client):
+    response = client.get("/api/circulars/999")
+    assert response.status_code == 404
+    assert "not in the manifest" in response.json()["error"]
+
+
+@pytest.mark.parametrize("operation", ["validate", "save"])
+def test_external_change_is_a_conflict(client, store, operation):
+    revision = client.get("/api/circulars/1").json()["revision"]
+    store.labels_path.write_text(json.dumps(annotation([])))
+    response = client.post(f"/api/circulars/1/{operation}", json={"draft": "[]", "revision": revision})
+    assert response.status_code == 409
+    assert "changed on disk" in response.json()["error"]
+
+
+def test_invalid_whole_label_cannot_be_saved(client):
+    revision = client.get("/api/circulars/1").json()["revision"]
+    response = client.post("/api/circulars/1/save", json={"draft": "[{}]", "revision": revision})
+    assert response.status_code == 422
+    assert response.json()["details"]["diagnostics"]
+
+
+def test_comparison_preserves_large_integer_text(client, store):
+    store.predictions[1]["quantities"] = [{"value": 9007199254740993}]
+    revision = store.load_snapshot().revision
+    result = client.post(
+        "/api/circulars/1/compare",
+        json={
+            "label_text": '{"value":9007199254740992}',
+            "prediction_index": 0,
+            "view": "raw",
+            "revision": revision,
+        },
+    ).json()
+    assert result["differences"] == [
+        {
+            "path": '$["value"]',
+            "kind": "changed",
+            "before_text": "9007199254740992",
+            "after_text": "9007199254740993",
+        }
+    ]
+
+
+def test_comparison_distinguishes_integer_and_float(client, store):
+    store.predictions[1]["quantities"] = [1.0]
+    result = client.post(
+        "/api/circulars/1/compare",
+        json={
+            "label_text": "1",
+            "prediction_index": 0,
+            "view": "raw",
+            "revision": store.load_snapshot().revision,
+        },
+    ).json()
+    assert result["differences"] == [
+        {
+            "path": "$",
+            "kind": "changed",
+            "before_text": "1",
+            "after_text": "1.0",
+        }
+    ]
+
+
+def test_selected_comparison_does_not_validate_the_whole_draft(client):
+    revision = client.get("/api/circulars/1").json()["revision"]
+    assert not client.post(
+        "/api/circulars/1/validate",
+        json={
+            "draft": "[{}",
+            "revision": revision,
+        },
+    ).json()["valid"]
+    response = client.post(
+        "/api/circulars/1/compare",
+        json={
+            "label_text": json.dumps(raw_magnitude("r")),
+            "prediction_index": 0,
+            "view": "normalized",
+            "revision": revision,
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["available"]
+
+
+def test_missing_prediction_selection_is_readable(client):
+    revision = client.get("/api/circulars/1").json()["revision"]
+    response = client.post(
+        "/api/circulars/1/compare",
+        json={
+            "label_text": "{}",
+            "prediction_index": 99,
+            "view": "raw",
+            "revision": revision,
+        },
+    )
+    assert response.status_code == 404
+
+
+def test_file_error_is_readable(client, store, monkeypatch):
+    revision = store.load_snapshot().revision
+
+    def fail(*args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("gcn_circular_tools._review.store.os.replace", fail)
+    response = client.post("/api/circulars/1/save", json={"draft": "[]", "revision": revision})
+    assert response.status_code == 500
+    assert "disk full" in response.json()["error"]
+
+
+def test_cli_rejects_id_outside_manifest(store):
+    result = CliRunner().invoke(
+        breview.main,
+        [
+            "999",
+            "--manifest",
+            str(store.labels_path.parent / "manifest.jsonl"),
+            "--labels",
+            str(store.labels_path),
+            "--predictions",
+            str(store.predictions_path),
+        ],
+    )
+    assert result.exit_code != 0
+    assert "not in the manifest" in result.output
+
+
+def test_static_assets_are_served_with_local_protections(client):
+    for path in ("/", "/app.js", "/style.css"):
+        result = client.get(path)
+        assert result.status_code == 200
+        assert result.headers["Cache-Control"] == "no-store"
+        assert result.headers["Content-Security-Policy"] == "default-src 'self'; frame-ancestors 'none'"

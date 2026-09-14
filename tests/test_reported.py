@@ -1,15 +1,15 @@
 """Tests for complete quantity models and their union."""
 
+from _reported_samples import event_duration
+from _reported_samples import event_time
+from _reported_samples import fluence
+from _reported_samples import flux
+from _reported_samples import localization
+from _reported_samples import magnitude
+from _reported_samples import redshift
 from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest
-from reported_samples import event_duration
-from reported_samples import event_time
-from reported_samples import fluence
-from reported_samples import flux
-from reported_samples import localization
-from reported_samples import magnitude
-from reported_samples import redshift
 
 from gcn_circular_parser import instruments
 from gcn_circular_parser import reported

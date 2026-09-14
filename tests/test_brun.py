@@ -4,9 +4,9 @@ import asyncio
 import json
 import time
 
+from _reported_samples import flux
 from click.testing import CliRunner
 import pytest
-from reported_samples import flux
 
 from gcn_circular_parser import circulars
 from gcn_circular_parser import reported
@@ -15,7 +15,7 @@ from gcn_circular_parser.circulars import CircularAnnotatedLine
 from gcn_circular_parser.circulars import CircularQuantity
 from gcn_circular_parser.segmenter import AnnotatedLine
 from gcn_circular_parser.segmenter import Segment
-from scripts import brun
+from gcn_circular_tools import brun
 
 
 @pytest.fixture(autouse=True)

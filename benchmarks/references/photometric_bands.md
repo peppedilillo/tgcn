@@ -1,9 +1,9 @@
 # Photometric band labels in the benchmark corpus
 
 This inventory covers all 250 unique GCN Circulars selected by
-`benchmarks/manifest.jsonl`. Every manifest entry was matched to one raw
-Circular body in `benchmarks/data/benchmark.jsonl` or
-`benchmarks/data/curated.jsonl` and examined. Counts are numbers of distinct
+`dataset/manifest.jsonl`. Every manifest entry was matched to one raw
+Circular body in `dataset/data/benchmark.jsonl` or
+`dataset/data/curated.jsonl` and examined. Counts are numbers of distinct
 Circulars with a qualifying use, not numbers of occurrences. The examples are
 representative citations; each row has between one and five.
 

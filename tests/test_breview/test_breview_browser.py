@@ -1,0 +1,89 @@
+"""Opt-in end-to-end annotation review using temporary files."""
+
+import json
+import socket
+from threading import Thread
+import time
+
+from _review_samples import raw_magnitude
+from _review_samples import store
+import pytest
+
+pytestmark = pytest.mark.browser
+
+
+@pytest.fixture
+def review_page(store, tmp_path):
+    try:
+        from playwright.sync_api import sync_playwright
+        from gcn_circular_tools._review.api import create_app
+        import uvicorn
+    except ImportError:
+        pytest.fail("Install the tools group to run browser tests.")
+
+    snapshot = store.load_snapshot()
+    records = list(snapshot.records.values())
+    records[1]["quantities"] = None
+    store.labels_path.write_text("\n".join(json.dumps(record) for record in records) + "\n")
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        origin = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        server = uvicorn.Server(uvicorn.Config(create_app(store, origin), log_level="warning"))
+        thread = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+        thread.start()
+        try:
+            deadline = time.monotonic() + 5
+            while not server.started:
+                if not thread.is_alive() or time.monotonic() >= deadline:
+                    pytest.fail("Reviewer server did not start.")
+                time.sleep(0.01)
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                try:
+                    page = browser.new_page(viewport={"width": 1500, "height": 1000})
+                    page.goto(origin + "/?circular=1")
+                    yield page
+                    page.screenshot(path=str(tmp_path / "review.png"), full_page=True)
+                finally:
+                    browser.close()
+        finally:
+            server.should_exit = True
+            thread.join(timeout=10)
+
+
+def test_edit_validate_save_reload_and_repair_null_label(review_page, store):
+    from playwright.sync_api import expect
+
+    page = review_page
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    expect(page.locator("#identity")).to_contain_text("1 · devel")
+    expect(page.locator("#source mark").first).to_be_visible()
+
+    bad = raw_magnitude()
+    bad["value"]["text"] = "invalid number"
+    page.locator("#editor").fill(json.dumps(bad))
+    page.locator("#validate").click()
+    expect(page.locator("#message")).to_contain_text("Validation failed")
+    expect(page.locator("#save")).to_be_disabled()
+
+    page.locator("#editor").fill(json.dumps(raw_magnitude("r")))
+    page.locator("#validate").click()
+    expect(page.locator("#save")).to_be_enabled()
+    expect(page.locator("#changes")).to_contain_text("band")
+    page.locator("#save").click()
+    expect(page.locator("#message")).to_contain_text("saved and reloaded")
+    assert store.load_snapshot().records[1]["quantities"][0]["band"] == "r"
+    page.locator("#reload").click()
+    expect(page.locator("#message")).to_contain_text("Loaded circular")
+    assert json.loads(page.locator("#editor").input_value())["band"] == "r"
+
+    page.locator("#circular-id").fill("2")
+    page.locator("#lookup button").click()
+    expect(page.locator("#identity")).to_contain_text("2 · valid")
+    page.locator("#validate").click()
+    expect(page.locator("#save")).to_be_enabled()
+    page.locator("#save").click()
+    expect(page.locator("#message")).to_contain_text("saved and reloaded")
+    assert store.load_snapshot().records[2]["quantities"] == []
+    assert errors == []

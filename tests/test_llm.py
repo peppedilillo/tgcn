@@ -5,10 +5,10 @@ from datetime import UTC
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+from _reported_samples import event_time
+from _reported_samples import magnitude
+from _reported_samples import redshift
 import pytest
-from reported_samples import event_time
-from reported_samples import magnitude
-from reported_samples import redshift
 
 from gcn_circular_parser import llm
 from gcn_circular_parser.llm import _LineAnnotation
