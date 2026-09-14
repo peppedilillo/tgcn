@@ -12,6 +12,7 @@
 #     name: python3
 # ---
 
+# %%
 from dataclasses import fields
 
 # %%
@@ -164,6 +165,9 @@ matches_df = pd.DataFrame(
 matches_df["dataset"] = matches_df.circular_id.map(dataset_by_circular)
 matches_df["ambiguous"] = matches_df.ambiguous.astype(bool)
 matches_df
+
+# %%
+matches_df[matches_df["ambiguous"] == True]
 
 # %% [markdown]
 # Equality between normalized values takes priority over central-value equality.

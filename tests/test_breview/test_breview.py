@@ -22,6 +22,7 @@ from gcn_circular_tools._review.store import InvalidInput
 from gcn_circular_tools._review.store import MissingRecord
 from gcn_circular_tools._review.store import RevisionConflict
 from gcn_circular_tools._review.store import _exclusive_lock
+from gcn_circular_tools._quantity_display import QUANTITY_COLOR
 
 
 @pytest.mark.parametrize(
@@ -48,6 +49,21 @@ def test_reported_differences_survive_normalized_equality():
     result = compare(annotation([left]), annotation([right]))
     assert result.rows[0]["state"] == "exact"
     assert result.rows[0]["differences"]
+
+
+def test_comparison_payload_uses_standard_quantity_colors():
+    payload = to_payload(compare(annotation(), annotation()))
+    assert payload["label"]["items"][0]["color"] == QUANTITY_COLOR["magnitude"]
+    assert payload["prediction"]["items"][0]["color"] == QUANTITY_COLOR["magnitude"]
+
+
+def test_comparison_payload_includes_reported_and_normalized_differences():
+    payload = to_payload(compare(annotation([raw_magnitude("g")]), annotation([raw_magnitude("r")])))
+    row = payload["rows"][0]
+    assert row["reported_differences"] == [
+        {"path": '$["band"]', "kind": "changed", "before_text": '"g"', "after_text": '"r"'},
+    ]
+    assert any(item["path"] == '$["band"]' for item in row["normalized_differences"])
 
 
 def test_ambiguous_group_includes_unmatched_candidates():

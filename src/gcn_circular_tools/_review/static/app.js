@@ -6,7 +6,7 @@ const state = {
   summaries: [], record: null, items: [], comparison: null,
   selectedId: null, predictionIndex: -1, version: 0, validatedVersion: -1,
   busy: false, loadVersion: 0, originalDraft: "[]",
-  comparisonVersion: -1, selectionRequest: 0,
+  comparisonVersion: -1, sourceSide: "label",
 };
 
 
@@ -16,10 +16,12 @@ function node(tag, text, className) {
   if (className) element.className = className;
   return element;
 }
+
 function message(text, error = false) {
   $("message").textContent = text;
   $("message").className = error ? "error" : "";
 }
+
 async function api(path, body) {
   const response = await fetch(path, body === undefined ? {} : {
     method: "POST",
@@ -34,19 +36,32 @@ async function api(path, body) {
   }
   return result;
 }
+
 function draft() {
   // Retain invalid JSON text in individual editors until the user repairs it.
   return "[\n" + state.items.map(item => item.text).join(",\n") + "\n]";
 }
-function isDirty() { return Boolean(state.record?.editable) && draft() !== state.originalDraft; }
-function selected() { return state.items.find(item => item.id === state.selectedId); }
-function labelIndex() { return state.items.findIndex(item => item.id === state.selectedId); }
+
+function isDirty() {
+  return Boolean(state.record?.editable) && draft() !== state.originalDraft;
+}
+
+function selected() {
+  return state.items.find(item => item.id === state.selectedId);
+}
+
+function labelIndex() {
+  return state.items.findIndex(item => item.id === state.selectedId);
+}
+
 function rawItem(item) {
-  try { return JSON.parse(item.text); } catch { return undefined; }
+  try {
+    return JSON.parse(item.text);
+  } catch {
+    return undefined;
+  }
 }
-function title(value, index, prefix) {
-  return prefix + (index + 1) + " · " + (value?.type || "quantity");
-}
+
 function updateState() {
   $("dirty").textContent = isDirty() ? "unsaved" : "";
   $("draft").textContent = draft();
@@ -59,28 +74,45 @@ function updateState() {
   $("copy").disabled ||= state.predictionIndex < 0;
   $("editor").disabled = state.busy || !state.record?.editable || !selected();
 }
+
 function changed() {
   state.version++;
-  state.selectionRequest++;
   state.validatedVersion = -1;
   $("validation").replaceChildren(node("p", "Draft changed. Validate again before saving."));
   $("changes").replaceChildren();
   updateState();
 }
+
 function filtered() {
   return state.summaries.filter(item => (!$("dataset").value || item.dataset === $("dataset").value)
     && (!$("differences-only").checked || item.different));
 }
+
+function summaryText(item) {
+  const counts = item.counts;
+  const parts = [];
+  if (counts.central) parts.push("central match");
+  const optional = [
+    ["failed normalization", (counts["label unavailable"] || 0) + (counts["prediction unavailable"] || 0)],
+    ["orphan", (counts["label only"] || 0) + (counts["prediction only"] || 0)],
+    ["ambiguous", counts.ambiguous || 0],
+  ];
+  for (const [label, present] of optional) {
+    if (present) parts.push(label);
+  }
+  if (!Object.values(counts).some(Boolean)) parts.push("empty");
+  return [item.id, ...parts].join(" · ");
+}
+
 function renderNavigation() {
   $("circulars").replaceChildren(...filtered().map(item => {
-    const counts = Object.entries(item.counts).map(([key, value]) => key + ": " + value).join(", ");
-    const option = node("option", item.id + " · " + item.dataset + " · " + (counts || "no quantities")
-      + (item.diagnostics ? " · diagnostics: " + item.diagnostics : ""));
+    const option = node("option", summaryText(item));
     option.value = item.id;
     return option;
   }));
   $("circulars").value = state.record?.id ?? "";
 }
+
 function adopt(value) {
   state.record = value;
   const quantities = Array.isArray(state.record.label?.quantities) ? state.record.label.quantities : [];
@@ -95,7 +127,6 @@ function adopt(value) {
   state.version++;
   state.comparisonVersion = state.version;
   state.validatedVersion = -1;
-  $("identity").textContent = state.record.id + " · " + state.record.dataset + " · year " + state.record.reference_year;
   $("circular-id").value = state.record.id;
   $("validation").replaceChildren();
   $("changes").replaceChildren();
@@ -106,40 +137,60 @@ function adopt(value) {
   ].filter(Boolean).join(" ");
   renderAll();
 }
+
 async function openCircular(id) {
   if (state.busy || (isDirty() && !confirm("Discard unsaved changes and open another circular?"))) {
     renderNavigation();
     return;
   }
   const currentLoad = ++state.loadVersion;
-  state.busy = true; updateState();
+  state.busy = true;
+  updateState();
   try {
     const result = await api("/api/circulars/" + id);
     if (currentLoad !== state.loadVersion) return;
     adopt(result);
     history.replaceState(null, "", "?circular=" + id);
     message("Loaded circular " + id + ".");
-  } catch (error) { message(error.message, true); renderNavigation(); }
-  finally { state.busy = false; updateState(); }
+  } catch (error) {
+    message(error.message, true);
+    renderNavigation();
+  } finally {
+    state.busy = false;
+    updateState();
+  }
 }
-function renderSelections() {
-  $("label-selection").replaceChildren(node("option", "None"));
-  $("label-selection").firstChild.value = "";
-  state.items.forEach((item, index) => {
-    const option = node("option", title(rawItem(item), index, "L"));
-    option.value = item.id;
-    $("label-selection").append(option);
-  });
-  $("label-selection").value = state.selectedId ?? "";
-  $("prediction-selection").replaceChildren(node("option", "None"));
-  $("prediction-selection").firstChild.value = "-1";
-  state.comparison.prediction.items.forEach((item, index) => {
-    const option = node("option", title(item.raw, index, "P"));
-    option.value = index;
-    $("prediction-selection").append(option);
-  });
-  $("prediction-selection").value = state.predictionIndex;
+
+function rowItems(row) {
+  const result = [];
+  for (const [key, side, prefix] of [["labels", "Label", "L"], ["predictions", "Prediction", "P"]]) {
+    for (const index of row[key]) {
+      const item = key === "labels"
+        ? state.comparison.label.items[index]
+        : state.comparison.prediction.items[index];
+      if (item) result.push({key, side, prefix, index, item});
+    }
+  }
+  return result;
 }
+
+function renderComparisonDiagnostics() {
+  const assigned = new Set([
+    ...state.comparison.label.items,
+    ...state.comparison.prediction.items,
+  ].flatMap(item => item.diagnostics.map(pretty)));
+  const diagnostics = [];
+  for (const [side, inspection] of [["label", state.comparison.label], ["prediction", state.comparison.prediction]]) {
+    for (const item of inspection.diagnostics) {
+      if (!assigned.has(pretty(item))) diagnostics.push({
+        ...item,
+        path: side + "." + item.path
+      });
+    }
+  }
+  renderDiagnostics($("comparison-diagnostics"), diagnostics, false);
+}
+
 function renderRows() {
   $("rows").replaceChildren();
   if (state.comparisonVersion !== state.version) {
@@ -147,33 +198,143 @@ function renderRows() {
     $("comparison-diagnostics").replaceChildren();
     return;
   }
+  const view = $("view").value;
+  renderComparisonDiagnostics();
   for (const row of state.comparison.rows) {
     const block = node("div", undefined, "row");
-    block.append(node("div", row.state + (row.differences.length ? " · reported differences" : ""), "badge"));
-    if (row.state === "ambiguous") block.append(node("p", "Candidates share a central value. Select a label and prediction to inspect."));
-    for (const [key, prefix] of [["labels", "L"], ["predictions", "P"]]) {
-      for (const index of row[key]) {
-        const button = node("button", prefix + (index + 1));
-        button.onclick = () => {
-          if (key === "labels") state.selectedId = state.items[index]?.id ?? null;
-          else state.predictionIndex = index;
-          $("source-side").value = key === "labels" ? "label" : "prediction";
-          if (row.state !== "ambiguous") {
-            state.selectedId = state.items[row.labels[0]]?.id ?? null;
-            state.predictionIndex = row.predictions[0] ?? -1;
-          }
-          renderSelection();
+    const entries = rowItems(row);
+    const item = entries[0]?.item;
+    const quantityType = item?.type ? item.type.replaceAll("_", " ") : "unknown quantity";
+    const headingBar = node("div", undefined, "quantity-heading");
+    const heading = node("button", quantityType, "quantity-type");
+    heading.type = "button";
+    if (item?.color) heading.dataset.color = item.color;
+
+    const selectedLabel = labelIndex();
+    const active = (!row.labels.length || row.labels.includes(selectedLabel))
+      && (!row.predictions.length || row.predictions.includes(state.predictionIndex));
+
+    block.classList.toggle("selected", active);
+    heading.classList.toggle("active", active);
+    heading.setAttribute("aria-pressed", String(active));
+
+    heading.onclick = () => {
+      state.selectedId = state.items[row.labels[0]]?.id ?? null;
+      state.predictionIndex = row.predictions[0] ?? -1;
+      renderSelection();
+      renderRows();
+    };
+
+    headingBar.append(heading);
+
+    if (active) {
+      const badges = node("div", undefined, "quantity-selection-badges");
+      badges.append(node("span", "Selected", "selected-badge"));
+      for (const [side, text] of [["label", "L"], ["prediction", "P"]]) {
+        const badge = node("button", text, "source-side-badge");
+        badge.type = "button";
+
+        const sideActive = state.sourceSide === side;
+        badge.classList.toggle("active", sideActive);
+        badge.setAttribute("aria-pressed", String(sideActive));
+
+        badge.onclick = event => {
+          state.sourceSide = side;
+          renderSource();
+          renderRows();
         };
-        block.append(button);
+
+        badges.append(badge);
       }
+
+      headingBar.append(badges);
+    }
+
+    block.append(headingBar);
+    const stateLabel = {
+      exact: "Exact match",
+      central: "Central-value match",
+      ambiguous: "Ambiguous match",
+      "label only": "Label only",
+      "prediction only": "Prediction only",
+      "label unavailable": "Failed label normalization",
+      "prediction unavailable": "Failed prediction normalization",
+    }[row.state] || row.state;
+    const summary = node("div", undefined, "match-summary");
+    const stateBadge = node("span", stateLabel, "match-state");
+    stateBadge.dataset.state = row.state;
+    summary.append(stateBadge);
+    const changes = row[view === "raw" ? "reported_differences" : "normalized_differences"];
+    if (changes?.length) {
+      const message = view === "raw" ? "Reported fields differ" : "Normalized fields differ";
+      summary.append(node("span", message, "difference-indicator"));
+    }
+    block.append(summary);
+    if (row.state === "ambiguous") {
+      block.append(node(
+        "p",
+        "Candidates share a central value. Select a label and prediction to inspect.",
+        "row-note",
+      ));
+    }
+    if (row.labels.length === 1 && row.predictions.length === 1) {
+      const differenceBlock = node("div", undefined, "card-differences");
+      differenceBlock.append(node(
+        "strong",
+        view === "raw" ? "Reported differences" : "Normalized differences",
+        "card-subheading",
+      ));
+      const content = node("div");
+      if (changes === null) content.append(node("p", "Normalized comparison unavailable.", "warning"));
+      else renderDiff(content, changes);
+      differenceBlock.append(content);
+      block.append(differenceBlock);
+    }
+    const values = node("details", undefined, "quantity-values");
+    values.append(node("summary", (view === "raw" ? "Reported" : "Normalized") + " values"));
+    for (const entry of entries) {
+      const name = entry.side + " " + entry.prefix + (entry.index + 1);
+      const candidates = row[entry.key];
+      if (candidates.length > 1) {
+        const choice = node("button", name, "value-choice");
+        choice.type = "button";
+        const active = entry.key === "labels"
+          ? state.items[entry.index]?.id === state.selectedId
+          : entry.index === state.predictionIndex;
+        choice.classList.toggle("active", active);
+        choice.setAttribute("aria-pressed", String(active));
+        choice.onclick = () => {
+          if (entry.key === "labels") state.selectedId = state.items[entry.index]?.id ?? null;
+          else state.predictionIndex = entry.index;
+          renderSelection();
+          renderRows();
+        };
+        values.append(choice);
+      } else {
+        values.append(node("h4", name));
+      }
+      const text = view === "raw"
+        ? entry.item.text
+        : entry.item.normalized === null ? "Normalization unavailable." : pretty(entry.item.normalized);
+      values.append(node("pre", text));
+    }
+    block.append(values);
+    const diagnostics = entries.flatMap(entry => entry.item.diagnostics.map(item => ({
+      ...item,
+      path: entry.side + " " + entry.prefix + (entry.index + 1) + "." + item.path,
+    })));
+    if (diagnostics.length) {
+      const diagnosticBlock = node("div", undefined, "card-diagnostics");
+      diagnosticBlock.append(node("strong", "Diagnostics", "card-subheading"));
+      for (const diagnostic of diagnostics) {
+        diagnosticBlock.append(node("p", diagnostic.path + ": " + diagnostic.message, diagnostic.level));
+      }
+      block.append(diagnosticBlock);
     }
     $("rows").append(block);
   }
-  renderDiagnostics($("comparison-diagnostics"), [
-    ...state.comparison.label.diagnostics.map(item => ({...item, path: "label." + item.path})),
-    ...state.comparison.prediction.diagnostics.map(item => ({...item, path: "prediction." + item.path})),
-  ]);
 }
+
 function renderDiff(target, changes) {
   target.replaceChildren();
   if (!changes.length) target.append(node("p", "No differences."));
@@ -185,50 +346,18 @@ function renderDiff(target, changes) {
     target.append(block);
   }
 }
-function renderDiagnostics(target, diagnostics) {
+
+function renderDiagnostics(target, diagnostics, showEmpty = true) {
   target.replaceChildren(...diagnostics.map(item => node("p", item.path + ": " + item.message, item.level)));
-  if (!diagnostics.length) target.append(node("p", "No diagnostics."));
+  if (showEmpty && !diagnostics.length) target.append(node("p", "No diagnostics."));
 }
+
 function renderSelection() {
-  renderSelections();
   $("editor").value = selected()?.text ?? "";
-  refreshSelectedComparison();
   renderSource();
   updateState();
 }
-async function refreshSelectedComparison() {
-  const request = ++state.selectionRequest;
-  const version = state.version;
-  const identifier = state.record.id;
-  const label = selected();
-  const prediction = state.comparison.prediction.items[state.predictionIndex];
-  $("label-value").textContent = label?.text ?? "No quantity selected.";
-  $("prediction-value").textContent = prediction?.text ?? "No quantity selected.";
-  if (!label || !prediction) {
-    $("field-diff").replaceChildren(node("p", "Select a quantity on each side."));
-    return;
-  }
-  $("field-diff").replaceChildren(node("p", "Comparing…"));
-  try {
-    const result = await api("/api/circulars/" + identifier + "/compare", {
-      label_text: label.text, prediction_index: state.predictionIndex,
-      view: $("view").value, revision: state.record.revision,
-    });
-    if (request !== state.selectionRequest || version !== state.version || identifier !== state.record.id) return;
-    $("label-value").textContent = result.left_text;
-    $("prediction-value").textContent = result.right_text;
-    if (result.available) renderDiff($("field-diff"), result.differences);
-    else {
-      $("field-diff").replaceChildren(node("p", "Normalization unavailable."));
-      for (const diagnostic of result.diagnostics) {
-        $("field-diff").append(node("p", diagnostic.path + ": " + diagnostic.message, diagnostic.level));
-      }
-    }
-  } catch (error) {
-    if (request !== state.selectionRequest || version !== state.version || identifier !== state.record.id) return;
-    $("field-diff").replaceChildren(node("p", error.message, "error"));
-  }
-}
+
 function collectTokens(value, result = []) {
   if (value && typeof value === "object") {
     if (typeof value.text === "string" && Number.isInteger(value.segment_id)) result.push(value);
@@ -236,17 +365,24 @@ function collectTokens(value, result = []) {
   }
   return result;
 }
+
 function renderSource() {
-  const side = $("source-side").value;
+  const side = state.sourceSide;
   const source = state.record[side]?.segments;
   const raw = side === "label" ? rawItem(selected() || {text: ""}) : state.comparison.prediction.items[state.predictionIndex]?.raw;
   const references = collectTokens(raw);
   $("source-note").textContent = pretty(state.record.label?.segments) !== pretty(state.record.prediction?.segments)
     ? "Label and prediction sources differ or one is unavailable. References use the selected side." : "";
   $("source").replaceChildren();
-  if (!Array.isArray(source)) { $("source").append(node("p", "Source segments unavailable.")); return; }
+  if (!Array.isArray(source)) {
+    $("source").append(node("p", "Source segments unavailable."));
+    return;
+  }
   for (const segment of source) {
-    if (!segment || typeof segment !== "object") { $("source").append(node("pre", pretty(segment))); continue; }
+    if (!segment || typeof segment !== "object") {
+      $("source").append(node("pre", pretty(segment)));
+      continue;
+    }
     const relevant = references.filter(item => item.segment_id === segment.id && item.text);
     const block = node("div", undefined, "segment" + (relevant.length ? " selected" : ""));
     block.append(node("span", "[" + segment.id + "] " + (segment.kind || ""), "segment-id"));
@@ -273,61 +409,85 @@ function renderSource() {
     $("source").append(block);
   }
 }
-function renderAll() { renderNavigation(); renderRows(); renderSelection(); }
+
+function renderAll() {
+  renderNavigation();
+  renderRows();
+  renderSelection();
+}
+
 function mutate(action) {
   if (state.busy || !state.record?.editable) return;
   action();
   changed();
   renderAll();
 }
+
 $("editor").addEventListener("input", () => {
   if (!selected()) return;
   selected().text = $("editor").value;
   changed();
-  renderSelections();
   renderRows();
   renderSource();
-  $("field-diff").replaceChildren(node("p", "Draft changed. Validate to refresh comparison."));
 });
-$("label-selection").onchange = () => { state.selectedId = $("label-selection").value || null; renderSelection(); };
-$("prediction-selection").onchange = () => { state.predictionIndex = Number($("prediction-selection").value); renderSelection(); };
-$("view").onchange = renderSelection;
-$("source-side").onchange = renderSource;
+$("view").onchange = renderRows;
 $("add").onclick = () => mutate(() => {
   const item = {id: crypto.randomUUID(), text: "{}", original: null};
-  state.items.push(item); state.selectedId = item.id;
+  state.items.push(item);
+  state.selectedId = item.id;
 });
 $("duplicate").onclick = () => mutate(() => {
   if (!selected()) return;
-  const item = {id: crypto.randomUUID(), text: selected().text, original: null};
-  state.items.push(item); state.selectedId = item.id;
+  const item = {
+    id: crypto.randomUUID(),
+    text: selected().text,
+    original: null
+  };
+  state.items.push(item);
+  state.selectedId = item.id;
 });
 $("delete").onclick = () => mutate(() => {
   const index = labelIndex();
   if (index < 0) return;
-  state.items.splice(index, 1); state.selectedId = state.items[Math.min(index, state.items.length - 1)]?.id ?? null;
+  state.items.splice(index, 1);
+  state.selectedId = state.items[Math.min(index, state.items.length - 1)]?.id ?? null;
 });
 $("copy").onclick = () => mutate(() => {
   const prediction = state.comparison.prediction.items[state.predictionIndex];
   if (!prediction) return;
-  const item = {id: crypto.randomUUID(), text: prediction.text, original: null};
-  state.items.push(item); state.selectedId = item.id;
+  const item = {
+    id: crypto.randomUUID(),
+    text: prediction.text,
+    original: null
+  };
+  state.items.push(item);
+  state.selectedId = item.id;
 });
 $("revert").onclick = () => mutate(() => {
   const item = selected();
   if (!item) return;
   if (item.original !== null) item.text = item.original;
-  else { state.items = state.items.filter(candidate => candidate !== item); state.selectedId = state.items[0]?.id ?? null; }
+  else {
+    state.items = state.items.filter(candidate => candidate !== item);
+    state.selectedId = state.items[0]?.id ?? null;
+  }
 });
 $("discard").onclick = () => {
-  if (!isDirty() || confirm("Discard all unsaved changes?")) { adopt(state.record); message("Draft discarded."); }
+  if (!isDirty() || confirm("Discard all unsaved changes?")) {
+    adopt(state.record);
+    message("Draft discarded.");
+  }
 };
 $("reload").onclick = () => state.record && openCircular(state.record.id);
 $("validate").onclick = async () => {
   const requestedVersion = state.version, requestedId = state.record.id;
-  state.busy = true; updateState();
+  state.busy = true;
+  updateState();
   try {
-    const result = await api("/api/circulars/" + requestedId + "/validate", {draft: draft(), revision: state.record.revision});
+    const result = await api("/api/circulars/" + requestedId + "/validate", {
+      draft: draft(),
+      revision: state.record.revision
+    });
     if (state.version !== requestedVersion || state.record.id !== requestedId) return;
     state.validatedVersion = result.valid ? state.version : -1;
     if (result.comparison) {
@@ -336,46 +496,69 @@ $("validate").onclick = async () => {
     }
     renderDiagnostics($("validation"), result.diagnostics);
     renderDiff($("changes"), result.changes || []);
-    renderRows(); renderSelection();
+    renderRows();
+    renderSelection();
     message(result.valid ? "Validation passed. Review changes and source text before saving." : "Validation failed. Repair the reported fields.", !result.valid);
-  } catch (error) { message(error.message, true); }
-  finally { state.busy = false; updateState(); }
+  } catch (error) {
+    message(error.message, true);
+  } finally {
+    state.busy = false;
+    updateState();
+  }
 };
 $("save").onclick = async () => {
-  state.busy = true; updateState();
+  state.busy = true;
+  updateState();
   try {
-    const result = await api("/api/circulars/" + state.record.id + "/save", {draft: draft(), revision: state.record.revision});
+    const result = await api("/api/circulars/" + state.record.id + "/save", {
+      draft: draft(),
+      revision: state.record.revision
+    });
     adopt(result);
     message("Label saved and reloaded.");
-    state.summaries = await api("/api/circulars"); renderNavigation();
+    state.summaries = await api("/api/circulars");
+    renderNavigation();
   } catch (error) {
     if (error.details?.diagnostics) renderDiagnostics($("validation"), error.details.diagnostics);
     message(error.message, true);
     state.validatedVersion = -1;
-  } finally { state.busy = false; updateState(); }
+  } finally {
+    state.busy = false;
+    updateState();
+  }
 };
 $("lookup").onsubmit = event => {
   event.preventDefault();
   const id = $("circular-id").value.trim();
-  if (!/^\d+$/.test(id)) { message("Enter a circular ID.", true); return; }
+  if (!/^\d+$/.test(id)) {
+    message("Enter a circular ID.", true);
+    return;
+  }
   openCircular(id);
 };
 $("circulars").onchange = () => $("circulars").value && openCircular($("circulars").value);
 $("dataset").onchange = renderNavigation;
 $("differences-only").onchange = renderNavigation;
 for (const [id, step] of [["previous", -1], ["next", 1]]) $(id).onclick = () => {
-  const options = filtered(), index = options.findIndex(item => item.id === state.record?.id);
+  const options = filtered(),
+    index = options.findIndex(item => item.id === state.record?.id);
   const target = options[index < 0 ? 0 : index + step];
   if (target) openCircular(target.id);
 };
 $("schema-details").ontoggle = async () => {
   if ($("schema-details").open && !$("schema").textContent) {
-    try { $("schema").textContent = pretty(await api("/api/schema")); }
-    catch (error) { message(error.message, true); }
+    try {
+      $("schema").textContent = pretty(await api("/api/schema"));
+    } catch (error) {
+      message(error.message, true);
+    }
   }
 };
 window.addEventListener("beforeunload", event => {
-  if (isDirty()) { event.preventDefault(); event.returnValue = ""; }
+  if (isDirty()) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
 });
 (async () => {
   try {
@@ -384,5 +567,7 @@ window.addEventListener("beforeunload", event => {
     const id = new URLSearchParams(location.search).get("circular") || state.summaries[0]?.id;
     if (id !== undefined && id !== null) await openCircular(id);
     else message("The manifest is empty.");
-  } catch (error) { message(error.message, true); }
+  } catch (error) {
+    message(error.message, true);
+  }
 })();

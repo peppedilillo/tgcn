@@ -1,6 +1,7 @@
 """Opt-in end-to-end annotation review using temporary files."""
 
 import json
+import re
 import socket
 from threading import Thread
 import time
@@ -57,8 +58,30 @@ def test_edit_validate_save_reload_and_repair_null_label(review_page, store):
     page = review_page
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    expect(page.locator("#identity")).to_contain_text("1 · devel")
+    expect(page.locator("#circular-id")).to_have_value("1")
+    expect(page.locator("#circulars option:checked")).to_have_text("1")
+    expect(page.locator('#circulars option[value="2"]')).to_have_text("2 · empty")
     expect(page.locator("#source mark").first).to_be_visible()
+    expect(page.locator(".quantity-type").first).to_have_text("magnitude")
+    expect(page.locator(".quantity-type").first).to_have_attribute("data-color", "blue")
+    expect(page.locator(".quantity-type").first).to_have_css("background-color", "rgb(36, 94, 168)")
+    expect(page.locator(".quantity-type").first).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".row").first).to_have_class(re.compile(r"\bselected\b"))
+    card_box = page.locator(".row").first.bounding_box()
+    header_box = page.locator(".quantity-type").first.bounding_box()
+    assert header_box["x"] == pytest.approx(card_box["x"], abs=0.5)
+    assert header_box["x"] + header_box["width"] == pytest.approx(card_box["x"] + card_box["width"], abs=0.5)
+    expect(page.locator(".match-state").first).to_have_text("Exact match")
+    expect(page.locator(".quantity-actions")).to_have_count(0)
+    expect(page.locator(".quantity-values summary").first).to_have_text("Reported values")
+    expect(page.locator(".card-differences").first).to_contain_text("No differences.")
+    expect(page.locator("#field-diff")).to_have_count(0)
+    expect(page.locator("#source-label")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#source-prediction")).to_have_attribute("aria-pressed", "false")
+    page.locator("#source-prediction").click()
+    expect(page.locator("#source-prediction")).to_have_attribute("aria-pressed", "true")
+    page.locator("#source-label").click()
+    expect(page.locator("#source-label")).to_have_attribute("aria-pressed", "true")
 
     bad = raw_magnitude()
     bad["value"]["text"] = "invalid number"
@@ -66,11 +89,18 @@ def test_edit_validate_save_reload_and_repair_null_label(review_page, store):
     page.locator("#validate").click()
     expect(page.locator("#message")).to_contain_text("Validation failed")
     expect(page.locator("#save")).to_be_disabled()
+    expect(page.locator(".match-state").first).to_have_text("Failed label normalization")
+    expect(page.locator(".card-diagnostics").first).to_be_visible()
 
     page.locator("#editor").fill(json.dumps(raw_magnitude("r")))
     page.locator("#validate").click()
     expect(page.locator("#save")).to_be_enabled()
     expect(page.locator("#changes")).to_contain_text("band")
+    expect(page.locator(".match-state").first).to_have_text("Central-value match")
+    expect(page.locator(".difference-indicator").first).to_have_text("Reported fields differ")
+    page.locator("#view").select_option("normalized")
+    expect(page.locator(".quantity-values summary").first).to_have_text("Normalized values")
+    expect(page.locator(".difference-indicator").first).to_have_text("Normalized fields differ")
     page.locator("#save").click()
     expect(page.locator("#message")).to_contain_text("saved and reloaded")
     assert store.load_snapshot().records[1]["quantities"][0]["band"] == "r"
@@ -80,7 +110,7 @@ def test_edit_validate_save_reload_and_repair_null_label(review_page, store):
 
     page.locator("#circular-id").fill("2")
     page.locator("#lookup button").click()
-    expect(page.locator("#identity")).to_contain_text("2 · valid")
+    expect(page.locator("#circular-id")).to_have_value("2")
     page.locator("#validate").click()
     expect(page.locator("#save")).to_be_enabled()
     page.locator("#save").click()

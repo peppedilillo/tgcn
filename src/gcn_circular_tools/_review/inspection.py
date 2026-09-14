@@ -16,6 +16,8 @@ from gcn_circular_benchmarks import Quantity
 from gcn_circular_parser import normalized
 from gcn_circular_parser import reported
 
+from .._quantity_display import QUANTITY_COLOR
+
 ADAPTER = TypeAdapter(reported.Quantity)
 SCHEMA = ADAPTER.json_schema()
 
@@ -280,6 +282,26 @@ def formatted_differences(left, right):
     ]
 
 
+def comparison_row_payload(comparison: Comparison, row: dict) -> dict:
+    """Add display-ready differences to one comparison row."""
+    result = {
+        **row,
+        "reported_differences": None,
+        "normalized_differences": None,
+    }
+    if len(row["labels"]) != 1 or len(row["predictions"]) != 1:
+        return result
+    left = comparison.label.items[row["labels"][0]]
+    right = comparison.prediction.items[row["predictions"][0]]
+    result["reported_differences"] = formatted_differences(left.raw, right.raw)
+    if left.normalized is not None and right.normalized is not None:
+        result["normalized_differences"] = formatted_differences(
+            display_value(left.normalized),
+            display_value(right.normalized),
+        )
+    return result
+
+
 def to_payload(value):
     """Serialize review results at the HTTP boundary."""
     if isinstance(value, InspectedQuantity):
@@ -287,6 +309,7 @@ def to_payload(value):
             "raw": value.raw,
             "text": json.dumps(value.raw, ensure_ascii=False, indent=2),
             "type": value.type,
+            "color": QUANTITY_COLOR.get(value.type),
             "normalized": display_value(value.normalized),
             "diagnostics": value.diagnostics,
         }
@@ -297,7 +320,11 @@ def to_payload(value):
             "valid": value.valid,
         }
     if isinstance(value, Comparison):
-        return {"label": to_payload(value.label), "prediction": to_payload(value.prediction), "rows": value.rows}
+        return {
+            "label": to_payload(value.label),
+            "prediction": to_payload(value.prediction),
+            "rows": [comparison_row_payload(value, row) for row in value.rows],
+        }
     if isinstance(value, dict):
         return {key: to_payload(item) for key, item in value.items()}
     if isinstance(value, list):
