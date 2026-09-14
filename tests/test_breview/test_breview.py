@@ -2,11 +2,14 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+import fcntl
 import json
+import multiprocessing
 from types import SimpleNamespace
 
 from _review_samples import annotation
 from _review_samples import raw_magnitude
+from _review_samples import save_after_signal
 from _review_samples import store
 import pytest
 
@@ -18,6 +21,7 @@ from gcn_circular_tools._review.store import InvalidDraft
 from gcn_circular_tools._review.store import InvalidInput
 from gcn_circular_tools._review.store import MissingRecord
 from gcn_circular_tools._review.store import RevisionConflict
+from gcn_circular_tools._review.store import _exclusive_lock
 
 
 @pytest.mark.parametrize(
@@ -107,6 +111,25 @@ def test_save_preserves_other_lines_and_record_metadata(store):
     assert result["label"]["quantities"] == [raw_magnitude("r")]
 
 
+def test_save_escapes_unicode_line_separators(store):
+    separators = "\u2028\u2029\u0085"
+    first = annotation()
+    first["metadata"] = {"separators": separators}
+    unrelated = json.dumps(annotation(identifier=2), separators=(",", ":")).encode()
+    store.labels_path.write_bytes(json.dumps(first).encode() + b"\r\n\r\n" + unrelated)
+    before = store.labels_path.read_bytes().splitlines(keepends=True)
+
+    result = store.save(1, json.dumps([raw_magnitude("r")]), store.load_snapshot().revision)
+
+    saved = store.labels_path.read_bytes()
+    after = saved.splitlines(keepends=True)
+    assert result["label"]["metadata"] == {"separators": separators}
+    assert store.load_snapshot().records[1]["metadata"] == {"separators": separators}
+    assert b"\\u2028\\u2029\\u0085" in saved
+    assert after[0].endswith(b"\r\n")
+    assert after[1:] == before[1:]
+
+
 def test_save_does_not_insert_model_defaults(store):
     raw = raw_magnitude()
     raw.pop("type")
@@ -123,18 +146,24 @@ def test_external_change_causes_conflict(store):
     assert store.labels_path.read_bytes() == before
 
 
-def test_failed_replace_keeps_file_and_cleans_temporary(store, monkeypatch):
+def test_failed_replace_releases_lock_and_cleans_temporary(store, monkeypatch):
     before = store.labels_path.read_bytes()
     entries = set(store.labels_path.parent.iterdir())
 
     def fail(*args):
         raise OSError("write failed")
 
-    monkeypatch.setattr("gcn_circular_tools._review.store.os.replace", fail)
-    with pytest.raises(OSError, match="write failed"):
-        store.save(1, "[]", store.load_snapshot().revision)
+    revision = store.load_snapshot().revision
+    with monkeypatch.context() as patch:
+        patch.setattr("gcn_circular_tools._review.store.os.replace", fail)
+        with pytest.raises(OSError, match="write failed"):
+            store.save(1, "[]", revision)
     assert store.labels_path.read_bytes() == before
-    assert set(store.labels_path.parent.iterdir()) == entries
+    assert set(store.labels_path.parent.iterdir()) == entries | {store.lock_path}
+    with store.lock_path.open("a+b") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    assert store.save(1, "[]", revision)["label"]["quantities"] == []
 
 
 def test_null_label_can_be_repaired_to_empty(store):
@@ -253,6 +282,38 @@ def test_two_saves_with_same_revision_cannot_both_succeed(store):
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(save, ["r", "i"]))
     assert sorted(results) == ["conflict", "saved"]
+
+
+def test_separate_reviewers_cannot_save_the_same_revision(store):
+    context = multiprocessing.get_context("spawn")
+    paths = (store.manifest[0].path, store.labels_path, store.predictions_path)
+    revision = store.load_snapshot().revision
+    ready = context.Queue()
+    start = context.Event()
+    results = context.Queue()
+    processes = [
+        context.Process(target=save_after_signal, args=(paths, revision, band, ready, start, results))
+        for band in ("r", "i")
+    ]
+
+    try:
+        with _exclusive_lock(store.lock_path):
+            for process in processes:
+                process.start()
+            assert [ready.get(timeout=10) for _ in processes] == ["ready", "ready"]
+            start.set()
+            assert [ready.get(timeout=10) for _ in processes] == ["saving", "saving"]
+        outcomes = [results.get(timeout=10) for _ in processes]
+    finally:
+        start.set()
+        for process in processes:
+            process.join(timeout=10)
+            if process.is_alive():
+                process.terminate()
+                process.join()
+
+    assert all(process.exitcode == 0 for process in processes)
+    assert sorted(outcomes) == ["conflict", "saved"]
 
 
 def test_snapshot_read_is_stable_after_file_changes(store):

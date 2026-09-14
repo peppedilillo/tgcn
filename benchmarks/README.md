@@ -114,6 +114,10 @@ fields and unrelated JSONL lines are preserved. Predictions, source segments, an
 the manifest are read-only. If the labels file changes externally, saving reports
 a conflict: copy the complete draft JSON before reloading.
 
+Reviewer processes coordinate saves with an advisory sidecar lock beside the
+labels file. The sidecar remains on disk when unlocked, so its presence is normal
+and does not indicate an active save. Unrelated editors do not honor this lock.
+
 Drafts exist only while the page remains open. The page warns before discarding
 unsaved changes; it does not restore drafts after closure. Unknown quantity types
 and outdated fields remain inspectable and editable, but every quantity in the

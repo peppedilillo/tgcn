@@ -6,6 +6,7 @@ from _reported_samples import magnitude
 import pytest
 
 from gcn_circular_tools._review.store import ReviewStore
+from gcn_circular_tools._review.store import RevisionConflict
 
 
 def raw_magnitude(band="g"):
@@ -19,6 +20,22 @@ def annotation(quantities=None, identifier=1):
         "quantities": [raw_magnitude()] if quantities is None else quantities,
         "metadata": {"keep": True},
     }
+
+
+def save_after_signal(paths, revision, band, ready, start, results):
+    """Save from a separate process after announcing that it is ready."""
+    reviewer = ReviewStore(*paths)
+    ready.put("ready")
+    start.wait()
+    ready.put("saving")
+    try:
+        reviewer.save(1, json.dumps([raw_magnitude(band)]), revision)
+    except RevisionConflict:
+        results.put("conflict")
+    except Exception as error:
+        results.put(f"error: {error!r}")
+    else:
+        results.put("saved")
 
 
 @pytest.fixture

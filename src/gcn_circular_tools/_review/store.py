@@ -1,6 +1,8 @@
 """Load explicit file snapshots and atomically save one reviewed label."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass
+import fcntl
 from hashlib import sha256
 from io import StringIO
 import json
@@ -70,6 +72,17 @@ class Snapshot:
         return cls(data, records, positions, sha256(data).hexdigest())
 
 
+@contextmanager
+def _exclusive_lock(path: Path):
+    """Hold an OS-backed exclusive lock on a persistent sidecar file."""
+    with path.open("a+b") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 class ReviewStore:
     """Configured inputs; each operation receives an explicit labels snapshot."""
 
@@ -80,6 +93,7 @@ class ReviewStore:
             raise InvalidInput(str(error)) from error
         self.datasets = {row.circular_id: "devel" if row.is_devel else "valid" for row in self.manifest}
         self.labels_path = Path(labels).resolve()
+        self.lock_path = self.labels_path.with_name(self.labels_path.name + ".lock")
         self.predictions_path = Path(predictions).resolve()
         if self.labels_path in (self.predictions_path, Path(manifest).resolve()):
             raise InvalidInput("The labels destination must differ from predictions and manifest.")
@@ -204,7 +218,7 @@ class ReviewStore:
 
     def save(self, identifier: int, draft: str, revision: str):
         """Serialize saves and reject stale revisions before atomic replacement."""
-        with self.write_lock:
+        with self.write_lock, _exclusive_lock(self.lock_path):
             snapshot = self.load_snapshot()
             checked, raw = self.validate(snapshot, identifier, draft, revision)
             if not checked["valid"]:
@@ -217,7 +231,7 @@ class ReviewStore:
             lines[position] = (
                 json.dumps(
                     record,
-                    ensure_ascii=False,
+                    ensure_ascii=True,
                     allow_nan=False,
                     separators=(",", ":"),
                 ).encode()
