@@ -6,7 +6,7 @@ const state = {
   summaries: [], record: null, items: [], comparison: null,
   selectedId: null, predictionIndex: -1, version: 0, validatedVersion: -1,
   busy: false, loadVersion: 0, originalDraft: "[]",
-  comparisonVersion: -1, sourceSide: "label",
+  comparisonVersion: -1, sourceSide: "label", view: "raw",
 };
 
 
@@ -134,6 +134,7 @@ function adopt(value) {
     state.record.prediction === null ? "Missing prediction record." : state.record.prediction.quantities === null ? "Prediction extraction returned null." : "",
     !state.record.editable ? "Label source is unavailable or invalid; this record is read-only." : "",
   ].filter(Boolean).join(" ");
+  renderMetadata();
   renderAll();
 }
 
@@ -150,7 +151,7 @@ async function openCircular(id) {
     if (currentLoad !== state.loadVersion) return;
     adopt(result);
     history.replaceState(null, "", "?circular=" + id);
-    message("Loaded circular " + id + ".");
+    message("");
   } catch (error) {
     message(error.message, true);
     renderNavigation();
@@ -197,7 +198,7 @@ function renderRows() {
     $("comparison-diagnostics").replaceChildren();
     return;
   }
-  const view = $("view").value;
+  const view = state.view;
   renderComparisonDiagnostics();
   for (const row of state.comparison.rows) {
     const block = node("div", undefined, "row");
@@ -365,6 +366,26 @@ function collectTokens(value, result = []) {
   return result;
 }
 
+function renderMetadata() {
+  const metadata = state.record.metadata;
+  $("source-subject").textContent = metadata.subject || "Subject unavailable";
+  const submitted = typeof metadata.createdOn === "number" ? new Date(metadata.createdOn) : null;
+  const submittedText = submitted && !Number.isNaN(submitted.getTime())
+    ? submitted.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC") : null;
+  const fields = [
+    ["Circular", state.record.id],
+    ["Event", metadata.eventId],
+    ["Submitted", submittedText],
+    ["Submitter", metadata.submitter],
+    ["Collection", metadata.is_curated === true ? "Curated" : metadata.is_curated === false ? "Randomized" : null],
+  ];
+  $("source-metadata").replaceChildren(...fields.map(([label, value]) => {
+    const row = node("div");
+    row.append(node("dt", label), node("dd", value === null || value === undefined || value === "" ? "—" : value));
+    return row;
+  }));
+}
+
 function renderSource() {
   const side = state.sourceSide;
   const source = state.record[side]?.segments;
@@ -429,7 +450,15 @@ $("editor").addEventListener("input", () => {
   renderRows();
   renderSource();
 });
-$("view").onchange = renderRows;
+for (const button of $("view").querySelectorAll("button")) {
+  button.onclick = () => {
+    state.view = button.dataset.view;
+    for (const option of $("view").querySelectorAll("button")) {
+      option.setAttribute("aria-pressed", String(option.dataset.view === state.view));
+    }
+    renderRows();
+  };
+}
 $("add").onclick = () => mutate(() => {
   const item = {id: crypto.randomUUID(), text: "{}", original: null};
   state.items.push(item);

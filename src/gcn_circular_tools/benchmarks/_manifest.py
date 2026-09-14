@@ -44,9 +44,10 @@ def circular_id(record: JsonlRecord, path: Path) -> int:
 
 
 class ManifestRecord(NamedTuple):
-    """One circular ID together with its source location."""
+    """One circular ID, its metadata, and its source location."""
 
     circular_id: int
+    content: dict[str, Any]
     path: Path
     line_number: int
 
@@ -63,6 +64,7 @@ def read_manifest(path: Path, source: TextIO | None = None, allow_duplicates: bo
         records.append(
             ManifestRecord(
                 circular_id=identifier,
+                content=record.content,
                 path=path,
                 line_number=record.line_number,
             )

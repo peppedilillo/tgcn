@@ -43,7 +43,19 @@ def store(tmp_path):
     manifest = tmp_path / "manifest.jsonl"
     labels = tmp_path / "labels.jsonl"
     predictions = tmp_path / "predictions.jsonl"
-    manifest.write_text('{"circularId":1}\n{"circularId":2}\n')
+    manifest.write_text(
+        json.dumps(
+            {
+                "circularId": 1,
+                "subject": "GRB <test>: photometry",
+                "eventId": "GRB test",
+                "createdOn": 1767225600000,
+                "submitter": "A submitter <observer@example.org>",
+                "is_curated": False,
+            }
+        )
+        + '\n{"circularId":2}\n'
+    )
     labels.write_bytes((json.dumps(annotation()) + "\r\n\r\n" + json.dumps(annotation(identifier=2))).encode())
     predictions.write_text(json.dumps(annotation()) + "\n")
     return ReviewStore(manifest, labels, predictions)

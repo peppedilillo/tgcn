@@ -200,3 +200,24 @@ def test_static_assets_are_served_with_local_protections(client):
         assert result.status_code == 200
         assert result.headers["Cache-Control"] == "no-store"
         assert result.headers["Content-Security-Policy"] == "default-src 'self'; frame-ancestors 'none'"
+
+
+def test_loaded_filenames_are_escaped_in_page_header(client, store, tmp_path):
+    """Input names and full-path tooltips are rendered safely, even with HTML characters."""
+    from html import escape
+
+    store.labels_path = tmp_path / '<labels & "review">.jsonl'
+
+    html = client.get("/").text
+
+    for path in (store.manifest_path, store.labels_path, store.predictions_path):
+        assert f'title="{escape(str(path))}">{escape(path.name)}</dd>' in html
+    assert '<labels & "review">' not in html
+
+
+def test_record_includes_its_manifest_metadata(client, store):
+    """Circular metadata comes from the manifest, including optional missing fields."""
+    expected = [json.loads(line) for line in store.manifest_path.read_text().splitlines()]
+
+    assert client.get("/api/circulars/1").json()["metadata"] == expected[0]
+    assert client.get("/api/circulars/2").json()["metadata"] == expected[1]

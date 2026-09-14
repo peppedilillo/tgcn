@@ -91,11 +91,12 @@ class ReviewStore:
             self.manifest = read_manifest(manifest)
         except click.ClickException as error:
             raise InvalidInput(str(error)) from error
-        self.identifiers = {row.circular_id for row in self.manifest}
+        self.metadata = {row.circular_id: row.content for row in self.manifest}
+        self.manifest_path = Path(manifest).resolve()
         self.labels_path = Path(labels).resolve()
         self.lock_path = self.labels_path.with_name(self.labels_path.name + ".lock")
         self.predictions_path = Path(predictions).resolve()
-        if self.labels_path in (self.predictions_path, Path(manifest).resolve()):
+        if self.labels_path in (self.predictions_path, self.manifest_path):
             raise InvalidInput("The labels destination must differ from predictions and manifest.")
         self.reference_year = reference_year
         self.predictions = Snapshot.load(self.predictions_path).records
@@ -106,7 +107,7 @@ class ReviewStore:
         return Snapshot.load(self.labels_path)
 
     def check_id(self, identifier):
-        if identifier not in self.identifiers:
+        if identifier not in self.metadata:
             raise MissingRecord(f"Circular {identifier} is not in the manifest.")
 
     def check_revision(self, snapshot, revision):
@@ -131,6 +132,7 @@ class ReviewStore:
             editable = False
         return {
             "id": identifier,
+            "metadata": self.metadata[identifier],
             "revision": snapshot.revision,
             "label": label,
             "prediction": prediction,

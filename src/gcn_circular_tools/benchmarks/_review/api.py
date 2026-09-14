@@ -1,6 +1,7 @@
 """FastAPI transport for the local benchmark reviewer."""
 
 from contextlib import asynccontextmanager
+from html import escape
 from pathlib import Path
 import secrets
 from typing import Literal
@@ -133,7 +134,16 @@ def create_app(store: ReviewStore, origin: str, on_start=None) -> FastAPI:
 
     @app.get("/")
     def index():
-        return HTMLResponse((ASSETS / "index.html").read_text().replace("REVIEW_SESSION_TOKEN", token))
+        files = "".join(
+            f'<div><dt>{label}</dt><dd title="{escape(str(path))}">{escape(path.name)}</dd></div>'
+            for label, path in (
+                ("Manifest", store.manifest_path),
+                ("Labels", store.labels_path),
+                ("Predictions", store.predictions_path),
+            )
+        )
+        html = (ASSETS / "index.html").read_text().replace("REVIEW_SESSION_TOKEN", token)
+        return HTMLResponse(html.replace("REVIEW_INPUT_FILES", files))
 
     @app.get("/app.js")
     def javascript():

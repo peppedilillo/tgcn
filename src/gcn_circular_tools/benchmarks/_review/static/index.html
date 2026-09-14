@@ -10,37 +10,44 @@
 </head>
 <body>
 <header>
-    <h1>Benchmark review</h1>
-    <form id="lookup"><label>Circular ID <input id="circular-id"
-                                                inputmode="numeric"
-                                                size="8"></label>
-        <button>Open</button>
-    </form>
-    <button id="previous">Previous</button>
-    <button id="next">Next</button>
-    <div class="filters" aria-label="Filters">
-        <strong>Filter:</strong>
-        <label><input type="checkbox" id="differences-only"> Differences or
-            errors</label>
-        <span class="filter-separator" aria-hidden="true"></span>
-        <label><strong>Select:</strong> <select id="circulars"
-                                                aria-label="Circulars"></select></label>
+    <div class="toolbar-controls">
+        <h1>Benchmark review</h1>
+        <form id="lookup"><label>Circular ID <input id="circular-id"
+                                                    inputmode="numeric"
+                                                    size="8"></label>
+            <button>Open</button>
+        </form>
+        <button id="previous">Previous</button>
+        <button id="next">Next</button>
+        <div class="filters" aria-label="Filters">
+            <strong>Filter:</strong>
+            <label><input type="checkbox" id="differences-only"> Differences or
+                errors</label>
+            <span class="filter-separator" aria-hidden="true"></span>
+            <label><strong>Select:</strong> <select id="circulars"
+                                                    aria-label="Circulars"></select></label>
+        </div>
     </div>
+    <dl class="loaded-files" aria-label="Loaded files">REVIEW_INPUT_FILES</dl>
 </header>
 <p id="message" role="status">Loading annotations…</p>
 <main>
     <section>
         <h2>Source</h2>
+        <div class="source-metadata" aria-label="Circular metadata">
+            <h3 id="source-subject"></h3>
+            <dl id="source-metadata"></dl>
+        </div>
         <p id="source-note"></p>
         <div id="source"></div>
     </section>
     <section>
         <div class="comparison-heading">
             <h2>Comparison</h2>
-            <label>View <select id="view">
-                <option value="raw">Reported</option>
-                <option value="normalized">Normalized</option>
-            </select></label>
+            <div id="view" role="group" aria-label="Comparison view">
+                <button type="button" data-view="raw" aria-pressed="true">Reported</button>
+                <button type="button" data-view="normalized" aria-pressed="false">Normalized</button>
+            </div>
         </div>
         <p id="record-note"></p>
         <div id="comparison-diagnostics"></div>

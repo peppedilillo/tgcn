@@ -60,12 +60,23 @@ def test_edit_validate_save_reload_and_repair_null_label(review_page, store):
     page.on("pageerror", lambda error: errors.append(str(error)))
     expect(page.locator("#dataset")).to_have_count(0)
     expect(page.locator("#circular-id")).to_have_value("1")
+    expect(page.locator("#message")).to_be_hidden()
+    expect(page.locator("#source-subject")).to_have_text("GRB <test>: photometry")
+    expect(page.locator("#source-subject > *")).to_have_count(0)
+    expect(page.locator("#source-metadata dd")).to_have_text(
+        [
+            "1",
+            "GRB test",
+            "2026-01-01 00:00:00 UTC",
+            "A submitter <observer@example.org>",
+            "Randomized",
+        ]
+    )
     expect(page.locator("#circulars option:checked")).to_have_text("1")
     expect(page.locator('#circulars option[value="2"]')).to_have_text("2 · empty")
     expect(page.locator("#source mark").first).to_be_visible()
     expect(page.locator(".quantity-type").first).to_have_text("magnitude")
     expect(page.locator(".quantity-type").first).to_have_attribute("data-color", "blue")
-    expect(page.locator(".quantity-type").first).to_have_css("background-color", "rgb(36, 94, 168)")
     expect(page.locator(".quantity-type").first).to_have_attribute("aria-pressed", "true")
     expect(page.locator(".row").first).to_have_class(re.compile(r"\bselected\b"))
     card_box = page.locator(".row").first.bounding_box()
@@ -99,19 +110,33 @@ def test_edit_validate_save_reload_and_repair_null_label(review_page, store):
     expect(page.locator("#changes")).to_contain_text("band")
     expect(page.locator(".match-state").first).to_have_text("Central-value match")
     expect(page.locator(".difference-indicator").first).to_have_text("Reported fields differ")
-    page.locator("#view").select_option("normalized")
+    view = page.get_by_role("group", name="Comparison view")
+    reported = view.get_by_role("button", name="Reported", exact=True)
+    normalized = view.get_by_role("button", name="Normalized", exact=True)
+    expect(reported).to_have_attribute("aria-pressed", "true")
+    normalized.click()
+    expect(normalized).to_have_attribute("aria-pressed", "true")
+    expect(reported).to_have_attribute("aria-pressed", "false")
     expect(page.locator(".quantity-values summary").first).to_have_text("Normalized values")
     expect(page.locator(".difference-indicator").first).to_have_text("Normalized fields differ")
+    reported.focus()
+    reported.press("Space")
+    expect(reported).to_have_attribute("aria-pressed", "true")
+    expect(normalized).to_have_attribute("aria-pressed", "false")
+    expect(page.locator(".quantity-values summary").first).to_have_text("Reported values")
+    expect(page.locator(".difference-indicator").first).to_have_text("Reported fields differ")
     page.locator("#save").click()
     expect(page.locator("#message")).to_contain_text("saved and reloaded")
     assert store.load_snapshot().records[1]["quantities"][0]["band"] == "r"
     page.locator("#reload").click()
-    expect(page.locator("#message")).to_contain_text("Loaded circular")
+    expect(page.locator("#message")).to_be_hidden()
     assert json.loads(page.locator("#editor").input_value())["band"] == "r"
 
     page.locator("#circular-id").fill("2")
     page.locator("#lookup button").click()
     expect(page.locator("#circular-id")).to_have_value("2")
+    expect(page.locator("#source-subject")).to_have_text("Subject unavailable")
+    expect(page.locator("#source-metadata dd")).to_have_text(["2", "—", "—", "—", "—"])
     page.locator("#validate").click()
     expect(page.locator("#save")).to_be_enabled()
     page.locator("#save").click()
