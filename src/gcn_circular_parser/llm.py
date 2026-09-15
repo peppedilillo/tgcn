@@ -1,12 +1,16 @@
 from datetime import datetime
+import logging
 import os
 from typing import Annotated, Literal
 
+from openai import ContentFilterFinishReasonError
+from openai import LengthFinishReasonError
 from openai import OpenAI
 from pydantic import AwareDatetime
 from pydantic import BaseModel
 from pydantic import Field
 from pydantic import StrictInt
+from pydantic import ValidationError
 
 from . import instruments
 from . import reported
@@ -17,12 +21,15 @@ from .segmenter import Segment
 
 type ReasoningEffort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 
+logger = logging.getLogger(__name__)
+
 
 LINES_LLM_THINKING: ReasoningEffort = "medium"
-QUANTITIES_LLM_THINKING: ReasoningEffort = "high"
+QUANTITIES_LLM_THINKING: ReasoningEffort = "medium"
 QUANTITIES_LLM_VERBOSITY: Literal["low", "medium", "high"] | None = "medium"
 
-# Actual model choices come from LINES_LLM_MODEL and QUANTITIES_LLM_MODEL env variables
+# Actual model choices come from LINES_LLM_MODEL and QUANTITIES_LLM_MODEL.
+# REPAIR_LLM_MODEL is optional and retries unusable quantity output once.
 LLM_REQUIRED_SETTINGS = ("LLM_API_KEY", "LLM_BASE_URL", "LINES_LLM_MODEL", "QUANTITIES_LLM_MODEL")
 
 
@@ -188,7 +195,7 @@ it only for these explicitly supported cases:
 
 Issue a detection time only when the instrument detected the event independently of
 any prior alert or reported detection. Use this heuristic: would the instrument have
-detected the event even if it had not been informed of any earlier detection? If yes,
+observed the event even if it had not been informed of any earlier detection? If yes,
 issue a detection time. If no, do not.
 For example, suppose a GCN reports that Fermi-GBM detected a previously unknown
 candidate GRB at time t0. Issue a detection time for t0. Later, another GCN reports
@@ -203,14 +210,21 @@ observation was prompted by the earlier Fermi-GBM detection.
 Return event durations only when the source explicitly identifies them as T90
 or T50. Omit generic whole-event, pulse, flare, and emission-episode durations.
 
-Return magnitude upper limits for non-detections. Omit a limiting magnitude
-that merely gives the depth of a positive detection in the same band and
-observation.
+For each band and observation, return the measured magnitude if the source is 
+detected, or the magnitude upper limit if it is not detected. Do not also return the 
+observation’s limiting magnitude depth when returning a detection.
 
 When several times qualify the same magnitude measurement, prefer the midpoint of the
-observation to its start time.
+observation to its start time, and complete timestamps to relative offsets. 
+When this still leaves you with multiple suitable formats, use the most precise one. 
+For example:
+```
+[S02] ... observations started at 11:34 UTC on the 22nd of March 2026 
+(MJD 61121.482) ...
+```
+Here, you should prefer the MJD date since it's precision reaches millisecond.
 
-Sometimes, multiple magnitude measurements appear on the same line, followed by a
+Sometimes, multiple magnitude value appear on the same line, followed by a
 single statistical level at the end. For example:
 r = 19.30 +/- 0.23 z > 20.15 (3-sigma)
 In such cases, apply the statistical level to all magnitude measurements on that
@@ -255,6 +269,8 @@ accompanied by either an end time or a duration. Likewise, an end time cannot ap
 by itself: it must be accompanied by either a start time or a duration. A duration 
 may be reported on its own. Whenever duration is provided, duration_unit must also be 
 provided, and vice versa.
+When a circular gives the start time and exposure of the observation used to measure 
+a flux or fluence, use that start time and the exposure as the integration duration.
 
 For fluxes and fluences, keep an exponent inside a numeric token when it is written
 as part of that token and set `scale` to null. When one exponent applies to both the 
@@ -281,13 +297,26 @@ class _Quantities(BaseModel):
     quantities: list[reported.Quantity]
 
 
-def extract_quantities(
+class QuantityExtractionError(ValueError):
+    """The quantity model returned output that cannot be used."""
+
+
+def _validate_quantity_segments(segments: list[Segment]) -> None:
+    """Ensure quantity segments have unique source IDs."""
+    segment_ids = [segment.id for segment in segments]
+    if len(segment_ids) != len(set(segment_ids)):
+        raise ValueError("Circular segment IDs must be unique")
+
+
+def _extract_quantities(
     segments: list[Segment],
     *,
     number: int,
     subject: str,
     date: datetime,
     submitter: str,
+    client: OpenAI,
+    model: str,
 ) -> list[reported.Quantity]:
     """Extract contributed scientific quantities from circular segments.
 
@@ -297,23 +326,19 @@ def extract_quantities(
         subject: Circular subject.
         date: Circular publication date.
         submitter: Circular submitter.
+        client: Configured LLM client.
+        model: Model used for this attempt.
 
     Returns:
         Validated quantities.
 
     Raises:
-        ValueError: Input IDs are not unique, or the response is incomplete or
-            contains a token whose source is invalid.
+        QuantityExtractionError: The response is unusable.
     """
     quantity_segments = [_Segment(id=segment.id, value=segment.value) for segment in segments]
-    segment_ids = [segment.id for segment in quantity_segments]
-    if len(segment_ids) != len(set(segment_ids)):
-        raise ValueError("Circular segment IDs must be unique")
-    if not segments:
-        return []
 
     request = {
-        "model": _required_llm_setting("QUANTITIES_LLM_MODEL"),
+        "model": model,
         "reasoning": {"effort": QUANTITIES_LLM_THINKING},
         "instructions": QUANTITIES_PROMPT,
         "input": _QuantityInput(
@@ -331,17 +356,21 @@ def extract_quantities(
     if QUANTITIES_LLM_VERBOSITY is not None:
         request["text"] = {"verbosity": QUANTITIES_LLM_VERBOSITY}
 
-    response = get_client().responses.parse(
-        **request,
-    )
+    try:
+        response = client.responses.parse(**request)
+    except (
+        ContentFilterFinishReasonError,
+        LengthFinishReasonError,
+        # This protects against after-validators: they are not enforced by the schema
+        ValidationError,
+    ) as error:
+        raise QuantityExtractionError("The quantity model returned unparsable output") from error
     if getattr(response, "status", None) not in (None, "completed"):
-        raise ValueError("The quantity model returned an incomplete response")
+        raise QuantityExtractionError("The quantity model returned an incomplete response")
 
-    parsed = response.output_parsed
+    parsed = getattr(response, "output_parsed", None)
     if parsed is None:
-        raise ValueError("The quantity model returned no quantities")
-    if not isinstance(parsed, _Quantities):
-        parsed = _Quantities.model_validate(parsed)
+        raise QuantityExtractionError("The quantity model returned no quantities")
 
     segments_by_id = {segment.id: segment.value for segment in quantity_segments}
     quantities: list[reported.Quantity] = []
@@ -351,14 +380,14 @@ def extract_quantities(
             try:
                 source = segments_by_id[token.segment_id]
             except KeyError as error:
-                raise ValueError(
+                raise QuantityExtractionError(
                     f"The quantity model returned a token outside the circular segments: "
                     f"{token.text!r} references segment {token.segment_id}"
                 ) from error
             # TODO: Match complete tokens while preserving embedded forms such as
             # ISO datetimes and sexagesimal coordinates.
             if token.text not in source:
-                raise ValueError(
+                raise QuantityExtractionError(
                     f"The quantity model returned a token absent from its source segment: "
                     f"{token.text!r} is not in segment {token.segment_id}"
                 )
@@ -367,3 +396,54 @@ def extract_quantities(
             quantities.append(quantity)
             seen.add(key)
     return quantities
+
+
+def extract_quantities(
+    segments: list[Segment],
+    *,
+    number: int,
+    subject: str,
+    date: datetime,
+    submitter: str,
+) -> list[reported.Quantity]:
+    """Extract quantities, retrying unusable output with an optional repair model.
+
+    Raises:
+        ValueError: Input or required LLM configuration is invalid.
+        QuantityExtractionError: Both model attempts returned unusable output.
+    """
+    if not segments:
+        return []
+    _validate_quantity_segments(segments)
+    model = _required_llm_setting("QUANTITIES_LLM_MODEL")
+    repair_model = os.getenv("REPAIR_LLM_MODEL", "").strip() or None
+    client = get_client()
+
+    try:
+        return _extract_quantities(
+            segments,
+            number=number,
+            subject=subject,
+            date=date,
+            submitter=submitter,
+            client=client,
+            model=model,
+        )
+    except QuantityExtractionError as error:
+        if repair_model is None:
+            raise
+        logger.warning(
+            f"Repairing quantity extraction for circular {number} with {repair_model}" f" after: {error}",
+        )
+        try:
+            return _extract_quantities(
+                segments,
+                number=number,
+                subject=subject,
+                date=date,
+                submitter=submitter,
+                client=client,
+                model=repair_model,
+            )
+        except Exception as repair_error:
+            raise repair_error from error

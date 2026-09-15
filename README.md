@@ -25,6 +25,7 @@ review API tests are skipped when FastAPI is unavailable.
 ```shell
 # load your LLM configuration
 export $(xargs < .secrets)
+# REPAIR_LLM_MODEL is optional; it retries unusable quantity output once.
 
 # run display, report, and segment tools by GCN circular ID
 uv run print 45521
