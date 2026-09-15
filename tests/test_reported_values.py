@@ -261,20 +261,26 @@ def test_time_interval_requires_duration_and_unit_together(start, end, duration,
         reported.TimeInterval(start=start, end=end, duration=duration, duration_unit=duration_unit)
 
 
-@pytest.mark.parametrize(
-    ("level", "value", "message"),
-    [
-        (reported.Percent, "0", "percentage"),
-        (reported.Percent, "100.1", "percentage"),
-        (reported.SigmaLevel, "0", "sigma level"),
-    ],
-)
-def test_percent_and_sigma_levels_reject_invalid_ranges(level, value, message):
-    """Percentages and sigma levels must be positive and bounded."""
-    kind = "percent" if level is reported.Percent else "sigma"
-
+@pytest.mark.parametrize(("value", "message"), [("0", "percentage"), ("100.1", "percentage")])
+def test_percent_rejects_invalid_ranges(value, message):
+    """Percentages must be positive and bounded."""
     with pytest.raises(ValidationError, match=message):
-        level(kind=kind, value=token(value))
+        reported.Percent(kind="percent", value=token(value))
+
+
+@pytest.mark.parametrize("value", ["one", "two", "three", "four", "five"])
+def test_sigma_level_accepts_supported_spelled_values(value):
+    """A sigma level may retain a supported written number without a token."""
+    level = reported.SigmaLevel(kind="sigma", value=value)
+
+    assert level.value == value
+
+
+@pytest.mark.parametrize("value", ["zero", "six", token("0")])
+def test_sigma_level_rejects_unsupported_or_nonpositive_values(value):
+    """Sigma levels reject unsupported words and numeric zero."""
+    with pytest.raises(ValidationError, match="sigma level|value"):
+        reported.SigmaLevel(kind="sigma", value=value)
 
 
 @pytest.mark.parametrize(

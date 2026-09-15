@@ -376,10 +376,24 @@ def _normalize_energy_band(eb: reported.EnergyBand) -> EnergyBand:
     return EnergyBand(start=start, end=end)
 
 
+_SPELLED_SIGMA_VALUES = {
+    "one": Decimal("1"),
+    "two": Decimal("2"),
+    "three": Decimal("3"),
+    "four": Decimal("4"),
+    "five": Decimal("5"),
+}
+
+
 def _normalize_confidence_level(level: reported.ConfidenceLevel) -> Confidence:
+    value = level.value
+    if isinstance(value, str):
+        normalized_value = _SPELLED_SIGMA_VALUES[value]
+    else:
+        normalized_value = Decimal(value.text)
     return Confidence(
         kind=level.kind,
-        value=Decimal(level.value.text),
+        value=normalized_value,
     )
 
 

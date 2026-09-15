@@ -216,6 +216,23 @@ def test_normalize_magnitude_preserves_confidence_level(kind):
     assert result.confidence == normalized.Confidence(kind=kind, value=Decimal("3"))
 
 
+@pytest.mark.parametrize(
+    ("word", "value"),
+    [
+        ("one", Decimal("1")),
+        ("two", Decimal("2")),
+        ("three", Decimal("3")),
+        ("four", Decimal("4")),
+        ("five", Decimal("5")),
+    ],
+)
+def test_normalize_spelled_sigma_levels(word, value):
+    """Spelled-out sigma levels become their numerical confidence values."""
+    result = normalized.normalize(make_magnitude(confidence_level=reported.SigmaLevel(kind="sigma", value=word)))
+
+    assert result.confidence == normalized.Confidence(kind="sigma", value=value)
+
+
 def test_normalize_magnitude_preserves_instrument_members():
     """Multiple observing instruments remain enum members in a tuple."""
     members = [instruments.Instrument.TELESCOPE_LIVERPOOL, instruments.Instrument.TELESCOPE_VLT]

@@ -335,19 +335,29 @@ class Percent(_Model):
         return value
 
 
+type SigmaValue = UnsignedNumericToken | Literal["one", "two", "three", "four", "five"]
+
+
 class SigmaLevel(_Model):
     """An explicitly stated sigma level."""
 
     kind: Literal["sigma"]
     value: Annotated[
-        UnsignedNumericToken,
-        Field(description="A sigma level greater than 0."),
+        SigmaValue,
+        Field(
+            description=(
+                "A sigma level greater than 0. Set to a matching lowercase string when "
+                "the source expresses the value as spelled-out number (e.g. 'three-sigma'), "
+                "or to an unsigned numeric token when the source states the level as "
+                "a number (e.g. 3-sigma)."
+            )
+        ),
     ]
 
     @field_validator("value")
     @classmethod
-    def validate_value(cls, value: UnsignedNumericToken) -> UnsignedNumericToken:
-        if Decimal(value.text) <= 0:
+    def validate_value(cls, value: SigmaValue) -> SigmaValue:
+        if isinstance(value, UnsignedNumericToken) and Decimal(value.text) <= 0:
             raise ValueError("sigma level must be greater than 0")
         return value
 

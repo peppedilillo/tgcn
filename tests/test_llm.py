@@ -388,6 +388,18 @@ def test_preserves_a_contextual_magnitude_upper_limit(monkeypatch):
     assert extract_test_quantities(segments) == [quantity]
 
 
+def test_extracts_a_spelled_sigma_confidence_level(monkeypatch):
+    """A word-valued sigma level does not require a fabricated source token."""
+    payload = magnitude(0).model_dump()
+    payload["confidence_level"] = {"kind": "sigma", "value": "three"}
+    quantity = _Quantities.model_validate({"quantities": [payload]}).quantities[0]
+    install_openai(monkeypatch, _Quantities(quantities=[quantity]))
+
+    result = extract_test_quantities([Segment(id=0, value="A three-sigma magnitude is 20.1", kind="other")])
+
+    assert result == [quantity]
+
+
 def test_rejects_an_incomplete_quantity_response(monkeypatch):
     """Incomplete structured output cannot become public quantities."""
     responses = install_openai(monkeypatch, _Quantities(quantities=[]))

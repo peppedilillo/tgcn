@@ -148,9 +148,9 @@ pre-existing source.
 Use the response schema as the formatting contract. Use the circular header only as 
 context. Extract quantities and copy token text only from the segments.
 
-Copy every written numeric token exactly, including trailing zeroes. Do not
-calculate or convert values. Set every token's `segment_id` to the one input
-segment containing that exact written token.
+Copy every written numeric token exactly, including trailing zeroes. Never fabricate 
+a written token and do not calculate or convert values. Set every token's 
+`segment_id` to the one input segment containing that exact written token.
 
 Fields of the same quantity may come from different segments. Apply shared context to
 every quantity it covers.
@@ -171,8 +171,8 @@ each identified instrument or facility to the corresponding entry in the `Instru
 enum. Only use values defined in the enum. If a quantity describes a joint measurement
 involving multiple instruments, tag all matching instruments. Treat InterPlanetary
 Network (IPN) circulars as a special case: tag them only with
-`{instruments.Instrument.IPN}`. Do not attempt to identify or tag the individual instruments
-participating in the IPN measurement.
+`{instruments.Instrument.IPN}`. Do not attempt to identify or tag the individual 
+instruments participating in the IPN measurement.
 
 Choose localization geometry from the reported region. One position with one
 radial size is a circle; separate RA and Dec errors form a rectangle; two
