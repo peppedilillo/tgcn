@@ -23,6 +23,7 @@ site/
 # IDE & LLM
 .idea
 prompt.md
+handbook.md
 
 # Secrets and env vars
 .secrets
@@ -30,5 +31,6 @@ prompt.md
 .secrets.openrouter
 .env
 
-# Live evaluation call ledger and responses
+# other artifacts
 .eval-artifacts/
+*.jsonl.lock
