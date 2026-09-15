@@ -6,6 +6,7 @@ import socket
 from threading import Thread
 import time
 
+from _review_samples import annotation
 from _review_samples import raw_magnitude
 from _review_samples import store
 import pytest
@@ -143,3 +144,58 @@ def test_edit_validate_save_reload_and_repair_null_label(review_page, store):
     expect(page.locator("#message")).to_contain_text("saved and reloaded")
     assert store.load_snapshot().records[2]["quantities"] == []
     assert errors == []
+
+
+def test_copy_source_segments_from_selected_side(review_page, store):
+    from playwright.sync_api import expect
+
+    label = annotation()
+    label["segments"][0]["kind"] = "authors"
+    label["segments"].append({"id": 1, "value": "Second segment.", "kind": "other"})
+    label["segments"].append({"id": 2, "value": "key | value\none | two", "kind": "table"})
+    prediction = annotation()
+    prediction["segments"][0]["value"] = "Prediction source."
+    records = list(store.load_snapshot().records.values())
+    records[0] = label
+    records[1]["segments"] = None
+    store.labels_path.write_text("\n".join(json.dumps(record) for record in records) + "\n")
+    store.predictions[1] = prediction
+
+    page = review_page
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.reload()
+    copy = page.get_by_role("button", name="Copy source to clipboard")
+    expect(copy).to_be_enabled()
+    copy.click()
+    assert page.evaluate("navigator.clipboard.readText()") == (
+        "[A00] Magnitude 20.1 in g and r; repeated 20.1.\n\n" "[S01] Second segment.\n\n" "[T02] key | value\none | two"
+    )
+    expect(page.locator("#source .segment-id")).to_have_text(["[A00]", "[S01]", "[T02]"])
+    page.evaluate("""() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById('source'));
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }""")
+    page.keyboard.press("ControlOrMeta+C")
+    assert page.evaluate("navigator.clipboard.readText()") == (
+        "[A00] Magnitude 20.1 in g and r; repeated 20.1.\n" "[S01] Second segment.\n" "[T02] key | value\none | two"
+    )
+    page.evaluate("""() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelectorAll('#source .segment')[1]);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }""")
+    page.keyboard.press("ControlOrMeta+C")
+    assert page.evaluate("navigator.clipboard.readText()") == "[S01] Second segment."
+
+    page.get_by_role("button", name="P", exact=True).click()
+    copy.click()
+    assert page.evaluate("navigator.clipboard.readText()") == "[S00] Prediction source."
+
+    page.locator("#circular-id").fill("2")
+    page.locator("#lookup button").click()
+    expect(copy).to_be_disabled()
