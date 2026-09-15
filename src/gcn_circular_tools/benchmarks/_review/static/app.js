@@ -1,6 +1,8 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const pretty = value => JSON.stringify(value, null, 2);
+const sourcePrefixes = {authors: "A", table: "T", other: "S"};
+const sourceMarker = segment => `[${sourcePrefixes[segment.kind]}${String(segment.id).padStart(2, "0")}]`;
 const token = document.querySelector('meta[name="review-token"]').content;
 const state = {
   summaries: [], record: null, items: [], comparison: null,
@@ -229,7 +231,6 @@ function renderRows() {
 
     if (active) {
       const badges = node("div", undefined, "quantity-selection-badges");
-      badges.append(node("span", "Selected", "selected-badge"));
       for (const [side, text] of [["label", "L"], ["prediction", "P"]]) {
         const badge = node("button", text, "source-side-badge");
         badge.type = "button";
@@ -389,6 +390,7 @@ function renderMetadata() {
 function renderSource() {
   const side = state.sourceSide;
   const source = state.record[side]?.segments;
+  $("copy-source").disabled = !Array.isArray(source) || !source.length;
   const raw = side === "label" ? rawItem(selected() || {text: ""}) : state.comparison.prediction.items[state.predictionIndex]?.raw;
   const references = collectTokens(raw);
   $("source-note").textContent = pretty(state.record.label?.segments) !== pretty(state.record.prediction?.segments)
@@ -405,7 +407,9 @@ function renderSource() {
     }
     const relevant = references.filter(item => item.segment_id === segment.id && item.text);
     const block = node("div", undefined, "segment" + (relevant.length ? " selected" : ""));
-    block.append(node("span", "[" + segment.id + "] " + (segment.kind || ""), "segment-id"));
+    const marker = Number.isInteger(segment.id) && segment.id >= 0 && Object.hasOwn(sourcePrefixes, segment.kind)
+      ? sourceMarker(segment) : "[" + segment.id + "] " + (segment.kind || "");
+    block.append(node("span", marker + " ", "segment-id"));
     const text = typeof segment.value === "string" ? segment.value : pretty(segment.value) || "";
     const ranges = [];
     for (const item of relevant) {
@@ -429,6 +433,22 @@ function renderSource() {
     $("source").append(block);
   }
 }
+
+$("copy-source").onclick = async () => {
+  const source = state.record?.[state.sourceSide]?.segments;
+  if (!Array.isArray(source) || !source.length) return;
+  if (!source.every(segment => segment && Number.isInteger(segment.id) && segment.id >= 0
+    && typeof segment.value === "string" && Object.hasOwn(sourcePrefixes, segment.kind))) {
+    message("Could not format source segments for copying.", true);
+    return;
+  }
+  const text = source.map(segment => `${sourceMarker(segment)} ${segment.value}`).join("\n\n");
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    message("Could not copy source to clipboard.", true);
+  }
+};
 
 function renderAll() {
   renderNavigation();

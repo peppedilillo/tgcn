@@ -196,7 +196,7 @@ section {
     min-width: 0;
 }
 
-.comparison-heading {
+.source-heading, .comparison-heading {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -204,8 +204,20 @@ section {
     gap: .75rem;
 }
 
-.comparison-heading h2 {
+.source-heading h2, .comparison-heading h2 {
     margin-bottom: 0;
+}
+
+#copy-source {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+}
+
+#copy-source svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
 }
 
 #view {
@@ -298,9 +310,9 @@ pre, textarea {
 }
 
 .segment {
-    padding: .65rem;
+    padding: .25rem .4rem;
     border-left: 3px solid transparent;
-    margin: .4rem 0;
+    margin: 0;
     border-radius: 0 6px 6px 0;
 }
 
@@ -311,10 +323,7 @@ pre, textarea {
 
 .segment-id {
     font-weight: bold;
-    display: block;
     color: var(--muted);
-    font-size: .8rem;
-    margin-bottom: .3rem;
 }
 
 mark {
@@ -425,7 +434,6 @@ textarea {
     gap: .25rem;
 }
 
-.selected-badge,
 .source-side-badge {
     padding: .05rem .4rem;
     border: 0;
@@ -434,10 +442,6 @@ textarea {
     color: var(--muted);
     font-size: .78rem;
     line-height: 1.5;
-}
-
-.selected-badge {
-    font-weight: 650;
 }
 
 .source-side-badge {
