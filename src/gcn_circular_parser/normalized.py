@@ -376,7 +376,7 @@ def _normalize_energy_band(eb: reported.EnergyBand) -> EnergyBand:
     return EnergyBand(start=start, end=end)
 
 
-def _normalize_statistical_level(level: reported.StatisticalUncertaintyLevel) -> Confidence:
+def _normalize_confidence_level(level: reported.ConfidenceLevel) -> Confidence:
     return Confidence(
         kind=level.kind,
         value=Decimal(level.value.text),
@@ -641,7 +641,7 @@ def _normalize_duration(quantity: reported.Duration) -> T90 | T50:
         value=to_seconds(Decimal(quantity.value.text)),
         energy_band=_mopt(quantity.energy_band, _normalize_energy_band),
         uncertainty=uncertainty,
-        confidence=_mopt(quantity.statistical_level, _normalize_statistical_level),
+        confidence=_mopt(quantity.confidence_level, _normalize_confidence_level),
         instruments=tuple(quantity.instruments),
     )
 
@@ -660,7 +660,7 @@ def _normalize_magnitude(
             partial(_normalize_observation_time, reference_year=reference_year),
         ),
         time_role=quantity.time_role,
-        confidence=_mopt(quantity.statistical_level, _normalize_statistical_level),
+        confidence=_mopt(quantity.confidence_level, _normalize_confidence_level),
         instruments=tuple(quantity.instruments),
     )
 
@@ -693,7 +693,7 @@ def _normalize_flux(
         energy_band=_mopt(quantity.energy_band, _normalize_energy_band),
         integration_duration=duration,
         integration_bounds=bounds,
-        confidence=_mopt(quantity.statistical_level, _normalize_statistical_level),
+        confidence=_mopt(quantity.confidence_level, _normalize_confidence_level),
         instruments=tuple(quantity.instruments),
     )
 
@@ -714,7 +714,7 @@ def _normalize_fluence(
         energy_band=_mopt(quantity.energy_band, _normalize_energy_band),
         integration_duration=duration,
         integration_bounds=bounds,
-        confidence=_mopt(quantity.statistical_level, _normalize_statistical_level),
+        confidence=_mopt(quantity.confidence_level, _normalize_confidence_level),
         instruments=tuple(quantity.instruments),
     )
 
@@ -746,7 +746,7 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
                 position=_normalize_sky_position(value.position),
                 radius=angle_to_degree(Decimal(value.radius.text), value.radius_unit),
             )
-            confidence = _mopt(value.level, _normalize_statistical_level)
+            confidence = _mopt(value.level, _normalize_confidence_level)
             error_role = value.error_role
         case reported.LocalizationRectangle():
             ra_uncertainty = _normalize_uncertainty(value.ra_error.uncertainty)
@@ -758,7 +758,7 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
                 dec_minus=angle_to_degree(dec_uncertainty.lower, value.dec_error.unit),
                 dec_plus=angle_to_degree(dec_uncertainty.upper, value.dec_error.unit),
             )
-            confidence = _mopt(value.level, _normalize_statistical_level)
+            confidence = _mopt(value.level, _normalize_confidence_level)
             error_role = value.error_role
         case reported.LocalizationEllipse():
             geometry = Ellipse(
@@ -767,7 +767,7 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
                 semi_minor=angle_to_degree(Decimal(value.semi_minor.text), value.semi_minor_unit),
                 orientation=_mopt(value.rotation, _normalize_rotation),
             )
-            confidence = _mopt(value.level, _normalize_statistical_level)
+            confidence = _mopt(value.level, _normalize_confidence_level)
             error_role = value.error_role
         case reported.LocalizationPolygon():
             vertices = tuple(_normalize_sky_position(vertex) for vertex in value.vertices)
@@ -777,7 +777,7 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
                 vertices=vertices,
                 center=_mopt(value.center, _normalize_sky_position),
             )
-            confidence = _mopt(value.level, _normalize_statistical_level)
+            confidence = _mopt(value.level, _normalize_confidence_level)
         case reported.LocalizationAnnulus():
             radius = angle_to_degree(Decimal(value.radius.text), value.radius_unit)
             uncertainty = _convert_uncertainty(
@@ -789,7 +789,7 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
                 inner_radius=radius - uncertainty.lower,
                 outer_radius=radius + uncertainty.upper,
             )
-            confidence = _mopt(value.level, _normalize_statistical_level)
+            confidence = _mopt(value.level, _normalize_confidence_level)
         case _:
             raise NotImplementedError("Unsupported localization geometry.")
 

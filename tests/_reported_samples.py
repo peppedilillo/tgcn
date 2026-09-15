@@ -43,7 +43,7 @@ def magnitude(
         system=None,
         time=None,
         time_role=None,
-        statistical_level=None,
+        confidence_level=None,
     )
 
 
@@ -71,7 +71,7 @@ def event_duration(
         uncertainty=None,
         definition=definition,
         energy_band=None,
-        statistical_level=None,
+        confidence_level=None,
     )
 
 
@@ -93,7 +93,7 @@ def flux(
         absorption=None,
         energy_band=None,
         integration_window=integration_window,
-        statistical_level=None,
+        confidence_level=None,
     )
 
 
@@ -111,7 +111,7 @@ def fluence(
         scale=reported.IntegerToken(text=exponent, segment_id=segment_id),
         energy_band=None,
         integration_window=integration_window,
-        statistical_level=None,
+        confidence_level=None,
     )
 
 

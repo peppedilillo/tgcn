@@ -149,7 +149,7 @@ def test_normalize_magnitude_limit_wraps_the_same_scientific_information():
         system=reported.PhotometricSystem(kind="ab"),
         time=event_time(0).value,
         time_role="midpoint",
-        statistical_level=reported.SigmaLevel(kind="sigma", value=token("5")),
+        confidence_level=reported.SigmaLevel(kind="sigma", value=token("5")),
         instruments=[instruments.Instrument.TELESCOPE_LIVERPOOL],
     )
     expected = normalized.normalize(measurement)
@@ -208,10 +208,10 @@ def test_normalize_magnitude_preserves_band_and_system(system):
 
 
 @pytest.mark.parametrize("kind", ["percent", "sigma"])
-def test_normalize_magnitude_preserves_statistical_level(kind):
+def test_normalize_magnitude_preserves_confidence_level(kind):
     """Percent and sigma levels remain distinct interpretations."""
     level_type = reported.Percent if kind == "percent" else reported.SigmaLevel
-    result = normalized.normalize(make_magnitude(statistical_level=level_type(kind=kind, value=token("3"))))
+    result = normalized.normalize(make_magnitude(confidence_level=level_type(kind=kind, value=token("3"))))
 
     assert result.confidence == normalized.Confidence(kind=kind, value=Decimal("3"))
 
@@ -394,7 +394,7 @@ def test_normalize_flux_preserves_energy_band_confidence_and_instruments():
     result = normalized.normalize(
         make_flux(
             energy_band=energy_band,
-            statistical_level=level,
+            confidence_level=level,
             instruments=source_instruments,
         )
     )
@@ -404,6 +404,7 @@ def test_normalize_flux_preserves_energy_band_confidence_and_instruments():
     assert result.instruments == tuple(source_instruments)
 
 
+@pytest.mark.parametrize("make_quantity", [make_flux, make_fluence])
 @pytest.mark.parametrize(
     ("level", "expected"),
     [
@@ -411,9 +412,9 @@ def test_normalize_flux_preserves_energy_band_confidence_and_instruments():
         (reported.SigmaLevel(kind="sigma", value=token("5")), normalized.Confidence("sigma", Decimal("5"))),
     ],
 )
-def test_normalize_flux_preserves_statistical_levels(level, expected):
-    """Flux confidence keeps percentage and sigma interpretations distinct."""
-    result = normalized.normalize(make_flux(statistical_level=level))
+def test_normalize_flux_and_fluence_preserve_confidence_levels(make_quantity, level, expected):
+    """Flux and fluence confidence levels keep percentage and sigma values distinct."""
+    result = normalized.normalize(make_quantity(confidence_level=level))
 
     assert result.confidence == expected
 
@@ -741,16 +742,16 @@ def test_normalized_energy_band_rejects_missing_boundaries():
         (reported.SigmaLevel(kind="sigma", value=token("3.5")), "sigma", Decimal("3.5")),
     ],
 )
-def test_normalize_duration_preserves_statistical_level(level, expected_kind, expected_value):
+def test_normalize_duration_preserves_confidence_level(level, expected_kind, expected_value):
     """Percent and sigma levels keep their kind and numerical value."""
-    result = normalized.normalize(make_duration(statistical_level=level))
+    result = normalized.normalize(make_duration(confidence_level=level))
 
     assert result.confidence.kind == expected_kind
     assert result.confidence.value == expected_value
 
 
-def test_normalize_duration_keeps_missing_statistical_level_absent():
-    """An omitted duration statistical level does not gain a confidence value."""
+def test_normalize_duration_keeps_missing_confidence_level_absent():
+    """An omitted duration confidence level does not gain a confidence value."""
     result = normalized.normalize(event_duration(0))
 
     assert result.confidence is None

@@ -352,7 +352,7 @@ class SigmaLevel(_Model):
         return value
 
 
-type StatisticalUncertaintyLevel = (
+type ConfidenceLevel = (
     Annotated[
         Percent,
         Field(description="A confidence or containment percentage level."),
@@ -488,11 +488,14 @@ class CoordinateAxisError(_Model):
 type LocalizationErrorRole = Annotated[
     Literal["statistical", "systematic", "combined"] | None,
     Field(
-        description=("Whether the region includes statistical error, systematic error, or both. Not set if unstated.")
+        description=(
+            "Whether the text describes the uncertainty as statistical, systematic, "
+            "or including both ('combined'). Null if unstated."
+        )
     ),
 ]
-type LocalizationStatisticalLevel = Annotated[
-    StatisticalUncertaintyLevel | None,
+type LocalizationConfidenceLevel = Annotated[
+    ConfidenceLevel | None,
     Field(description=("The confidence or containment level associated with the region.")),
 ]
 
@@ -519,7 +522,7 @@ class LocalizationCircle(_Model):
     position: SkyPosition
     radius: UnsignedNumericToken
     radius_unit: UnitAngularDistance
-    level: LocalizationStatisticalLevel
+    level: LocalizationConfidenceLevel
     error_role: LocalizationErrorRole
 
 
@@ -577,7 +580,7 @@ class LocalizationRectangle(_Model):
     ra_error: CoordinateAxisError
     dec_error: CoordinateAxisError
     error_role: LocalizationErrorRole
-    level: LocalizationStatisticalLevel
+    level: LocalizationConfidenceLevel
 
 
 class LocalizationEllipse(_Model):
@@ -600,7 +603,7 @@ class LocalizationEllipse(_Model):
         Field(description="The orientation of the semi-major axis."),
     ]
     error_role: LocalizationErrorRole
-    level: LocalizationStatisticalLevel
+    level: LocalizationConfidenceLevel
 
     @field_validator("semi_major", "semi_minor")
     @classmethod
@@ -623,7 +626,7 @@ class EllipseWithRadialSystematic(LocalizationEllipse):
         Field(description="The additional radial systematic uncertainty."),
     ]
     systematic_unit: UnitAngularDistance
-    systematic_level: LocalizationStatisticalLevel
+    systematic_level: LocalizationConfidenceLevel
 
 
 class LocalizationPolygon(_Model):
@@ -635,7 +638,7 @@ class LocalizationPolygon(_Model):
         SkyPosition | None,
         Field(description="An explicitly stated center of the region."),
     ]
-    level: LocalizationStatisticalLevel
+    level: LocalizationConfidenceLevel
 
 
 class LocalizationAnnulus(_Model):
@@ -652,7 +655,7 @@ class LocalizationAnnulus(_Model):
         Uncertainty,
         Field(description="The uncertainty defining the inner and outer boundaries."),
     ]
-    level: LocalizationStatisticalLevel
+    level: LocalizationConfidenceLevel
 
 
 type LocalizationRepresentation = (
@@ -721,9 +724,9 @@ class Duration(_Quantity):
         EnergyBand | None,
         Field(description="The energy band in which the duration was measured."),
     ]
-    statistical_level: Annotated[
-        StatisticalUncertaintyLevel | None,
-        Field(description=("The statistical level associated with the duration or its uncertainty.")),
+    confidence_level: Annotated[
+        ConfidenceLevel | None,
+        Field(description=("The confidence level associated with the duration or its uncertainty.")),
     ]
 
 
@@ -732,7 +735,7 @@ class PhotometricSystem(_Model):
 
     kind: Annotated[
         Literal["ab", "vega"],
-        Field(description="The stated system. AB-equivalent magnitudes use `ab`."),
+        Field(description="The stated photometric band system."),
     ]
 
 
@@ -755,7 +758,15 @@ class ApparentMagnitude(_Quantity):
         str | None,
         Field(description=("The photometric band designation stated in the source.")),
     ]
-    system: PhotometricSystem | None
+    system: Annotated[
+        PhotometricSystem | None,
+        Field(
+            description=(
+                "The reported photometric magnitude system: Vega, AB, or an "
+                "equivalent of either. Null when unstated or outside these systems."
+            )
+        ),
+    ]
     # fmt: off
     time: Annotated[
         TimeRepresentation | None,
@@ -777,9 +788,9 @@ class ApparentMagnitude(_Quantity):
             )
         ),
     ]
-    statistical_level: Annotated[
-        StatisticalUncertaintyLevel | None,
-        Field(description=("The statistical level associated with the measurement or magnitude limit.")),
+    confidence_level: Annotated[
+        ConfidenceLevel | None,
+        Field(description=("The confidence level associated with the measurement or magnitude limit.")),
     ]
 
     @model_validator(mode="after")
@@ -848,7 +859,7 @@ class Flux(_Quantity):
         TimeInterval | None,
         Field(description="A time interval over which the flux was computed."),
     ]
-    statistical_level: StatisticalUncertaintyLevel | None
+    confidence_level: ConfidenceLevel | None
 
     @model_validator(mode="after")
     def validate_scale(self):
@@ -880,7 +891,7 @@ class Fluence(_Quantity):
         TimeInterval | None,
         Field(description="A time interval over which the fluence was computed."),
     ]
-    statistical_level: StatisticalUncertaintyLevel | None
+    confidence_level: ConfidenceLevel | None
 
     @model_validator(mode="after")
     def validate_scale(self):

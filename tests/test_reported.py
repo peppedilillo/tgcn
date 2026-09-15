@@ -42,6 +42,20 @@ def test_quantity_union_selects_each_current_quantity_type(quantity):
     assert type(parsed) is type(quantity)
 
 
+@pytest.mark.parametrize("quantity", [magnitude(0), event_duration(0), flux(0), fluence(0)])
+def test_confidence_level_is_the_only_quantity_wire_field(quantity):
+    """Confidence-bearing quantities serialize and validate only the current field."""
+    payload = quantity.model_dump(mode="json")
+    legacy = {**payload, "statistical_level": payload["confidence_level"]}
+    del legacy["confidence_level"]
+
+    assert "confidence_level" in payload
+    assert "statistical_level" not in payload
+    assert type(TypeAdapter(reported.Quantity).validate_python(payload)) is type(quantity)
+    with pytest.raises(ValidationError):
+        TypeAdapter(reported.Quantity).validate_python(legacy)
+
+
 def test_quantity_allows_an_empty_instrument_list():
     """A quantity can retain results from facilities outside the curated enum."""
     quantity = event_time(0)

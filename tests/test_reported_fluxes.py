@@ -25,7 +25,7 @@ def make_flux(**changes) -> reported.Flux:
         "absorption": "unabsorbed",
         "energy_band": None,
         "integration_window": None,
-        "statistical_level": None,
+        "confidence_level": None,
     }
     fields.update(changes)
     return reported.Flux(**fields)
@@ -40,7 +40,7 @@ def make_fluence(**changes) -> reported.Fluence:
         "scale": reported.IntegerToken(text="-04", segment_id=0),
         "energy_band": None,
         "integration_window": None,
-        "statistical_level": None,
+        "confidence_level": None,
     }
     fields.update(changes)
     return reported.Fluence(**fields)
