@@ -25,3 +25,5 @@ Guidelines:
   other subpackage.
 * Subpackage names should be considered unstable. We should make thing easy to
   to a future rename: use relative imports to import internally to a package.
+* Instructions for a LLM belong to the prompt. Schema descriptions are not 
+  for instructions.

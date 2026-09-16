@@ -208,22 +208,20 @@ robotic telescope was triggered by the Fermi-GBM alert and subsequently detected
 counterpart at time t1. Do not issue a detection time for t1, because the telescope
 observation was prompted by the earlier Fermi-GBM detection.
 
-Return event durations only when the source explicitly identifies them as T90
-or T50. Omit generic whole-event, pulse, flare, and emission-episode durations.
+Return standalone Duration quantities only when the source explicitly identifies
+them as T90 or T50. Do not return generic whole-event, pulse, flare, or
+emission-episode durations as standalone quantities. This restriction does not
+apply to the duration inside a flux or fluence integration_window.
 
 For each band and observation, return the measured magnitude if the source is 
 detected, or the magnitude upper limit if it is not detected. Do not also return the 
 observation’s limiting magnitude depth when returning a detection.
 
-When several times qualify the same magnitude measurement, prefer the midpoint of the
-observation to its start time, and complete timestamps to relative offsets. 
-When this still leaves you with multiple suitable formats, use the most precise one. 
-For example:
-```
-[S02] ... observations started at 11:34 UTC on the 22nd of March 2026 
-(MJD 61121.482) ...
-```
-Here, you should prefer the MJD date since it's precision reaches millisecond.
+Dealing with magnitude times, first choose the time role: prefer a reported midpoint 
+over a start. Then, among times with that role, prefer a complete timestamp over a 
+relative offset. If multiple suitable representations remain, choose the most precise 
+one. A relative midpoint takes precedence over an absolute start. An absolute 
+fractional MJD takes precedence over a ISO-like timestamps precise to the minute.
 
 Sometimes, multiple magnitude value appear on the same line, followed by a
 single statistical level at the end. For example:
@@ -254,6 +252,7 @@ window interval:
 * 500-3000 s after the GBM trigger: set start to 500 seconds after and end to 3000
   seconds after.
 * 1-sec peak flux starting from T0+8.7 s: set start and duration.
+* 0.5-sec peak flux starting from T0+1.0 to T0+1.5: set start, end and duration.
 * 1-month integration before T0: set start to one month before and duration to one
   month; leave end null.
 * 10-second peak bin: set only duration.
@@ -272,6 +271,24 @@ may be reported on its own. Whenever duration is provided, duration_unit must al
 provided, and vice versa.
 When a circular gives the start time and exposure of the observation used to measure 
 a flux or fluence, use that start time and the exposure as the integration duration.
+
+Fluxes and fluences may inherit timing from the observation or spectral analysis they 
+describe, even across segments. Prefer a specific analysis interval or peak bin when 
+stated; do not replace it with the whole event's duration. A separate observation, 
+such as a follow-up, establishes its own timing context. Leave integration_window null 
+when the association is ambiguous or there is insufficient timing to form a supported 
+interval.
+This GCN describes a flare followed by a separate follow-up observation:
+```
+[S02] The X-ray flare started at T0 = 2026-04-05T03:46:27 (UTC) with a duration of about 150s.
+[S05] The 0.5-4 keV unabsorbed flux is 4.2 (-0.9, +1.2) x 10^-10 erg/cm^2/s.
+[S06] A follow-up observation ..  was conducted, beginning at 2026-04-05T16:23:25 (UTC) with an exposure time of 3ks.
+[S07] ... no significant X-ray source was detected in the EP/FXT data, yielding an upper limit of 5 x 10^-14 erg/cm^2/s (90% C.L.).
+```
+Give the flux in S05 the flare's start of 2026-04-05T03:46:27 UTC and duration of 150 
+seconds from S02. The follow-up in S06 introduces a separate interval: give the upper 
+limit in S07 a start of 2026-04-05T16:23:25 UTC and a duration of 3 kiloseconds from 
+S06. Leave both end times unset.
 
 For fluxes and fluences, keep an exponent inside a numeric token when it is written
 as part of that token and set `scale` to null. When one exponent applies to both the 

@@ -39,7 +39,12 @@ def schema_errors(error, raw):
     branch = branches.get(raw["type"])
     if branch is None:
         return [{"loc": ("type",), "msg": f"Unknown quantity type {raw['type']!r}. See the current schema."}]
-    selected = [{**item, "loc": item["loc"][1:]} for item in errors if item["loc"][:1] == (branch,)]
+    # After-validators wrap branch names, e.g. function-after[check(), Magnitude].
+    selected = [
+        {**item, "loc": item["loc"][1:]}
+        for item in errors
+        if item["loc"] and (item["loc"][0] == branch or str(item["loc"][0]).rstrip("]").endswith(f", {branch}"))
+    ]
     return selected or errors
 
 

@@ -258,6 +258,15 @@ def test_validation_reports_the_selected_quantity_type():
     assert not any("geometry" in path for path in paths)
 
 
+def test_invalid_instrument_reports_only_the_selected_quantity_error():
+    raw = raw_magnitude()
+    raw["instruments"] = ["REMOVED_INSTRUMENT"]
+
+    result = inspect_quantities([raw], annotation()["segments"], 2026)
+
+    assert [item["path"] for item in result.diagnostics] == ["quantities[0].instruments.0"]
+
+
 def test_unknown_normalized_structure_remains_inspectable(monkeypatch):
     monkeypatch.setattr(
         "gcn_circular_tools.benchmarks._review.inspection.normalized.normalize",

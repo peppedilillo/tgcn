@@ -299,7 +299,7 @@ type TimeRepresentation = (
 
 
 class TimeInterval(_Model):
-    """An explicitly reported integration interval."""
+    """The time interval associated with a flux or fluence measurement."""
 
     start: TimeRepresentation | None
     end: TimeRepresentation | None
@@ -867,7 +867,7 @@ class Flux(_Quantity):
     ]
     integration_window: Annotated[
         TimeInterval | None,
-        Field(description="A time interval over which the flux was computed."),
+        Field(description="The time interval associated with the flux measurement."),
     ]
     confidence_level: ConfidenceLevel | None
 
@@ -899,7 +899,7 @@ class Fluence(_Quantity):
     ]
     integration_window: Annotated[
         TimeInterval | None,
-        Field(description="A time interval over which the fluence was computed."),
+        Field(description="The time interval associated with the fluence measurement."),
     ]
     confidence_level: ConfidenceLevel | None
 

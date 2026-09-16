@@ -5,7 +5,8 @@ class Instrument(StrEnum):
     """An observing instrument represented in multiple benchmark Circulars."""
 
     # Space observatories
-    ASTROSAT = "ASTROSAT"
+    ASTROSAT_CZTI = "ASTROSAT_CZTI"
+    ASTROSAT_CSI = "ASTROSAT_CSI"
     EINSTEIN_PROBE_FXT = "EINSTEIN_PROBE_FXT"
     EINSTEIN_PROBE_WXT = "EINSTEIN_PROBE_WXT"
     FERMI_GBM = "FERMI_GBM"
