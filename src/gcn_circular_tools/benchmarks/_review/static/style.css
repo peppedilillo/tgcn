@@ -363,7 +363,7 @@ textarea {
 
 .quantity-type {
     width: 100%;
-    padding: .35rem .5rem;
+    padding: .35rem 3rem .35rem .5rem;
     border: 0;
     border-radius: 4px 4px 0 0;
     background: var(--surface);
@@ -424,7 +424,7 @@ textarea {
     margin: calc(-.5rem - 1px) calc(-.5rem - 1px) .4rem;
 }
 
-.quantity-selection-badges {
+.quantity-header-actions {
     position: absolute;
     top: 50%;
     right: .45rem;
@@ -434,7 +434,12 @@ textarea {
     gap: .25rem;
 }
 
-.source-side-badge {
+.quantity-header-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.4rem;
+    height: 1.4rem;
     padding: .05rem .4rem;
     border: 0;
     border-radius: 999px;
@@ -442,17 +447,34 @@ textarea {
     color: var(--muted);
     font-size: .78rem;
     line-height: 1.5;
+    font-weight: 700;
 }
 
-.source-side-badge {
-    min-width: 1.7rem;
-    font-weight: 700;
+.quantity-header-button svg {
+    display: block;
+    width: .65rem;
+    height: .65rem;
 }
 
 .source-side-badge.active {
     background: var(--accent);
     color: #12243b;
-    box-shadow: 0 0 0 1px var(--accent);
+}
+
+.row.collapsed {
+    padding-bottom: 0;
+}
+
+.row.collapsed > :not(.quantity-heading) {
+    display: none;
+}
+
+.row.collapsed .quantity-heading {
+    margin-bottom: -1px;
+}
+
+.row.collapsed .quantity-type {
+    border-radius: 4px;
 }
 
 .match-summary {

@@ -1,6 +1,10 @@
 Heroicons document-duplicate icon:
 https://github.com/tailwindlabs/heroicons/blob/master/optimized/24/outline/document-duplicate.svg
 
+Heroicons minus and plus icons:
+https://github.com/tailwindlabs/heroicons/blob/master/optimized/24/outline/minus.svg
+https://github.com/tailwindlabs/heroicons/blob/master/optimized/24/outline/plus.svg
+
 MIT License
 
 Copyright (c) Tailwind Labs, Inc.

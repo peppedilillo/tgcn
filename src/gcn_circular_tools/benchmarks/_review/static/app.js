@@ -9,6 +9,7 @@ const state = {
   selectedId: null, predictionIndex: -1, version: 0, validatedVersion: -1,
   busy: false, loadVersion: 0, originalDraft: "[]",
   comparisonVersion: -1, sourceSide: "label", view: "raw",
+  collapsedRows: new Set(),
 };
 
 
@@ -17,6 +18,22 @@ function node(tag, text, className) {
   if (text !== undefined) element.textContent = text;
   if (className) element.className = className;
   return element;
+}
+
+function outlineIcon(pathData) {
+  const namespace = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(namespace, "svg");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("stroke-width", "1.5");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(namespace, "path");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  path.setAttribute("d", pathData);
+  svg.append(path);
+  return svg;
 }
 
 function message(text, error = false) {
@@ -128,6 +145,7 @@ function adopt(value) {
   state.version++;
   state.comparisonVersion = state.version;
   state.validatedVersion = -1;
+  state.collapsedRows.clear();
   $("circular-id").value = state.record.id;
   $("validation").replaceChildren();
   $("changes").replaceChildren();
@@ -202,8 +220,10 @@ function renderRows() {
   }
   const view = state.view;
   renderComparisonDiagnostics();
-  for (const row of state.comparison.rows) {
+  for (const [rowIndex, row] of state.comparison.rows.entries()) {
     const block = node("div", undefined, "row");
+    const collapsed = state.collapsedRows.has(rowIndex);
+    block.classList.toggle("collapsed", collapsed);
     const entries = rowItems(row);
     const item = entries[0]?.item;
     const quantityType = item?.type ? item.type.replaceAll("_", " ") : "unknown quantity";
@@ -228,11 +248,11 @@ function renderRows() {
     };
 
     headingBar.append(heading);
+    const headerActions = node("div", undefined, "quantity-header-actions");
 
     if (active) {
-      const badges = node("div", undefined, "quantity-selection-badges");
       for (const [side, text] of [["label", "L"], ["prediction", "P"]]) {
-        const badge = node("button", text, "source-side-badge");
+        const badge = node("button", text, "quantity-header-button source-side-badge");
         badge.type = "button";
 
         const sideActive = state.sourceSide === side;
@@ -245,11 +265,23 @@ function renderRows() {
           renderRows();
         };
 
-        badges.append(badge);
+        headerActions.append(badge);
       }
-
-      headingBar.append(badges);
     }
+
+    const collapse = node("button", undefined, "quantity-header-button quantity-collapse");
+    collapse.type = "button";
+    collapse.setAttribute("aria-expanded", String(!collapsed));
+    collapse.setAttribute("aria-label", `${collapsed ? "Expand" : "Collapse"} ${quantityType} card`);
+    collapse.title = collapsed ? "Expand card" : "Collapse card";
+    collapse.append(outlineIcon(collapsed ? "M12 4.5v15m7.5-7.5h-15" : "M5 12h14"));
+    collapse.onclick = () => {
+      if (collapsed) state.collapsedRows.delete(rowIndex);
+      else state.collapsedRows.add(rowIndex);
+      renderRows();
+    };
+    headerActions.append(collapse);
+    headingBar.append(headerActions);
 
     block.append(headingBar);
     const stateLabel = {
