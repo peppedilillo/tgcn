@@ -1,6 +1,7 @@
 from datetime import datetime
 import logging
 import os
+import re
 from typing import Annotated, Literal
 
 from openai import ContentFilterFinishReasonError
@@ -29,7 +30,7 @@ QUANTITIES_LLM_THINKING: ReasoningEffort = "medium"
 QUANTITIES_LLM_VERBOSITY: Literal["low", "medium", "high"] | None = "medium"
 
 # Actual model choices come from LINES_LLM_MODEL and QUANTITIES_LLM_MODEL.
-# REPAIR_LLM_MODEL is optional and retries unusable quantity output once.
+# REPAIR_LLM_MODEL is optional: if undefined no repair call will be executed.
 LLM_REQUIRED_SETTINGS = ("LLM_API_KEY", "LLM_BASE_URL", "LINES_LLM_MODEL", "QUANTITIES_LLM_MODEL")
 
 
@@ -301,6 +302,71 @@ class QuantityExtractionError(ValueError):
     """The quantity model returned output that cannot be used."""
 
 
+_UNSIGNED_NUMERIC_TYPES = (
+    reported.UnsignedNumericToken,
+    reported.UnsignedIntegerToken,
+)
+_NUMERIC_TYPES = (
+    reported.NumericToken,
+    reported.IntegerToken,
+    *_UNSIGNED_NUMERIC_TYPES,
+)
+
+_SOURCE_NUMBERS = re.compile(rf"(?:(?<!\d)[+-])?{reported._NUMBER}")
+
+
+# Rescanning source text for each token keeps validation simple. This remains
+# reasonable while token counts are small; revisit caching if they grow.
+def _source_numeric_tokens(source: str) -> frozenset[str]:
+    """Return numeric spellings, allowing an ambiguous trailing period."""
+    spellings: set[str] = set()
+    for match in _SOURCE_NUMBERS.finditer(source):
+        text = match.group()
+        spellings.add(text)
+        if text.endswith("."):
+            # The final period may be sentence punctuation.
+            spellings.add(text[:-1])
+    return frozenset(spellings)
+
+
+def _unsigned_source_numbers(source: str) -> frozenset[str]:
+    """Return numeric spellings without their leading signs."""
+    return frozenset(text.removeprefix("+").removeprefix("-") for text in _source_numeric_tokens(source))
+
+
+def _token_is_in_source(
+    token: reported._Token,
+    parents: tuple[type[BaseModel], ...],
+    source: str,
+) -> bool:
+    """Check source spelling using validation rules customized for the token's context."""
+    # Dates and time formats are wild: we loosen the test in this case
+    if reported.CalendarDate in parents or reported.ClockTime in parents:
+        return token.text in source
+
+    token_type = type(token)
+    if token_type not in _NUMERIC_TYPES:
+        return token.text in source
+
+    # Uncertainties (+/-x), relative time offset (T-8s), energy bands (x-y keV) and
+    # ra commonly use hyphens. extracting tokens with leading signs we may end up
+    # misunderstanding these notations and raising an error just because an hyphen
+    # ends up attached to an otherwise fine token and interpreted as a minus.
+    # Similiarly, RA are sometimes formatted +hh:mm:ss while we require unsigned hour
+    # tokens. This is ugly but pragmatic: for now that's ok.
+    allows_unsigned_source = (
+        reported.SymmetricUncertainty in parents
+        or reported.AsymmetricUncertainty in parents
+        or reported.RelativeTimeOffset in parents
+        or reported.EnergyBand in parents
+        or reported.SexagesimalCoordinatePair in parents
+    )
+    if allows_unsigned_source and token_type in _UNSIGNED_NUMERIC_TYPES:
+        return token.text in _unsigned_source_numbers(source)
+
+    return token.text in _source_numeric_tokens(source)
+
+
 def _validate_quantity_segments(segments: list[Segment]) -> None:
     """Ensure quantity segments have unique source IDs."""
     segment_ids = [segment.id for segment in segments]
@@ -372,21 +438,19 @@ def _extract_quantities(
     if parsed is None:
         raise QuantityExtractionError("The quantity model returned no quantities")
 
-    segments_by_id = {segment.id: segment.value for segment in quantity_segments}
+    sources = {segment.id: segment.value for segment in quantity_segments}
     quantities: list[reported.Quantity] = []
     seen: set[str] = set()
     for quantity in parsed.quantities:
-        for token in reported._iter_quantity_tokens(quantity):
+        for token, parents in reported.iter_quantity_token(quantity):
             try:
-                source = segments_by_id[token.segment_id]
+                source = sources[token.segment_id]
             except KeyError as error:
                 raise QuantityExtractionError(
                     f"The quantity model returned a token outside the circular segments: "
                     f"{token.text!r} references segment {token.segment_id}"
                 ) from error
-            # TODO: Match complete tokens while preserving embedded forms such as
-            # ISO datetimes and sexagesimal coordinates.
-            if token.text not in source:
+            if not _token_is_in_source(token, parents, source):
                 raise QuantityExtractionError(
                     f"The quantity model returned a token absent from its source segment: "
                     f"{token.text!r} is not in segment {token.segment_id}"
@@ -406,7 +470,7 @@ def extract_quantities(
     date: datetime,
     submitter: str,
 ) -> list[reported.Quantity]:
-    """Extract quantities, retrying unusable output with an optional repair model.
+    """Extract quantities, retrying on error with an optional repair model.
 
     Raises:
         ValueError: Input or required LLM configuration is invalid.

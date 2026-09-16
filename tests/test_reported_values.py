@@ -47,26 +47,36 @@ def test_tokens_reject_empty_text(token_type, fields):
         token_type(text="", segment_id=0, **fields)
 
 
-@pytest.mark.parametrize("text", ["0", "42", "3.14", "2.", ".5", "+7", "-0.25", "1e3", "1.E+3", "-2.5E-4"])
+@pytest.mark.parametrize(
+    "text", ["2.", "23.", "1.E+3", "23.e3", "23", "23.0", ".5", "-23", "+23", "-.5", "1.2e-13", "1.20E+03"]
+)
 def test_numeric_token_preserves_valid_source_text(text):
     """A numeric token keeps decimal and scientific spelling exactly."""
     assert reported.NumericToken(text=text, segment_id=3).text == text
 
 
-@pytest.mark.parametrize("text", ["", "one", " 1", "1 ", "+", "-", "1e", "1e+", ".e1"])
+@pytest.mark.parametrize("text", ["one", " 1", "1 ", "+", "-", ".e1"])
 def test_numeric_token_rejects_non_numeric_source_text(text):
     """A numeric token rejects text that is not one complete number."""
     with pytest.raises(ValidationError, match="text"):
         reported.NumericToken(text=text, segment_id=0)
 
 
-@pytest.mark.parametrize("text", ["0", "3.2e-4", ".5E+2"])
+@pytest.mark.parametrize("text", ["2.", "23.", "1.E+3", "23.e3", "23", "23.0", ".5", "1.2e-13", "1.20E+03"])
 def test_unsigned_numeric_token_accepts_unsigned_scientific_notation(text):
     """An unsigned token permits exponents but not a leading sign."""
     assert token(text).text == text
 
 
-@pytest.mark.parametrize("text", ["-1", "+1"])
+@pytest.mark.parametrize("token_type", [reported.NumericToken, reported.UnsignedNumericToken])
+@pytest.mark.parametrize("text", [".", "1e", "1e+", ""])
+def test_numeric_tokens_reject_incomplete_source_text(token_type, text):
+    """Numeric tokens require a complete decimal or scientific spelling."""
+    with pytest.raises(ValidationError, match="text"):
+        token_type(text=text, segment_id=0)
+
+
+@pytest.mark.parametrize("text", ["-23", "+23", "-.5"])
 def test_unsigned_numeric_token_rejects_a_sign(text):
     """An unsigned token cannot hide direction or relation in its text."""
     with pytest.raises(ValidationError, match="text"):
@@ -376,3 +386,76 @@ def test_quantity_source_ids_collects_nested_token_sources():
     )
 
     assert reported.quantity_source_ids(quantity) == frozenset({0, 2, 4})
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        pytest.param(
+            token("3"),
+            [(token("3"), ())],
+            id="standalone-token",
+        ),
+        pytest.param(
+            reported.DetectionTime(
+                instruments=[],
+                value=reported.MJD(kind="mjd", value=token("60000")),
+            ),
+            [(token("60000"), (reported.DetectionTime, reported.MJD))],
+            id="detection-time",
+        ),
+        pytest.param(
+            reported.Redshift(
+                instruments=[],
+                value=token("1.2"),
+                uncertainty=reported.SymmetricUncertainty(
+                    kind="symmetric",
+                    magnitude=token("0.1"),
+                ),
+                method=None,
+            ),
+            [
+                (token("1.2"), (reported.Redshift,)),
+                (token("0.1"), (reported.Redshift, reported.SymmetricUncertainty)),
+            ],
+            id="measurement-with-uncertainty",
+        ),
+    ],
+)
+def test_token_iterator_reports_parent_chains(value, expected):
+    """Each token carries its own parent chain, outermost first."""
+    assert list(reported.iter_quantity_token(value)) == expected
+
+
+def test_token_iterator_reports_ancestor_types_in_order():
+    """The path includes all enclosing models, excluding the token itself."""
+    pair = sexagesimal_pair()
+    quantity = reported.Localization(
+        instruments=[],
+        value=reported.LocalizationPoint(kind="point", position=reported.SkyPosition(representations=[pair])),
+    )
+
+    first_token, parents = next(reported.iter_quantity_token(quantity))
+
+    assert first_token is pair.ra_hour
+    assert parents == (
+        reported.Localization,
+        reported.LocalizationPoint,
+        reported.SkyPosition,
+        reported.SexagesimalCoordinatePair,
+    )
+
+
+@pytest.mark.parametrize("container", [list, tuple, lambda items: dict(enumerate(items))])
+def test_token_iterator_keeps_container_siblings_independent(container):
+    """Containers add no ancestor types and siblings do not share ancestry."""
+    uncertainty_token = token("2")
+    ordinary_token = token("17")
+    uncertainty = reported.SymmetricUncertainty(kind="symmetric", magnitude=uncertainty_token)
+
+    result = list(reported.iter_quantity_token(container([uncertainty, ordinary_token])))
+
+    assert result == [
+        (uncertainty_token, (reported.SymmetricUncertainty,)),
+        (ordinary_token, ()),
+    ]

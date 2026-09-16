@@ -922,21 +922,33 @@ type Quantity = (
 # fmt: on
 
 
-def _iter_quantity_tokens(value: object) -> Iterator[_Token]:
-    """Yield every source token nested in a quantity."""
+def iter_quantity_token(
+    value: object,
+    parents: tuple[type[BaseModel], ...] = (),
+) -> Iterator[tuple[_Token, tuple[type[BaseModel], ...]]]:
+    """Yield source tokens with parent model types, outermost first.
+
+    Containers do not contribute parent types. The token's own type is
+    excluded from its parents.
+    """
     if isinstance(value, _Token):
-        yield value
-    elif isinstance(value, BaseModel):
-        for name in type(value).model_fields:
-            yield from _iter_quantity_tokens(getattr(value, name))
+        yield value, parents
+        return
+
+    if isinstance(value, BaseModel):
+        parents = (*parents, type(value))
+        children = (getattr(value, name) for name in type(value).model_fields)
     elif isinstance(value, (list, tuple)):
-        for item in value:
-            yield from _iter_quantity_tokens(item)
+        children = value
     elif isinstance(value, dict):
-        for item in value.values():
-            yield from _iter_quantity_tokens(item)
+        children = value.values()
+    else:
+        return
+
+    for child in children:
+        yield from iter_quantity_token(child, parents)
 
 
 def quantity_source_ids(quantity: Quantity) -> frozenset[int]:
     """Return the source segment IDs referenced by QUANTITY's tokens."""
-    return frozenset(token.segment_id for token in _iter_quantity_tokens(quantity))
+    return frozenset(token.segment_id for token, _ in iter_quantity_token(quantity))
