@@ -339,17 +339,16 @@ type SigmaValue = UnsignedNumericToken | Literal["one", "two", "three", "four", 
 
 
 class SigmaLevel(_Model):
-    """An explicitly stated sigma level."""
+    """An explicitly stated sigma level or lower bound on that level."""
 
     kind: Literal["sigma"]
     value: Annotated[
         SigmaValue,
         Field(
             description=(
-                "A sigma level greater than 0. Set to a matching lowercase string when "
-                "the source expresses the value as spelled-out number (e.g. 'three-sigma'), "
-                "or to an unsigned numeric token when the source states the level as "
-                "a number (e.g. 3-sigma)."
+                "A positive sigma level or the stated lower bound on that level. "
+                "Represented by an unsigned numeric token or a lowercase spelled-out "
+                "number (e.g. 'three')."
             )
         ),
     ]
@@ -686,7 +685,13 @@ class _Quantity(_Model):
 
     instruments: Annotated[
         list[Instrument],
-        Field(description=("A list of instruments whose data were used for this quantity, " "from a curated list.")),
+        Field(
+            description=(
+                "The instruments responsible for this measurement that appear in "
+                "the supported instrument list. Empty when none can be identified "
+                "or matched."
+            )
+        ),
     ]
 
     @model_validator(mode="after")
@@ -782,9 +787,10 @@ class ApparentMagnitude(_Quantity):
         TimeRepresentation | None,
         Field(
             description=(
-                "A time indicating when the value was measured. It may be given as an "
-                "MJD, an ISO-like date and time, a clock time, a seconds-of-day "
-                "value, or,  a time relative to a reference like trigger time."
+                "The observation time associated with the apparent magnitude, "
+                "expressed as an absolute time or relative to a reference such as "
+                "the burst trigger. Null when no supported observation time can "
+                "be associated with this measurement."
             )
         ),
     ]
@@ -850,7 +856,13 @@ class Flux(_Quantity):
     uncertainty: Uncertainty | None
     scale: Annotated[
         IntegerToken | None,
-        Field(description=("A written x10^n scale shared by the value and uncertainty; null for inline e notation.")),
+        Field(
+            description=(
+                "The written power-of-ten exponent multiplying the value and any "
+                "uncertainty. Null when the exponent is included in the numeric "
+                "token or no exponent is reported."
+            )
+        ),
     ]
     absorption: Annotated[
         Literal["absorbed", "unabsorbed"] | None,
@@ -860,16 +872,32 @@ class Flux(_Quantity):
         EnergyBand | None,
         Field(
             description=(
-                "A bounded or one-sided energy band. A lone start "
-                "is a lower threshold; a lone end is an upper threshold."
+                "A bounded or one-sided energy band. A lone start is a lower "
+                "threshold; a lone end is an upper threshold. Null when no energy "
+                "band can be associated with this measurement."
             )
         ),
     ]
     integration_window: Annotated[
         TimeInterval | None,
-        Field(description="The time interval associated with the flux measurement."),
+        Field(
+            description=(
+                "The time interval associated with the flux measurement. Null when no "
+                "supported observation time interval can be associated with this "
+                "measurement."
+            )
+        ),
     ]
-    confidence_level: ConfidenceLevel | None
+    confidence_level: Annotated[
+        ConfidenceLevel | None,
+        Field(
+            description=(
+                "The confidence level associated with the reported uncertainty or "
+                "upper limit, or the detection significance associated with the "
+                "measurement. Null when none is stated."
+            )
+        ),
+    ]
 
     @model_validator(mode="after")
     def validate_scale(self):
@@ -886,22 +914,43 @@ class Fluence(_Quantity):
     scale: Annotated[
         IntegerToken | None,
         Field(
-            description="A written x10^n scale shared by the value and uncertainty; "
-            "null for inline scientific notation."
+            description=(
+                "The written power-of-ten exponent multiplying the value and any "
+                "uncertainty. Null when the exponent is included in the numeric "
+                "token or no exponent is reported."
+            )
         ),
     ]
     energy_band: Annotated[
         EnergyBand | None,
         Field(
-            description="A bounded or one-sided energy band. A lone start "
-            "is a lower threshold; a lone end is an upper threshold."
+            description=(
+                "A bounded or one-sided energy band. A lone start is a lower "
+                "threshold; a lone end is an upper threshold. Null when no energy "
+                "band can be associated with this measurement."
+            )
         ),
     ]
     integration_window: Annotated[
         TimeInterval | None,
-        Field(description="The time interval associated with the fluence measurement."),
+        Field(
+            description=(
+                "The time interval associated with the fluence measurement. Null when "
+                "no supported observation time interval can be associated with this "
+                "measurement."
+            )
+        ),
     ]
-    confidence_level: ConfidenceLevel | None
+    confidence_level: Annotated[
+        ConfidenceLevel | None,
+        Field(
+            description=(
+                "The confidence level associated with the reported uncertainty or "
+                "upper limit, or the detection significance associated with the "
+                "measurement. Null when none is stated."
+            )
+        ),
+    ]
 
     @model_validator(mode="after")
     def validate_scale(self):

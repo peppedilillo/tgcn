@@ -175,10 +175,15 @@ Network (IPN) circulars as a special case: tag them only with
 `{instruments.Instrument.IPN}`. Do not attempt to identify or tag the individual 
 instruments participating in the IPN measurement.
 
-Choose localization geometry from the reported region. One position with one
-radial size is a circle; separate RA and Dec errors form a rectangle; two
-oriented axes form an ellipse; ordered corners form a polygon; and a position
-without a reported region is a point.
+If no responsible instrument matches the supported list, return an
+empty instruments list. Do not substitute another instrument.
+
+Choose localization geometry from the reported region. A position with
+a radial extent is a circle; separate RA and Dec errors form a rectangle;
+semi-major and semi-minor axes define an ellipse, with rotation null when
+unstated. Ordered corners define a polygon. A centerline radius with an
+uncertainty defining the ring's width describes an annulus. A position
+without a reported extent is a point.
 
 If a localization uncertainty already combines statistical and systematic effects,
 return the combined region. Do not also return statistical or systematic components
@@ -194,9 +199,9 @@ it only for these explicitly supported cases:
   3. An elliptical localization with an additional radial systematic: use
   EllipseWithRadialSystematic.
 
-Issue a detection time only when the instrument detected the event independently of
-any prior alert or reported detection. Use this heuristic: would the instrument have
-observed the event even if it had not been informed of any earlier detection? If yes,
+Issue a detection time only when the instrument detected an event independently of 
+any prior alert or reported detection. Use this heuristic: would the instrument have 
+observed the event even if it had not been informed of any earlier detection? If yes, 
 issue a detection time. If no, do not.
 For example, suppose a GCN reports that Fermi-GBM detected a previously unknown
 candidate GRB at time t0. Issue a detection time for t0. Later, another GCN reports
@@ -208,6 +213,12 @@ robotic telescope was triggered by the Fermi-GBM alert and subsequently detected
 counterpart at time t1. Do not issue a detection time for t1, because the telescope
 observation was prompted by the earlier Fermi-GBM detection.
 
+For each event and instrument, use the earliest reported independent detection, 
+including detections recovered later from recorded data.
+
+Do not return a detection time when the circular describes the trigger as accidental 
+or spurious.
+  
 Return standalone Duration quantities only when the source explicitly identifies
 them as T90 or T50. Do not return generic whole-event, pulse, flare, or
 emission-episode durations as standalone quantities. This restriction does not
@@ -217,11 +228,23 @@ For each band and observation, return the measured magnitude if the source is
 detected, or the magnitude upper limit if it is not detected. Do not also return the 
 observation’s limiting magnitude depth when returning a detection.
 
+For magnitude bands, keep only the band name: “SDSS-r” and “ZTF-r” become “r”, 
+while “m_o” or “mₒ” means “o”. Preserve the band’s case and suffixes, such as the 
+prime in “r′”. Prefer "clear" to "C" placeholders.
+  
 Dealing with magnitude times, first choose the time role: prefer a reported midpoint 
 over a start. Then, among times with that role, prefer a complete timestamp over a 
 relative offset. If multiple suitable representations remain, choose the most precise 
 one. A relative midpoint takes precedence over an absolute start. An absolute 
 fractional MJD takes precedence over a ISO-like timestamps precise to the minute.
+
+A confidence statement about quoted uncertainties applies only to
+measurements with reported uncertainties. A shared confidence statement
+must not override a level stated for an individual result.
+
+When a confidence or detection significance associated with a measurement
+is reported as a lower bound (e.g. >5 sigma or at least 5 sigma), record
+the stated bound as its confidence_level, omitting the inequality.
 
 Sometimes, multiple magnitude value appear on the same line, followed by a
 single statistical level at the end. For example:
@@ -240,8 +263,20 @@ time to the magnitude. For example:
 ```
 Here, the upper limits `22.50` and `21.36` are not individually timestamped. They
 should therefore inherit the observation start time given in segment `[S02]`,
-yielding a start datetime of `2026-02-19T08:46:59.976`. Because `[S02]` provides the
-written datetime, each of its tokens should use segment ID `2`.
+yielding a start datetime of `2026-02-19T08:46:59.976`.
+
+When a source brightens or fades, do not assign the observation start to every 
+magnitude. Use the reported time for each measurement when it fits the schema.
+For example, consider:
+```
+[S02] Observations started at 2026-02-26T13:56:46 UTC, ~6.77 min after the trigger.
+[S03] A sequence of g-, r-, and i-band images was obtained over ~110 min.
+[S04] Photometry ... shows a decline from ~13.8 to ~15.4 mag in g-band over ~110 min.
+```
+The source faded from g = 13.8 to g = 15.4 during 110 minutes of observations, 
+starting at 2026-02-26T13:56:46 UTC. Assign that start time from S02 to 13.8, 
+with time_role="start". Do not assign it to 15.4: leave time and time_role 
+null rather than calculating a timestamp.
 
 Ignore redshift values assumed for other calculations (e.g., isotropic energy)
 and redshift boundaries.
@@ -271,6 +306,9 @@ may be reported on its own. Whenever duration is provided, duration_unit must al
 provided, and vice versa.
 When a circular gives the start time and exposure of the observation used to measure 
 a flux or fluence, use that start time and the exposure as the integration duration.
+
+For a peak flux, use only timing associated with the peak measurement.
+Do not substitute the event duration or the full observation exposure.
 
 Fluxes and fluences may inherit timing from the observation or spectral analysis they 
 describe, even across segments. Prefer a specific analysis interval or peak bin when 
