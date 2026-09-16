@@ -1300,7 +1300,7 @@ def test_normalize_annulus_rejects_an_outer_radius_above_180_degrees():
         normalized_localization(annulus)
 
 
-def unsupported_localizations() -> list[reported.LocalizationRepresentation]:
+def systematic_localizations() -> list[reported.LocalizationRepresentation]:
     """Return the three separate-systematics localization variants."""
     position = sky_position(decimal_pair("12.5", "-4.2"))
     circle_fields = {
@@ -1350,8 +1350,78 @@ def unsupported_localizations() -> list[reported.LocalizationRepresentation]:
     ]
 
 
-@pytest.mark.parametrize("value", unsupported_localizations())
-def test_normalize_explicitly_rejects_separate_systematics(value):
-    """Specialized models cannot fall through to their base geometry cases."""
-    with pytest.raises(NotImplementedError):
-        normalized_localization(value)
+@pytest.mark.parametrize("value", systematic_localizations())
+def test_normalize_preserves_separate_systematics(value):
+    """Systematics remain separate from the statistical region."""
+    result = normalized_localization(value)
+    assert result.error_role == "statistical"
+    assert result.confidence is None
+    assert result.geometry.position == normalized.SkyPosition(Decimal("12.5"), Decimal("-4.2"))
+    if isinstance(value, reported.CircleWithSystematicMixture):
+        assert result.systematics == normalized.SystematicMixture(
+            (
+                normalized.SystematicMixtureComponent(Decimal("0.1"), Decimal("50")),
+                normalized.SystematicMixtureComponent(Decimal("0.2"), Decimal("50")),
+            )
+        )
+    else:
+        assert result.systematics == normalized.RadialSystematic(Decimal("0.1"))
+    if isinstance(value, reported.LocalizationCircle):
+        assert result.geometry.radius == Decimal("1")
+    else:
+        assert result.geometry.semi_major == Decimal("1")
+        assert result.geometry.semi_minor == Decimal("0.5")
+
+
+@pytest.mark.parametrize("index", [0, 2])
+def test_radial_systematic_converts_arcminutes_to_degrees(index):
+    value = systematic_localizations()[index]
+    value.systematic_error = token("6")
+    value.systematic_unit = units.UnitAngle.ARCMINUTE
+    assert normalized_localization(value).systematics.error == Decimal("0.1")
+
+
+def test_systematic_confidence_is_separate_from_region_confidence():
+    value = systematic_localizations()[2]
+    value.level = reported.Percent(kind="percent", value=token("90"))
+    value.systematic_level = reported.Percent(kind="percent", value=token("68"))
+    result = normalized_localization(value)
+    assert result.confidence == normalized.Confidence("percent", Decimal("90"))
+    assert result.systematics.confidence == normalized.Confidence("percent", Decimal("68"))
+
+
+def test_mixture_converts_angles_without_rescaling_weights():
+    value = systematic_localizations()[1]
+    for component, error, weight in zip(value.systematics, ["6", "12"], ["52", "47"]):
+        component.systematic_error = token(error)
+        component.systematic_unit = units.UnitAngle.ARCMINUTE
+        component.weight = reported.Percent(kind="percent", value=token(weight))
+    assert normalized_localization(value).systematics == normalized.SystematicMixture(
+        (
+            normalized.SystematicMixtureComponent(Decimal("0.1"), Decimal("52")),
+            normalized.SystematicMixtureComponent(Decimal("0.2"), Decimal("47")),
+        )
+    )
+
+
+@pytest.mark.parametrize("error", ["-1", "NaN", "Infinity"])
+@pytest.mark.parametrize("mixture", [False, True])
+def test_systematic_rejects_invalid_angular_error(error, mixture):
+    with pytest.raises(ValueError):
+        if mixture:
+            normalized.SystematicMixtureComponent(Decimal(error), Decimal("50"))
+        else:
+            normalized.RadialSystematic(Decimal(error))
+
+
+@pytest.mark.parametrize("weight", ["0", "-1", "101", "NaN", "Infinity"])
+def test_mixture_rejects_invalid_percentage_weight(weight):
+    with pytest.raises(ValueError):
+        normalized.SystematicMixtureComponent(Decimal("1"), Decimal(weight))
+
+
+@pytest.mark.parametrize("count", [0, 1])
+def test_mixture_requires_multiple_components(count):
+    component = normalized.SystematicMixtureComponent(Decimal("1"), Decimal("50"))
+    with pytest.raises(ValueError):
+        normalized.SystematicMixture((component,) * count)

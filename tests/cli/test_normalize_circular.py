@@ -235,6 +235,47 @@ def test_formats_upper_limits_with_their_wrapped_type(index, quantity):
     assert payload["quantity"]["type"] in {"Magnitude", "Flux"}
 
 
+@pytest.mark.parametrize("form", ["circle", "ellipse", "mixture"])
+def test_displays_localization_systematics_with_explicit_units(form):
+    """Systematic terms retain their units and separate confidence in CLI output."""
+    position = normalized.SkyPosition(Decimal("1"), Decimal("2"))
+    geometry = (
+        normalized.Ellipse(position, Decimal("1"), Decimal("0.5"), None)
+        if form == "ellipse"
+        else normalized.Circle(position, Decimal("1"))
+    )
+    confidence = normalized.Confidence("percent", Decimal("90")) if form == "ellipse" else None
+    systematics = (
+        normalized.SystematicMixture(
+            (
+                normalized.SystematicMixtureComponent(Decimal("0.1"), Decimal("52")),
+                normalized.SystematicMixtureComponent(Decimal("0.2"), Decimal("47")),
+            )
+        )
+        if form == "mixture"
+        else normalized.RadialSystematic(Decimal("0.1"), confidence)
+    )
+    quantity = normalized.Localization(geometry, None, "statistical", (), systematics)
+
+    payload = normalize._display_value(quantity)
+
+    assert payload["confidence"] is None
+    if form == "mixture":
+        assert payload["systematics"] == {
+            "type": "SystematicMixture",
+            "components": [
+                {"type": "SystematicMixtureComponent", "error_degrees": "0.1", "weight_percent": "52"},
+                {"type": "SystematicMixtureComponent", "error_degrees": "0.2", "weight_percent": "47"},
+            ],
+        }
+    else:
+        assert payload["systematics"] == {
+            "type": "RadialSystematic",
+            "error_degrees": "0.1",
+            "confidence": {"type": "Confidence", "kind": "percent", "value": "90"} if form == "ellipse" else None,
+        }
+
+
 def test_displays_unsupported_normalization_and_continues(monkeypatch):
     """One unsupported quantity does not hide later normalized quantities."""
     unsupported = localization(1)
@@ -243,7 +284,7 @@ def test_displays_unsupported_normalization_and_continues(monkeypatch):
 
     def fake_normalize(quantity, *, reference_year):
         if quantity is unsupported:
-            raise NotImplementedError("Circle systematic mixtures are not supported.")
+            raise NotImplementedError("Example normalization is not supported.")
         return normalized.Magnitude(
             value=Decimal("20.1"),
             uncertainty=None,
@@ -261,7 +302,7 @@ def test_displays_unsupported_normalization_and_continues(monkeypatch):
 
     unstyled_output = click.unstyle(output)
 
-    assert "[LOC01]: Unsupported normalization: Circle systematic mixtures are not supported." in unstyled_output
+    assert "[LOC01]: Unsupported normalization: Example normalization is not supported." in unstyled_output
     assert '[MAG01]: {\n  "type": "Magnitude"' in unstyled_output
 
 

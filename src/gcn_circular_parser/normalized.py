@@ -331,6 +331,48 @@ class Annulus:
 type Geometry = Point | Circle | Rectangle | Ellipse | Polygon | Annulus
 
 
+def _validate_systematic_error(error: Decimal) -> None:
+    _require_finite(error, "Systematic error")
+    if error < 0:
+        raise ValueError("Systematic error must be non-negative.")
+
+
+@dataclass(frozen=True)
+class RadialSystematic:
+    """A separate radial systematic error in degrees and its confidence."""
+
+    error: Decimal
+    confidence: Confidence | None = None
+
+    def __post_init__(self) -> None:
+        _validate_systematic_error(self.error)
+
+
+@dataclass(frozen=True)
+class SystematicMixtureComponent:
+    """A Gaussian systematic component with error in degrees and weight in percent."""
+
+    error: Decimal
+    weight: Decimal
+
+    def __post_init__(self) -> None:
+        _validate_systematic_error(self.error)
+        _require_finite(self.weight, "Systematic component weight")
+        if not 0 < self.weight <= 100:
+            raise ValueError("Systematic component weight must be greater than 0 and at most 100.")
+
+
+@dataclass(frozen=True)
+class SystematicMixture:
+    """Gaussian systematic components with their reported percentage weights."""
+
+    components: tuple[SystematicMixtureComponent, ...]
+
+    def __post_init__(self) -> None:
+        if len(self.components) < 2:
+            raise ValueError("Systematic mixture requires at least two components.")
+
+
 @dataclass(frozen=True)
 class Localization:
     """A sky geometry with its reported statistical interpretation and instruments."""
@@ -339,6 +381,7 @@ class Localization:
     confidence: Confidence | None
     error_role: Literal["statistical", "systematic", "combined"] | None
     instruments: tuple[Instrument, ...]
+    systematics: RadialSystematic | SystematicMixture | None = None
 
 
 def _mopt[T, U](value: T | None, transform: Callable[[T], U]) -> U | None:
@@ -745,14 +788,31 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
     value = quantity.value
     confidence = None
     error_role = None
+    systematics = None
 
+    # Normalize separate terms before their subclasses use the base geometry cases.
     match value:
         case reported.CircleWithSystematicMixture():
-            raise NotImplementedError("Circle systematic mixtures are not supported.")
-        case reported.CircleWithRadialSystematic():
-            raise NotImplementedError("Circles with separate radial systematics are not supported.")
-        case reported.EllipseWithRadialSystematic():
-            raise NotImplementedError("Ellipses with separate radial systematics are not supported.")
+            systematics = SystematicMixture(
+                tuple(
+                    SystematicMixtureComponent(
+                        error=angle_to_degree(Decimal(component.systematic_error.text), component.systematic_unit),
+                        weight=Decimal(component.weight.value.text),
+                    )
+                    for component in value.systematics
+                )
+            )
+        case reported.CircleWithRadialSystematic() | reported.EllipseWithRadialSystematic():
+            systematics = RadialSystematic(
+                error=angle_to_degree(Decimal(value.systematic_error.text), value.systematic_unit),
+                confidence=(
+                    _mopt(value.systematic_level, _normalize_confidence_level)
+                    if isinstance(value, reported.EllipseWithRadialSystematic)
+                    else None
+                ),
+            )
+
+    match value:
         case reported.LocalizationPoint():
             geometry = Point(position=_normalize_sky_position(value.position))
         case reported.LocalizationCircle():
@@ -812,6 +872,7 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
         confidence=confidence,
         error_role=error_role,
         instruments=tuple(quantity.instruments),
+        systematics=systematics,
     )
 
 

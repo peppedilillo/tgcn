@@ -30,6 +30,8 @@ DISPLAY_FIELD_NAMES: dict[type[object], dict[str, str]] = {
     },
     normalized.SkyPosition: {"ra": "ra_degrees", "dec": "dec_degrees"},
     normalized.Circle: {"radius": "radius_degrees"},
+    normalized.RadialSystematic: {"error": "error_degrees"},
+    normalized.SystematicMixtureComponent: {"error": "error_degrees", "weight": "weight_percent"},
     normalized.Rectangle: {
         "ra_minus": "ra_minus_degrees",
         "ra_plus": "ra_plus_degrees",

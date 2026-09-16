@@ -11,6 +11,7 @@ from _review_samples import annotation
 from _review_samples import raw_magnitude
 from _review_samples import save_after_signal
 from _review_samples import store
+from _reported_samples import localization
 import pytest
 
 from gcn_circular_tools.benchmarks._review.inspection import compare
@@ -49,6 +50,78 @@ def test_reported_differences_survive_normalized_equality():
     result = compare(annotation([left]), annotation([right]))
     assert result.rows[0]["state"] == "exact"
     assert result.rows[0]["differences"]
+
+
+@pytest.mark.parametrize("change", ["same", "different", "missing"])
+@pytest.mark.parametrize("form", ["circle", "ellipse", "mixture"])
+def test_review_compares_separate_systematics(change, form):
+    raw = localization(0).model_dump(mode="json")
+    raw["value"].update(
+        kind="circle-with-radial-systematic",
+        radius={"text": "1", "segment_id": 0},
+        radius_unit="degree",
+        level=None,
+        error_role="statistical",
+        systematic_error={"text": "0.1", "segment_id": 0},
+        systematic_unit="degree",
+    )
+    value = raw["value"]
+    if form == "ellipse":
+        value.update(
+            kind="ellipse-with-radial-systematic",
+            semi_major=value.pop("radius"),
+            semi_major_unit=value.pop("radius_unit"),
+            semi_minor={"text": "0.2", "segment_id": 0},
+            semi_minor_unit="degree",
+            rotation=None,
+            systematic_level={"kind": "percent", "value": {"text": "90", "segment_id": 0}},
+        )
+    elif form == "mixture":
+        value["kind"] = "circle-with-systematic-mixture"
+        del value["systematic_error"], value["systematic_unit"]
+        value["systematics"] = [
+            {
+                "systematic_error": {"text": error, "segment_id": 0},
+                "systematic_unit": "degree",
+                "weight": {"kind": "percent", "value": {"text": weight, "segment_id": 0}},
+            }
+            for error, weight in [("0.1", "52"), ("0.2", "47")]
+        ]
+    left = annotation([raw])
+    left["segments"][0]["value"] = "Position 1, 2; radius 1 deg; systematic 0.1 or 0.2 deg; 90%, 52%, 47%."
+    right = deepcopy(left)
+    value = right["quantities"][0]["value"]
+    if change == "different":
+        term = value["systematics"][0] if form == "mixture" else value
+        term["systematic_error"]["text"] = "0.2"
+    elif change == "missing":
+        value["kind"] = "ellipse" if form == "ellipse" else "circle"
+        for name in ("systematics", "systematic_error", "systematic_unit", "systematic_level"):
+            value.pop(name, None)
+
+    payload = to_payload(compare(left, right))
+
+    assert payload["label"]["diagnostics"] == []
+    assert payload["prediction"]["diagnostics"] == []
+    systematics = payload["label"]["items"][0]["normalized"]["systematics"]
+    if form == "mixture":
+        assert systematics == {
+            "$type": "SystematicMixture",
+            "components": [
+                {"$type": "SystematicMixtureComponent", "error": "0.1", "weight": "52"},
+                {"$type": "SystematicMixtureComponent", "error": "0.2", "weight": "47"},
+            ],
+        }
+    else:
+        assert systematics == {
+            "$type": "RadialSystematic",
+            "error": "0.1",
+            "confidence": {"$type": "Confidence", "kind": "percent", "value": "90"} if form == "ellipse" else None,
+        }
+    row = payload["rows"][0]
+    assert row["state"] == ("exact" if change == "same" else "central")
+    if change != "same":
+        assert any("systematics" in item["path"] for item in row["normalized_differences"])
 
 
 def test_comparison_payload_uses_standard_quantity_colors():
