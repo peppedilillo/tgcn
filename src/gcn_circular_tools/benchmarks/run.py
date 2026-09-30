@@ -14,7 +14,7 @@ from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.circulars import CircularAnnotatedLine
 from gcn_circular_parser.circulars import CircularQuantity
 from gcn_circular_parser.circulars import CircularSegment
-from gcn_circular_parser.llm import missing_llm_settings
+from gcn_circular_parser.config import missing_llm_settings
 from gcn_circular_parser.segmenter import AnnotatedLine
 
 from ._manifest import circular_id

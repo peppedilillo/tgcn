@@ -3,7 +3,7 @@
 from datetime import datetime
 from datetime import UTC
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, MagicMock
 
 from _reported_samples import event_time
 from _reported_samples import event_duration
@@ -32,14 +32,26 @@ QUANTITY_CONTEXT = {
 }
 
 
-def extract_test_quantities(segments):
+def retry_test_quantities(segments, **kwargs):
+    """Explicitly allow a second extraction with caller-supplied settings."""
+    fallback = llm.RequestSettings("fallback", "", None, None, None, None)
+    return llm.retry(extract_quantities, retry_settings=fallback)(
+        segments,
+        **QUANTITY_CONTEXT,
+        **kwargs,
+    )
+
+
+def extract_test_quantities(segments, **kwargs):
     """Extract quantities with a representative circular header."""
-    return extract_quantities(segments, **QUANTITY_CONTEXT)
+    return extract_quantities(segments, **QUANTITY_CONTEXT, **kwargs)
 
 
 @pytest.fixture(autouse=True)
 def llm_models(monkeypatch):
     """Provide model names while tests replace live LLM requests."""
+    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setenv("LLM_BASE_URL", "https://example.invalid")
     monkeypatch.setenv("LINES_LLM_MODEL", "line-model")
     monkeypatch.setenv("QUANTITIES_LLM_MODEL", "quantity-model")
     monkeypatch.delenv("REPAIR_LLM_MODEL", raising=False)
@@ -53,6 +65,14 @@ class Responses:
         self.parsed = iter(parsed)
         self.request = None
         self.requests = []
+        self.with_raw_response = SimpleNamespace(parse=self.raw_parse)
+
+    def raw_parse(self, **request):
+        """Defer structured parsing until after metadata is available."""
+        return SimpleNamespace(
+            http_response=SimpleNamespace(json=lambda: {"id": "test", "usage": None}),
+            parse=lambda: self.parse(**request),
+        )
 
     def parse(self, **request):
         """Return the next configured parsed response."""
@@ -61,17 +81,16 @@ class Responses:
         parsed = next(self.parsed)
         if isinstance(parsed, BaseException):
             raise parsed
-        return SimpleNamespace(output_parsed=parsed)
+        return SimpleNamespace(output_parsed=parsed, status="completed")
 
 
 def install_openai(monkeypatch, *parsed):
     """Install a fake LLM client factory and return its responses resource."""
     responses = Responses(*parsed)
-    monkeypatch.setattr(
-        llm,
-        "get_client",
-        lambda: SimpleNamespace(responses=responses),
-    )
+    sdk = MagicMock()
+    sdk.__enter__.return_value = sdk
+    sdk.responses = responses
+    monkeypatch.setattr(llm, "OpenAI", Mock(return_value=sdk))
     return responses
 
 
@@ -252,7 +271,7 @@ def test_matches_energy_band_regardless_of_separator_spacing(source):
 @pytest.mark.parametrize(
     ("environment", "missing"),
     [
-        ({}, "LLM_API_KEY, LLM_BASE_URL"),
+        ({}, "LLM_BASE_URL"),
         ({"LLM_API_KEY": "provider-key"}, "LLM_BASE_URL"),
         ({"LLM_BASE_URL": "https://llm.example/v1"}, "LLM_API_KEY"),
         ({"LLM_API_KEY": "  ", "LLM_BASE_URL": "https://llm.example/v1"}, "LLM_API_KEY"),
@@ -268,21 +287,17 @@ def test_get_client_rejects_missing_provider_settings(monkeypatch, environment, 
     monkeypatch.setattr(llm, "OpenAI", openai)
 
     with pytest.raises(ValueError, match=f"Missing LLM configuration: {missing}"):
-        llm.get_client()
+        llm.default_client()
 
     openai.assert_not_called()
 
 
-def test_get_client_passes_configured_provider_settings(monkeypatch):
-    """Configured generic settings are passed directly to the OpenAI client."""
+def test_default_client_reads_provider_credentials(monkeypatch):
+    """Default credentials are read when requested."""
     monkeypatch.setenv("LLM_API_KEY", "provider-key")
     monkeypatch.setenv("LLM_BASE_URL", "https://llm.example/v1")
-    openai = Mock()
-    monkeypatch.setattr(llm, "OpenAI", openai)
 
-    llm.get_client()
-
-    openai.assert_called_once_with(api_key="provider-key", base_url="https://llm.example/v1")
+    assert llm.default_client() == llm.Client("https://llm.example/v1", "provider-key")
 
 
 @pytest.mark.parametrize(
@@ -294,9 +309,9 @@ def test_get_client_passes_configured_provider_settings(monkeypatch):
 )
 def test_llm_operations_use_client_factory(monkeypatch, operation, input_value, parsed):
     """Each LLM operation obtains its request client through the factory."""
-    responses = Responses(parsed)
-    client_factory = Mock(return_value=SimpleNamespace(responses=responses))
-    monkeypatch.setattr(llm, "get_client", client_factory)
+    install_openai(monkeypatch, parsed)
+    client_factory = Mock(return_value=llm.Client("https://example.invalid", "test"))
+    monkeypatch.setattr(llm, "default_client", client_factory)
 
     operation(input_value)
 
@@ -331,8 +346,8 @@ def test_rejects_a_response_without_parsed_annotations(monkeypatch):
     """An absent structured response cannot be used as annotations."""
     install_openai(monkeypatch, None)
 
-    with pytest.raises(ValueError, match="no line annotations"):
-        annotate_lines([])
+    with pytest.raises(llm.ModelOutputError, match="no structured output"):
+        annotate_lines([Line(id=0, value="A line")])
 
 
 def test_rejects_duplicate_input_line_ids():
@@ -362,9 +377,13 @@ def test_rejects_incomplete_or_invalid_line_annotations(
     annotations,
 ):
     """Every expected line must receive exactly one annotation."""
-    install_openai(monkeypatch, _LineAnnotations(body=annotations))
+    try:
+        parsed = _LineAnnotations(body=annotations)
+    except ValidationError as error:
+        parsed = error
+    install_openai(monkeypatch, parsed)
 
-    with pytest.raises(ValueError, match="every circular line"):
+    with pytest.raises(ValueError, match="every circular line|expected schema"):
         annotate_lines([Line(id=0, value="First"), Line(id=1, value="Second")])
 
 
@@ -389,16 +408,14 @@ def test_requests_structured_quantities_from_segments(monkeypatch):
 
 def test_quantity_extraction_succeeds_without_repair(monkeypatch):
     """A usable first response makes one extraction attempt."""
-    monkeypatch.setenv("REPAIR_LLM_MODEL", "repair-model")
     responses = install_openai(monkeypatch, _Quantities(quantities=[]))
 
-    assert extract_test_quantities([Segment(id=0, value="A segment", kind="other")]) == []
+    assert retry_test_quantities([Segment(id=0, value="A segment", kind="other")]) == []
     assert len(responses.requests) == 1
 
 
 def test_quantity_extraction_repairs_unusable_output(monkeypatch):
     """A repair attempt replaces unusable output with a valid extraction."""
-    monkeypatch.setenv("REPAIR_LLM_MODEL", "repair-model")
     quantity = magnitude(0)
     responses = install_openai(
         monkeypatch,
@@ -406,7 +423,7 @@ def test_quantity_extraction_repairs_unusable_output(monkeypatch):
         _Quantities(quantities=[quantity]),
     )
 
-    result = extract_test_quantities([Segment(id=0, value="Magnitude 20.1", kind="other")])
+    result = retry_test_quantities([Segment(id=0, value="Magnitude 20.1", kind="other")])
 
     assert result == [quantity]
     assert len(responses.requests) == 2
@@ -414,20 +431,19 @@ def test_quantity_extraction_repairs_unusable_output(monkeypatch):
 
 def test_quantity_extraction_repairs_a_response_validation_error(monkeypatch):
     """A response validation error starts one repair attempt."""
-    monkeypatch.setenv("REPAIR_LLM_MODEL", "repair-model")
     with pytest.raises(ValidationError) as caught:
         _Quantities.model_validate({"quantities": [{}]})
     responses = install_openai(monkeypatch, caught.value, _Quantities(quantities=[]))
 
-    assert extract_test_quantities([Segment(id=0, value="A segment", kind="other")]) == []
+    assert retry_test_quantities([Segment(id=0, value="A segment", kind="other")]) == []
     assert len(responses.requests) == 2
 
 
 def test_quantity_extraction_propagates_unusable_output_without_repair(monkeypatch):
-    """A missing repair model preserves the first unusable-output error."""
+    """Direct extraction preserves the unusable-output error."""
     responses = install_openai(monkeypatch, _Quantities(quantities=[magnitude(1)]))
 
-    with pytest.raises(llm.QuantityExtractionError):
+    with pytest.raises(llm.ModelOutputError):
         extract_test_quantities([Segment(id=0, value="Magnitude 20.1", kind="other")])
 
     assert len(responses.requests) == 1
@@ -435,47 +451,55 @@ def test_quantity_extraction_propagates_unusable_output_without_repair(monkeypat
 
 def test_quantity_extraction_stops_after_a_failed_repair(monkeypatch):
     """A failed repair is chained to the initial unusable-output error."""
-    monkeypatch.setenv("REPAIR_LLM_MODEL", "repair-model")
     responses = install_openai(
         monkeypatch,
         _Quantities(quantities=[magnitude(1)]),
         _Quantities(quantities=[magnitude(1)]),
     )
 
-    with pytest.raises(llm.QuantityExtractionError) as caught:
-        extract_test_quantities([Segment(id=0, value="Magnitude 20.1", kind="other")])
+    with pytest.raises(llm.ModelOutputError) as caught:
+        retry_test_quantities([Segment(id=0, value="Magnitude 20.1", kind="other")])
 
-    assert isinstance(caught.value.__cause__, llm.QuantityExtractionError)
+    assert isinstance(caught.value.__cause__, llm.ModelOutputError)
     assert len(responses.requests) == 2
 
 
-def test_quantity_extraction_does_not_repair_nonresponse_errors(monkeypatch):
-    """Unexpected failures bypass repair attempts."""
-    monkeypatch.setenv("REPAIR_LLM_MODEL", "repair-model")
-    responses = install_openai(monkeypatch, RuntimeError("connection failed"))
+def test_quantity_extraction_retries_request_errors(monkeypatch):
+    """A failed request is eligible for one repair attempt."""
+    responses = install_openai(monkeypatch, _Quantities(quantities=[]))
+    raw_parse = responses.with_raw_response.parse
+    requests = Mock(side_effect=[RuntimeError("connection failed"), raw_parse()])
+    responses.with_raw_response.parse = requests
+    summaries = []
 
-    with pytest.raises(RuntimeError, match="connection failed"):
-        extract_test_quantities([Segment(id=0, value="A segment", kind="other")])
-
-    assert len(responses.requests) == 1
+    assert (
+        retry_test_quantities(
+            [Segment(id=0, value="A segment", kind="other")],
+            on_call=summaries.append,
+        )
+        == []
+    )
+    assert requests.call_count == 2
+    assert [summary.success for summary in summaries] == [False, True]
+    assert summaries[0].usage is None
+    assert summaries[0].response_id is None
 
 
 def test_empty_segments_do_not_make_a_quantity_request(monkeypatch):
     """Empty quantity input has a deterministic empty result."""
     monkeypatch.delenv("QUANTITIES_LLM_MODEL")
-    monkeypatch.setattr(llm, "get_client", lambda: pytest.fail("A client should not be created"))
+    monkeypatch.setattr(llm, "default_client", lambda: pytest.fail("A client should not be created"))
 
     assert extract_test_quantities([]) == []
 
 
 def test_rejects_duplicate_segment_ids_before_repair(monkeypatch):
     """Invalid input fails before client setup or a repair attempt."""
-    monkeypatch.setenv("REPAIR_LLM_MODEL", "repair-model")
-    monkeypatch.setattr(llm, "get_client", lambda: pytest.fail("A client should not be created"))
+    monkeypatch.setattr(llm, "default_client", lambda: pytest.fail("A client should not be created"))
     segments = [Segment(id=0, value="First", kind="other"), Segment(id=0, value="Second", kind="other")]
 
     with pytest.raises(ValueError, match="IDs must be unique"):
-        extract_test_quantities(segments)
+        retry_test_quantities(segments)
 
 
 def test_rejects_a_missing_segment_for_calendar_and_clock_tokens(monkeypatch):
@@ -483,7 +507,7 @@ def test_rejects_a_missing_segment_for_calendar_and_clock_tokens(monkeypatch):
     quantity = event_time(2)
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    with pytest.raises(ValueError, match="token outside"):
+    with pytest.raises(llm.ModelOutputError, match="token outside"):
         extract_test_quantities([Segment(id=0, value="A segment", kind="other")])
 
 
@@ -492,7 +516,7 @@ def test_rejects_a_token_absent_from_its_source_segment(monkeypatch):
     quantity = magnitude(0)
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    with pytest.raises(ValueError, match="token absent"):
+    with pytest.raises(llm.ModelOutputError, match="token absent"):
         extract_test_quantities([Segment(id=0, value="The source was not detected", kind="other")])
 
 
@@ -503,7 +527,7 @@ def test_rejects_a_sigma_token_that_only_matches_part_of_source_numbers(monkeypa
     quantity = _Quantities.model_validate({"quantities": [payload]}).quantities[0]
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    with pytest.raises(ValueError, match="token absent"):
+    with pytest.raises(llm.ModelOutputError, match="token absent"):
         extract_test_quantities([Segment(id=0, value="Magnitude 23.2 in GCN 44903", kind="other")])
 
 
@@ -512,7 +536,7 @@ def test_rejects_a_token_copied_from_the_header(monkeypatch):
     quantity = redshift(0, str(QUANTITY_CONTEXT["number"]))
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    with pytest.raises(ValueError, match="token absent"):
+    with pytest.raises(llm.ModelOutputError, match="token absent"):
         extract_test_quantities([Segment(id=0, value="No redshift is reported", kind="other")])
 
 
@@ -590,7 +614,7 @@ def test_rejects_an_integer_token_that_only_matches_part_of_a_non_date_number(mo
     quantity = fluence(0, exponent="202")
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    with pytest.raises(ValueError, match="token absent"):
+    with pytest.raises(llm.ModelOutputError, match="token absent"):
         extract_test_quantities([Segment(id=0, value="Fluence 1.2 in 2026", kind="other")])
 
 
@@ -657,7 +681,7 @@ def test_rejects_an_absent_calendar_component(monkeypatch):
     quantity = reported.DetectionTime(instruments=[], value=timestamp)
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    with pytest.raises(ValueError, match="token absent"):
+    with pytest.raises(llm.ModelOutputError, match="token absent"):
         extract_test_quantities([Segment(id=0, value="20260810_001106UT", kind="other")])
 
 
@@ -667,7 +691,7 @@ def test_rejects_a_non_date_fragment_from_a_compact_timestamp(monkeypatch):
     quantity.time = compact_calendar_datetime(0)
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    with pytest.raises(ValueError, match="token absent"):
+    with pytest.raises(llm.ModelOutputError, match="token absent"):
         extract_test_quantities([Segment(id=0, value="20260810_001106UT", kind="other")])
 
 
@@ -696,7 +720,7 @@ def test_rejects_noncalendar_time_fragments_from_a_compact_timestamp(monkeypatch
     quantity.time = time
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    with pytest.raises(ValueError, match="token absent"):
+    with pytest.raises(llm.ModelOutputError, match="token absent"):
         extract_test_quantities([Segment(id=0, value="Magnitude 20.1 at 20260810_001106UT", kind="other")])
 
 
@@ -705,7 +729,7 @@ def test_rejects_a_duration_fragment_from_a_compact_timestamp(monkeypatch):
     quantity = event_duration(0, text="1")
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    with pytest.raises(ValueError, match="token absent"):
+    with pytest.raises(llm.ModelOutputError, match="token absent"):
         extract_test_quantities([Segment(id=0, value="20260810_001106UT", kind="other")])
 
 
@@ -767,7 +791,7 @@ def test_rejects_an_incomplete_quantity_response(monkeypatch):
         status="incomplete",
     )
 
-    with pytest.raises(ValueError, match="incomplete response"):
+    with pytest.raises(llm.ModelOutputError, match="incomplete"):
         extract_test_quantities([Segment(id=0, value="A segment", kind="other")])
 
 
@@ -775,7 +799,7 @@ def test_rejects_a_response_without_parsed_quantities(monkeypatch):
     """An absent structured response cannot become public quantities."""
     install_openai(monkeypatch, None)
 
-    with pytest.raises(ValueError, match="no quantities"):
+    with pytest.raises(llm.ModelOutputError, match="no structured output"):
         extract_test_quantities([Segment(id=0, value="A segment", kind="other")])
 
 
@@ -792,5 +816,205 @@ def test_rejects_a_sign_discarded_from_an_ordinary_measurement(monkeypatch, sign
     )
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    with pytest.raises(ValueError, match="token absent"):
+    with pytest.raises(llm.ModelOutputError, match="token absent"):
         extract_test_quantities([Segment(id=0, value=f"T90 = {sign}17 +/-2 s", kind="other")])
+
+
+@pytest.mark.parametrize("failure_kind", ["parsing", "source"])
+def test_quantity_failure_preserves_usage(monkeypatch, failure_kind):
+    """Failed parsing and source validation retain the response's usage."""
+    if failure_kind == "parsing":
+        with pytest.raises(ValidationError) as caught:
+            _Quantities.model_validate({"quantities": [{}]})
+        output = caught.value
+    else:
+        output = _Quantities(quantities=[magnitude(9)])
+    responses = install_openai(monkeypatch, output)
+    responses.with_raw_response.parse = lambda **request: SimpleNamespace(
+        http_response=SimpleNamespace(
+            json=lambda: {
+                "id": "response-1",
+                "usage": {"input_tokens": 10, "output_tokens": 5},
+            }
+        ),
+        parse=lambda: responses.parse(**request),
+    )
+    summaries = []
+    times = iter([10.0, 12.0])
+    monkeypatch.setattr(llm, "perf_counter", lambda: next(times))
+
+    with pytest.raises(ValueError) as caught:
+        extract_test_quantities(
+            [Segment(id=0, value="Magnitude 20.1", kind="other")],
+            on_call=summaries.append,
+        )
+
+    if failure_kind == "parsing":
+        assert isinstance(caught.value, llm.ModelOutputError)
+        assert caught.value.__cause__ is output
+    (summary,) = summaries
+    assert not summary.success
+    assert summary.response_id == "response-1"
+    assert summary.usage == llm.TokenUsage(input=10, output=5)
+    assert summary.elapsed_seconds == 2.0
+
+
+@pytest.mark.parametrize("callback_attempt", [1, 2])
+@pytest.mark.parametrize("succeeds", [False, True])
+def test_quantity_callback_errors_do_not_retry(monkeypatch, callback_attempt, succeeds):
+    """Caller callback failures never initiate another extraction."""
+    failure = RuntimeError("request failed")
+    last_output = _Quantities(quantities=[]) if succeeds else failure
+    outputs = [failure] * (callback_attempt - 1) + [last_output]
+    responses = install_openai(monkeypatch, *outputs)
+    callback_error = llm.ModelOutputError("callback failed")
+    summaries = []
+
+    def on_call(summary):
+        summaries.append(summary)
+        if len(summaries) == callback_attempt:
+            raise callback_error
+
+    with pytest.raises(llm.ModelOutputError) as caught:
+        retry_test_quantities(
+            [Segment(id=0, value="A segment", kind="other")],
+            on_call=on_call,
+        )
+
+    assert caught.value is callback_error
+    assert len(responses.requests) == callback_attempt
+
+
+def test_quantity_configuration_failure_does_not_retry(monkeypatch):
+    """Failure before a call summary does not trigger repair."""
+    error = ValueError("configuration unavailable")
+    factory = Mock(side_effect=error)
+    monkeypatch.setattr(llm, "default_client", factory)
+    summaries = []
+
+    with pytest.raises(ValueError) as caught:
+        retry_test_quantities(
+            [Segment(id=0, value="A segment", kind="other")],
+            on_call=summaries.append,
+        )
+
+    assert caught.value is error
+    factory.assert_called_once_with()
+    assert summaries == []
+
+
+def test_quantity_core_does_not_retry(monkeypatch):
+    """The core performs one attempt even when repair is configured."""
+    monkeypatch.setenv("REPAIR_LLM_MODEL", "repair-model")
+    error = RuntimeError("request failed")
+    responses = install_openai(monkeypatch, error)
+    summaries = []
+
+    with pytest.raises(RuntimeError) as caught:
+        llm.extract_quantities(
+            [Segment(id=0, value="A segment", kind="other")],
+            **QUANTITY_CONTEXT,
+            on_call=summaries.append,
+        )
+
+    assert caught.value is error
+    assert len(responses.requests) == 1
+    (summary,) = summaries
+    assert not summary.success
+
+
+def test_quantity_cancellation_is_not_retried(monkeypatch):
+    """Cancellation propagates after forwarding the failed summary."""
+    responses = install_openai(monkeypatch, KeyboardInterrupt())
+    summaries = []
+
+    with pytest.raises(KeyboardInterrupt):
+        retry_test_quantities(
+            [Segment(id=0, value="A segment", kind="other")],
+            on_call=summaries.append,
+        )
+
+    assert len(responses.requests) == 1
+    (summary,) = summaries
+    assert not summary.success
+
+
+def test_retry_composes_with_line_annotation(monkeypatch):
+    """The same wrapper can retry a failed line annotation call."""
+    parsed = _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")])
+    responses = install_openai(monkeypatch, None, parsed)
+    fallback = llm.RequestSettings("fallback", "", None, None, None, None)
+    summaries = []
+
+    result = llm.retry(annotate_lines, retry_settings=fallback)(
+        [Line(id=0, value="A line")],
+        on_call=summaries.append,
+    )
+
+    assert result == [AnnotatedLine(id=0, value="A line", kind="other")]
+    assert len(responses.requests) == 2
+    assert [summary.success for summary in summaries] == [False, True]
+
+
+@pytest.mark.parametrize(
+    ("operation", "input_value", "schema"),
+    [
+        (annotate_lines, [Line(id=0, value="A line")], _LineAnnotations),
+        (extract_test_quantities, [Segment(id=0, value="A segment", kind="other")], _Quantities),
+    ],
+)
+def test_output_schema_errors_share_a_public_type(monkeypatch, operation, input_value, schema):
+    """Both operations translate schema failures and preserve their cause."""
+    with pytest.raises(ValidationError) as original:
+        schema.model_validate({})
+    install_openai(monkeypatch, original.value)
+    summaries = []
+
+    with pytest.raises(llm.ModelOutputError) as caught:
+        operation(input_value, on_call=summaries.append)
+
+    assert caught.value.__cause__ is original.value
+    (summary,) = summaries
+    assert not summary.success
+
+
+@pytest.mark.parametrize(
+    ("operation", "input_value"),
+    [
+        (annotate_lines, [Line(id=0, value="A line")]),
+        (extract_test_quantities, [Segment(id=0, value="A segment", kind="other")]),
+    ],
+)
+def test_unexpected_parsing_errors_are_not_reclassified(monkeypatch, operation, input_value):
+    """Unexpected parser failures retain their original exception identity."""
+    error = RuntimeError("unexpected parser failure")
+    install_openai(monkeypatch, error)
+
+    with pytest.raises(RuntimeError) as caught:
+        operation(input_value)
+
+    assert caught.value is error
+
+
+@pytest.mark.parametrize(
+    ("operation", "item"),
+    [
+        (annotate_lines, Line(id=0, value="A line")),
+        (extract_test_quantities, Segment(id=0, value="A segment", kind="other")),
+    ],
+)
+def test_input_validation_is_not_a_model_output_error(operation, item):
+    """Caller input retains Pydantic's validation error type."""
+    with pytest.raises(ValidationError) as caught:
+        operation([item, item])
+
+    assert not isinstance(caught.value, llm.ModelOutputError)
+
+
+def test_empty_lines_skip_configuration_and_call_reporting(monkeypatch):
+    """Empty annotation input needs neither credentials nor a model call."""
+    monkeypatch.setattr(llm, "default_client", lambda: pytest.fail("No client needed"))
+    summaries = []
+
+    assert annotate_lines([], on_call=summaries.append) == []
+    assert summaries == []

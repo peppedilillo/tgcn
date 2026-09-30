@@ -24,7 +24,7 @@ review API tests are skipped when FastAPI is unavailable.
 
 ```shell
 # load your LLM configuration
-# REPAIR_LLM_MODEL is optional; it retries unusable quantity output once.
+# Retries are explicit: compose retry(operation, retry_settings=...) in Python.
 export $(xargs < .secrets)
 
 # run display, report, and segment tools by GCN circular ID
