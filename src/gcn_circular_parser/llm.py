@@ -30,7 +30,6 @@ class RequestSettings:
     """The request settings."""
 
     model: str
-    instructions: str
     service_tier: str | None
     max_output_tokens: int | None
     reasoning: str | None
@@ -38,7 +37,7 @@ class RequestSettings:
 
     def request_dict(self) -> dict:
         """A dictionary of non-null settings."""
-        d = {"model": self.model, "instructions": self.instructions}
+        d = {"model": self.model}
         if self.service_tier is not None:
             d["service_tier"] = self.service_tier
         if self.max_output_tokens is not None:
@@ -62,7 +61,7 @@ class TokenUsage:
 
 
 @dataclass(frozen=True)
-class CallSummary:
+class Meta:
     """Metadata for one logical model invocation.
 
     SDK retries share one record. Elapsed time includes retries, waits, parsing, and validation;
@@ -88,17 +87,19 @@ class Client:
 def retry[**P, T](
     f: Callable[P, T],
     *,
-    retry_settings: RequestSettings,
+    retry_settings: RequestSettings | Callable[[Meta], RequestSettings],
 ) -> Callable[P, T]:
     """Wrap an operation with one optional second attempt.
 
     The operation must accept keyword arguments `settings` and `on_call`,
-    and emit one CallSummary per attempted call, including failures.
+    and emit one Meta per attempted call, including failures.
     Only exceptions accompanied by a failed summary trigger retry.
 
     Args:
         f: Operation following the call-summary contract.
-        retry_settings: Complete request settings for the second attempt.
+        retry_settings: Complete settings for the second attempt, or a
+            factory evaluated with the failed call's metadata only when
+            a retry is needed.
 
     Returns:
         A callable with the same interface and return type as f.
@@ -127,7 +128,7 @@ def retry[**P, T](
         first_error: Exception | None = None
 
         while True:
-            summaries: list[CallSummary] = []
+            summaries: list[Meta] = []
             try:
                 return invoke(*args, **call_kwargs, on_call=summaries.append)
             except Exception as error:
@@ -145,7 +146,7 @@ def retry[**P, T](
                 raise failure
 
             first_error = failure
-            call_kwargs["settings"] = retry_settings
+            call_kwargs["settings"] = retry_settings(summaries[-1]) if callable(retry_settings) else retry_settings
 
     return wrapped
 
@@ -197,16 +198,18 @@ def _require_parsed_output(raw):
 
 def _call_model[Parsed: BaseModel, Result](
     *,
+    instructions: str,
     input_json: str,
     output_type: type[Parsed],
     client: Client,
     settings: RequestSettings,
     process_output: Callable[[Parsed], Result],
-    on_call: Callable[[CallSummary], None] | None,
+    on_call: Callable[[Meta], None] | None,
 ) -> Result:
     """Run a structured-output call and report its validated outcome.
 
     Args:
+        instructions: Prompt for this operation.
         input_json: Serialized input for the model.
         output_type: Schema for the structured response.
         client: Provider credentials.
@@ -223,6 +226,7 @@ def _call_model[Parsed: BaseModel, Result](
     """
     request = {
         **settings.request_dict(),
+        "instructions": instructions,
         "input": input_json,
         "text_format": output_type,
     }
@@ -250,7 +254,7 @@ def _call_model[Parsed: BaseModel, Result](
             elapsed = perf_counter() - started
             if on_call is not None:
                 on_call(
-                    CallSummary(
+                    Meta(
                         success=success,
                         elapsed_seconds=elapsed,
                         response_id=response_id,
@@ -303,7 +307,6 @@ def default_lines_settings() -> RequestSettings:
     """Build line annotation settings from the current environment."""
     return RequestSettings(
         model=config.get_lines_model(),
-        instructions=ANNOTATE_LINES_PROMPT,
         service_tier=config.get_service_tier(),
         max_output_tokens=8192,
         reasoning="medium",
@@ -327,7 +330,7 @@ def annotate_lines(
     *,
     client: Client | None = None,
     settings: RequestSettings | None = None,
-    on_call: Callable[[CallSummary], None] | None = None,
+    on_call: Callable[[Meta], None] | None = None,
 ) -> list[AnnotatedLine]:
     """Ask the configured model to annotate circular body lines.
 
@@ -352,6 +355,7 @@ def annotate_lines(
     _client = client if client is not None else default_client()
     _settings = settings if settings is not None else default_lines_settings()
     return _call_model(
+        instructions=ANNOTATE_LINES_PROMPT,
         input_json=_lines.model_dump_json(),
         output_type=_LineAnnotations,
         client=_client,
@@ -655,7 +659,6 @@ def default_quantities_settings() -> RequestSettings:
     """Build quantity extraction settings from the current environment."""
     return RequestSettings(
         model=config.get_quantities_model(),
-        instructions=QUANTITIES_PROMPT,
         service_tier=config.get_service_tier(),
         max_output_tokens=16384,
         reasoning="medium",
@@ -701,7 +704,7 @@ def extract_quantities(
     submitter: str,
     client: Client | None = None,
     settings: RequestSettings | None = None,
-    on_call: Callable[[CallSummary], None] | None = None,
+    on_call: Callable[[Meta], None] | None = None,
 ) -> list[reported.Quantity]:
     """Extract quantities in one model invocation.
 
@@ -737,6 +740,7 @@ def extract_quantities(
     _client = client if client is not None else default_client()
     _settings = settings if settings is not None else default_quantities_settings()
     return _call_model(
+        instructions=QUANTITIES_PROMPT,
         input_json=source.model_dump_json(),
         output_type=_Quantities,
         client=_client,

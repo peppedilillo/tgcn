@@ -6,6 +6,12 @@ from pathlib import Path
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def no_repair_model(monkeypatch):
+    """Keep retries independent of local environment unless enabled by a test."""
+    monkeypatch.delenv("REPAIR_LLM_MODEL", raising=False)
+
+
 def pytest_addoption(parser):
     parser.addoption("--run-browser", action="store_true", help="Run Playwright tests using installed Chromium.")
 

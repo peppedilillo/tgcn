@@ -1,6 +1,8 @@
 """Run benchmark annotation jobs."""
 
 import asyncio
+from dataclasses import asdict
+from functools import partial
 import json
 from pathlib import Path
 import sys
@@ -11,12 +13,13 @@ import click
 from pydantic import ValidationError
 
 from gcn_circular_parser.circulars import Circular
-from gcn_circular_parser.circulars import CircularAnnotatedLine
-from gcn_circular_parser.circulars import CircularQuantity
-from gcn_circular_parser.circulars import CircularSegment
+from gcn_circular_parser import llm, reported
+from gcn_circular_parser.segmenter import Segment
 from gcn_circular_parser.config import missing_llm_settings
 from gcn_circular_parser.segmenter import AnnotatedLine
 
+from .. import _pipeline
+from ._results import read_results
 from ._manifest import circular_id
 from ._manifest import ManifestRecord
 from ._manifest import read_jsonl
@@ -25,9 +28,14 @@ from ._manifest import read_manifest
 BATCH_SIZE_DEFAULT = 16
 
 
-def require_llm_configuration() -> None:
+def require_llm_configuration(*, lines: bool, quantities: bool) -> None:
     """Ensure generic LLM connection settings are available."""
-    missing = missing_llm_settings()
+    required = {"LLM_API_KEY", "LLM_BASE_URL"}
+    if lines:
+        required.add("LINES_LLM_MODEL")
+    if quantities:
+        required.add("QUANTITIES_LLM_MODEL")
+    missing = [name for name in missing_llm_settings() if name in required]
     if missing:
         raise click.ClickException(f"{missing[0]} is not set.")
 
@@ -90,7 +98,7 @@ def load_annotated_lines(
     """
     annotations = {}
     locations = {}
-    for record in read_jsonl(path):
+    for record in read_results(path):
         identifier = circular_id(record, path)
         if identifier in annotations:
             raise click.ClickException(f"Could not read {path}:{record.line_number}: duplicate circularId {identifier}")
@@ -128,11 +136,9 @@ def load_annotated_lines(
     return annotations
 
 
-def quantities_from_circular(circular: Circular, lines: list[AnnotatedLine] | None) -> CircularQuantity:
-    """Extract quantities from CIRCULAR, annotating it when LINES are absent."""
-    if lines is None:
-        return CircularQuantity.from_circular(circular)
-    return CircularQuantity.from_segmented(CircularSegment.from_annotated_lines(circular, lines))
+def collect_call(calls: list[dict[str, Any]], stage: str, summary: llm.Meta) -> None:
+    """Append a complete call summary tagged with its pipeline stage."""
+    calls.append({"stage": stage, **asdict(summary)})
 
 
 async def annotate_circulars(circulars: list[tuple[int, Circular]], batch_size: int) -> None:
@@ -143,9 +149,10 @@ async def annotate_circulars(circulars: list[tuple[int, Circular]], batch_size: 
     successes = 0
     failures = 0
     completed: dict[int, list[dict[str, Any]] | None] = {}
+    call_summaries: dict[int, list[dict[str, Any]]] = {}
     next_output = 0
     pending = iter(enumerate(circulars))
-    in_flight: dict[asyncio.Task[CircularAnnotatedLine], tuple[int, int]] = {}
+    in_flight: dict[asyncio.Task[list[AnnotatedLine]], tuple[int, int]] = {}
 
     def status(_: object | None) -> str:
         """Return the dynamic progress-bar status."""
@@ -170,7 +177,14 @@ async def annotate_circulars(circulars: list[tuple[int, Circular]], batch_size: 
             index, (identifier, circular) = next(pending)
         except StopIteration:
             return False
-        task = asyncio.create_task(asyncio.to_thread(CircularAnnotatedLine.from_circular, circular))
+        calls = call_summaries[index] = []
+        task = asyncio.create_task(
+            asyncio.to_thread(
+                _pipeline.annotate_lines,
+                circular,
+                on_call=partial(collect_call, calls),
+            )
+        )
         in_flight[task] = (index, identifier)
         return True
 
@@ -193,14 +207,19 @@ async def annotate_circulars(circulars: list[tuple[int, Circular]], batch_size: 
                     click.echo(f"Failed circular {identifier}: {error_message(error)}", err=True)
                 else:
                     successes += 1
-                    completed[index] = [line.model_dump() for line in annotated.body]
+                    completed[index] = [line.model_dump() for line in annotated]
                     schedule_next()
                     progress.update(1)
 
             while next_output in completed:
                 identifier, _ = circulars[next_output]
                 lines = completed.pop(next_output)
-                click.echo(json.dumps({"circularId": identifier, "lines": lines}, separators=(",", ":")))
+                click.echo(
+                    json.dumps(
+                        {"meta": call_summaries.pop(next_output), "data": {"circularId": identifier, "lines": lines}},
+                        separators=(",", ":"),
+                    )
+                )
                 next_output += 1
 
     elapsed = time.monotonic() - started_at
@@ -219,10 +238,11 @@ async def extract_circular_quantities(
     started_at = time.monotonic()
     successes = 0
     failures = 0
-    completed: dict[int, CircularQuantity | None] = {}
+    completed: dict[int, tuple[list[Segment], list[reported.Quantity]] | None] = {}
+    call_summaries: dict[int, list[dict[str, Any]]] = {}
     next_output = 0
     pending = iter(enumerate(circulars))
-    in_flight: dict[asyncio.Task[CircularQuantity], tuple[int, int]] = {}
+    in_flight: dict[asyncio.Task[tuple[list[Segment], list[reported.Quantity]]], tuple[int, int]] = {}
 
     def status(_: object | None) -> str:
         """Return the dynamic progress-bar status."""
@@ -248,7 +268,15 @@ async def extract_circular_quantities(
         except StopIteration:
             return False
         lines = annotations[identifier] if annotations is not None else None
-        task = asyncio.create_task(asyncio.to_thread(quantities_from_circular, circular, lines))
+        calls = call_summaries[index] = []
+        task = asyncio.create_task(
+            asyncio.to_thread(
+                _pipeline.extract_quantities,
+                circular,
+                lines=lines,
+                on_call=partial(collect_call, calls),
+            )
+        )
         in_flight[task] = (index, identifier)
         return True
 
@@ -278,16 +306,17 @@ async def extract_circular_quantities(
                 identifier, _ = circulars[next_output]
                 extraction = completed.pop(next_output)
                 segments = (
-                    [segment.model_dump(mode="json") for segment in extraction.body] if extraction is not None else None
+                    [segment.model_dump(mode="json") for segment in extraction[0]] if extraction is not None else None
                 )
                 quantities = (
-                    [quantity.model_dump(mode="json") for quantity in extraction.quantities]
-                    if extraction is not None
-                    else None
+                    [quantity.model_dump(mode="json") for quantity in extraction[1]] if extraction is not None else None
                 )
                 click.echo(
                     json.dumps(
-                        {"circularId": identifier, "segments": segments, "quantities": quantities},
+                        {
+                            "meta": call_summaries.pop(next_output),
+                            "data": {"circularId": identifier, "segments": segments, "quantities": quantities},
+                        },
                         separators=(",", ":"),
                     )
                 )
@@ -330,7 +359,7 @@ def main() -> None:
 )
 def lines(manifest: Path, circulars: tuple[Path, ...], allow_duplicate: bool, batch_size: int) -> None:
     """Write annotated lines for every circular in MANIFEST; use - for standard input."""
-    require_llm_configuration()
+    require_llm_configuration(lines=True, quantities=False)
     source_circulars = load_circulars(circulars)
     selected = manifest_circulars(read_run_manifest(manifest, allow_duplicate), source_circulars)
     asyncio.run(annotate_circulars(selected, batch_size))
@@ -373,7 +402,7 @@ def quantities(
     lines_path: Path | None,
 ) -> None:
     """Write extracted quantities for every circular in MANIFEST; use - for standard input."""
-    require_llm_configuration()
+    require_llm_configuration(lines=lines_path is None, quantities=True)
     source_circulars = load_circulars(circulars)
     records = read_run_manifest(manifest, allow_duplicate)
     selected = manifest_circulars(records, source_circulars)

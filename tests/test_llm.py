@@ -34,7 +34,7 @@ QUANTITY_CONTEXT = {
 
 def retry_test_quantities(segments, **kwargs):
     """Explicitly allow a second extraction with caller-supplied settings."""
-    fallback = llm.RequestSettings("fallback", "", None, None, None, None)
+    fallback = llm.RequestSettings("fallback", None, None, None, None)
     return llm.retry(extract_quantities, retry_settings=fallback)(
         segments,
         **QUANTITY_CONTEXT,
@@ -943,7 +943,7 @@ def test_retry_composes_with_line_annotation(monkeypatch):
     """The same wrapper can retry a failed line annotation call."""
     parsed = _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")])
     responses = install_openai(monkeypatch, None, parsed)
-    fallback = llm.RequestSettings("fallback", "", None, None, None, None)
+    fallback = llm.RequestSettings("fallback", None, None, None, None)
     summaries = []
 
     result = llm.retry(annotate_lines, retry_settings=fallback)(

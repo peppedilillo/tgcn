@@ -1,6 +1,7 @@
 """Tests for the benchmark annotation runner CLI."""
 
 import asyncio
+from dataclasses import replace
 import json
 import time
 
@@ -9,10 +10,9 @@ from click.testing import CliRunner
 import pytest
 
 from gcn_circular_parser import circulars
+from gcn_circular_parser import llm
 from gcn_circular_parser import reported
 from gcn_circular_parser import units
-from gcn_circular_parser.circulars import CircularAnnotatedLine
-from gcn_circular_parser.circulars import CircularQuantity
 from gcn_circular_parser.segmenter import AnnotatedLine
 from gcn_circular_parser.segmenter import Segment
 from gcn_circular_tools.benchmarks import run
@@ -21,6 +21,7 @@ from gcn_circular_tools.benchmarks import run
 @pytest.fixture(autouse=True)
 def llm_configuration(monkeypatch):
     """Provide generic LLM settings while tests replace annotation requests."""
+    monkeypatch.setattr(circulars, "annotate_lines", annotated)
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     monkeypatch.setenv("LLM_BASE_URL", "https://llm.example/v1")
     monkeypatch.setenv("LINES_LLM_MODEL", "line-model")
@@ -43,17 +44,11 @@ def circular_record(identifier, body="One line"):
     }
 
 
-def annotated(circular):
+def annotated(circular, **kwargs):
     """Return a deterministic line annotation for CIRCULAR."""
-    return CircularAnnotatedLine(
-        number=circular.number,
-        subject=circular.subject,
-        date=circular.date,
-        submitter=circular.submitter,
-        body=[
-            AnnotatedLine(id=index, value=value, kind="other") for index, value in enumerate(circular.body.splitlines())
-        ],
-    )
+    return [
+        AnnotatedLine(id=index, value=value, kind="other") for index, value in enumerate(circular.body.splitlines())
+    ]
 
 
 def benchmark_paths(tmp_path, manifest_ids, randomized_records, curated_records=()):
@@ -96,14 +91,12 @@ def test_lines_writes_annotated_jsonl(tmp_path, monkeypatch):
         [circular_record(1, "First\nSecond")],
         [circular_record(2)],
     )
-    monkeypatch.setattr(
-        run.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: annotated(circular))
-    )
+    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: annotated(circular))
 
     result = invoke_run(*paths)
 
     assert result.exit_code == 0
-    assert [json.loads(line) for line in result.stdout.splitlines()] == [
+    assert [json.loads(line)["data"] for line in result.stdout.splitlines()] == [
         {
             "circularId": 2,
             "lines": [{"id": 0, "value": "One line", "kind": "other"}],
@@ -121,14 +114,12 @@ def test_lines_writes_annotated_jsonl(tmp_path, monkeypatch):
 def test_lines_accepts_a_single_circular_source(tmp_path, monkeypatch):
     """The variadic circular-source argument accepts one source file."""
     manifest, randomized, _ = benchmark_paths(tmp_path, [1], [circular_record(1)])
-    monkeypatch.setattr(
-        run.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: annotated(circular))
-    )
+    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: annotated(circular))
 
     result = invoke_run(manifest, randomized)
 
     assert result.exit_code == 0
-    assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [1]
+    assert [json.loads(line)["data"]["circularId"] for line in result.stdout.splitlines()] == [1]
 
 
 def test_lines_emits_every_manifest_record_in_order(tmp_path, monkeypatch):
@@ -138,14 +129,12 @@ def test_lines_emits_every_manifest_record_in_order(tmp_path, monkeypatch):
         [2, 1, 3],
         [circular_record(identifier) for identifier in [1, 2, 3]],
     )
-    monkeypatch.setattr(
-        run.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: annotated(circular))
-    )
+    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: annotated(circular))
 
     result = invoke_run(*paths)
 
     assert result.exit_code == 0
-    assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [2, 1, 3]
+    assert [json.loads(line)["data"]["circularId"] for line in result.stdout.splitlines()] == [2, 1, 3]
 
 
 def test_lines_allows_duplicate_manifest_records_when_requested(tmp_path, monkeypatch):
@@ -157,11 +146,7 @@ def test_lines_allows_duplicate_manifest_records_when_requested(tmp_path, monkey
         calls.append(circular.number)
         return annotated(circular)
 
-    monkeypatch.setattr(
-        run.CircularAnnotatedLine,
-        "from_circular",
-        classmethod(lambda cls, circular: fake_annotation(circular)),
-    )
+    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
 
     rejected = invoke_run(manifest, randomized)
     accepted = invoke_run(manifest, randomized, "--allow-duplicate")
@@ -170,13 +155,13 @@ def test_lines_allows_duplicate_manifest_records_when_requested(tmp_path, monkey
     assert "duplicate circularId 1" in rejected.output
     assert accepted.exit_code == 0
     assert calls == [1, 1]
-    assert [json.loads(line)["circularId"] for line in accepted.stdout.splitlines()] == [1, 1]
+    assert [json.loads(line)["data"]["circularId"] for line in accepted.stdout.splitlines()] == [1, 1]
 
 
 def test_lines_reads_a_filtered_manifest_from_standard_input(tmp_path, monkeypatch):
     """Standard-input manifests process only their supplied records in order."""
-    circulars = tmp_path / "circulars.jsonl"
-    write_jsonl(circulars, [circular_record(identifier) for identifier in [1, 2, 3]])
+    circulars_path = tmp_path / "circulars.jsonl"
+    write_jsonl(circulars_path, [circular_record(identifier) for identifier in [1, 2, 3]])
     manifest = "\n".join(
         json.dumps(record)
         for record in [
@@ -190,14 +175,12 @@ def test_lines_reads_a_filtered_manifest_from_standard_input(tmp_path, monkeypat
         attempted.append(circular.number)
         return annotated(circular)
 
-    monkeypatch.setattr(
-        run.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: fake_annotation(circular))
-    )
+    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
 
-    result = invoke_run("-", circulars, standard_input=manifest)
+    result = invoke_run("-", circulars_path, standard_input=manifest)
 
     assert result.exit_code == 0
-    assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [3, 1]
+    assert [json.loads(line)["data"]["circularId"] for line in result.stdout.splitlines()] == [3, 1]
     assert attempted == [3, 1]
 
 
@@ -241,15 +224,13 @@ def test_lines_preserves_manifest_order_after_out_of_order_completions(tmp_path,
         completion_order.append(circular.number)
         return annotated(circular)
 
-    monkeypatch.setattr(
-        run.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: fake_annotation(circular))
-    )
+    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
 
     result = invoke_run(*paths, "--batch-size", "2")
 
     assert result.exit_code == 0
     assert completion_order == [2, 1]
-    assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [1, 2]
+    assert [json.loads(line)["data"]["circularId"] for line in result.stdout.splitlines()] == [1, 2]
 
 
 def test_lines_replenishes_the_pool_without_exceeding_batch_size(tmp_path, monkeypatch):
@@ -261,7 +242,7 @@ def test_lines_replenishes_the_pool_without_exceeding_batch_size(tmp_path, monke
     third_started_before_first_finished = False
     started = []
 
-    async def fake_to_thread(function, circular):
+    async def fake_to_thread(function, circular, **kwargs):
         nonlocal active, maximum_active, first_finished, third_started_before_first_finished
         active += 1
         maximum_active = max(maximum_active, active)
@@ -314,14 +295,12 @@ def test_lines_emits_null_for_failed_requests_and_monitors_stderr(tmp_path, monk
             raise RuntimeError("request timed out")
         return annotated(circular)
 
-    monkeypatch.setattr(
-        run.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: fake_annotation(circular))
-    )
+    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
 
     result = invoke_run(*paths)
 
     assert result.exit_code == 0
-    assert [json.loads(line) for line in result.stdout.splitlines()] == [
+    assert [json.loads(line)["data"] for line in result.stdout.splitlines()] == [
         {"circularId": 1, "lines": [{"id": 0, "value": "One line", "kind": "other"}]},
         {"circularId": 2, "lines": None},
         {"circularId": 3, "lines": [{"id": 0, "value": "One line", "kind": "other"}]},
@@ -403,16 +382,16 @@ def test_quantities_reuse_validated_precomputed_lines(tmp_path, monkeypatch):
     )
     captured = []
     monkeypatch.setattr(
-        run.CircularAnnotatedLine,
-        "from_circular",
-        classmethod(lambda cls, circular: pytest.fail("precomputed lines should be used")),
+        circulars, "annotate_lines", lambda circular, **kwargs: pytest.fail("precomputed lines should be used")
     )
-    monkeypatch.setattr(circulars, "extract_quantities", lambda segments, **_context: captured.append(segments) or [])
+    monkeypatch.setattr(
+        circulars, "extract_quantities", lambda circular, segments, **_context: captured.append(segments) or []
+    )
 
     result = invoke_quantities(manifest, randomized, "--lines", lines_path)
 
     assert result.exit_code == 0
-    assert [json.loads(line) for line in result.stdout.splitlines()] == [
+    assert [json.loads(line)["data"] for line in result.stdout.splitlines()] == [
         {
             "circularId": 1,
             "segments": [
@@ -435,16 +414,14 @@ def test_quantities_annotate_contextually_without_lines_file(tmp_path, monkeypat
         attempted.append(circular.number)
         return annotated(circular)
 
-    monkeypatch.setattr(
-        run.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: fake_annotation(circular))
-    )
-    monkeypatch.setattr(circulars, "extract_quantities", lambda segments, **_context: [])
+    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
+    monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **_context: [])
 
     result = invoke_quantities(manifest, randomized)
 
     assert result.exit_code == 0
     assert attempted == [1]
-    assert [json.loads(line) for line in result.stdout.splitlines()] == [
+    assert [json.loads(line)["data"] for line in result.stdout.splitlines()] == [
         {
             "circularId": 1,
             "segments": [{"id": 0, "value": "One line", "kind": "other"}],
@@ -463,15 +440,13 @@ def test_quantities_serialize_flux_integration_windows(tmp_path, monkeypatch):
         duration_unit=units.UnitTime.SECOND,
     )
     extracted = flux(0, integration_window=interval)
-    monkeypatch.setattr(
-        run.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: annotated(circular))
-    )
-    monkeypatch.setattr(circulars, "extract_quantities", lambda segments, **_context: [extracted])
+    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: annotated(circular))
+    monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **_context: [extracted])
 
     result = invoke_quantities(manifest, randomized)
 
     assert result.exit_code == 0
-    quantity = json.loads(result.stdout)["quantities"][0]
+    quantity = json.loads(result.stdout)["data"]["quantities"][0]
     assert quantity["integration_window"] == {
         "start": None,
         "end": None,
@@ -533,7 +508,7 @@ def test_quantities_require_each_manifest_id_once_and_accept_extra_annotations(t
             {"circularId": 2, "lines": [{"id": 0, "value": "One line", "kind": "other"}]},
         ],
     )
-    monkeypatch.setattr(circulars, "extract_quantities", lambda segments, **_context: [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **_context: [])
 
     accepted = invoke_quantities(manifest, randomized, "--lines", lines_path)
 
@@ -544,7 +519,7 @@ def test_quantities_require_each_manifest_id_once_and_accept_extra_annotations(t
     missing = invoke_quantities(manifest, randomized, "--lines", lines_path)
 
     assert accepted.exit_code == 0
-    assert [json.loads(line)["circularId"] for line in accepted.stdout.splitlines()] == [2]
+    assert [json.loads(line)["data"]["circularId"] for line in accepted.stdout.splitlines()] == [2]
     assert duplicate.exit_code != 0
     assert "duplicate circularId 1" in duplicate.output
     assert missing.exit_code != 0
@@ -558,12 +533,12 @@ def test_quantities_process_every_manifest_record_in_order(tmp_path, monkeypatch
         [2, 1, 3],
         [circular_record(identifier) for identifier in [1, 2, 3]],
     )
-    monkeypatch.setattr(circulars, "extract_quantities", lambda segments, **_context: [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **_context: [])
 
     result = invoke_quantities(*paths)
 
     assert result.exit_code == 0
-    assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [2, 1, 3]
+    assert [json.loads(line)["data"]["circularId"] for line in result.stdout.splitlines()] == [2, 1, 3]
 
 
 def test_quantities_allow_duplicate_manifest_records_when_requested(tmp_path, monkeypatch):
@@ -572,7 +547,9 @@ def test_quantities_allow_duplicate_manifest_records_when_requested(tmp_path, mo
     lines_path = tmp_path / "lines.jsonl"
     write_jsonl(lines_path, [{"circularId": 1, "lines": [{"id": 0, "value": "One line", "kind": "other"}]}])
     calls = []
-    monkeypatch.setattr(circulars, "extract_quantities", lambda segments, **_context: calls.append(segments) or [])
+    monkeypatch.setattr(
+        circulars, "extract_quantities", lambda circular, segments, **_context: calls.append(segments) or []
+    )
 
     rejected = invoke_quantities(manifest, randomized, "--lines", lines_path)
     accepted = invoke_quantities(manifest, randomized, "--lines", lines_path, "--allow-duplicate")
@@ -581,7 +558,7 @@ def test_quantities_allow_duplicate_manifest_records_when_requested(tmp_path, mo
     assert "duplicate circularId 1" in rejected.output
     assert accepted.exit_code == 0
     assert len(calls) == 2
-    assert [json.loads(line)["circularId"] for line in accepted.stdout.splitlines()] == [1, 1]
+    assert [json.loads(line)["data"]["circularId"] for line in accepted.stdout.splitlines()] == [1, 1]
 
 
 def test_quantities_read_a_filtered_manifest_from_standard_input(tmp_path, monkeypatch):
@@ -595,12 +572,12 @@ def test_quantities_read_a_filtered_manifest_from_standard_input(tmp_path, monke
             {"circularId": 1},
         ]
     )
-    monkeypatch.setattr(circulars, "extract_quantities", lambda segments, **_context: [])
+    monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **_context: [])
 
     result = invoke_quantities("-", circulars_path, standard_input=manifest)
 
     assert result.exit_code == 0
-    assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [3, 1]
+    assert [json.loads(line)["data"]["circularId"] for line in result.stdout.splitlines()] == [3, 1]
 
 
 def test_quantities_replenish_the_pool_without_exceeding_batch_size(tmp_path, monkeypatch):
@@ -612,7 +589,7 @@ def test_quantities_replenish_the_pool_without_exceeding_batch_size(tmp_path, mo
     third_started_before_first_finished = False
     started = []
 
-    async def fake_to_thread(function, circular, lines):
+    async def fake_to_thread(function, circular, *, lines, **kwargs):
         nonlocal active, maximum_active, first_finished, third_started_before_first_finished
         active += 1
         maximum_active = max(maximum_active, active)
@@ -626,14 +603,7 @@ def test_quantities_replenish_the_pool_without_exceeding_batch_size(tmp_path, mo
         else:
             await asyncio.sleep(0)
         active -= 1
-        return CircularQuantity(
-            number=circular.number,
-            subject=circular.subject,
-            date=circular.date,
-            submitter=circular.submitter,
-            body=[Segment(id=0, value="One line", kind="other")],
-            quantities=[],
-        )
+        return ([Segment(id=0, value="One line", kind="other")], [])
 
     monkeypatch.setattr(run.asyncio, "to_thread", fake_to_thread)
 
@@ -643,7 +613,7 @@ def test_quantities_replenish_the_pool_without_exceeding_batch_size(tmp_path, mo
     assert started == [1, 2, 3, 4]
     assert third_started_before_first_finished
     assert maximum_active == 2
-    assert [json.loads(line)["circularId"] for line in result.stdout.splitlines()] == [1, 2, 3, 4]
+    assert [json.loads(line)["data"]["circularId"] for line in result.stdout.splitlines()] == [1, 2, 3, 4]
 
 
 def test_quantities_preserve_order_and_continue_after_annotation_and_quantity_failures(tmp_path, monkeypatch):
@@ -659,20 +629,18 @@ def test_quantities_preserve_order_and_continue_after_annotation_and_quantity_fa
             raise RuntimeError("annotation timed out")
         return annotated(circular)
 
-    def fake_extract(segments, **_context):
+    def fake_extract(circular, segments, **_context):
         if any(segment.value == "Quantity failure" for segment in segments):
             raise RuntimeError("quantity timed out")
         return []
 
-    monkeypatch.setattr(
-        run.CircularAnnotatedLine, "from_circular", classmethod(lambda cls, circular: fake_annotation(circular))
-    )
+    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
     monkeypatch.setattr(circulars, "extract_quantities", fake_extract)
 
     result = invoke_quantities(manifest, randomized)
 
     assert result.exit_code == 0
-    assert [json.loads(line) for line in result.stdout.splitlines()] == [
+    assert [json.loads(line)["data"] for line in result.stdout.splitlines()] == [
         {"circularId": 1, "segments": None, "quantities": None},
         {"circularId": 2, "segments": None, "quantities": None},
         {
@@ -683,3 +651,294 @@ def test_quantities_preserve_order_and_continue_after_annotation_and_quantity_fa
     ]
     assert "Failed circular 1: annotation timed out" in result.stderr
     assert "Failed circular 2: quantity timed out" in result.stderr
+
+
+def test_lines_does_not_require_a_quantity_model(tmp_path, monkeypatch):
+    """Line-only jobs do not depend on quantity extraction configuration."""
+    monkeypatch.delenv("QUANTITIES_LLM_MODEL")
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
+
+    result = invoke_run(*paths)
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["data"]["lines"] is not None
+
+
+def test_saved_lines_do_not_require_an_annotation_model(tmp_path, monkeypatch):
+    """Saved annotations let quantity jobs skip annotation configuration."""
+    monkeypatch.delenv("LINES_LLM_MODEL")
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
+    lines_path = tmp_path / "lines.jsonl"
+    write_jsonl(
+        lines_path,
+        [
+            {
+                "circularId": 1,
+                "lines": [
+                    {"id": 0, "value": "One line", "kind": "other"},
+                ],
+            }
+        ],
+    )
+    monkeypatch.setattr(circulars, "annotate_lines", lambda _: pytest.fail("Saved lines should be used"))
+    monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: [])
+
+    result = invoke_quantities(*paths, "--lines", lines_path)
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["data"]["quantities"] == []
+
+
+@pytest.mark.parametrize(
+    ("command", "saved_lines", "missing"),
+    [
+        ("lines", False, "LINES_LLM_MODEL"),
+        ("quantities", False, "LINES_LLM_MODEL"),
+        ("quantities", False, "QUANTITIES_LLM_MODEL"),
+        ("quantities", True, "QUANTITIES_LLM_MODEL"),
+    ],
+)
+def test_jobs_require_models_for_their_active_stages(tmp_path, monkeypatch, command, saved_lines, missing):
+    """The runner rejects missing configuration for a stage it will execute."""
+    monkeypatch.delenv(missing)
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
+    options = []
+    if saved_lines:
+        path = tmp_path / "lines.jsonl"
+        path.write_text("")
+        options = ["--lines", path]
+    invoke = invoke_run if command == "lines" else invoke_quantities
+
+    result = invoke(*paths, *options)
+
+    assert result.exit_code != 0
+    assert f"{missing} is not set." in result.output
+    assert result.stdout == ""
+
+
+def test_empty_saved_lines_remain_a_successful_empty_result(tmp_path, monkeypatch):
+    """Empty saved annotations are present data, not a request to annotate."""
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1, "")])
+    lines_path = tmp_path / "lines.jsonl"
+    write_jsonl(lines_path, [{"circularId": 1, "lines": []}])
+    monkeypatch.setattr(circulars, "annotate_lines", lambda _: pytest.fail("Saved lines should be used"))
+
+    result = invoke_quantities(*paths, "--lines", lines_path)
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["data"] == {"circularId": 1, "segments": [], "quantities": []}
+
+
+def test_quantity_records_retain_tables_excluded_from_requests(tmp_path, monkeypatch):
+    """Display and review records keep segments omitted from the model input."""
+    body = "\n".join(["row"] * 12)
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1, body)])
+    lines_path = tmp_path / "lines.jsonl"
+    write_jsonl(
+        lines_path,
+        [{"circularId": 1, "lines": [{"id": index, "value": "row", "kind": "table"} for index in range(12)]}],
+    )
+    captured = []
+    monkeypatch.setattr(circulars.llm, "extract_quantities", lambda segments, **kwargs: captured.extend(segments) or [])
+
+    result = invoke_quantities(*paths, "--lines", lines_path)
+
+    assert result.exit_code == 0
+    assert captured == []
+    assert json.loads(result.stdout)["data"]["segments"] == [{"id": 0, "value": body, "kind": "table"}]
+
+
+def call_summary(*, success=True, response_id="response"):
+    """Return synthetic metadata independent of production model defaults."""
+    from gcn_circular_parser import llm
+
+    return llm.Meta(
+        success=success,
+        elapsed_seconds=1.25,
+        response_id=response_id,
+        base_url="https://example.invalid/v1",
+        settings=llm.RequestSettings("test", None, None, None, None),
+        usage=llm.TokenUsage(input=100, output=20, cached_input=10),
+    )
+
+
+def test_lines_serializes_complete_call_summaries(tmp_path, monkeypatch):
+    """Each callback retains settings, usage, and unknown values in the envelope."""
+    from dataclasses import asdict
+
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
+    summaries = [call_summary(success=False), call_summary()]
+
+    def annotate(circular, *, on_call):
+        for summary in summaries:
+            on_call(summary)
+        return annotated(circular)
+
+    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    result = invoke_run(*paths)
+
+    assert result.exit_code == 0
+    record = json.loads(result.stdout)
+    assert set(record) == {"meta", "data"}
+    assert record["meta"] == [{"stage": "lines", **asdict(summary)} for summary in summaries]
+    assert record["data"]["circularId"] == 1
+
+
+@pytest.mark.parametrize("failed_stage", [None, "lines", "quantities"])
+def test_quantities_retains_call_history_on_success_or_failure(tmp_path, monkeypatch, failed_stage):
+    """Failures retain all summaries collected before the result was lost."""
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
+
+    def record_call(stage, callback):
+        callback(call_summary(success=stage != failed_stage))
+        if stage == failed_stage:
+            raise RuntimeError("failed request")
+
+    def annotate(circular, *, on_call):
+        record_call("lines", on_call)
+        return annotated(circular)
+
+    def extract(circular, segments, *, on_call):
+        record_call("quantities", on_call)
+        return []
+
+    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "extract_quantities", extract)
+    result = invoke_quantities(*paths)
+    assert result.exit_code == 0
+    record = json.loads(result.stdout)
+    stages = ["lines"] if failed_stage == "lines" else ["lines", "quantities"]
+    assert [(call["stage"], call["success"]) for call in record["meta"]] == [
+        (stage, stage != failed_stage) for stage in stages
+    ]
+    assert record["data"]["quantities"] == ([] if failed_stage is None else None)
+    if failed_stage:
+        assert record["data"]["segments"] is None
+
+
+def test_failed_line_job_keeps_its_summary(tmp_path, monkeypatch):
+    """A failed annotation still reports its invocation cost."""
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
+
+    def annotate(circular, *, on_call):
+        on_call(call_summary(success=False))
+        raise RuntimeError("failed request")
+
+    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    result = invoke_run(*paths)
+    assert result.exit_code == 0
+    record = json.loads(result.stdout)
+    assert record["data"] == {"circularId": 1, "lines": None}
+    assert record["meta"][0]["success"] is False
+
+
+@pytest.mark.parametrize("enveloped", [False, True])
+def test_saved_lines_record_only_new_calls(tmp_path, monkeypatch, enveloped):
+    """Reusing either annotation format does not charge historical calls again."""
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
+    path = tmp_path / "lines.jsonl"
+    data = {"circularId": 1, "lines": [{"id": 0, "value": "One line", "kind": "other"}]}
+    write_jsonl(path, [{"meta": [{"stage": "lines"}], "data": data} if enveloped else data])
+
+    def extract(circular, segments, *, on_call):
+        on_call(call_summary())
+        return []
+
+    monkeypatch.setattr(circulars, "extract_quantities", extract)
+    result = invoke_quantities(*paths, "--lines", path)
+    assert result.exit_code == 0
+    assert [call["stage"] for call in json.loads(result.stdout)["meta"]] == ["quantities"]
+
+
+@pytest.mark.parametrize("command", [invoke_run, invoke_quantities])
+def test_empty_circular_has_no_calls(tmp_path, command):
+    """An empty body needs no model invocation in either pipeline."""
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1, "")])
+    result = command(*paths)
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["meta"] == []
+
+
+def test_concurrent_duplicate_jobs_keep_separate_summaries(tmp_path, monkeypatch):
+    """Metadata follows each manifest occurrence despite out-of-order completion."""
+    paths = benchmark_paths(tmp_path, [1, 1, 2], [circular_record(1), circular_record(2)])
+    started = 0
+    completion_order = []
+
+    async def fake_to_thread(function, circular, *, on_call):
+        nonlocal started
+        occurrence = started
+        started += 1
+        await asyncio.sleep(0.02 if occurrence == 0 else 0)
+        on_call("lines", call_summary(response_id=str(occurrence)))
+        completion_order.append(occurrence)
+        return annotated(circular)
+
+    monkeypatch.setattr(run.asyncio, "to_thread", fake_to_thread)
+    result = invoke_run(*paths, "--allow-duplicate", "--batch-size", 3)
+    assert result.exit_code == 0
+    records = [json.loads(line) for line in result.stdout.splitlines()]
+    assert completion_order[-1] == 0
+    assert [record["data"]["circularId"] for record in records] == [1, 1, 2]
+    assert [[call["response_id"] for call in record["meta"]] for record in records] == [["0"], ["1"], ["2"]]
+
+
+@pytest.mark.parametrize("command", [invoke_run, invoke_quantities])
+def test_runner_keeps_both_annotation_attempts(tmp_path, monkeypatch, command):
+    """Both benchmark commands repair annotation and retain its call history."""
+    monkeypatch.setenv("REPAIR_LLM_MODEL", "repair-model")
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
+    attempts = []
+
+    def annotate(circular, *, settings=None, on_call):
+        attempts.append(settings)
+        success = len(attempts) == 2
+        meta = call_summary(success=success)
+        on_call(replace(meta, settings=settings or meta.settings))
+        if not success:
+            raise llm.ModelOutputError("Bad annotation")
+        return annotated(circular)
+
+    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: [])
+    result = command(*paths)
+
+    assert result.exit_code == 0, result.exception
+    record = json.loads(result.stdout)
+    assert [(call["stage"], call["success"]) for call in record["meta"]] == [("lines", False), ("lines", True)]
+    assert record["meta"][1]["settings"]["model"] == "repair-model"
+    assert record["data"]["lines" if command is invoke_run else "quantities"] is not None
+
+
+@pytest.mark.parametrize("repair_succeeds", [True, False])
+def test_runner_repairs_quantities_from_saved_lines(tmp_path, monkeypatch, repair_succeeds):
+    """Saved annotations skip the model while both extraction attempts persist."""
+    monkeypatch.setenv("REPAIR_LLM_MODEL", "repair-model")
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
+    lines_path = tmp_path / "lines.jsonl"
+    write_jsonl(lines_path, [{"circularId": 1, "lines": [{"id": 0, "value": "One line", "kind": "other"}]}])
+    attempts = []
+
+    def extract(circular, segments, *, settings=None, on_call):
+        attempts.append(segments)
+        success = len(attempts) == 2 and repair_succeeds
+        meta = call_summary(success=success)
+        on_call(replace(meta, settings=settings or meta.settings))
+        if not success:
+            raise llm.ModelOutputError("Bad quantity")
+        return []
+
+    monkeypatch.setattr(circulars, "annotate_lines", lambda *args, **kwargs: pytest.fail("Use saved lines"))
+    monkeypatch.setattr(circulars, "extract_quantities", extract)
+    result = invoke_quantities(*paths, "--lines", lines_path)
+
+    assert result.exit_code == 0, result.exception
+    record = json.loads(result.stdout)
+    assert [(call["stage"], call["success"]) for call in record["meta"]] == [
+        ("quantities", False),
+        ("quantities", repair_succeeds),
+    ]
+    assert record["meta"][1]["settings"]["model"] == "repair-model"
+    assert record["data"]["quantities"] == ([] if repair_succeeds else None)
+    assert len(attempts) == 2
+    assert attempts[0] is attempts[1]

@@ -4,8 +4,11 @@ from datetime import UTC
 
 import click
 
-from gcn_circular_parser.circulars import CircularSegment
+from gcn_circular_parser import llm
+from gcn_circular_parser.circulars import Circular
+from gcn_circular_parser.segmenter import Segment
 
+from .. import _display, _pipeline
 from .._circular import read_circular_source
 
 KIND_PREFIX = {
@@ -20,7 +23,7 @@ KIND_COLOR = {
 }
 
 
-def _format_circular(circular: CircularSegment) -> str:
+def _format_circular(circular: Circular, segments: list[Segment]) -> str:
     """Return a segmented circular in GCN's display format."""
     date = circular.date.astimezone(UTC).strftime("%y/%m/%d %H:%M:%S GMT")
     header = [
@@ -33,7 +36,7 @@ def _format_circular(circular: CircularSegment) -> str:
     body = "\n\n".join(
         f"{click.style(f'[{KIND_PREFIX[segment.kind]}{segment.id:02d}]', fg=KIND_COLOR[segment.kind])} "
         f"{segment.value}"
-        for segment in circular.body
+        for segment in segments
     )
     return "\n".join([*header, "", body])
 
@@ -49,7 +52,13 @@ def main(source: str) -> None:
     SOURCE must be its integer GCN ID or - for standard input.
     """
     circular = read_circular_source(source)
-    click.echo(_format_circular(CircularSegment.from_circular(circular)))
+    calls: list[tuple[str, llm.Meta]] = []
+    try:
+        segments = _pipeline.segment_circular(circular, on_call=lambda stage, meta: calls.append((stage, meta)))
+        click.echo(_format_circular(circular, segments))
+    finally:
+        if calls:
+            click.echo("\n" + _display.format_call_summary(calls))
 
 
 if __name__ == "__main__":

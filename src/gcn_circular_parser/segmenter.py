@@ -126,7 +126,7 @@ class _Segmenter(pysbd.Segmenter):
         return sentence
 
 
-def annotated_lines_to_segments(lines: list[AnnotatedLine]) -> list[Segment]:
+def segment_lines(lines: list[AnnotatedLine]) -> list[Segment]:
     """Convert annotated lines into typed sentence segments.
 
     Author and table groups retain their line structure; other lines are split

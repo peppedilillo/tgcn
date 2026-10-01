@@ -33,15 +33,24 @@ def repository_root() -> Path:
 ROOT = repository_root()
 manifest_path = ROOT / "benchmarks/dataset/manifest.jsonl"
 label_path = ROOT / "benchmarks/dataset/labels/lines.jsonl"
-predictions_path = ROOT / "benchmarks/dataset/predictions/lines.jsonl"
+predictions_path = ROOT / "benchmarks/dataset/predictions/lines.gpt-6-luna.jsonl"
 
 
 sep = lambda s: "\n" + "-" * (80 - len(s))
 
-
 # %% [markdown]
 # # Line annotation evaluation
-# ## Loading data
+# ## Input summary
+
+# %%
+paths = {"manifest": manifest_path, "labels": label_path, "predictions": predictions_path}
+print(f"{sep(_s:='INPUT SUMMARY')}{_s}:")
+for name, path in paths.items():
+    print(f"{name:12} {path.relative_to(ROOT)}")
+print()
+
+# %% [markdown]
+# ## Loading data
 
 
 # %%
@@ -61,22 +70,60 @@ def lines_frame(records: pd.DataFrame) -> pd.DataFrame:
 
 
 manifest = pd.DataFrame(read_jsonl(manifest_path))
+manifest_ids = set(manifest["circularId"])
 label_records = pd.DataFrame(read_jsonl(label_path))
-prediction_records = pd.DataFrame(read_jsonl(predictions_path))
+prediction_envelopes = read_jsonl(predictions_path)
+prediction_records = pd.DataFrame([record.get("data", record) for record in prediction_envelopes])
 label = lines_frame(label_records)
 prediction = lines_frame(prediction_records)
 
+# %% jupyter={"outputs_hidden": true}
+prediction_envelopes
+
 # %% [markdown]
-# ## Input summary
+# ## Meta summary
 
 # %%
-paths = {"manifest": manifest_path, "labels": label_path, "predictions": predictions_path}
-manifest_ids = set(manifest["circularId"])
+tokens = ["input", "output", "cached_input", "cached_output", "reasoning"]
+calls = pd.DataFrame(
+    [
+        {
+            "circularId": record.get("data", record)["circularId"],
+            "model": call["settings"]["model"],
+            "calls": 1,
+            "failures": int(not call["success"]),
+            "elapsed_seconds": call["elapsed_seconds"],
+            **{token: (call.get("usage") or {}).get(token) for token in tokens},
+        }
+        for record in prediction_envelopes
+        if record.get("data", record)["circularId"] in manifest_ids
+        for call in record.get("meta") or []
+    ],
+    columns=["circularId", "model", "calls", "failures", "elapsed_seconds", *tokens],
+)
+# Unknown counts stay missing, including currently unreported cached output.
+meta_summary = calls.groupby("model")[["calls", "failures", "elapsed_seconds", *tokens]].sum(min_count=1)
+print(f"{sep(_s:='COST SUMMARY')}{_s}")
+print(
+    meta_summary.rename(
+        columns={
+            "calls": "Calls",
+            "failures": "Fail",
+            "elapsed_seconds": "Sec",
+            "input": "In",
+            "output": "Out",
+            "cached_input": "C.In",
+            "cached_output": "C.Out",
+            "reasoning": "Reason",
+        }
+    ).to_string(formatters={"Sec": "{:.2f}".format}, na_rep="—", line_width=80)
+)
 
-print(f"{sep(_s:='INPUT SUMMARY')}{_s}:")
-for name, path in paths.items():
-    print(f"{name:12} {path.relative_to(ROOT)}")
+# %% [markdown]
+# ## Filtering summary
 
+# %%
+print(f"{sep(_s:='FILTERING')}{_s}")
 print("\nLOADED LINES:")
 for name, records, lines in [("labels", label_records, label), ("predictions", prediction_records, prediction)]:
     kinds = ", ".join(f"{kind}={count:,}" for kind, count in lines["kind"].value_counts().items())

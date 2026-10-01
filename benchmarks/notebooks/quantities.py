@@ -35,12 +35,11 @@ def repository_root() -> Path:
 
 ROOT = repository_root()
 manifest_path = ROOT / "benchmarks/dataset/manifest.jsonl"
-label_path = ROOT / "benchmarks/dataset/labels/quantities.astra.9b2ccf5b.jsonl"
-predictions_path = ROOT / "benchmarks/dataset/predictions/quantities.jsonl"
+label_path = ROOT / "benchmarks/dataset/labels/quantities.jsonl"
+predictions_path = ROOT / "benchmarks/dataset/predictions/quantities.gemini-3.8-flash.jsonl"
 
 
 sep = lambda s: "\n" + "-" * (80 - len(s))
-
 
 # %% [markdown]
 # # Quantities extraction evaluation
@@ -68,8 +67,58 @@ manifest_ids = {record["circularId"] for record in manifest}
 
 labels = [record for record in read_jsonl(label_path) if record["circularId"] in manifest_ids]
 assert not any([l["quantities"] is None for l in labels])
-predictions = [record for record in read_jsonl(predictions_path) if record["circularId"] in manifest_ids]
-# these are the
+prediction_envelopes = read_jsonl(predictions_path)
+predictions = [
+    record.get("data", record)
+    for record in prediction_envelopes
+    if record.get("data", record)["circularId"] in manifest_ids
+]
+
+# %% [markdown]
+# ## Meta summary
+
+# %%
+tokens = ["input", "output", "cached_input", "cached_output", "reasoning"]
+calls = pd.DataFrame(
+    [
+        {
+            "circularId": record.get("data", record)["circularId"],
+            "model": call["settings"]["model"],
+            "calls": 1,
+            "failures": int(not call["success"]),
+            "elapsed_seconds": call["elapsed_seconds"],
+            **{token: (call.get("usage") or {}).get(token) for token in tokens},
+        }
+        for record in prediction_envelopes
+        if record.get("data", record)["circularId"] in manifest_ids
+        for call in record.get("meta") or []
+    ],
+    columns=["circularId", "model", "calls", "failures", "elapsed_seconds", *tokens],
+)
+# Unknown counts stay missing, including currently unreported cached output.
+meta_summary = calls.groupby("model")[["calls", "failures", "elapsed_seconds", *tokens]].sum(min_count=1)
+print(f"{sep(_s:='COST SUMMARY')}{_s}")
+print(
+    meta_summary.rename(
+        columns={
+            "calls": "Calls",
+            "failures": "Fail",
+            "elapsed_seconds": "Sec",
+            "input": "In",
+            "output": "Out",
+            "cached_input": "C.In",
+            "cached_output": "C.Out",
+            "reasoning": "Reason",
+        }
+    ).to_string(formatters={"Sec": "{:.2f}".format}, na_rep="—", line_width=80)
+)
+
+
+# %% [markdown]
+# ## Excluding failed predictions from evaluation
+
+# %%
+print(f"{sep(_s:='FILTERING')}{_s}")
 predictions_missing_ids = [
     *map(
         lambda l: l["circularId"],

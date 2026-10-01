@@ -419,3 +419,16 @@ def test_snapshot_read_is_stable_after_file_changes(store):
     store.labels_path.write_text(json.dumps(annotation([])))
     assert store.record(snapshot, 1)["label"]["quantities"] == [raw_magnitude()]
     assert store.record(store.load_snapshot(), 1)["label"]["quantities"] == []
+
+
+def test_review_reads_enveloped_predictions_without_changing_labels(store):
+    """Prediction metadata does not affect review data or editable labels."""
+    from gcn_circular_tools.benchmarks._review.store import ReviewStore
+
+    original_labels = store.labels_path.read_bytes()
+    prediction = annotation()
+    store.predictions_path.write_text(json.dumps({"meta": [], "data": prediction}) + "\n")
+    reviewer = ReviewStore(store.manifest_path, store.labels_path, store.predictions_path)
+    assert reviewer.predictions[1] == prediction
+    assert reviewer.load_snapshot().records[1] == annotation()
+    assert store.labels_path.read_bytes() == original_labels

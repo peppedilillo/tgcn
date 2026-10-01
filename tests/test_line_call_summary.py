@@ -41,7 +41,7 @@ def call(monkeypatch):
         return llm.annotate_lines(
             [Line(id=0, value="Original text")],
             client=llm.Client(base_url="https://example.invalid", api_key="test"),
-            settings=llm.RequestSettings("test", "", None, None, None, None),
+            settings=llm.RequestSettings("test", None, None, None, None),
             on_call=summaries.append,
         )
 

@@ -14,6 +14,7 @@ from threading import Lock
 import click
 
 from .._manifest import circular_id
+from .._results import read_results
 from .._manifest import read_jsonl
 from .._manifest import read_manifest
 from .inspection import compare
@@ -57,11 +58,12 @@ class Snapshot:
     revision: str
 
     @classmethod
-    def load(cls, path: Path):
+    def load(cls, path: Path, *, predictions: bool = False):
         data = path.read_bytes()
         records, positions = {}, {}
         try:
-            for record in read_jsonl(path, StringIO(data.decode("utf-8"))):
+            reader = read_results if predictions else read_jsonl
+            for record in reader(path, StringIO(data.decode("utf-8"))):
                 identifier = circular_id(record, path)
                 if identifier in records:
                     raise InvalidInput(f"{path}:{record.line_number}: duplicate circularId {identifier}")
@@ -99,7 +101,7 @@ class ReviewStore:
         if self.labels_path in (self.predictions_path, self.manifest_path):
             raise InvalidInput("The labels destination must differ from predictions and manifest.")
         self.reference_year = reference_year
-        self.predictions = Snapshot.load(self.predictions_path).records
+        self.predictions = Snapshot.load(self.predictions_path, predictions=True).records
         self.write_lock = Lock()
         self.load_snapshot()
 

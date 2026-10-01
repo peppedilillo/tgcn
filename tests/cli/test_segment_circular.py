@@ -8,8 +8,9 @@ import json
 from click.testing import CliRunner
 import pytest
 
-from gcn_circular_parser.circulars import CircularSegment
-from gcn_circular_parser.segmenter import Segment
+from gcn_circular_parser import circulars
+from gcn_circular_parser.circulars import Circular
+from gcn_circular_parser.segmenter import AnnotatedLine, Segment
 from gcn_circular_tools import _circular
 from gcn_circular_tools.cli import segment
 
@@ -26,12 +27,15 @@ def test_downloads_and_prints_a_segmented_circular(monkeypatch):
             "body": "original body",
         }
     ).encode()
-    segmented = CircularSegment(
-        number=44478,
-        subject="GRB 260430B: Glowbug gamma-ray detection",
-        date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),
-        submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
-        body=[
+    segmented = (
+        Circular(
+            number=44478,
+            subject="GRB 260430B: Glowbug gamma-ray detection",
+            date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),
+            submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
+            body="original body",
+        ),
+        [
             Segment(id=0, value="C.C. Cheung reports:", kind="authors"),
             Segment(id=1, value="First sentence.", kind="other"),
             Segment(id=2, value="key | value\none | two", kind="table"),
@@ -44,9 +48,11 @@ def test_downloads_and_prints_a_segmented_circular(monkeypatch):
 
     monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
     monkeypatch.setattr(
-        segment.CircularSegment,
-        "from_circular",
-        classmethod(lambda cls, circular: segmented),
+        circulars,
+        "annotate_lines",
+        lambda circular, **kwargs: [
+            AnnotatedLine(id=item.id, value=item.value, kind=item.kind) for item in segmented[1]
+        ],
     )
 
     result = CliRunner().invoke(segment.main, ["44478"])
@@ -71,17 +77,22 @@ def test_downloads_and_prints_a_segmented_circular(monkeypatch):
 
 def test_reads_a_circular_from_standard_input(monkeypatch):
     """A dash passes standard-input JSON to the segmenter."""
-    segmented = CircularSegment(
-        number=44478,
-        subject="A subject",
-        date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),
-        submitter="A submitter",
-        body=[Segment(id=0, value="A segment.", kind="other")],
+    segmented = (
+        Circular(
+            number=44478,
+            subject="A subject",
+            date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),
+            submitter="A submitter",
+            body="original body",
+        ),
+        [Segment(id=0, value="A segment.", kind="other")],
     )
     monkeypatch.setattr(
-        segment.CircularSegment,
-        "from_circular",
-        classmethod(lambda cls, circular: segmented),
+        circulars,
+        "annotate_lines",
+        lambda circular, **kwargs: [
+            AnnotatedLine(id=item.id, value=item.value, kind=item.kind) for item in segmented[1]
+        ],
     )
     payload = json.dumps(
         {
@@ -133,19 +144,22 @@ def test_reports_malformed_json_data_without_a_traceback_from_standard_input(pay
 
 def test_colors_segment_identifiers():
     """The command colors identifiers without styling segment values."""
-    circular = CircularSegment(
-        number=44478,
-        subject="GRB 260430B: Glowbug gamma-ray detection",
-        date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),
-        submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
-        body=[
+    circular = (
+        Circular(
+            number=44478,
+            subject="GRB 260430B: Glowbug gamma-ray detection",
+            date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),
+            submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
+            body="original body",
+        ),
+        [
             Segment(id=0, value="C.C. Cheung reports:", kind="authors"),
             Segment(id=1, value="First sentence.", kind="other"),
             Segment(id=2, value="key | value", kind="table"),
         ],
     )
 
-    output = segment._format_circular(circular)
+    output = segment._format_circular(*circular)
 
     assert "\x1b[33m[A00]\x1b[0m C.C. Cheung reports:" in output
     assert "\x1b[37m[S01]\x1b[0m First sentence." in output

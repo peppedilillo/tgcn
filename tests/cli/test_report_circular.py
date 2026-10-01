@@ -18,25 +18,29 @@ import pytest
 
 from gcn_circular_parser import reported
 from gcn_circular_parser import units
-from gcn_circular_parser.circulars import CircularQuantity
-from gcn_circular_parser.segmenter import Segment
+from gcn_circular_parser import circulars
+from gcn_circular_parser.circulars import Circular
+from gcn_circular_parser.segmenter import AnnotatedLine, Segment
 from gcn_circular_tools import _circular
 from gcn_circular_tools.cli import report
 
 
-def quantity_circular() -> CircularQuantity:
+def quantity_circular():
     """Return a circular with overlapping sourced quantities."""
-    return CircularQuantity(
-        number=44478,
-        subject="GRB 260430B: Glowbug gamma-ray detection",
-        date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),
-        submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
-        body=[
+    return (
+        Circular(
+            number=44478,
+            subject="GRB 260430B: Glowbug gamma-ray detection",
+            date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),
+            submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
+            body="original body",
+        ),
+        [
             Segment(id=0, value="C.C. Cheung reports:", kind="authors"),
             Segment(id=1, value="First sentence.", kind="other"),
             Segment(id=2, value="key | value\none | two", kind="table"),
         ],
-        quantities=[
+        [
             localization(2),
             magnitude(1, "20.1", "r"),
             event_time(2),
@@ -88,10 +92,13 @@ def test_downloads_and_prints_a_quantity_annotated_circular(monkeypatch):
 
     monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
     monkeypatch.setattr(
-        report.CircularQuantity,
-        "from_circular",
-        classmethod(lambda cls, circular: annotated),
+        circulars,
+        "annotate_lines",
+        lambda circular, **kwargs: [
+            AnnotatedLine(id=item.id, value=item.value, kind=item.kind) for item in annotated[1]
+        ],
     )
+    monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: annotated[2])
 
     result = CliRunner().invoke(report.main, ["44478"])
 
@@ -112,20 +119,20 @@ def test_downloads_and_prints_a_quantity_annotated_circular(monkeypatch):
         "one | two [LOC01] [TIM01] [RED01] [FLU01]\n"
         "\n"
         "QUANTITIES:\n"
-        f"[LOC01]: {annotated.quantities[0].model_dump_json(indent=2)}\n"
-        f"[MAG01]: {annotated.quantities[1].model_dump_json(indent=2)}\n"
-        f"[TIM01]: {annotated.quantities[2].model_dump_json(indent=2)}\n"
-        f"[RED01]: {annotated.quantities[3].model_dump_json(indent=2)}\n"
-        f"[DUR01]: {annotated.quantities[4].model_dump_json(indent=2)}\n"
-        f"[FLX01]: {annotated.quantities[5].model_dump_json(indent=2)}\n"
-        f"[FLU01]: {annotated.quantities[6].model_dump_json(indent=2)}\n"
-        f"[MAG02]: {annotated.quantities[7].model_dump_json(indent=2)}\n"
+        f"[LOC01]: {annotated[2][0].model_dump_json(indent=2)}\n"
+        f"[MAG01]: {annotated[2][1].model_dump_json(indent=2)}\n"
+        f"[TIM01]: {annotated[2][2].model_dump_json(indent=2)}\n"
+        f"[RED01]: {annotated[2][3].model_dump_json(indent=2)}\n"
+        f"[DUR01]: {annotated[2][4].model_dump_json(indent=2)}\n"
+        f"[FLX01]: {annotated[2][5].model_dump_json(indent=2)}\n"
+        f"[FLU01]: {annotated[2][6].model_dump_json(indent=2)}\n"
+        f"[MAG02]: {annotated[2][7].model_dump_json(indent=2)}\n"
     )
 
 
 def test_formats_quantity_references_as_model_dump_json():
     """A quantity reference contains its complete JSON model dump."""
-    extracted_quantity = quantity_circular().quantities[0]
+    extracted_quantity = quantity_circular()[2][0]
 
     reference = report._format_quantity_reference("LOC01", extracted_quantity)
     payload = reference.split(": ", maxsplit=1)[1]
@@ -164,9 +171,10 @@ def test_every_quantity_type_has_a_prefix_and_color():
 @pytest.mark.parametrize("kind", ["ordinary", "upper_limit", "peak", "average"])
 def test_formats_every_flux_kind_with_one_label(kind):
     """Every unified flux kind uses the shared FLX label."""
-    circular = quantity_circular().model_copy(update={"quantities": [flux(1, kind=kind)]})
+    source, segments, _ = quantity_circular()
+    circular = (source, segments, [flux(1, kind=kind)])
 
-    output = report._format_circular(circular)
+    output = report._format_circular(*circular)
 
     assert "\x1b[96m[FLX01]\x1b[0m" in output
 
@@ -175,10 +183,13 @@ def test_reads_a_circular_from_standard_input(monkeypatch):
     """A dash passes standard-input JSON to report extraction."""
     annotated = quantity_circular()
     monkeypatch.setattr(
-        report.CircularQuantity,
-        "from_circular",
-        classmethod(lambda cls, circular: annotated),
+        circulars,
+        "annotate_lines",
+        lambda circular, **kwargs: [
+            AnnotatedLine(id=item.id, value=item.value, kind=item.kind) for item in annotated[1]
+        ],
     )
+    monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: annotated[2])
     payload = json.dumps(
         {
             "circularId": 44478,
@@ -198,7 +209,7 @@ def test_reads_a_circular_from_standard_input(monkeypatch):
 
 def test_colors_segment_identifiers_and_quantity_tags():
     """The formatter colors markers and tags without styling segment values."""
-    output = report._format_circular(quantity_circular())
+    output = report._format_circular(*quantity_circular())
 
     assert "\x1b[33m[A00]\x1b[0m C.C. Cheung reports:" in output
     assert "\x1b[32m[LOC01]\x1b[0m" in output

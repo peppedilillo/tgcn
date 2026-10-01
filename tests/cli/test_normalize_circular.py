@@ -20,25 +20,29 @@ import pytest
 
 from gcn_circular_parser import normalized
 from gcn_circular_parser import units
-from gcn_circular_parser.circulars import CircularQuantity
-from gcn_circular_parser.segmenter import Segment
+from gcn_circular_parser import circulars
+from gcn_circular_parser.circulars import Circular
+from gcn_circular_parser.segmenter import AnnotatedLine, Segment
 from gcn_circular_tools import _circular
 from gcn_circular_tools.cli import normalize
 
 
-def quantity_circular() -> CircularQuantity:
+def quantity_circular():
     """Return a circular with quantities from multiple source segments."""
-    return CircularQuantity(
-        number=44478,
-        subject="GRB 260430B: Glowbug gamma-ray detection",
-        date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=timezone.utc),
-        submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
-        body=[
+    return (
+        Circular(
+            number=44478,
+            subject="GRB 260430B: Glowbug gamma-ray detection",
+            date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=timezone.utc),
+            submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
+            body="original body",
+        ),
+        [
             Segment(id=0, value="C.C. Cheung reports:", kind="authors"),
             Segment(id=1, value="First sentence.", kind="other"),
             Segment(id=2, value="key | value\none | two", kind="table"),
         ],
-        quantities=[
+        [
             localization(2),
             magnitude(1, "20.1", "r"),
             event_time(2),
@@ -75,10 +79,13 @@ def test_downloads_and_prints_a_normalized_circular(monkeypatch):
 
     monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
     monkeypatch.setattr(
-        normalize.CircularQuantity,
-        "from_circular",
-        classmethod(lambda cls, circular: annotated),
+        circulars,
+        "annotate_lines",
+        lambda circular, **kwargs: [
+            AnnotatedLine(id=item.id, value=item.value, kind=item.kind) for item in annotated[1]
+        ],
     )
+    monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: annotated[2])
 
     result = CliRunner().invoke(normalize.main, ["44478"])
 
@@ -99,10 +106,13 @@ def test_downloads_and_prints_a_normalized_circular(monkeypatch):
 def test_reads_a_circular_from_standard_input(monkeypatch):
     """A dash passes standard-input JSON to extraction and normalization."""
     monkeypatch.setattr(
-        normalize.CircularQuantity,
-        "from_circular",
-        classmethod(lambda cls, circular: quantity_circular()),
+        circulars,
+        "annotate_lines",
+        lambda circular, **kwargs: [
+            AnnotatedLine(id=item.id, value=item.value, kind=item.kind) for item in quantity_circular()[1]
+        ],
     )
+    monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: quantity_circular()[2])
 
     result = CliRunner().invoke(normalize.main, ["-"], input=circular_payload().decode())
 
@@ -113,7 +123,7 @@ def test_reads_a_circular_from_standard_input(monkeypatch):
 
 def test_colors_identifiers_and_tags_from_the_reported_quantities():
     """Normalized references retain reported labels, colors, and source tags."""
-    output = normalize._format_circular(quantity_circular())
+    output = normalize._format_circular(*quantity_circular())
 
     assert "\x1b[37m[S01]\x1b[0m First sentence." in output
     assert "\x1b[32m[LOC01]\x1b[0m" in output
@@ -128,9 +138,9 @@ def test_colors_identifiers_and_tags_from_the_reported_quantities():
 
 def test_forwards_the_utc_publication_year_to_every_normalization(monkeypatch):
     """A publication near midnight is normalized against its UTC year."""
-    circular = quantity_circular().model_copy(
-        update={"date": datetime(2027, 1, 1, 0, 30, tzinfo=timezone(timedelta(hours=1)))}
-    )
+    source, segments, quantities = quantity_circular()
+    source = source.model_copy(update={"date": datetime(2027, 1, 1, 0, 30, tzinfo=timezone(timedelta(hours=1)))})
+    circular = (source, segments, quantities)
     calls = []
 
     def fake_normalize(quantity, *, reference_year):
@@ -144,10 +154,10 @@ def test_forwards_the_utc_publication_year_to_every_normalization(monkeypatch):
 
     monkeypatch.setattr(normalize.normalized, "normalize", fake_normalize)
 
-    normalize._format_circular(circular)
+    normalize._format_circular(*circular)
 
-    assert [quantity for quantity, _ in calls] == circular.quantities
-    assert [reference_year for _, reference_year in calls] == [2026] * len(circular.quantities)
+    assert [quantity for quantity, _ in calls] == circular[2]
+    assert [reference_year for _, reference_year in calls] == [2026] * len(circular[2])
 
 
 def test_display_values_preserve_precision_units_and_geometry_types():
@@ -280,7 +290,8 @@ def test_displays_unsupported_normalization_and_continues(monkeypatch):
     """One unsupported quantity does not hide later normalized quantities."""
     unsupported = localization(1)
     supported = magnitude(2)
-    circular = quantity_circular().model_copy(update={"quantities": [unsupported, supported]})
+    source, segments, _ = quantity_circular()
+    circular = (source, segments, [unsupported, supported])
 
     def fake_normalize(quantity, *, reference_year):
         if quantity is unsupported:
@@ -298,7 +309,7 @@ def test_displays_unsupported_normalization_and_continues(monkeypatch):
 
     monkeypatch.setattr(normalize.normalized, "normalize", fake_normalize)
 
-    output = normalize._format_circular(circular)
+    output = normalize._format_circular(*circular)
 
     unstyled_output = click.unstyle(output)
 
@@ -315,4 +326,4 @@ def test_propagates_unexpected_normalization_errors(monkeypatch):
     )
 
     with pytest.raises(ValueError, match="broken quantity"):
-        normalize._format_circular(quantity_circular())
+        normalize._format_circular(*quantity_circular())

@@ -1,7 +1,7 @@
 from datetime import datetime
 from datetime import UTC
 import json
-from typing import Annotated, Self
+from typing import Annotated, Callable, Self
 
 from pydantic import AwareDatetime
 from pydantic import BaseModel
@@ -9,9 +9,7 @@ from pydantic import Field
 from pydantic import StrictInt
 
 from . import reported
-from .llm import annotate_lines
-from .llm import extract_quantities
-from .segmenter import annotated_lines_to_segments
+from . import llm
 from .segmenter import AnnotatedLine
 from .segmenter import Line
 from .segmenter import Segment
@@ -39,98 +37,64 @@ class Circular(BaseModel):
         )
 
 
-class _CircularLine(BaseModel):
-    number: Annotated[StrictInt, Field(ge=0)]
-    subject: str
-    date: AwareDatetime
-    submitter: str
-    body: list[Line]
+def annotate_lines(
+    circular: Circular,
+    *,
+    client: llm.Client | None = None,
+    settings: llm.RequestSettings | None = None,
+    on_call: Callable[[llm.Meta], None] | None = None,
+) -> list[AnnotatedLine]:
+    """Annotate the original body lines of a circular.
 
-    @classmethod
-    def from_circular(cls, circular: Circular) -> Self:
-        return cls(
-            number=circular.number,
-            subject=circular.subject,
-            date=circular.date,
-            submitter=circular.submitter,
-            body=[Line(id=i, value=line) for i, line in enumerate(circular.body.splitlines())],
-        )
+    Args:
+        circular: Source circular.
+        client: Credentials, or None to read environment defaults.
+        settings: Request settings, or None to load annotation defaults.
+        on_call: Optional call-summary callback. Exceptions propagate.
 
-
-class CircularAnnotatedLine(BaseModel):
-    number: Annotated[StrictInt, Field(ge=0)]
-    subject: str
-    date: AwareDatetime
-    submitter: str
-    body: list[AnnotatedLine]
-
-    @classmethod
-    def from_circular(cls, circular: Circular) -> Self:
-        circular_lines = _CircularLine.from_circular(circular)
-        return cls(
-            number=circular_lines.number,
-            subject=circular_lines.subject,
-            date=circular_lines.date,
-            submitter=circular_lines.submitter,
-            body=annotate_lines(circular_lines.body),
-        )
+    Returns:
+        Annotated lines preserving their original order, IDs, and text.
+    """
+    lines = [Line(id=index, value=value) for index, value in enumerate(circular.body.splitlines())]
+    return llm.annotate_lines(lines, client=client, settings=settings, on_call=on_call)
 
 
-class CircularSegment(BaseModel):
-    number: Annotated[StrictInt, Field(ge=0)]
-    subject: str
-    date: AwareDatetime
-    submitter: str
-    body: list[Segment]
+def extract_quantities(
+    circular: Circular,
+    segments: list[Segment],
+    *,
+    client: llm.Client | None = None,
+    settings: llm.RequestSettings | None = None,
+    on_call: Callable[[llm.Meta], None] | None = None,
+) -> list[reported.Quantity]:
+    """Extract quantities using the circular header and supplied segments.
 
-    @classmethod
-    def from_annotated_lines(cls, circular: Circular, lines: list[AnnotatedLine]) -> Self:
-        """Build a segmented circular from precomputed line annotations."""
-        return cls(
-            number=circular.number,
-            subject=circular.subject,
-            date=circular.date,
-            submitter=circular.submitter,
-            body=annotated_lines_to_segments(lines),
-        )
+    Tables longer than MAX_QUANTITY_TABLE_LINES are excluded from the
+    model input. The supplied segments and their IDs remain unchanged.
 
-    @classmethod
-    def from_circular(cls, circular: Circular) -> Self:
-        annotated = CircularAnnotatedLine.from_circular(circular)
-        return cls.from_annotated_lines(circular, annotated.body)
+    Args:
+        circular: Source circular supplying header context.
+        segments: Segments derived from this circular's annotated lines.
+        client: Credentials, or None to read environment defaults.
+        settings: Request settings, or None to load extraction defaults.
+        on_call: Optional call-summary callback. Exceptions propagate.
 
-
-class CircularQuantity(BaseModel):
-    number: Annotated[StrictInt, Field(ge=0)]
-    subject: str
-    date: AwareDatetime
-    submitter: str
-    body: list[Segment]
-    quantities: list[reported.Quantity]
-
-    @classmethod
-    def from_segmented(cls, circular: CircularSegment) -> Self:
-        """Extract quantities from a segmented circular."""
-        segments_for_quantities = [
-            segment
-            for segment in circular.body
-            if segment.kind != "table" or len(segment.value.splitlines()) <= MAX_QUANTITY_TABLE_LINES
-        ]
-        return cls(
-            number=circular.number,
-            subject=circular.subject,
-            date=circular.date,
-            submitter=circular.submitter,
-            body=circular.body,
-            quantities=extract_quantities(
-                segments_for_quantities,
-                number=circular.number,
-                subject=circular.subject,
-                date=circular.date,
-                submitter=circular.submitter,
-            ),
-        )
-
-    @classmethod
-    def from_circular(cls, circular: Circular) -> Self:
-        return cls.from_segmented(CircularSegment.from_circular(circular))
+    Returns:
+        Validated quantities whose tokens reference the supplied segments.
+    """
+    # Exclude large tables without renumbering the remaining segments.
+    model_segments = [
+        segment
+        for segment in segments
+        if segment.kind != "table" or len(segment.value.splitlines()) <= MAX_QUANTITY_TABLE_LINES
+    ]
+    return llm.extract_quantities(
+        model_segments,
+        number=circular.number,
+        subject=circular.subject,
+        date=circular.date,
+        submitter=circular.submitter,
+        client=client,
+        settings=settings,
+        on_call=on_call,
+    )

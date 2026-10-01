@@ -4,8 +4,9 @@ from datetime import UTC
 
 import click
 
-from gcn_circular_parser import reported
-from gcn_circular_parser.circulars import CircularQuantity
+from gcn_circular_parser import llm, reported
+from gcn_circular_parser.circulars import Circular
+from gcn_circular_parser.segmenter import Segment
 
 KIND_PREFIX = {
     "authors": "A",
@@ -37,11 +38,59 @@ QUANTITY_PREFIX = {
 }
 
 
-def indexed_quantities(circular: CircularQuantity) -> list[tuple[str, reported.Quantity]]:
+def format_call_summary(calls: list[tuple[str, llm.Meta]]) -> str:
+    """Format model calls as a compact table, or return empty text.
+
+    Args:
+        calls: Stage names and metadata in invocation order.
+
+    Returns:
+        A styled table with unknown token counts shown as an em dash.
+    """
+    if not calls:
+        return ""
+
+    headers = ["Stage", "Model", "Status", "Time", "Input", "Output", "Cached", "Reasoning"]
+    rows = []
+    for stage, meta in calls:
+        usage = meta.usage
+        counts = [usage.input, usage.output, usage.cached_input, usage.reasoning] if usage is not None else [None] * 4
+        rows.append(
+            [
+                stage,
+                meta.settings.model,
+                "OK" if meta.success else "FAILED",
+                f"{meta.elapsed_seconds:.1f}s",
+                *(f"{count:,}" if count is not None else "—" for count in counts),
+            ]
+        )
+
+    widths = [max(len(row[index]) for row in [headers, *rows]) for index in range(len(headers))]
+
+    def format_row(row: list[str], *, styled: bool = False) -> str:
+        cells = [
+            value.ljust(width) if index < 3 else value.rjust(width)
+            for index, (value, width) in enumerate(zip(row, widths))
+        ]
+        # Pad before styling so escape sequences do not affect alignment.
+        if styled:
+            cells[2] = click.style(cells[2], fg="green" if row[2] == "OK" else "red")
+        return "  ".join(cells).rstrip()
+
+    return "\n".join(
+        [
+            click.style("LLM CALLS:", bold=True),
+            format_row(headers),
+            *(format_row(row, styled=True) for row in rows),
+        ]
+    )
+
+
+def indexed_quantities(quantities: list[reported.Quantity]) -> list[tuple[str, reported.Quantity]]:
     """Return quantities labeled with a consecutive index for their type."""
     counts: dict[str, int] = {}
     result = []
-    for quantity in circular.quantities:
+    for quantity in quantities:
         counts[quantity.type] = counts.get(quantity.type, 0) + 1
         result.append((f"{QUANTITY_PREFIX[quantity.type]}{counts[quantity.type]:02d}", quantity))
     return result
@@ -67,7 +116,8 @@ def format_quantity_tags(indexed: list[tuple[str, reported.Quantity]]) -> str:
 
 
 def format_annotated_circular(
-    circular: CircularQuantity,
+    circular: Circular,
+    segments: list[Segment],
     indexed: list[tuple[str, reported.Quantity]],
     section_title: str,
     references: list[str],
@@ -84,7 +134,7 @@ def format_annotated_circular(
     body = "\n\n".join(
         f"{click.style(f'[{KIND_PREFIX[segment.kind]}{segment.id:02d}]', fg=KIND_COLOR[segment.kind])} "
         f"{segment.value}{format_quantity_tags(quantities_for_segment(indexed, segment.id))}"
-        for segment in circular.body
+        for segment in segments
     )
     if not indexed:
         return "\n".join([*header, "", body])

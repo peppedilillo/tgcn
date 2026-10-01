@@ -9,11 +9,7 @@ import pytest
 
 from gcn_circular_parser import circulars
 from gcn_circular_parser import segmenter
-from gcn_circular_parser.circulars import _CircularLine
 from gcn_circular_parser.circulars import Circular
-from gcn_circular_parser.circulars import CircularAnnotatedLine
-from gcn_circular_parser.circulars import CircularQuantity
-from gcn_circular_parser.circulars import CircularSegment
 
 
 def circular_data(**overrides):
@@ -65,26 +61,17 @@ def test_accepts_timezone_aware_date_string():
     assert circular.date == datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
-def test_segments_from_annotated_lines_preserve_metadata_and_prose_blocks():
-    """Precomputed annotations retain metadata and prose boundaries."""
-    circular = Circular(**circular_data())
-    annotated = CircularAnnotatedLine(
-        **circular_data(
-            body=[
-                circulars.AnnotatedLine(id=0, value="First block", kind="other"),
-                circulars.AnnotatedLine(id=1, value="", kind="other"),
-                circulars.AnnotatedLine(id=2, value="Second block", kind="other"),
-            ]
-        )
-    )
-
-    segmented = CircularSegment.from_annotated_lines(circular, annotated.body)
-
-    assert [segment.value for segment in segmented.body] == [
-        "First block",
-        "Second block",
+def test_segments_from_annotated_lines_preserve_prose_blocks():
+    """Precomputed annotations retain prose boundaries."""
+    lines = [
+        circulars.AnnotatedLine(id=0, value="First block", kind="other"),
+        circulars.AnnotatedLine(id=1, value="", kind="other"),
+        circulars.AnnotatedLine(id=2, value="Second block", kind="other"),
     ]
-    assert segmented.model_dump(exclude={"body"}) == circular.model_dump(exclude={"body"})
+
+    segments = segmenter.segment_lines(lines)
+
+    assert [segment.value for segment in segments] == ["First block", "Second block"]
 
 
 def test_blank_table_lines_remain_in_the_table_segment():
@@ -96,7 +83,7 @@ def test_blank_table_lines_remain_in_the_table_segment():
         circulars.AnnotatedLine(id=3, value="one | two", kind="table"),
     ]
 
-    segments = segmenter.annotated_lines_to_segments(lines)
+    segments = segmenter.segment_lines(lines)
 
     assert [segment.model_dump() for segment in segments] == [
         {
@@ -115,7 +102,7 @@ def test_blank_other_lines_keep_consecutive_tables_separate():
         circulars.AnnotatedLine(id=2, value="second | table", kind="table"),
     ]
 
-    segments = segmenter.annotated_lines_to_segments(lines)
+    segments = segmenter.segment_lines(lines)
 
     assert [segment.model_dump() for segment in segments] == [
         {"id": 0, "value": "first | table", "kind": "table"},
@@ -125,17 +112,15 @@ def test_blank_other_lines_keep_consecutive_tables_separate():
 
 def test_quantity_extraction_drops_only_tables_longer_than_eleven_lines(monkeypatch):
     """Long tables are omitted without losing their surrounding context."""
-    segmented = CircularSegment(
-        **circular_data(
-            body=[
-                segmenter.Segment(id=0, value="Authors report:", kind="authors"),
-                segmenter.Segment(id=1, value="\n".join(["row"] * 11), kind="table"),
-                segmenter.Segment(id=2, value="Context before the large table.", kind="other"),
-                segmenter.Segment(id=3, value="\n".join(["row"] * 12), kind="table"),
-                segmenter.Segment(id=4, value="Context after the large table.", kind="other"),
-            ]
-        )
-    )
+    circular = Circular(**circular_data())
+    segments = [
+        segmenter.Segment(id=0, value="Authors report:", kind="authors"),
+        segmenter.Segment(id=1, value="\n".join(["row"] * 11), kind="table"),
+        segmenter.Segment(id=2, value="Context before the large table.", kind="other"),
+        segmenter.Segment(id=3, value="\n".join(["row"] * 12), kind="table"),
+        segmenter.Segment(id=4, value="Context after the large table.", kind="other"),
+    ]
+    original = [segment.model_dump() for segment in segments]
     captured = []
     captured_context = {}
     quantity = event_time(2)
@@ -145,21 +130,23 @@ def test_quantity_extraction_drops_only_tables_longer_than_eleven_lines(monkeypa
         captured_context.update(context)
         return [quantity]
 
-    monkeypatch.setattr(circulars, "extract_quantities", fake_extract)
+    monkeypatch.setattr(circulars.llm, "extract_quantities", fake_extract)
 
-    result = CircularQuantity.from_segmented(segmented)
+    result = circulars.extract_quantities(circular, segments)
 
     assert [segment.id for segment in captured] == [0, 1, 2, 4]
     assert [segment.kind for segment in captured] == ["authors", "table", "other", "other"]
     assert captured_context == {
-        "number": segmented.number,
-        "subject": segmented.subject,
-        "date": segmented.date,
-        "submitter": segmented.submitter,
+        "number": circular.number,
+        "subject": circular.subject,
+        "date": circular.date,
+        "submitter": circular.submitter,
+        "client": None,
+        "settings": None,
+        "on_call": None,
     }
-    assert result.body == segmented.body
-    assert result.quantities == [quantity]
-    assert result.model_dump(exclude={"body", "quantities"}) == segmented.model_dump(exclude={"body"})
+    assert [segment.model_dump() for segment in segments] == original
+    assert result == [quantity]
 
 
 def test_parses_circular_fixture(circular_json):
@@ -167,6 +154,128 @@ def test_parses_circular_fixture(circular_json):
     Circular.from_json(circular_json)
 
 
-def test_parses_circularline_fixture(circular_json):
-    """Fixture JSON maps to CircularLine model."""
-    _CircularLine.from_circular(Circular.from_json(circular_json))
+def test_annotates_circular_fixture(circular_json, monkeypatch):
+    """Circular bodies become numbered lines with unchanged text."""
+    circular = Circular.from_json(circular_json)
+    captured = []
+
+    def annotate(lines, **kwargs):
+        captured.extend(lines)
+        return []
+
+    monkeypatch.setattr(circulars.llm, "annotate_lines", annotate)
+    assert circulars.annotate_lines(circular) == []
+    assert [(line.id, line.value) for line in captured] == list(enumerate(circular.body.splitlines()))
+
+
+@pytest.mark.parametrize("operation", ["annotate_lines", "extract_quantities"])
+def test_forwards_call_configuration_results_and_summaries(monkeypatch, operation):
+    """Circular-aware operations preserve the underlying call contract."""
+    circular = Circular(**circular_data(body="First\n\nLast\n"))
+    segments = [segmenter.Segment(id=3, value="Text", kind="other")]
+    client = circulars.llm.Client("https://example.invalid", "test")
+    settings = circulars.llm.RequestSettings("test", None, None, None, None)
+    summary = circulars.llm.Meta(True, 1.0, "response", client.base_url, settings, None)
+    summaries = []
+    result = []
+    captured = {}
+
+    def invoke(values, **kwargs):
+        captured.update(kwargs)
+        kwargs["on_call"](summary)
+        return result
+
+    monkeypatch.setattr(circulars.llm, operation, invoke)
+    args = (circular,) if operation == "annotate_lines" else (circular, segments)
+    callback = summaries.append
+
+    assert (
+        getattr(circulars, operation)(
+            *args,
+            client=client,
+            settings=settings,
+            on_call=callback,
+        )
+        is result
+    )
+    assert captured["client"] is client
+    assert captured["settings"] is settings
+    assert captured["on_call"] is callback
+    assert summaries == [summary]
+
+
+@pytest.mark.parametrize("operation", ["annotate_lines", "extract_quantities"])
+def test_retry_composes_with_circular_operations(monkeypatch, operation):
+    """Retries remain explicit and forward both stage summaries."""
+    circular = Circular(**circular_data())
+    segments = [segmenter.Segment(id=0, value="A body", kind="other")]
+    settings = circulars.llm.RequestSettings("test", None, None, None, None)
+    summaries = []
+    calls = []
+    result = []
+
+    def invoke(values, **kwargs):
+        calls.append(values)
+        success = len(calls) == 2
+        kwargs["on_call"](
+            circulars.llm.Meta(
+                success,
+                1.0,
+                None,
+                "https://example.invalid",
+                kwargs["settings"],
+                None,
+            )
+        )
+        if not success:
+            raise circulars.llm.ModelOutputError("Invalid output")
+        return result
+
+    monkeypatch.setattr(circulars.llm, operation, invoke)
+    args = (circular,) if operation == "annotate_lines" else (circular, segments)
+    wrapped = circulars.llm.retry(getattr(circulars, operation), retry_settings=settings)
+
+    assert wrapped(*args, settings=settings, on_call=summaries.append) is result
+    assert len(calls) == 2
+    assert [summary.success for summary in summaries] == [False, True]
+
+
+def test_retrying_quantities_does_not_repeat_annotation(monkeypatch):
+    """Each explicit pipeline stage has its own retry boundary."""
+    circular = Circular(**circular_data())
+    counts = {"lines": 0, "quantities": 0}
+    settings = circulars.llm.RequestSettings("test", None, None, None, None)
+
+    def annotate(lines, **kwargs):
+        counts["lines"] += 1
+        return [segmenter.AnnotatedLine(id=line.id, value=line.value, kind="other") for line in lines]
+
+    def extract(segments, **kwargs):
+        counts["quantities"] += 1
+        success = counts["quantities"] == 2
+        kwargs["on_call"](
+            circulars.llm.Meta(
+                success,
+                0.0,
+                None,
+                "https://example.invalid",
+                kwargs["settings"],
+                None,
+            )
+        )
+        if not success:
+            raise circulars.llm.ModelOutputError("Invalid output")
+        return []
+
+    monkeypatch.setattr(circulars.llm, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars.llm, "extract_quantities", extract)
+
+    lines = circulars.annotate_lines(circular)
+    segments = segmenter.segment_lines(lines)
+    circulars.llm.retry(circulars.extract_quantities, retry_settings=settings)(
+        circular,
+        segments,
+        settings=settings,
+    )
+
+    assert counts == {"lines": 1, "quantities": 2}

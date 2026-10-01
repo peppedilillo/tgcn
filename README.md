@@ -20,11 +20,88 @@ uv run --group tools pytest --run-browser
 Use `uv run pytest` for the suite without installing the tools dependencies;
 review API tests are skipped when FastAPI is unavailable.
 
+## Parsing pipeline
+
+Set `LLM_API_KEY`, `LLM_BASE_URL`, `LINES_LLM_MODEL`, and
+`QUANTITIES_LLM_MODEL` in the environment before running:
+
+```python
+from dataclasses import replace
+from pathlib import Path
+
+from gcn_circular_parser import circulars, llm, segmenter
+
+# load a circular downloaded as NASA GCN JSON
+circular = circulars.Circular.from_json(Path("circular.json").read_bytes())
+line_calls = []
+quantity_calls = []
+
+# classify the original lines with an LLM
+lines = circulars.annotate_lines(circular, on_call=line_calls.append)
+
+# group annotated lines into segments without an LLM call
+segments = segmenter.segment_lines(lines)
+
+# choose the initial settings and a fallback model
+quantity_settings = ... # llm.default_quantities_settings()
+fallback_settings = ... # replace(quantity_settings, model="your-fallback-model")
+
+# extract quantities with one optional retry, without repeating annotation
+quantities = llm.retry(
+    circulars.extract_quantities,
+    retry_settings=fallback_settings,
+)(
+    circular,
+    segments,
+    settings=quantity_settings,
+    on_call=quantity_calls.append,
+)
+
+# callbacks collect timing, usage, and success for each attempted call
+# pass settings=... or client=... to override environment defaults
+```
+
+`segment`, `report`, and `normalize` append a compact `LLM CALLS:` table to
+their output, showing each call's stage, model, status, elapsed time, and token
+usage. Unknown token counts appear as `—`. Failed calls retain their summaries;
+operations without model calls produce no table.
+
+All model-calling tools (`segment`, `report`, `normalize`, `run lines`, and
+`run quantities`) share the same extraction pipeline. Set `REPAIR_LLM_MODEL`
+to retry a failed model call once with that model, preserving the other request
+settings. Each stage has its own retry allowance; quantity retries reuse
+successful line annotations. Both attempts appear in call metadata. With the
+variable unset or blank, tools make no additional attempt. Configuration and
+callback errors are not retried.
+
+Parser operations remain single-attempt calls; Python callers can explicitly
+compose retries with `llm.retry`, as shown above.
+
+## Benchmark output
+
+Both `run lines` and `run quantities` write one JSONL record per circular:
+`{"meta": [...], "data": {...}}`. The `data` object contains `circularId` and
+`lines`, or `segments` and `quantities`, as before.
+
+Each `meta` entry contains a complete call summary and a `stage` of `lines` or
+`quantities`: success, elapsed seconds, response ID, endpoint, request settings
+(excluding prompts), and token usage. Unknown values remain null. Failed
+jobs retain their summaries alongside null result fields. Saved annotations
+contribute no historical calls; jobs without model invocations have empty metadata.
+
+Summaries describe logical invocations. SDK retries share one summary, and token
+usage comes from the final response when available. Elapsed time includes retries,
+waits, parsing, and validation; summing it across concurrent jobs does not measure
+run wall-clock time. Monetary estimates can be calculated separately from usage.
+
+Saved-line input, prediction review, and the analysis scripts accept both this
+envelope and older flat records. Labels and manifests keep their existing format.
+
 ## Spell book
 
 ```shell
 # load your LLM configuration
-# Retries are explicit: compose retry(operation, retry_settings=...) in Python.
+# Optional: export REPAIR_LLM_MODEL to enable one fallback attempt per stage.
 export $(xargs < .secrets)
 
 # run display, report, and segment tools by GCN circular ID
@@ -61,22 +138,30 @@ uv run run quantities benchmarks/dataset/manifest.jsonl \
 retry_manifest=/private/tmp/quantities-retry.manifest.jsonl
 retry_output=/private/tmp/quantities-retry.jsonl
 jq -c --slurpfile previous benchmarks/dataset/predictions/quantities.tmp.jsonl '
-  ($previous | map(select(.segments == null or .quantities == null) | .circularId)) as $failed
+  ($previous | map((.data // .) | select(.segments == null or .quantities == null) | .circularId)) as $failed
   | select(.circularId as $id | $failed | index($id))
 ' benchmarks/dataset/manifest.jsonl > "$retry_manifest"
 uv run run quantities "$retry_manifest" benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
   --lines benchmarks/dataset/labels/lines.jsonl --batch-size 4 > "$retry_output"
-# merge retries back in manifest order, retaining escaped non-ASCII characters
+# merge retries in manifest order, preserving all calls for cost accounting
+# keep escaped non-ASCII characters in the output
 jq -can --slurpfile manifest benchmarks/dataset/manifest.jsonl \
   --slurpfile previous benchmarks/dataset/predictions/quantities.tmp.jsonl \
   --slurpfile retry "$retry_output" '
-  ($previous | INDEX(.circularId)) as $old
-  | ($retry | INDEX(.circularId)) as $new
+  ($previous | INDEX((.data // .).circularId)) as $old
+  | ($retry | INDEX((.data // .).circularId)) as $new
   | $manifest[]
   | .circularId as $id
   | ($old[$id | tostring]) as $row
-  | if $row.segments == null or $row.quantities == null
-    then ($new[$id | tostring] // $row)
+  | ($row.data // $row) as $data
+  | if $data.segments == null or $data.quantities == null
+    then ($new[$id | tostring]) as $replacement
+      | if $replacement == null then $row
+        else {
+          meta: (($row.meta // []) + ($replacement.meta // [])),
+          data: ($replacement.data // $replacement)
+        }
+        end
     else $row
     end
 ' > benchmarks/dataset/predictions/quantities.jsonl
