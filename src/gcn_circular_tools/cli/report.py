@@ -1,5 +1,7 @@
 """Print a circular with segments annotated by extracted quantities."""
 
+from pathlib import Path
+
 import click
 
 from gcn_circular_parser import reported
@@ -7,7 +9,7 @@ from gcn_circular_parser import llm
 from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.segmenter import Segment
 
-from .. import _display, _pipeline
+from .. import _configuration, _display, _pipeline
 from .._circular import read_circular_source
 
 KIND_PREFIX = _display.KIND_PREFIX
@@ -47,20 +49,23 @@ def _format_quantity_reference(index: str, quantity: reported.Quantity) -> str:
 
 
 @click.command()
+@_configuration.config_option
 @click.argument(
     "source",
     metavar="CIRCULAR_ID_OR_STDIN",
 )
-def main(source: str) -> None:
+def main(source: str, config_path: Path) -> None:
     """Print a circular with quantity tags.
 
     SOURCE must be its integer GCN ID or - for standard input.
     """
+    parser = _configuration.load_parser(config_path, lines=True, quantities=True)
     circular = read_circular_source(source)
     calls: list[tuple[str, llm.Meta]] = []
     try:
         segments, quantities = _pipeline.extract_quantities(
             circular,
+            parser=parser,
             on_call=lambda stage, meta: calls.append((stage, meta)),
         )
         click.echo(_format_circular(circular, segments, quantities))

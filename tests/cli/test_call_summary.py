@@ -1,5 +1,7 @@
 """Display CLI summaries of performed model calls."""
 
+from _llm_samples import command_args
+
 from dataclasses import replace
 import json
 import re
@@ -23,7 +25,7 @@ def meta():
         elapsed_seconds=1.25,
         response_id="response",
         base_url="https://example.invalid",
-        settings=llm.RequestSettings("line-model", None, None, None, None),
+        settings={"model": "line-model"},
         usage=llm.TokenUsage(input=1234, output=20, cached_input=0, reasoning=30),
     )
 
@@ -58,7 +60,7 @@ def test_summary_preserves_unknown_usage(meta, usage):
 
 def test_summary_aligns_columns_for_different_model_lengths(meta):
     """Wider values expand columns without disrupting either row."""
-    other = replace(meta, settings=replace(meta.settings, model="longer-quantity-model"))
+    other = replace(meta, settings={**meta.settings, "model": "longer-quantity-model"})
     rows = click.unstyle(_display.format_call_summary([("lines", meta), ("quantities", other)])).splitlines()[1:]
     positions = [[match.start() for match in re.finditer(r"\S+", row)] for row in rows]
     assert len(positions[0]) == 8
@@ -81,21 +83,21 @@ def test_summary_is_empty_without_calls():
 
 
 @pytest.mark.parametrize("command", [segment, report, normalize])
-def test_cli_appends_summary_after_existing_output(monkeypatch, meta, payload, command):
+def test_cli_appends_summary_after_existing_output(config_path, monkeypatch, meta, payload, command):
     """Each CLI prints its original content before the ordered call table."""
-    quantity_meta = replace(meta, settings=replace(meta.settings, model="qty-model"))
+    quantity_meta = replace(meta, settings={**meta.settings, "model": "qty-model"})
 
-    def annotate(circular, *, on_call):
+    def annotate(circular, *, on_call, **kwargs):
         on_call(meta)
         return [AnnotatedLine(id=0, value=circular.body, kind="other")]
 
-    def extract(circular, segments, *, on_call):
+    def extract(circular, segments, *, on_call, **kwargs):
         on_call(quantity_meta)
         return [redshift(0, "0.5")]
 
     monkeypatch.setattr(circulars, "annotate_lines", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
-    result = CliRunner().invoke(command.main, ["-"], input=payload)
+    result = CliRunner().invoke(command.main, command_args(command.main, ["-"], config_path), input=payload)
 
     assert result.exit_code == 0, result.exception
     body, summary = result.stdout.split("\n\nLLM CALLS:\n")
@@ -114,21 +116,21 @@ def test_cli_appends_summary_after_existing_output(monkeypatch, meta, payload, c
 
 
 @pytest.mark.parametrize("command", [report, normalize])
-def test_failed_extraction_shows_collected_calls(monkeypatch, meta, payload, command):
+def test_failed_extraction_shows_collected_calls(config_path, monkeypatch, meta, payload, command):
     """A failed extraction preserves annotation history and the exception."""
     error = RuntimeError("Extraction failed")
 
-    def annotate(circular, *, on_call):
+    def annotate(circular, *, on_call, **kwargs):
         on_call(meta)
         return [AnnotatedLine(id=0, value=circular.body, kind="other")]
 
-    def extract(circular, segments, *, on_call):
+    def extract(circular, segments, *, on_call, **kwargs):
         on_call(replace(meta, success=False))
         raise error
 
     monkeypatch.setattr(circulars, "annotate_lines", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
-    result = CliRunner().invoke(command.main, ["-"], input=payload)
+    result = CliRunner().invoke(command.main, command_args(command.main, ["-"], config_path), input=payload)
 
     assert result.exit_code != 0
     assert result.exception is error
@@ -137,27 +139,30 @@ def test_failed_extraction_shows_collected_calls(monkeypatch, meta, payload, com
 
 
 @pytest.mark.parametrize("command", [segment, report, normalize])
-def test_failed_annotation_shows_its_call(monkeypatch, meta, payload, command):
+def test_failed_annotation_shows_its_call(config_path, monkeypatch, meta, payload, command):
     """The first stage can fail while still reporting its performed call."""
     error = RuntimeError("Annotation failed")
 
-    def annotate(circular, *, on_call):
+    def annotate(circular, *, on_call, **kwargs):
         on_call(replace(meta, success=False))
         raise error
 
     monkeypatch.setattr(circulars, "annotate_lines", annotate)
-    result = CliRunner().invoke(command.main, ["-"], input=payload)
+    result = CliRunner().invoke(command.main, command_args(command.main, ["-"], config_path), input=payload)
     assert result.exception is error
     assert result.stdout.splitlines()[-1].split()[:3] == ["lines", "line-model", "FAILED"]
 
 
 @pytest.mark.parametrize("command", [segment, report, normalize])
-def test_cli_reports_annotation_repair(monkeypatch, meta, payload, command):
+def test_cli_reports_annotation_repair(config_path, monkeypatch, meta, payload, command):
     """Every display tool uses the shared fallback and shows both attempts."""
-    monkeypatch.setenv("REPAIR_LLM_MODEL", "repair-model")
+    configuration = json.loads(config_path.read_text())
+    for stage in ("lines", "quantities"):
+        configuration[stage].append({"model": "repair-model"})
+    config_path.write_text(json.dumps(configuration))
     attempts = []
 
-    def annotate(circular, *, settings=None, on_call):
+    def annotate(circular, *, settings=None, on_call, **kwargs):
         attempts.append(settings)
         success = len(attempts) == 2
         on_call(replace(meta, success=success, settings=settings or meta.settings))
@@ -165,13 +170,13 @@ def test_cli_reports_annotation_repair(monkeypatch, meta, payload, command):
             raise llm.ModelOutputError("Bad annotation")
         return [AnnotatedLine(id=0, value=circular.body, kind="other")]
 
-    def extract(circular, segments, *, on_call):
+    def extract(circular, segments, *, on_call, **kwargs):
         on_call(meta)
         return []
 
     monkeypatch.setattr(circulars, "annotate_lines", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
-    result = CliRunner().invoke(command.main, ["-"], input=payload)
+    result = CliRunner().invoke(command.main, command_args(command.main, ["-"], config_path), input=payload)
 
     assert result.exit_code == 0, result.exception
     rows = result.stdout.split("LLM CALLS:\n")[1].splitlines()[1:]
@@ -183,18 +188,21 @@ def test_cli_reports_annotation_repair(monkeypatch, meta, payload, command):
 
 
 @pytest.mark.parametrize("command", [report, normalize])
-def test_cli_repairs_quantities_without_repeating_annotation(monkeypatch, meta, payload, command):
+def test_cli_repairs_quantities_without_repeating_annotation(config_path, monkeypatch, meta, payload, command):
     """Quantity repairs keep completed annotations and appear after them."""
-    monkeypatch.setenv("REPAIR_LLM_MODEL", "repair-model")
+    configuration = json.loads(config_path.read_text())
+    for stage in ("lines", "quantities"):
+        configuration[stage].append({"model": "repair-model"})
+    config_path.write_text(json.dumps(configuration))
     annotations = []
     attempts = []
 
-    def annotate(circular, *, on_call):
+    def annotate(circular, *, on_call, **kwargs):
         annotations.append(circular)
         on_call(meta)
         return [AnnotatedLine(id=0, value=circular.body, kind="other")]
 
-    def extract(circular, segments, *, settings=None, on_call):
+    def extract(circular, segments, *, settings=None, on_call, **kwargs):
         attempts.append(segments)
         success = len(attempts) == 2
         on_call(replace(meta, success=success, settings=settings or meta.settings))
@@ -204,7 +212,7 @@ def test_cli_repairs_quantities_without_repeating_annotation(monkeypatch, meta, 
 
     monkeypatch.setattr(circulars, "annotate_lines", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
-    result = CliRunner().invoke(command.main, ["-"], input=payload)
+    result = CliRunner().invoke(command.main, command_args(command.main, ["-"], config_path), input=payload)
 
     assert result.exit_code == 0, result.exception
     rows = result.stdout.split("LLM CALLS:\n")[1].splitlines()[1:]
@@ -219,10 +227,10 @@ def test_cli_repairs_quantities_without_repeating_annotation(monkeypatch, meta, 
 
 
 @pytest.mark.parametrize("command", [segment, report, normalize])
-def test_empty_circular_omits_summary(payload, command):
+def test_empty_circular_omits_summary(config_path, payload, command):
     """An empty body needs no model calls or footer."""
     data = json.loads(payload)
     data["body"] = ""
-    result = CliRunner().invoke(command.main, ["-"], input=json.dumps(data))
+    result = CliRunner().invoke(command.main, command_args(command.main, ["-"], config_path), input=json.dumps(data))
     assert result.exit_code == 0
     assert "LLM CALLS:" not in result.stdout

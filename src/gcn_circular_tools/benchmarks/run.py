@@ -15,10 +15,10 @@ from pydantic import ValidationError
 from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser import llm, reported
 from gcn_circular_parser.segmenter import Segment
-from gcn_circular_parser.config import missing_llm_settings
+from gcn_circular_parser.parser import Parser
 from gcn_circular_parser.segmenter import AnnotatedLine
 
-from .. import _pipeline
+from .. import _configuration, _pipeline
 from ._results import read_results
 from ._manifest import circular_id
 from ._manifest import ManifestRecord
@@ -26,18 +26,6 @@ from ._manifest import read_jsonl
 from ._manifest import read_manifest
 
 BATCH_SIZE_DEFAULT = 16
-
-
-def require_llm_configuration(*, lines: bool, quantities: bool) -> None:
-    """Ensure generic LLM connection settings are available."""
-    required = {"LLM_API_KEY", "LLM_BASE_URL"}
-    if lines:
-        required.add("LINES_LLM_MODEL")
-    if quantities:
-        required.add("QUANTITIES_LLM_MODEL")
-    missing = [name for name in missing_llm_settings() if name in required]
-    if missing:
-        raise click.ClickException(f"{missing[0]} is not set.")
 
 
 def load_circulars(paths: tuple[Path, ...]) -> dict[int, Circular]:
@@ -141,7 +129,7 @@ def collect_call(calls: list[dict[str, Any]], stage: str, summary: llm.Meta) -> 
     calls.append({"stage": stage, **asdict(summary)})
 
 
-async def annotate_circulars(circulars: list[tuple[int, Circular]], batch_size: int) -> None:
+async def annotate_circulars(circulars: list[tuple[int, Circular]], batch_size: int, *, parser: Parser) -> None:
     """Annotate CIRCULARS concurrently and emit ordered benchmark labels."""
     total = len(circulars)
     click.echo(f"Annotating {total} circulars with concurrency {batch_size}...", err=True)
@@ -182,6 +170,7 @@ async def annotate_circulars(circulars: list[tuple[int, Circular]], batch_size: 
             asyncio.to_thread(
                 _pipeline.annotate_lines,
                 circular,
+                parser=parser,
                 on_call=partial(collect_call, calls),
             )
         )
@@ -230,7 +219,11 @@ async def annotate_circulars(circulars: list[tuple[int, Circular]], batch_size: 
 
 
 async def extract_circular_quantities(
-    circulars: list[tuple[int, Circular]], annotations: dict[int, list[AnnotatedLine]] | None, batch_size: int
+    circulars: list[tuple[int, Circular]],
+    annotations: dict[int, list[AnnotatedLine]] | None,
+    batch_size: int,
+    *,
+    parser: Parser,
 ) -> None:
     """Extract quantities concurrently and emit them in manifest order."""
     total = len(circulars)
@@ -273,6 +266,7 @@ async def extract_circular_quantities(
             asyncio.to_thread(
                 _pipeline.extract_quantities,
                 circular,
+                parser=parser,
                 lines=lines,
                 on_call=partial(collect_call, calls),
             )
@@ -335,6 +329,7 @@ def main() -> None:
 
 
 @main.command()
+@_configuration.config_option
 @click.argument(
     "manifest",
     type=click.Path(exists=True, dir_okay=False, readable=True, allow_dash=True, path_type=Path),
@@ -357,15 +352,18 @@ def main() -> None:
     show_default=True,
     help="Maximum number of annotation requests in flight.",
 )
-def lines(manifest: Path, circulars: tuple[Path, ...], allow_duplicate: bool, batch_size: int) -> None:
+def lines(
+    manifest: Path, circulars: tuple[Path, ...], allow_duplicate: bool, batch_size: int, config_path: Path
+) -> None:
     """Write annotated lines for every circular in MANIFEST; use - for standard input."""
-    require_llm_configuration(lines=True, quantities=False)
+    parser = _configuration.load_parser(config_path, lines=True)
     source_circulars = load_circulars(circulars)
     selected = manifest_circulars(read_run_manifest(manifest, allow_duplicate), source_circulars)
-    asyncio.run(annotate_circulars(selected, batch_size))
+    asyncio.run(annotate_circulars(selected, batch_size, parser=parser))
 
 
 @main.command()
+@_configuration.config_option
 @click.argument(
     "manifest",
     type=click.Path(exists=True, dir_okay=False, readable=True, allow_dash=True, path_type=Path),
@@ -400,14 +398,15 @@ def quantities(
     allow_duplicate: bool,
     batch_size: int,
     lines_path: Path | None,
+    config_path: Path,
 ) -> None:
     """Write extracted quantities for every circular in MANIFEST; use - for standard input."""
-    require_llm_configuration(lines=lines_path is None, quantities=True)
+    parser = _configuration.load_parser(config_path, lines=lines_path is None, quantities=True)
     source_circulars = load_circulars(circulars)
     records = read_run_manifest(manifest, allow_duplicate)
     selected = manifest_circulars(records, source_circulars)
     annotations = load_annotated_lines(lines_path, records, source_circulars) if lines_path is not None else None
-    asyncio.run(extract_circular_quantities(selected, annotations, batch_size))
+    asyncio.run(extract_circular_quantities(selected, annotations, batch_size, parser=parser))
 
 
 if __name__ == "__main__":

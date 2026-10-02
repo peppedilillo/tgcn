@@ -1,5 +1,7 @@
 """Tests for the normalize CLI."""
 
+from _llm_samples import command_args
+
 from datetime import datetime
 from datetime import timedelta
 from datetime import timezone
@@ -68,7 +70,7 @@ def circular_payload() -> bytes:
     ).encode()
 
 
-def test_downloads_and_prints_a_normalized_circular(monkeypatch):
+def test_downloads_and_prints_a_normalized_circular(config_path, monkeypatch):
     """A circular ID downloads JSON before extraction and normalization."""
     requested_urls = []
     annotated = quantity_circular()
@@ -87,7 +89,7 @@ def test_downloads_and_prints_a_normalized_circular(monkeypatch):
     )
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: annotated[2])
 
-    result = CliRunner().invoke(normalize.main, ["44478"])
+    result = CliRunner().invoke(normalize.main, command_args(normalize.main, ["44478"], config_path))
 
     assert result.exit_code == 0
     assert requested_urls == ["https://gcn.nasa.gov/circulars/44478.json"]
@@ -103,7 +105,7 @@ def test_downloads_and_prints_a_normalized_circular(monkeypatch):
     assert "segment_id" not in result.output
 
 
-def test_reads_a_circular_from_standard_input(monkeypatch):
+def test_reads_a_circular_from_standard_input(config_path, monkeypatch):
     """A dash passes standard-input JSON to extraction and normalization."""
     monkeypatch.setattr(
         circulars,
@@ -114,7 +116,9 @@ def test_reads_a_circular_from_standard_input(monkeypatch):
     )
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: quantity_circular()[2])
 
-    result = CliRunner().invoke(normalize.main, ["-"], input=circular_payload().decode())
+    result = CliRunner().invoke(
+        normalize.main, command_args(normalize.main, ["-"], config_path), input=circular_payload().decode()
+    )
 
     assert result.exit_code == 0
     assert "NUMBER:  44478" in result.output

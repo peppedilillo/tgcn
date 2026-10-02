@@ -1,0 +1,17 @@
+{
+  "connection": {
+    "base_url": "https://openrouter.ai/api/v1"
+  },
+  "quantities": [
+    {
+      "model": "openai/gpt-6.1-sol",
+      "max_output_tokens": 8192,
+      "reasoning": {
+        "effort": "low"
+      },
+      "text": {
+        "verbosity": "low"
+      }
+    }
+  ]
+}

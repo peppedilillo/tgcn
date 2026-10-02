@@ -40,16 +40,16 @@ class Circular(BaseModel):
 def annotate_lines(
     circular: Circular,
     *,
-    client: llm.Client | None = None,
-    settings: llm.RequestSettings | None = None,
+    client: llm.Client,
+    settings: llm.RequestSettings,
     on_call: Callable[[llm.Meta], None] | None = None,
 ) -> list[AnnotatedLine]:
     """Annotate the original body lines of a circular.
 
     Args:
         circular: Source circular.
-        client: Credentials, or None to read environment defaults.
-        settings: Request settings, or None to load annotation defaults.
+        client: Connection URL and API key.
+        settings: Model request parameters.
         on_call: Optional call-summary callback. Exceptions propagate.
 
     Returns:
@@ -63,8 +63,8 @@ def extract_quantities(
     circular: Circular,
     segments: list[Segment],
     *,
-    client: llm.Client | None = None,
-    settings: llm.RequestSettings | None = None,
+    client: llm.Client,
+    settings: llm.RequestSettings,
     on_call: Callable[[llm.Meta], None] | None = None,
 ) -> list[reported.Quantity]:
     """Extract quantities using the circular header and supplied segments.
@@ -75,8 +75,8 @@ def extract_quantities(
     Args:
         circular: Source circular supplying header context.
         segments: Segments derived from this circular's annotated lines.
-        client: Credentials, or None to read environment defaults.
-        settings: Request settings, or None to load extraction defaults.
+        client: Connection URL and API key.
+        settings: Model request parameters.
         on_call: Optional call-summary callback. Exceptions propagate.
 
     Returns:

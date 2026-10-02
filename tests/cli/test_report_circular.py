@@ -1,5 +1,7 @@
 """Tests for the report CLI."""
 
+from _llm_samples import command_args
+
 from datetime import datetime
 from datetime import UTC
 from io import BytesIO
@@ -72,7 +74,7 @@ def quantity_types() -> set[str]:
     return types_from(schema)
 
 
-def test_downloads_and_prints_a_quantity_annotated_circular(monkeypatch):
+def test_downloads_and_prints_a_quantity_annotated_circular(config_path, monkeypatch):
     """A circular ID downloads JSON before report extraction."""
     requested_urls = []
     payload = json.dumps(
@@ -100,7 +102,7 @@ def test_downloads_and_prints_a_quantity_annotated_circular(monkeypatch):
     )
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: annotated[2])
 
-    result = CliRunner().invoke(report.main, ["44478"])
+    result = CliRunner().invoke(report.main, command_args(report.main, ["44478"], config_path))
 
     assert result.exit_code == 0
     assert requested_urls == ["https://gcn.nasa.gov/circulars/44478.json"]
@@ -179,7 +181,7 @@ def test_formats_every_flux_kind_with_one_label(kind):
     assert "\x1b[96m[FLX01]\x1b[0m" in output
 
 
-def test_reads_a_circular_from_standard_input(monkeypatch):
+def test_reads_a_circular_from_standard_input(config_path, monkeypatch):
     """A dash passes standard-input JSON to report extraction."""
     annotated = quantity_circular()
     monkeypatch.setattr(
@@ -200,7 +202,7 @@ def test_reads_a_circular_from_standard_input(monkeypatch):
         }
     )
 
-    result = CliRunner().invoke(report.main, ["-"], input=payload)
+    result = CliRunner().invoke(report.main, command_args(report.main, ["-"], config_path), input=payload)
 
     assert result.exit_code == 0
     assert "NUMBER:  44478" in result.output
@@ -236,11 +238,11 @@ def test_colors_segment_identifiers_and_quantity_tags():
         },
     ],
 )
-def test_reports_invalid_circular_data_from_standard_input(payload):
+def test_reports_invalid_circular_data_from_standard_input(config_path, payload):
     """Invalid standard-input circular data is shown as a command error."""
     input_payload = payload if isinstance(payload, str) else json.dumps(payload)
 
-    result = CliRunner().invoke(report.main, ["-"], input=input_payload)
+    result = CliRunner().invoke(report.main, command_args(report.main, ["-"], config_path), input=input_payload)
 
     assert result.exit_code != 0
     assert "Error: Could not read circular:" in result.output

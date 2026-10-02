@@ -8,6 +8,8 @@ from decimal import Decimal
 from enum import Enum
 import json
 
+from pathlib import Path
+
 import click
 
 from gcn_circular_parser import normalized
@@ -16,7 +18,7 @@ from gcn_circular_parser import llm
 from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.segmenter import Segment
 
-from .. import _display, _pipeline
+from .. import _configuration, _display, _pipeline
 from .._circular import read_circular_source
 
 DISPLAY_FIELD_NAMES: dict[type[object], dict[str, str]] = {
@@ -111,20 +113,23 @@ def _format_circular(circular: Circular, segments: list[Segment], quantities: li
 
 
 @click.command()
+@_configuration.config_option
 @click.argument(
     "source",
     metavar="CIRCULAR_ID_OR_STDIN",
 )
-def main(source: str) -> None:
+def main(source: str, config_path: Path) -> None:
     """Print a circular with normalized quantities.
 
     SOURCE must be its integer GCN ID or - for standard input.
     """
+    parser = _configuration.load_parser(config_path, lines=True, quantities=True)
     circular = read_circular_source(source)
     calls: list[tuple[str, llm.Meta]] = []
     try:
         segments, quantities = _pipeline.extract_quantities(
             circular,
+            parser=parser,
             on_call=lambda stage, meta: calls.append((stage, meta)),
         )
         click.echo(_format_circular(circular, segments, quantities))

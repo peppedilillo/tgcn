@@ -1,0 +1,14 @@
+{
+  "connection": {
+    "base_url": "https://openrouter.ai/api/v1"
+  },
+  "quantities": [
+    {
+      "model": "xiaomi/mimo-v2.5",
+      "max_output_tokens": 8192,
+      "reasoning": {
+        "enabled": true
+      }
+    }
+  ]
+}

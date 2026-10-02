@@ -1,5 +1,7 @@
 """Tests for the circular segmentation CLI."""
 
+from _llm_samples import command_args
+
 from datetime import datetime
 from datetime import UTC
 from io import BytesIO
@@ -15,7 +17,7 @@ from gcn_circular_tools import _circular
 from gcn_circular_tools.cli import segment
 
 
-def test_downloads_and_prints_a_segmented_circular(monkeypatch):
+def test_downloads_and_prints_a_segmented_circular(config_path, monkeypatch):
     """A circular ID downloads JSON before segmentation."""
     requested_urls = []
     payload = json.dumps(
@@ -55,7 +57,7 @@ def test_downloads_and_prints_a_segmented_circular(monkeypatch):
         ],
     )
 
-    result = CliRunner().invoke(segment.main, ["44478"])
+    result = CliRunner().invoke(segment.main, command_args(segment.main, ["44478"], config_path))
 
     assert result.exit_code == 0
     assert requested_urls == ["https://gcn.nasa.gov/circulars/44478.json"]
@@ -75,7 +77,7 @@ def test_downloads_and_prints_a_segmented_circular(monkeypatch):
     )
 
 
-def test_reads_a_circular_from_standard_input(monkeypatch):
+def test_reads_a_circular_from_standard_input(config_path, monkeypatch):
     """A dash passes standard-input JSON to the segmenter."""
     segmented = (
         Circular(
@@ -104,16 +106,18 @@ def test_reads_a_circular_from_standard_input(monkeypatch):
         }
     )
 
-    result = CliRunner().invoke(segment.main, ["-"], input=payload)
+    result = CliRunner().invoke(segment.main, command_args(segment.main, ["-"], config_path), input=payload)
 
     assert result.exit_code == 0
     assert "NUMBER:  44478" in result.output
     assert "[S00] A segment." in result.output
 
 
-def test_reports_invalid_circular_data_from_standard_input():
+def test_reports_invalid_circular_data_from_standard_input(
+    config_path,
+):
     """Invalid standard-input circular JSON is shown as a command error."""
-    result = CliRunner().invoke(segment.main, ["-"], input="not json")
+    result = CliRunner().invoke(segment.main, command_args(segment.main, ["-"], config_path), input="not json")
 
     assert result.exit_code != 0
     assert "Error: Could not read circular:" in result.output
@@ -133,9 +137,9 @@ def test_reports_invalid_circular_data_from_standard_input():
         },
     ],
 )
-def test_reports_malformed_json_data_without_a_traceback_from_standard_input(payload):
+def test_reports_malformed_json_data_without_a_traceback_from_standard_input(config_path, payload):
     """Malformed standard-input circular data is a command error."""
-    result = CliRunner().invoke(segment.main, ["-"], input=json.dumps(payload))
+    result = CliRunner().invoke(segment.main, command_args(segment.main, ["-"], config_path), input=json.dumps(payload))
 
     assert result.exit_code != 0
     assert "Error: Could not read circular:" in result.output

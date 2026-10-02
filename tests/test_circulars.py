@@ -1,5 +1,7 @@
 """Tests for circular models."""
 
+from _llm_samples import CLIENT, SETTINGS
+
 from datetime import datetime
 from datetime import timezone
 
@@ -132,7 +134,7 @@ def test_quantity_extraction_drops_only_tables_longer_than_eleven_lines(monkeypa
 
     monkeypatch.setattr(circulars.llm, "extract_quantities", fake_extract)
 
-    result = circulars.extract_quantities(circular, segments)
+    result = circulars.extract_quantities(circular, segments, client=CLIENT, settings=SETTINGS)
 
     assert [segment.id for segment in captured] == [0, 1, 2, 4]
     assert [segment.kind for segment in captured] == ["authors", "table", "other", "other"]
@@ -141,8 +143,8 @@ def test_quantity_extraction_drops_only_tables_longer_than_eleven_lines(monkeypa
         "subject": circular.subject,
         "date": circular.date,
         "submitter": circular.submitter,
-        "client": None,
-        "settings": None,
+        "client": CLIENT,
+        "settings": SETTINGS,
         "on_call": None,
     }
     assert [segment.model_dump() for segment in segments] == original
@@ -164,7 +166,7 @@ def test_annotates_circular_fixture(circular_json, monkeypatch):
         return []
 
     monkeypatch.setattr(circulars.llm, "annotate_lines", annotate)
-    assert circulars.annotate_lines(circular) == []
+    assert circulars.annotate_lines(circular, client=CLIENT, settings=SETTINGS) == []
     assert [(line.id, line.value) for line in captured] == list(enumerate(circular.body.splitlines()))
 
 
@@ -174,7 +176,7 @@ def test_forwards_call_configuration_results_and_summaries(monkeypatch, operatio
     circular = Circular(**circular_data(body="First\n\nLast\n"))
     segments = [segmenter.Segment(id=3, value="Text", kind="other")]
     client = circulars.llm.Client("https://example.invalid", "test")
-    settings = circulars.llm.RequestSettings("test", None, None, None, None)
+    settings = {"model": "test"}
     summary = circulars.llm.Meta(True, 1.0, "response", client.base_url, settings, None)
     summaries = []
     result = []
@@ -209,7 +211,7 @@ def test_retry_composes_with_circular_operations(monkeypatch, operation):
     """Retries remain explicit and forward both stage summaries."""
     circular = Circular(**circular_data())
     segments = [segmenter.Segment(id=0, value="A body", kind="other")]
-    settings = circulars.llm.RequestSettings("test", None, None, None, None)
+    settings = {"model": "test"}
     summaries = []
     calls = []
     result = []
@@ -233,9 +235,9 @@ def test_retry_composes_with_circular_operations(monkeypatch, operation):
 
     monkeypatch.setattr(circulars.llm, operation, invoke)
     args = (circular,) if operation == "annotate_lines" else (circular, segments)
-    wrapped = circulars.llm.retry(getattr(circulars, operation), retry_settings=settings)
+    wrapped = circulars.llm.retry(getattr(circulars, operation), retry_settings=[settings])
 
-    assert wrapped(*args, settings=settings, on_call=summaries.append) is result
+    assert wrapped(*args, settings=settings, on_call=summaries.append, client=CLIENT) is result
     assert len(calls) == 2
     assert [summary.success for summary in summaries] == [False, True]
 
@@ -244,7 +246,7 @@ def test_retrying_quantities_does_not_repeat_annotation(monkeypatch):
     """Each explicit pipeline stage has its own retry boundary."""
     circular = Circular(**circular_data())
     counts = {"lines": 0, "quantities": 0}
-    settings = circulars.llm.RequestSettings("test", None, None, None, None)
+    settings = {"model": "test"}
 
     def annotate(lines, **kwargs):
         counts["lines"] += 1
@@ -270,12 +272,13 @@ def test_retrying_quantities_does_not_repeat_annotation(monkeypatch):
     monkeypatch.setattr(circulars.llm, "annotate_lines", annotate)
     monkeypatch.setattr(circulars.llm, "extract_quantities", extract)
 
-    lines = circulars.annotate_lines(circular)
+    lines = circulars.annotate_lines(circular, client=CLIENT, settings=SETTINGS)
     segments = segmenter.segment_lines(lines)
-    circulars.llm.retry(circulars.extract_quantities, retry_settings=settings)(
+    circulars.llm.retry(circulars.extract_quantities, retry_settings=[settings])(
         circular,
         segments,
         settings=settings,
+        client=CLIENT,
     )
 
     assert counts == {"lines": 1, "quantities": 2}

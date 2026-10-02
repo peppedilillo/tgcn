@@ -58,7 +58,7 @@ def format_call_summary(calls: list[tuple[str, llm.Meta]]) -> str:
         rows.append(
             [
                 stage,
-                meta.settings.model,
+                meta.settings["model"],
                 "OK" if meta.success else "FAILED",
                 f"{meta.elapsed_seconds:.1f}s",
                 *(f"{count:,}" if count is not None else "—" for count in counts),

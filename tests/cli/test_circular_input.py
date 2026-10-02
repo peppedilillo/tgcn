@@ -1,5 +1,7 @@
 """Tests for shared circular command input handling."""
 
+from _llm_samples import command_args
+
 from io import BytesIO
 from urllib.error import HTTPError
 from urllib.error import URLError
@@ -25,7 +27,7 @@ COMMANDS = [print_circular.main, report.main, normalize.main, segment.main]
         ["--", "-1"],
     ],
 )
-def test_rejects_invalid_sources_without_requesting_them(monkeypatch, command, arguments):
+def test_rejects_invalid_sources_without_requesting_them(config_path, monkeypatch, command, arguments):
     """Only a non-negative ID or standard input is accepted."""
 
     def unexpected_urlopen(url):
@@ -33,7 +35,7 @@ def test_rejects_invalid_sources_without_requesting_them(monkeypatch, command, a
 
     monkeypatch.setattr(_circular, "urlopen", unexpected_urlopen)
 
-    result = CliRunner().invoke(command, arguments)
+    result = CliRunner().invoke(command, command_args(command, arguments, config_path))
 
     assert result.exit_code != 0
     assert "must be a non-negative integer or '-'" in result.output
@@ -41,27 +43,27 @@ def test_rejects_invalid_sources_without_requesting_them(monkeypatch, command, a
 
 
 @pytest.mark.parametrize("command", COMMANDS)
-def test_help_describes_circular_id_or_standard_input(command):
+def test_help_describes_circular_id_or_standard_input(config_path, command):
     """Each command documents its shared source contract."""
-    result = CliRunner().invoke(command, ["--help"])
+    result = CliRunner().invoke(command, command_args(command, ["--help"], config_path))
 
     assert result.exit_code == 0
     assert "CIRCULAR_ID_OR_STDIN" in result.output
     assert "integer GCN ID or - for standard input" in result.output
 
 
-def test_reports_invalid_downloaded_json_without_a_traceback(monkeypatch):
+def test_reports_invalid_downloaded_json_without_a_traceback(config_path, monkeypatch):
     """Malformed downloaded JSON is shown as a command error."""
     monkeypatch.setattr(_circular, "urlopen", lambda url: BytesIO(b"not json"))
 
-    result = CliRunner().invoke(print_circular.main, ["45423"])
+    result = CliRunner().invoke(print_circular.main, command_args(print_circular.main, ["45423"], config_path))
 
     assert result.exit_code != 0
     assert "Error: Could not read circular:" in result.output
     assert "Traceback" not in result.output
 
 
-def test_reports_http_errors_without_a_traceback(monkeypatch):
+def test_reports_http_errors_without_a_traceback(config_path, monkeypatch):
     """An HTTP download failure is shown as a command error."""
 
     def fake_urlopen(url):
@@ -69,14 +71,14 @@ def test_reports_http_errors_without_a_traceback(monkeypatch):
 
     monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
 
-    result = CliRunner().invoke(print_circular.main, ["45423"])
+    result = CliRunner().invoke(print_circular.main, command_args(print_circular.main, ["45423"], config_path))
 
     assert result.exit_code != 0
     assert "Error: Could not download https://gcn.nasa.gov/circulars/45423.json: HTTP 503" in result.output
     assert "Traceback" not in result.output
 
 
-def test_reports_network_errors_without_a_traceback(monkeypatch):
+def test_reports_network_errors_without_a_traceback(config_path, monkeypatch):
     """A network download failure is shown as a command error."""
 
     def fake_urlopen(url):
@@ -84,7 +86,7 @@ def test_reports_network_errors_without_a_traceback(monkeypatch):
 
     monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
 
-    result = CliRunner().invoke(print_circular.main, ["45423"])
+    result = CliRunner().invoke(print_circular.main, command_args(print_circular.main, ["45423"], config_path))
 
     assert result.exit_code != 0
     assert "Error: Could not download https://gcn.nasa.gov/circulars/45423.json: connection refused" in result.output

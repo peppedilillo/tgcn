@@ -1,8 +1,8 @@
 """Behavior of explicit retry composition."""
 
-from dataclasses import replace
+import traceback
 
-from gcn_circular_parser.llm import Meta, RequestSettings, retry
+from gcn_circular_parser.llm import Meta, retry
 import pytest
 
 
@@ -10,8 +10,8 @@ import pytest
 def settings():
     """Supply distinct caller-owned configurations for the two attempts."""
     return (
-        RequestSettings("primary", None, None, None, None),
-        RequestSettings("fallback", None, None, None, None),
+        {"model": "primary"},
+        {"model": "fallback"},
     )
 
 
@@ -35,7 +35,7 @@ def test_retry_preserves_arguments_and_replaces_settings(settings):
             raise ValueError("first attempt failed")
         return value
 
-    result = retry(operation, retry_settings=fallback)(
+    result = retry(operation, retry_settings=[fallback])(
         value,
         client=client,
         settings=primary,
@@ -60,11 +60,100 @@ def test_retry_allowance_is_reset_for_each_invocation(settings):
             raise ValueError("first attempt failed")
         return "done"
 
-    wrapped = retry(operation, retry_settings=fallback)
+    wrapped = retry(operation, retry_settings=[fallback])
 
     assert wrapped(settings=primary) == "done"
     assert wrapped(settings=primary) == "done"
     assert len(calls) == 4
+
+
+def test_fallback_sequence_is_reset_for_each_invocation():
+    """Every invocation gets the full ordered sequence of fallback settings."""
+    attempts = [{"model": name} for name in ("primary", "fallback", "last-resort")]
+    calls = []
+
+    def operation(*, settings, on_call):
+        calls.append(settings)
+        success = settings == attempts[-1]
+        on_call(summary(settings, success))
+        if not success:
+            raise ValueError("Invalid output")
+        return "done"
+
+    wrapped = retry(operation, retry_settings=attempts[1:])
+
+    assert wrapped(settings=attempts[0]) == "done"
+    assert wrapped(settings=attempts[0]) == "done"
+    assert calls == attempts * 2
+
+
+def test_empty_retry_settings_stop_after_initial_failure(settings):
+    """An empty sequence allows no extra attempts after a failed call."""
+    calls = []
+    error = ValueError("Invalid output")
+
+    def operation(*, settings, on_call):
+        calls.append(settings)
+        on_call(summary(settings, False))
+        raise error
+
+    with pytest.raises(ValueError) as caught:
+        retry(operation, retry_settings=[])(settings=settings[0])
+
+    assert caught.value is error
+    assert calls == [settings[0]]
+
+
+def test_settings_function_receives_the_last_failed_attempt():
+    """A settings function can follow fixed settings in the same sequence."""
+    attempts = [{"model": name} for name in ("primary", "fallback", "last-resort")]
+    calls = []
+    failed_summaries = []
+
+    def repair(meta):
+        failed_summaries.append(meta)
+        return attempts[-1]
+
+    def operation(*, settings, on_call):
+        calls.append(settings)
+        success = settings == attempts[-1]
+        on_call(summary(settings, success))
+        if not success:
+            raise ValueError("Invalid output")
+        return "done"
+
+    result = retry(operation, retry_settings=[attempts[1], repair])(settings=attempts[0])
+
+    assert result == "done"
+    assert calls == attempts
+    assert failed_summaries == [summary(attempts[1], False)]
+
+
+@pytest.mark.parametrize("explicit_cause", [True, False], ids=["cause", "context"])
+def test_exhausted_fallbacks_preserve_underlying_error_details(explicit_cause):
+    """The final traceback retains validation details from every attempt."""
+    attempts = [{"model": name} for name in ("primary", "fallback", "last-resort")]
+    errors = []
+
+    def operation(*, settings, on_call):
+        on_call(summary(settings, False))
+        try:
+            raise ValueError(f"Invalid field from {settings['model']}")
+        except ValueError as cause:
+            error = RuntimeError(f"Invalid output from {settings['model']}")
+            errors.append(error)
+            if explicit_cause:
+                raise error from cause
+            raise error
+
+    with pytest.raises(RuntimeError) as caught:
+        retry(operation, retry_settings=attempts[1:])(settings=attempts[0])
+
+    assert caught.value is errors[-1]
+    formatted = "".join(traceback.format_exception(caught.value))
+    for settings in attempts:
+        assert f"ValueError: Invalid field from {settings['model']}" in formatted
+        assert f"RuntimeError: Invalid output from {settings['model']}" in formatted
 
 
 def test_error_after_successful_summary_does_not_retry(settings):
@@ -79,7 +168,7 @@ def test_error_after_successful_summary_does_not_retry(settings):
         raise error
 
     with pytest.raises(RuntimeError) as caught:
-        retry(operation, retry_settings=fallback)(settings=primary)
+        retry(operation, retry_settings=[fallback])(settings=primary)
 
     assert caught.value is error
     assert len(calls) == 1
@@ -93,7 +182,7 @@ def test_success_without_summary_returns_unchanged(settings):
     def operation(*, on_call):
         return result
 
-    assert retry(operation, retry_settings=settings[1])(on_call=summaries.append) is result
+    assert retry(operation, retry_settings=[settings[1]])(on_call=summaries.append) is result
     assert summaries == []
 
 
@@ -106,7 +195,7 @@ def test_retry_resolves_lazy_settings_from_failed_summary(settings):
 
     def repair(meta):
         factories.append(meta)
-        return replace(meta.settings, model=fallback.model)
+        return {**meta.settings, "model": fallback["model"]}
 
     def operation(*, settings, on_call):
         calls.append(settings)
@@ -116,7 +205,7 @@ def test_retry_resolves_lazy_settings_from_failed_summary(settings):
         on_call(summary(settings, True))
         return "done"
 
-    assert retry(operation, retry_settings=repair)(settings=primary) == "done"
+    assert retry(operation, retry_settings=[repair])(settings=primary) == "done"
     assert factories == [failed]
     assert calls == [primary, fallback]
 
@@ -143,7 +232,7 @@ def test_lazy_settings_are_not_resolved_without_eligible_failure(settings, outco
             raise error
         return "done"
 
-    wrapped = retry(operation, retry_settings=repair)
+    wrapped = retry(operation, retry_settings=[repair])
     if outcome in ("configuration_error", "cleanup_error", "callback_error"):
         with pytest.raises(RuntimeError) as caught:
             wrapped(on_call=callback)

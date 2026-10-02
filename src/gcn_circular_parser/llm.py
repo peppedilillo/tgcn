@@ -1,9 +1,10 @@
 from dataclasses import dataclass
+from collections.abc import Sequence
 from datetime import datetime
 from functools import wraps
 import re
 from time import perf_counter
-from typing import Annotated, Callable, Self, cast
+from typing import Annotated, Callable, Self
 
 from openai import OpenAI
 from pydantic import AwareDatetime, model_validator
@@ -14,7 +15,6 @@ from pydantic import ValidationError
 
 from . import instruments
 from . import reported
-from . import config
 from .segmenter import AnnotatedLine
 from .segmenter import Line
 from .segmenter import LineKind
@@ -25,28 +25,7 @@ class ModelOutputError(ValueError):
     """The model response cannot be used as the operation's result."""
 
 
-@dataclass(frozen=True)
-class RequestSettings:
-    """The request settings."""
-
-    model: str
-    service_tier: str | None
-    max_output_tokens: int | None
-    reasoning: str | None
-    verbosity: str | None
-
-    def request_dict(self) -> dict:
-        """A dictionary of non-null settings."""
-        d = {"model": self.model}
-        if self.service_tier is not None:
-            d["service_tier"] = self.service_tier
-        if self.max_output_tokens is not None:
-            d["max_output_tokens"] = self.max_output_tokens
-        if self.reasoning is not None:
-            d["reasoning"] = {"effort": self.reasoning}
-        if self.verbosity is not None:
-            d["text"] = {"verbosity": self.verbosity}
-        return d
+type RequestSettings = dict
 
 
 @dataclass(frozen=True)
@@ -87,9 +66,9 @@ class Client:
 def retry[**P, T](
     f: Callable[P, T],
     *,
-    retry_settings: RequestSettings | Callable[[Meta], RequestSettings],
+    retry_settings: Sequence[RequestSettings | Callable[[Meta], RequestSettings]],
 ) -> Callable[P, T]:
-    """Wrap an operation with one optional second attempt.
+    """Wrap an operation with optional fallback attempts.
 
     The operation must accept keyword arguments `settings` and `on_call`,
     and emit one Meta per attempted call, including failures.
@@ -97,9 +76,10 @@ def retry[**P, T](
 
     Args:
         f: Operation following the call-summary contract.
-        retry_settings: Complete settings for the second attempt, or a
-            factory evaluated with the failed call's metadata only when
-            a retry is needed.
+        retry_settings: Ordered settings for extra attempts. Each item is
+            complete settings or a function that receives the last failed
+            call's summary and returns settings when needed. An empty
+            sequence allows only the initial attempt.
 
     Returns:
         A callable with the same interface and return type as f.
@@ -111,52 +91,68 @@ def retry[**P, T](
             summaries = []
             annotations = retry(
                 annotate_lines,
-                retry_settings=fallback_settings,
+                retry_settings=[fallback_settings],
             )(
                 lines,
+                client=client,
                 settings=primary_settings,
                 on_call=summaries.append,
             )
     """
-    # Forward changed keywords while preserving the public signature.
-    invoke = cast(Callable[..., T], f)
+
+    def _chain_failure(error: Exception, previous: Exception) -> None:
+        """Append an earlier failure without replacing existing error details."""
+        seen = set()
+        tail = error
+        while tail not in seen:
+            if tail is previous:
+                return
+            seen.add(tail)
+            cause = tail.__cause__
+            if cause is None and not tail.__suppress_context__:
+                cause = tail.__context__
+            if cause is None:
+                tail.__cause__ = previous
+                return
+            tail = cause
 
     @wraps(f)
     def wrapped(*args: P.args, **kwargs: P.kwargs) -> T:
         call_kwargs = dict(kwargs)
         on_call = call_kwargs.pop("on_call", None)
-        first_error: Exception | None = None
+        # Each call starts with all retry settings available again.
+        fallbacks = iter(retry_settings)
+        previous_error: Exception | None = None
 
         while True:
+            # Save call summaries here and report them separately below.
             summaries: list[Meta] = []
             try:
-                return invoke(*args, **call_kwargs, on_call=summaries.append)
+                return f(*args, **call_kwargs, on_call=summaries.append)
             except Exception as error:
                 failure = error
             finally:
-                # Callback failures propagate without triggering another call.
+                # If reporting fails, stop without trying the model again.
                 if on_call is not None:
                     for summary in summaries:
                         on_call(summary)
 
-            # Preserve both failures when the second attempt also fails.
-            if first_error is not None:
-                raise failure from first_error
+            if previous_error is not None:
+                # Keep the details of both this failure and earlier failures.
+                _chain_failure(failure, previous_error)
+            # Errors before a call or after a successful call should not retry.
             if not summaries or summaries[-1].success:
                 raise failure
 
-            first_error = failure
-            call_kwargs["settings"] = retry_settings(summaries[-1]) if callable(retry_settings) else retry_settings
+            fallback = next(fallbacks, None)
+            if fallback is None:
+                raise failure
+            previous_error = failure
+            # Ask for new settings only when another attempt is needed.
+            # Replace all settings instead of combining them with the old ones.
+            call_kwargs["settings"] = fallback(summaries[-1]) if callable(fallback) else fallback
 
     return wrapped
-
-
-def default_client() -> Client:
-    """Read client credentials from the environment."""
-    return Client(
-        base_url=config.get_base_url(),
-        api_key=config.get_api_key(),
-    )
 
 
 def _token_usage(data: dict | None) -> TokenUsage | None:
@@ -225,7 +221,7 @@ def _call_model[Parsed: BaseModel, Result](
             belongs to a response that did not complete.
     """
     request = {
-        **settings.request_dict(),
+        **settings,
         "instructions": instructions,
         "input": input_json,
         "text_format": output_type,
@@ -303,17 +299,6 @@ class _LineAnnotations(BaseModel):
         return self
 
 
-def default_lines_settings() -> RequestSettings:
-    """Build line annotation settings from the current environment."""
-    return RequestSettings(
-        model=config.get_lines_model(),
-        service_tier=config.get_service_tier(),
-        max_output_tokens=8192,
-        reasoning="medium",
-        verbosity="low",
-    )
-
-
 def _process_lines(
     lines: _Lines,
     annotations: _LineAnnotations,
@@ -328,23 +313,23 @@ def _process_lines(
 def annotate_lines(
     lines: list[Line],
     *,
-    client: Client | None = None,
-    settings: RequestSettings | None = None,
+    client: Client,
+    settings: RequestSettings,
     on_call: Callable[[Meta], None] | None = None,
 ) -> list[AnnotatedLine]:
     """Ask the configured model to annotate circular body lines.
 
     Args:
         lines: Numbered lines from the circular body.
-        client: Client credentials, or None to read environment defaults.
-        settings: Request settings, or None to load defaults.
+        client: Connection URL and API key.
+        settings: Model request parameters.
         on_call: Optional summary callback. Callback exceptions propagate.
 
     Returns:
         Annotated lines in the same order, with their original values.
 
     Raises:
-        ValueError: Input or required configuration is invalid.
+        ValueError: Input is invalid.
         ModelOutputError: The response is absent, incomplete, or contains
             invalid annotations.
     """
@@ -352,14 +337,12 @@ def annotate_lines(
         return []
 
     _lines = _Lines(body=lines)
-    _client = client if client is not None else default_client()
-    _settings = settings if settings is not None else default_lines_settings()
     return _call_model(
         instructions=ANNOTATE_LINES_PROMPT,
         input_json=_lines.model_dump_json(),
         output_type=_LineAnnotations,
-        client=_client,
-        settings=_settings,
+        client=client,
+        settings=settings,
         process_output=lambda parsed: _process_lines(_lines, parsed),
         on_call=on_call,
     )
@@ -655,17 +638,6 @@ def _token_is_in_source(
     return token.text in _source_numeric_tokens(source)
 
 
-def default_quantities_settings() -> RequestSettings:
-    """Build quantity extraction settings from the current environment."""
-    return RequestSettings(
-        model=config.get_quantities_model(),
-        service_tier=config.get_service_tier(),
-        max_output_tokens=16384,
-        reasoning="medium",
-        verbosity="medium",
-    )
-
-
 def process_quantities(
     source: _QuantityInput,
     parsed: _Quantities,
@@ -702,8 +674,8 @@ def extract_quantities(
     subject: str,
     date: datetime,
     submitter: str,
-    client: Client | None = None,
-    settings: RequestSettings | None = None,
+    client: Client,
+    settings: RequestSettings,
     on_call: Callable[[Meta], None] | None = None,
 ) -> list[reported.Quantity]:
     """Extract quantities in one model invocation.
@@ -714,15 +686,15 @@ def extract_quantities(
         subject: Circular subject.
         date: Circular publication date.
         submitter: Circular submitter.
-        client: Credentials, or None to read environment defaults.
-        settings: Request settings, or None to load defaults.
+        client: Connection URL and API key.
+        settings: Model request parameters.
         on_call: Optional summary callback. Callback exceptions propagate.
 
     Returns:
         Validated quantities with exact duplicates removed.
 
     Raises:
-        ValueError: Input or required configuration is invalid.
+        ValueError: Input is invalid.
         ModelOutputError: The response is absent, incomplete, violates the
             schema, or contains a token that does not match its source.
     """
@@ -737,14 +709,12 @@ def extract_quantities(
         submitter=submitter,
         segments=[_Segment(id=segment.id, value=segment.value) for segment in segments],
     )
-    _client = client if client is not None else default_client()
-    _settings = settings if settings is not None else default_quantities_settings()
     return _call_model(
         instructions=QUANTITIES_PROMPT,
         input_json=source.model_dump_json(),
         output_type=_Quantities,
-        client=_client,
-        settings=_settings,
+        client=client,
+        settings=settings,
         process_output=lambda parsed: process_quantities(source, parsed),
         on_call=on_call,
     )

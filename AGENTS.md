@@ -14,6 +14,8 @@ Guidelines:
   experimenting with these and they should be expected to change.
 * Target 80 columns width for docstrings and long strings, 120 columns for code.
 * Do not waste token on linter formatting. I will run these myself.
+* For now, do not add natural language paragraphs to the README. 
+  Code blocks and sections are enough.
 * Commit only when asked to, with meaningful subject-body messages.
   Commit messages should stay small (up to one short paragraph).
 * When you commit yourself, commit as codex.

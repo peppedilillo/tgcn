@@ -6,10 +6,15 @@ from pathlib import Path
 import pytest
 
 
-@pytest.fixture(autouse=True)
-def no_repair_model(monkeypatch):
-    """Keep retries independent of local environment unless enabled by a test."""
-    monkeypatch.delenv("REPAIR_LLM_MODEL", raising=False)
+@pytest.fixture
+def config_path(tmp_path, monkeypatch):
+    """Provide a JSON configuration and credentials for model commands."""
+    from _llm_samples import configuration_data
+
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(configuration_data()))
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    return path
 
 
 def pytest_addoption(parser):
@@ -25,9 +30,18 @@ def pytest_collection_modifyitems(config, items):
 
 
 @pytest.fixture(
-    params=Path(__file__).with_name("fixtures.jsonl").read_text().splitlines(),
+    params=(Path(__file__).parent / "fixtures" / "circulars.jsonl").read_text().splitlines(),
     ids=lambda line: str(json.loads(line)["circularId"]),
 )
 def circular_json(request):
     """Return one saved circular as JSON bytes."""
+    return request.param.encode("utf-8")
+
+
+@pytest.fixture(
+    params=(Path(__file__).parent / "fixtures" / "configs.jsonl").read_text().splitlines(),
+    ids=lambda line: json.loads(line)["quantities"][0]["model"],
+)
+def configuration_json(request):
+    """Return one saved configuration as JSON bytes."""
     return request.param.encode("utf-8")

@@ -1,5 +1,7 @@
 """Tests for LLM requests."""
 
+from _llm_samples import CLIENT, SETTINGS
+
 from datetime import datetime
 from datetime import UTC
 from types import SimpleNamespace
@@ -34,28 +36,17 @@ QUANTITY_CONTEXT = {
 
 def retry_test_quantities(segments, **kwargs):
     """Explicitly allow a second extraction with caller-supplied settings."""
-    fallback = llm.RequestSettings("fallback", None, None, None, None)
-    return llm.retry(extract_quantities, retry_settings=fallback)(
+    fallback = {"model": "fallback"}
+    return llm.retry(extract_quantities, retry_settings=[fallback])(
         segments,
         **QUANTITY_CONTEXT,
-        **kwargs,
+        **({"client": CLIENT, "settings": SETTINGS} | kwargs),
     )
 
 
 def extract_test_quantities(segments, **kwargs):
     """Extract quantities with a representative circular header."""
-    return extract_quantities(segments, **QUANTITY_CONTEXT, **kwargs)
-
-
-@pytest.fixture(autouse=True)
-def llm_models(monkeypatch):
-    """Provide model names while tests replace live LLM requests."""
-    monkeypatch.setenv("LLM_API_KEY", "test")
-    monkeypatch.setenv("LLM_BASE_URL", "https://example.invalid")
-    monkeypatch.setenv("LINES_LLM_MODEL", "line-model")
-    monkeypatch.setenv("QUANTITIES_LLM_MODEL", "quantity-model")
-    monkeypatch.delenv("REPAIR_LLM_MODEL", raising=False)
-    monkeypatch.delenv("LLM_SERVICE_TIER", raising=False)
+    return extract_quantities(segments, **QUANTITY_CONTEXT, **({"client": CLIENT, "settings": SETTINGS} | kwargs))
 
 
 class Responses:
@@ -92,6 +83,23 @@ def install_openai(monkeypatch, *parsed):
     sdk.responses = responses
     monkeypatch.setattr(llm, "OpenAI", Mock(return_value=sdk))
     return responses
+
+
+@pytest.mark.parametrize(
+    "operation, input_value, parsed",
+    [
+        (annotate_lines, [Line(id=0, value="A line")], _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")])),
+        (extract_test_quantities, [Segment(id=0, value="A segment", kind="other")], _Quantities(quantities=[])),
+    ],
+)
+def test_model_calls_use_supplied_connection(monkeypatch, operation, input_value, parsed):
+    """The SDK receives the connection and credentials supplied by the caller."""
+    install_openai(monkeypatch, parsed)
+    client = llm.Client("https://llm.example/v1", "explicit-test-key")
+
+    operation(input_value, client=client, settings=SETTINGS)
+
+    llm.OpenAI.assert_called_once_with(base_url=client.base_url, api_key=client.api_key)
 
 
 @pytest.mark.parametrize(
@@ -268,56 +276,6 @@ def test_matches_energy_band_regardless_of_separator_spacing(source):
         assert llm._token_is_in_source(token, parents, source)
 
 
-@pytest.mark.parametrize(
-    ("environment", "missing"),
-    [
-        ({}, "LLM_BASE_URL"),
-        ({"LLM_API_KEY": "provider-key"}, "LLM_BASE_URL"),
-        ({"LLM_BASE_URL": "https://llm.example/v1"}, "LLM_API_KEY"),
-        ({"LLM_API_KEY": "  ", "LLM_BASE_URL": "https://llm.example/v1"}, "LLM_API_KEY"),
-    ],
-)
-def test_get_client_rejects_missing_provider_settings(monkeypatch, environment, missing):
-    """Absent or blank generic settings fail before client construction."""
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
-    monkeypatch.delenv("LLM_BASE_URL", raising=False)
-    for name, value in environment.items():
-        monkeypatch.setenv(name, value)
-    openai = Mock()
-    monkeypatch.setattr(llm, "OpenAI", openai)
-
-    with pytest.raises(ValueError, match=f"Missing LLM configuration: {missing}"):
-        llm.default_client()
-
-    openai.assert_not_called()
-
-
-def test_default_client_reads_provider_credentials(monkeypatch):
-    """Default credentials are read when requested."""
-    monkeypatch.setenv("LLM_API_KEY", "provider-key")
-    monkeypatch.setenv("LLM_BASE_URL", "https://llm.example/v1")
-
-    assert llm.default_client() == llm.Client("https://llm.example/v1", "provider-key")
-
-
-@pytest.mark.parametrize(
-    ("operation", "input_value", "parsed"),
-    [
-        (annotate_lines, [Line(id=0, value="A line")], _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")])),
-        (extract_test_quantities, [Segment(id=0, value="A segment", kind="other")], _Quantities(quantities=[])),
-    ],
-)
-def test_llm_operations_use_client_factory(monkeypatch, operation, input_value, parsed):
-    """Each LLM operation obtains its request client through the factory."""
-    install_openai(monkeypatch, parsed)
-    client_factory = Mock(return_value=llm.Client("https://example.invalid", "test"))
-    monkeypatch.setattr(llm, "default_client", client_factory)
-
-    operation(input_value)
-
-    client_factory.assert_called_once_with()
-
-
 def test_requests_structured_line_annotations(monkeypatch):
     """Line annotation sends each line and returns structured output."""
     parsed = _LineAnnotations(
@@ -332,7 +290,7 @@ def test_requests_structured_line_annotations(monkeypatch):
         Line(id=1, value="key | value"),
     ]
 
-    annotations = annotate_lines(lines)
+    annotations = annotate_lines(lines, client=CLIENT, settings=SETTINGS)
 
     assert annotations == [
         AnnotatedLine(id=0, value="First", kind="other"),
@@ -347,7 +305,7 @@ def test_rejects_a_response_without_parsed_annotations(monkeypatch):
     install_openai(monkeypatch, None)
 
     with pytest.raises(llm.ModelOutputError, match="no structured output"):
-        annotate_lines([Line(id=0, value="A line")])
+        annotate_lines([Line(id=0, value="A line")], client=CLIENT, settings=SETTINGS)
 
 
 def test_rejects_duplicate_input_line_ids():
@@ -355,7 +313,7 @@ def test_rejects_duplicate_input_line_ids():
     lines = [Line(id=0, value="First"), Line(id=0, value="Second")]
 
     with pytest.raises(ValueError, match="IDs must be unique"):
-        annotate_lines(lines)
+        annotate_lines(lines, client=CLIENT, settings=SETTINGS)
 
 
 @pytest.mark.parametrize(
@@ -384,7 +342,7 @@ def test_rejects_incomplete_or_invalid_line_annotations(
     install_openai(monkeypatch, parsed)
 
     with pytest.raises(ValueError, match="every circular line|expected schema"):
-        annotate_lines([Line(id=0, value="First"), Line(id=1, value="Second")])
+        annotate_lines([Line(id=0, value="First"), Line(id=1, value="Second")], client=CLIENT, settings=SETTINGS)
 
 
 def test_requests_structured_quantities_from_segments(monkeypatch):
@@ -450,7 +408,7 @@ def test_quantity_extraction_propagates_unusable_output_without_repair(monkeypat
 
 
 def test_quantity_extraction_stops_after_a_failed_repair(monkeypatch):
-    """A failed repair is chained to the initial unusable-output error."""
+    """A failed repair retains its source error and the initial failure."""
     responses = install_openai(
         monkeypatch,
         _Quantities(quantities=[magnitude(1)]),
@@ -460,7 +418,10 @@ def test_quantity_extraction_stops_after_a_failed_repair(monkeypatch):
     with pytest.raises(llm.ModelOutputError) as caught:
         retry_test_quantities([Segment(id=0, value="Magnitude 20.1", kind="other")])
 
-    assert isinstance(caught.value.__cause__, llm.ModelOutputError)
+    assert isinstance(caught.value.__cause__, KeyError)
+    initial_error = caught.value.__cause__.__cause__
+    assert isinstance(initial_error, llm.ModelOutputError)
+    assert isinstance(initial_error.__cause__, KeyError)
     assert len(responses.requests) == 2
 
 
@@ -487,15 +448,14 @@ def test_quantity_extraction_retries_request_errors(monkeypatch):
 
 def test_empty_segments_do_not_make_a_quantity_request(monkeypatch):
     """Empty quantity input has a deterministic empty result."""
-    monkeypatch.delenv("QUANTITIES_LLM_MODEL")
-    monkeypatch.setattr(llm, "default_client", lambda: pytest.fail("A client should not be created"))
+    monkeypatch.setattr(llm, "OpenAI", lambda **kwargs: pytest.fail("A client should not be created"))
 
     assert extract_test_quantities([]) == []
 
 
 def test_rejects_duplicate_segment_ids_before_repair(monkeypatch):
     """Invalid input fails before client setup or a repair attempt."""
-    monkeypatch.setattr(llm, "default_client", lambda: pytest.fail("A client should not be created"))
+    monkeypatch.setattr(llm, "OpenAI", lambda **kwargs: pytest.fail("A client should not be created"))
     segments = [Segment(id=0, value="First", kind="other"), Segment(id=0, value="Second", kind="other")]
 
     with pytest.raises(ValueError, match="IDs must be unique"):
@@ -889,7 +849,7 @@ def test_quantity_configuration_failure_does_not_retry(monkeypatch):
     """Failure before a call summary does not trigger repair."""
     error = ValueError("configuration unavailable")
     factory = Mock(side_effect=error)
-    monkeypatch.setattr(llm, "default_client", factory)
+    monkeypatch.setattr(llm, "OpenAI", factory)
     summaries = []
 
     with pytest.raises(ValueError) as caught:
@@ -899,13 +859,12 @@ def test_quantity_configuration_failure_does_not_retry(monkeypatch):
         )
 
     assert caught.value is error
-    factory.assert_called_once_with()
+    factory.assert_called_once_with(api_key=CLIENT.api_key, base_url=CLIENT.base_url)
     assert summaries == []
 
 
 def test_quantity_core_does_not_retry(monkeypatch):
-    """The core performs one attempt even when repair is configured."""
-    monkeypatch.setenv("REPAIR_LLM_MODEL", "repair-model")
+    """A low-level extraction performs one model attempt."""
     error = RuntimeError("request failed")
     responses = install_openai(monkeypatch, error)
     summaries = []
@@ -915,6 +874,8 @@ def test_quantity_core_does_not_retry(monkeypatch):
             [Segment(id=0, value="A segment", kind="other")],
             **QUANTITY_CONTEXT,
             on_call=summaries.append,
+            client=CLIENT,
+            settings=SETTINGS,
         )
 
     assert caught.value is error
@@ -943,12 +904,14 @@ def test_retry_composes_with_line_annotation(monkeypatch):
     """The same wrapper can retry a failed line annotation call."""
     parsed = _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")])
     responses = install_openai(monkeypatch, None, parsed)
-    fallback = llm.RequestSettings("fallback", None, None, None, None)
+    fallback = {"model": "fallback"}
     summaries = []
 
-    result = llm.retry(annotate_lines, retry_settings=fallback)(
+    result = llm.retry(annotate_lines, retry_settings=[fallback])(
         [Line(id=0, value="A line")],
         on_call=summaries.append,
+        client=CLIENT,
+        settings=SETTINGS,
     )
 
     assert result == [AnnotatedLine(id=0, value="A line", kind="other")]
@@ -971,7 +934,7 @@ def test_output_schema_errors_share_a_public_type(monkeypatch, operation, input_
     summaries = []
 
     with pytest.raises(llm.ModelOutputError) as caught:
-        operation(input_value, on_call=summaries.append)
+        operation(input_value, on_call=summaries.append, client=CLIENT, settings=SETTINGS)
 
     assert caught.value.__cause__ is original.value
     (summary,) = summaries
@@ -991,7 +954,7 @@ def test_unexpected_parsing_errors_are_not_reclassified(monkeypatch, operation, 
     install_openai(monkeypatch, error)
 
     with pytest.raises(RuntimeError) as caught:
-        operation(input_value)
+        operation(input_value, client=CLIENT, settings=SETTINGS)
 
     assert caught.value is error
 
@@ -1006,15 +969,15 @@ def test_unexpected_parsing_errors_are_not_reclassified(monkeypatch, operation, 
 def test_input_validation_is_not_a_model_output_error(operation, item):
     """Caller input retains Pydantic's validation error type."""
     with pytest.raises(ValidationError) as caught:
-        operation([item, item])
+        operation([item, item], client=CLIENT, settings=SETTINGS)
 
     assert not isinstance(caught.value, llm.ModelOutputError)
 
 
-def test_empty_lines_skip_configuration_and_call_reporting(monkeypatch):
-    """Empty annotation input needs neither credentials nor a model call."""
-    monkeypatch.setattr(llm, "default_client", lambda: pytest.fail("No client needed"))
+def test_empty_lines_skip_model_calls_and_reporting(monkeypatch):
+    """Empty annotation input returns without a model call or summary."""
+    monkeypatch.setattr(llm, "OpenAI", lambda **kwargs: pytest.fail("No client needed"))
     summaries = []
 
-    assert annotate_lines([], on_call=summaries.append) == []
+    assert annotate_lines([], on_call=summaries.append, client=CLIENT, settings=SETTINGS) == []
     assert summaries == []
