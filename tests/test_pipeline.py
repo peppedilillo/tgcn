@@ -17,9 +17,9 @@ from gcn_circular_tools import _pipeline
 @pytest.fixture
 def circular():
     return Circular(
-        number=1,
+        circularId=1,
         subject="Example",
-        date=datetime(2026, 1, 1, tzinfo=UTC),
+        createdOn=1767225600000,
         submitter="Example",
         body="A measurement.",
     )

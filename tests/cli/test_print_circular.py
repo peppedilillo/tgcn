@@ -6,7 +6,7 @@ import json
 from click.testing import CliRunner
 import pytest
 
-from gcn_circular_tools import _circular
+from gcn_circular_parser import circulars
 from gcn_circular_tools.cli import print as print_circular
 
 
@@ -23,11 +23,11 @@ def test_downloads_and_prints_a_circular(monkeypatch):
         }
     ).encode()
 
-    def fake_urlopen(url):
+    def fake_urlopen(url, timeout):
         requested_urls.append(url)
         return BytesIO(payload)
 
-    monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
+    monkeypatch.setattr(circulars, "urlopen", fake_urlopen)
 
     result = CliRunner().invoke(print_circular.main, ["45423"])
 

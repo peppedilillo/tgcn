@@ -25,7 +25,6 @@ from gcn_circular_parser import units
 from gcn_circular_parser import circulars
 from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.segmenter import AnnotatedLine, Segment
-from gcn_circular_tools import _circular
 from gcn_circular_tools.cli import normalize
 
 
@@ -33,9 +32,9 @@ def quantity_circular():
     """Return a circular with quantities from multiple source segments."""
     return (
         Circular(
-            number=44478,
+            circularId=44478,
             subject="GRB 260430B: Glowbug gamma-ray detection",
-            date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=timezone.utc),
+            createdOn=1777997199000,
             submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
             body="original body",
         ),
@@ -75,11 +74,11 @@ def test_downloads_and_prints_a_normalized_circular(config_path, monkeypatch):
     requested_urls = []
     annotated = quantity_circular()
 
-    def fake_urlopen(url):
+    def fake_urlopen(url, timeout):
         requested_urls.append(url)
         return BytesIO(circular_payload())
 
-    monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
+    monkeypatch.setattr(circulars, "urlopen", fake_urlopen)
     monkeypatch.setattr(
         circulars,
         "annotate_lines",
@@ -143,7 +142,7 @@ def test_colors_identifiers_and_tags_from_the_reported_quantities():
 def test_forwards_the_utc_publication_year_to_every_normalization(monkeypatch):
     """A publication near midnight is normalized against its UTC year."""
     source, segments, quantities = quantity_circular()
-    source = source.model_copy(update={"date": datetime(2027, 1, 1, 0, 30, tzinfo=timezone(timedelta(hours=1)))})
+    source = source.model_copy(update={"createdOn": 1798759800000})
     circular = (source, segments, quantities)
     calls = []
 

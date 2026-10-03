@@ -3,7 +3,10 @@
 from _llm_samples import CLIENT, SETTINGS
 
 from datetime import datetime
+from datetime import timedelta
 from datetime import timezone
+from io import BytesIO
+import json
 
 from _reported_samples import event_time
 from pydantic import ValidationError
@@ -17,9 +20,9 @@ from gcn_circular_parser.circulars import Circular
 def circular_data(**overrides):
     """Return valid circular data with optional field overrides."""
     data = {
-        "number": 1,
+        "circularId": 1,
         "subject": "A subject",
-        "date": datetime(2026, 1, 1, tzinfo=timezone.utc),
+        "createdOn": 1767225600000,
         "submitter": "A submitter",
         "body": "A body",
     }
@@ -35,11 +38,11 @@ def test_accepts_a_valid_circular():
     assert circular.date == datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
-@pytest.mark.parametrize("number", [-1, True, 1.0, "1"])
-def test_rejects_non_positive_or_non_integer_numbers(number):
+@pytest.mark.parametrize("circular_id", [-1, True, 1.0, "1"])
+def test_rejects_non_positive_or_non_integer_circular_ids(circular_id):
     """The circular number must be a strict positive integer."""
-    with pytest.raises(ValidationError, match="number"):
-        Circular(**circular_data(number=number))
+    with pytest.raises(ValidationError, match="circularId"):
+        Circular(**circular_data(circularId=circular_id))
 
 
 @pytest.mark.parametrize("field", ["subject", "submitter", "body"])
@@ -49,18 +52,18 @@ def test_rejects_null_text_fields(field):
         Circular(**circular_data(**{field: None}))
 
 
-@pytest.mark.parametrize("date", [datetime(2026, 1, 1), "2026-01-01T00:00:00"])
-def test_rejects_naive_dates(date):
-    """The circular date must include timezone information."""
-    with pytest.raises(ValidationError, match="date"):
-        Circular(**circular_data(date=date))
+@pytest.mark.parametrize("created_on", [True, 1.0, "1767225600000"])
+def test_rejects_non_integer_timestamps(created_on):
+    """The GCN publication timestamp must be an integer in milliseconds."""
+    with pytest.raises(ValidationError, match="createdOn"):
+        Circular(**circular_data(createdOn=created_on))
 
 
-def test_accepts_timezone_aware_date_string():
-    """Timezone-aware ISO date strings are parsed successfully."""
-    circular = Circular(**circular_data(date="2026-01-01T00:00:00Z"))
+def test_converts_millisecond_timestamps_without_losing_precision():
+    """The derived date preserves the source timestamp's milliseconds."""
+    circular = Circular(**circular_data(createdOn=1767225600001))
 
-    assert circular.date == datetime(2026, 1, 1, tzinfo=timezone.utc)
+    assert circular.date == datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=1)
 
 
 def test_segments_from_annotated_lines_preserve_prose_blocks():
@@ -154,6 +157,51 @@ def test_quantity_extraction_drops_only_tables_longer_than_eleven_lines(monkeypa
 def test_parses_circular_fixture(circular_json):
     """Fixture JSON maps to Circular model."""
     Circular.from_json(circular_json)
+
+
+def test_preserves_extra_gcn_fields_when_round_tripping_json(circular_json):
+    """GCN fields outside the model survive parsing and serialization."""
+    source = json.loads(circular_json)
+    circular = Circular.from_json(circular_json)
+    known_fields = {"circularId", "subject", "createdOn", "submitter", "body"}
+
+    assert circular.model_extra == {key: value for key, value in source.items() if key not in known_fields}
+    assert circular.model_dump()["circularId"] == source["circularId"]
+    assert all(circular.model_dump()[key] == value for key, value in circular.model_extra.items())
+    assert json.loads(circular.to_json()) == source
+
+
+def test_preserves_extra_fields_named_after_convenience_properties():
+    """Source extras do not conflict with derived number and date properties."""
+    source = {
+        "circularId": 1,
+        "createdOn": 1767225600001,
+        "subject": "A subject",
+        "submitter": "A submitter",
+        "body": "A body",
+        "number": "source number",
+        "date": {"source": "date"},
+    }
+    circular = Circular.from_json(json.dumps(source).encode())
+
+    assert circular.number == 1
+    assert circular.date == datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=1)
+    assert circular.model_extra == {"number": "source number", "date": {"source": "date"}}
+    assert json.loads(circular.to_json()) == source
+
+
+def test_downloads_circular_from_web(circular_json, monkeypatch):
+    """A web circular uses its JSON endpoint and normal parser."""
+    requests = []
+
+    def download(url, timeout):
+        requests.append((url, timeout))
+        return BytesIO(circular_json)
+
+    monkeypatch.setattr(circulars, "urlopen", download)
+
+    assert Circular.from_web(45423) == Circular.from_json(circular_json)
+    assert requests == [("https://gcn.nasa.gov/circulars/45423.json", 10)]
 
 
 def test_annotates_circular_fixture(circular_json, monkeypatch):

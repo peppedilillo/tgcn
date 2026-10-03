@@ -12,7 +12,7 @@ from typing import Any
 
 import click
 
-from .._circular import download_circular
+from .._circular import read_circular_from_web
 
 MIN_DIVERSE_DEFAULT = 100
 RANDOM_SEED_DEFAULT = 42
@@ -30,21 +30,13 @@ def download_circulars(start: int, end: int) -> list[Circular]:
     """Download circulars in ascending ID order, skipping missing IDs."""
     circulars = []
     for identifier in range(start, end):
-        payload = download_circular(identifier, missing_ok=True)
-        if payload is None:
+        circular = read_circular_from_web(identifier, missing_ok=True)
+        if circular is None:
             click.echo(f"Skipping {identifier}: circular not found.", err=True)
             continue
-        try:
-            content = json.loads(payload)
-        except (UnicodeDecodeError, json.JSONDecodeError) as error:
-            raise click.ClickException(f"Could not read circular {identifier}: {error}") from error
-        if not isinstance(content, dict):
-            raise click.ClickException(f"Could not read circular {identifier}: expected a JSON object")
-        if type(content.get("circularId")) is not int or content["circularId"] != identifier:
+        if circular.number != identifier:
             raise click.ClickException(f"Could not read circular {identifier}: circularId must match the requested ID")
-        if not isinstance(content.get("body"), str):
-            raise click.ClickException(f"Could not read circular {identifier}: missing string body")
-        circulars.append(content)
+        circulars.append(json.loads(circular.to_json()))
     return circulars
 
 

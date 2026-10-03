@@ -1,10 +1,11 @@
 from datetime import datetime
 from datetime import UTC
-import json
+from datetime import timedelta
 from typing import Annotated, Callable, Self
+from urllib.request import urlopen
 
-from pydantic import AwareDatetime
 from pydantic import BaseModel
+from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import StrictInt
 
@@ -15,26 +16,43 @@ from .segmenter import Line
 from .segmenter import Segment
 
 MAX_QUANTITY_TABLE_LINES = 11
+GCN_CIRCULARS_URL = "https://gcn.nasa.gov/circulars"
+GCN_DOWNLOAD_TIMEOUT = 10
 
 
 class Circular(BaseModel):
-    number: Annotated[StrictInt, Field(ge=0)]
+    model_config = ConfigDict(extra="allow")
+
+    circularId: Annotated[StrictInt, Field(ge=0)]
     subject: str
-    date: AwareDatetime
+    createdOn: StrictInt
     submitter: str
     body: str
 
+    @property
+    def number(self) -> int:
+        """Return the GCN circular ID."""
+        return self.circularId
+
+    @property
+    def date(self) -> datetime:
+        """Return the publication time as a UTC datetime."""
+        return datetime(1970, 1, 1, tzinfo=UTC) + timedelta(milliseconds=self.createdOn)
+
     @classmethod
     def from_json(cls, payload: bytes) -> Self:
-        data = json.loads(payload)
+        """Parse GCN JSON, preserving additional source fields."""
+        return cls.model_validate_json(payload)
 
-        return cls(
-            number=data["circularId"],
-            subject=data["subject"],
-            date=datetime.fromtimestamp(data["createdOn"] / 1000, tz=UTC),
-            submitter=data["submitter"],
-            body=data["body"],
-        )
+    def to_json(self) -> str:
+        """Serialize this circular using the GCN JSON field names."""
+        return self.model_dump_json()
+
+    @classmethod
+    def from_web(cls, circular_id: int, timeout: float = GCN_DOWNLOAD_TIMEOUT) -> Self:
+        """Download and parse the GCN circular identified by CIRCULAR_ID."""
+        with urlopen(f"{GCN_CIRCULARS_URL}/{circular_id}.json", timeout=timeout) as response:
+            return cls.from_json(response.read())
 
 
 def annotate_lines(

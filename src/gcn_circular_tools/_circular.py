@@ -1,22 +1,18 @@
 """Shared input handling for circular commands."""
 
-from io import BytesIO
 import sys
 from typing import BinaryIO
 from urllib.error import HTTPError
 from urllib.error import URLError
-from urllib.request import urlopen
 
 import click
 
-from gcn_circular_parser.circulars import Circular
-
-BASE_URL = "https://gcn.nasa.gov/circulars"
+from gcn_circular_parser.circulars import Circular, GCN_CIRCULARS_URL
 
 
 def circular_url(circular_id: int) -> str:
     """Return the JSON URL for a GCN circular."""
-    return f"{BASE_URL}/{circular_id}.json"
+    return f"{GCN_CIRCULARS_URL}/{circular_id}.json"
 
 
 def parse_circular_source(source: str) -> int | None:
@@ -28,12 +24,11 @@ def parse_circular_source(source: str) -> int | None:
     return int(source)
 
 
-def download_circular(circular_id: int, *, missing_ok: bool = False) -> bytes | None:
-    """Download circular JSON, optionally returning None for a missing ID."""
+def read_circular_from_web(circular_id: int, *, missing_ok: bool = False) -> Circular | None:
+    """Read a web circular, optionally returning None for a missing ID."""
     url = circular_url(circular_id)
     try:
-        with urlopen(url) as response:
-            return response.read()
+        return Circular.from_web(circular_id)
     except HTTPError as error:
         if missing_ok and error.code == 404:
             return None
@@ -43,6 +38,8 @@ def download_circular(circular_id: int, *, missing_ok: bool = False) -> bytes | 
     except OSError as error:
         reason = str(error) or error.__class__.__name__
         raise click.ClickException(f"Could not download {url}: {reason}") from error
+    except (OverflowError, TypeError, ValueError, KeyError) as error:
+        raise click.ClickException(f"Could not read circular {circular_id}: {error}") from error
 
 
 def read_circular(source: BinaryIO) -> Circular:
@@ -58,4 +55,4 @@ def read_circular_source(source: str) -> Circular:
     circular_id = parse_circular_source(source)
     if circular_id is None:
         return read_circular(sys.stdin.buffer)
-    return read_circular(BytesIO(download_circular(circular_id)))
+    return read_circular_from_web(circular_id)

@@ -9,7 +9,7 @@ from urllib.error import URLError
 from click.testing import CliRunner
 import pytest
 
-from gcn_circular_tools import _circular
+from gcn_circular_parser import circulars
 from gcn_circular_tools.cli import normalize
 from gcn_circular_tools.cli import print as print_circular
 from gcn_circular_tools.cli import report
@@ -30,10 +30,10 @@ COMMANDS = [print_circular.main, report.main, normalize.main, segment.main]
 def test_rejects_invalid_sources_without_requesting_them(config_path, monkeypatch, command, arguments):
     """Only a non-negative ID or standard input is accepted."""
 
-    def unexpected_urlopen(url):
+    def unexpected_urlopen(url, timeout):
         raise AssertionError(f"Unexpected request for {url}")
 
-    monkeypatch.setattr(_circular, "urlopen", unexpected_urlopen)
+    monkeypatch.setattr(circulars, "urlopen", unexpected_urlopen)
 
     result = CliRunner().invoke(command, command_args(command, arguments, config_path))
 
@@ -54,22 +54,22 @@ def test_help_describes_circular_id_or_standard_input(config_path, command):
 
 def test_reports_invalid_downloaded_json_without_a_traceback(config_path, monkeypatch):
     """Malformed downloaded JSON is shown as a command error."""
-    monkeypatch.setattr(_circular, "urlopen", lambda url: BytesIO(b"not json"))
+    monkeypatch.setattr(circulars, "urlopen", lambda url, timeout: BytesIO(b"not json"))
 
     result = CliRunner().invoke(print_circular.main, command_args(print_circular.main, ["45423"], config_path))
 
     assert result.exit_code != 0
-    assert "Error: Could not read circular:" in result.output
+    assert "Error: Could not read circular 45423:" in result.output
     assert "Traceback" not in result.output
 
 
 def test_reports_http_errors_without_a_traceback(config_path, monkeypatch):
     """An HTTP download failure is shown as a command error."""
 
-    def fake_urlopen(url):
+    def fake_urlopen(url, timeout):
         raise HTTPError(url, 503, "Service Unavailable", None, None)
 
-    monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
+    monkeypatch.setattr(circulars, "urlopen", fake_urlopen)
 
     result = CliRunner().invoke(print_circular.main, command_args(print_circular.main, ["45423"], config_path))
 
@@ -81,10 +81,10 @@ def test_reports_http_errors_without_a_traceback(config_path, monkeypatch):
 def test_reports_network_errors_without_a_traceback(config_path, monkeypatch):
     """A network download failure is shown as a command error."""
 
-    def fake_urlopen(url):
+    def fake_urlopen(url, timeout):
         raise URLError("connection refused")
 
-    monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
+    monkeypatch.setattr(circulars, "urlopen", fake_urlopen)
 
     result = CliRunner().invoke(print_circular.main, command_args(print_circular.main, ["45423"], config_path))
 

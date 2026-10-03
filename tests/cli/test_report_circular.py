@@ -23,7 +23,6 @@ from gcn_circular_parser import units
 from gcn_circular_parser import circulars
 from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.segmenter import AnnotatedLine, Segment
-from gcn_circular_tools import _circular
 from gcn_circular_tools.cli import report
 
 
@@ -31,9 +30,9 @@ def quantity_circular():
     """Return a circular with overlapping sourced quantities."""
     return (
         Circular(
-            number=44478,
+            circularId=44478,
             subject="GRB 260430B: Glowbug gamma-ray detection",
-            date=datetime(2026, 5, 5, 16, 6, 39, tzinfo=UTC),
+            createdOn=1777997199000,
             submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
             body="original body",
         ),
@@ -88,11 +87,11 @@ def test_downloads_and_prints_a_quantity_annotated_circular(config_path, monkeyp
     ).encode()
     annotated = quantity_circular()
 
-    def fake_urlopen(url):
+    def fake_urlopen(url, timeout):
         requested_urls.append(url)
         return BytesIO(payload)
 
-    monkeypatch.setattr(_circular, "urlopen", fake_urlopen)
+    monkeypatch.setattr(circulars, "urlopen", fake_urlopen)
     monkeypatch.setattr(
         circulars,
         "annotate_lines",

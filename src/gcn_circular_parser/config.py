@@ -30,7 +30,7 @@ class Configuration(BaseModel):
     quantities: list[dict[str, JsonValue]] | None = Field(default=None, min_length=1)
 
     @classmethod
-    def load(cls, path: Path) -> Self:
+    def load(cls, path: Path | str) -> Self:
         """Load and validate a JSON configuration file.
 
         Args:
@@ -43,7 +43,8 @@ class Configuration(BaseModel):
             OSError: The file cannot be read.
             ValueError: The file is not a valid configuration.
         """
-        return cls.model_validate_json(path.read_bytes())
+
+        return cls.model_validate_json(Path(path).read_bytes())
 
     @field_validator("lines", "quantities")
     @classmethod

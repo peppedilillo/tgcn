@@ -117,9 +117,7 @@ def test_invalid_annotations_report_failure(call, body):
 
 def test_processing_failure_records_error_info(call):
     """Post-parse annotation validation identifies its failure phase."""
-    call.raw.parse.return_value.output_parsed = llm._LineAnnotations(
-        body=[llm._LineAnnotation(id=1, kind="other")]
-    )
+    call.raw.parse.return_value.output_parsed = llm._LineAnnotations(body=[llm._LineAnnotation(id=1, kind="other")])
 
     with pytest.raises(llm.ModelOutputError, match="did not annotate every"):
         call.invoke()

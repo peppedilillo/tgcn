@@ -29,9 +29,9 @@ def test_callback_error_stops_attempts(configuration_json, monkeypatch, success)
     configuration.lines = [{"model": "primary"}, {"model": "fallback"}]
     parser = Parser(configuration, "made-up-api-key")
     circular = circulars.Circular(
-        number=1,
+        circularId=1,
         subject="Example",
-        date=datetime(2026, 1, 1, tzinfo=UTC),
+        createdOn=1767225600000,
         submitter="Example",
         body="Some text.",
     )
@@ -65,9 +65,9 @@ def test_model_output_error_uses_configured_fallback(configuration_json, monkeyp
     setattr(configuration, stage, attempts)
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
     circular = circulars.Circular(
-        number=1,
+        circularId=1,
         subject="Example",
-        date=datetime(2026, 1, 1, tzinfo=UTC),
+        createdOn=1767225600000,
         submitter="Example",
         body="Some text.",
     )
@@ -127,9 +127,9 @@ def test_exhausted_attempts_preserve_every_error_in_traceback(configuration_json
     setattr(configuration, stage, attempts)
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
     circular = circulars.Circular(
-        number=1,
+        circularId=1,
         subject="Example",
-        date=datetime(2026, 1, 1, tzinfo=UTC),
+        createdOn=1767225600000,
         submitter="Example",
         body="Some text.",
     )
@@ -183,9 +183,9 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
     setattr(configuration, stage, attempts)
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
     circular = circulars.Circular(
-        number=1,
+        circularId=1,
         subject="Example",
-        date=datetime(2026, 1, 1, tzinfo=UTC),
+        createdOn=1767225600000,
         submitter="Example",
         body="Some text.",
     )
@@ -231,9 +231,9 @@ def test_error_before_call_does_not_attempt_repair(configuration_json, monkeypat
     setattr(configuration, stage, attempts)
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
     circular = circulars.Circular(
-        number=1,
+        circularId=1,
         subject="Example",
-        date=datetime(2026, 1, 1, tzinfo=UTC),
+        createdOn=1767225600000,
         submitter="Example",
         body="Some text.",
     )
@@ -267,9 +267,9 @@ def test_failed_annotation_prevents_quantity_extraction(configuration_json, monk
     configuration.lines = [{"model": "primary"}, {"model": "repair"}]
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
     circular = circulars.Circular(
-        number=1,
+        circularId=1,
         subject="Example",
-        date=datetime(2026, 1, 1, tzinfo=UTC),
+        createdOn=1767225600000,
         submitter="Example",
         body="Some text.",
     )
@@ -312,9 +312,9 @@ def test_supplied_segments_skip_annotation_and_segmentation(configuration_json, 
     configuration.lines = None
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
     circular = circulars.Circular(
-        number=1,
+        circularId=1,
         subject="Example",
-        date=datetime(2026, 1, 1, tzinfo=UTC),
+        createdOn=1767225600000,
         submitter="Example",
         body="Some text.",
     )
@@ -374,9 +374,9 @@ def test_missing_stage_fails_before_any_calls(
     del data[missing_stage]
     parser = Parser(configuration=Configuration.model_validate(data), api_key="made-up-api-key")
     circular = circulars.Circular(
-        number=1,
+        circularId=1,
         subject="Example",
-        date=datetime(2026, 1, 1, tzinfo=UTC),
+        createdOn=1767225600000,
         submitter="Example",
         body="Some text.",
     )
@@ -400,9 +400,9 @@ def test_annotation_does_not_require_quantity_configuration(configuration_json, 
     configuration.quantities = None
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
     circular = circulars.Circular(
-        number=1,
+        circularId=1,
         subject="Example",
-        date=datetime(2026, 1, 1, tzinfo=UTC),
+        createdOn=1767225600000,
         submitter="Example",
         body="Some text.",
     )
