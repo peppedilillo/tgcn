@@ -134,7 +134,6 @@ predictions = [*filter(lambda l: l["circularId"] not in predictions_missing_ids,
 # %%
 from pydantic import TypeAdapter
 
-from gcn_circular_tools.benchmarks import central_value
 from gcn_circular_tools.benchmarks import match_quantities
 from gcn_circular_tools.benchmarks import Quantity
 from gcn_circular_parser import normalized

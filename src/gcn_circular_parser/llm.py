@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from collections.abc import Sequence
 from datetime import datetime
+from enum import StrEnum
 from functools import wraps
 import re
 from time import perf_counter
@@ -39,6 +40,19 @@ class TokenUsage:
     reasoning: int | None = None
 
 
+class CallPhase(StrEnum):
+    REQUEST = "request"
+    RESPONSE = "response"
+    PROCESSING = "processing"
+
+
+@dataclass(frozen=True)
+class ErrorInfo:
+    phase: CallPhase
+    type: str
+    message: str
+
+
 @dataclass(frozen=True)
 class Meta:
     """Metadata for one logical model invocation.
@@ -53,6 +67,7 @@ class Meta:
     base_url: str
     settings: RequestSettings
     usage: TokenUsage | None
+    error: ErrorInfo | None = None
 
 
 @dataclass(frozen=True)
@@ -170,13 +185,22 @@ def _token_usage(data: dict | None) -> TokenUsage | None:
     )
 
 
-def _require_parsed_output(raw):
+def _require_parsed_output(raw, metadata: dict):
     """Parse and require structured output from a completed response.
 
     Raises:
         ModelOutputError: The output violates the schema, is absent, or
             belongs to a response that did not complete.
     """
+    # Check completion before parsing potentially truncated structured output.
+    status = metadata.get("status")
+    if status is not None and status != "completed":
+        details = metadata.get("incomplete_details") or metadata.get("error")
+        message = f"The model response has status {status!r}"
+        if details:
+            message += f": {details}"
+        raise ModelOutputError(message)
+
     try:
         response = raw.parse()
     except ValidationError as error:
@@ -187,9 +211,32 @@ def _require_parsed_output(raw):
 
     parsed = response.output_parsed
     if parsed is None:
+        refusals = [
+            content["refusal"]
+            for item in metadata.get("output", [])
+            if item.get("type") == "message"
+            for content in item.get("content", [])
+            if content.get("type") == "refusal" and content.get("refusal")
+        ]
+        if refusals:
+            raise ModelOutputError(f"The model refused the request: {'; '.join(refusals)}")
         raise ModelOutputError("The model returned no structured output")
 
     return parsed
+
+
+def _error_message(error: BaseException) -> str:
+    """Format an exception and its explicit causes without traceback frames."""
+    messages = []
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        message = str(current)
+        name = type(current).__name__
+        messages.append(f"{name}: {message}" if message else name)
+        current = current.__cause__
+    return "\nCaused by ".join(messages)
 
 
 def _call_model[Parsed: BaseModel, Result](
@@ -226,25 +273,34 @@ def _call_model[Parsed: BaseModel, Result](
         "input": input_json,
         "text_format": output_type,
     }
-    success = False
+
     response_id = None
     usage = None
-
+    success = False
+    error_info = None
+    phase = CallPhase.REQUEST
     with OpenAI(api_key=client.api_key, base_url=client.base_url) as sdk:
         started = perf_counter()
         try:
             raw = sdk.responses.with_raw_response.parse(**request)
 
-            # Preserve metadata even when structured output is invalid.
+            phase = CallPhase.RESPONSE
             metadata = raw.http_response.json()
             response_id = metadata.get("id")
             usage = _token_usage(metadata.get("usage"))
+            parsed = _require_parsed_output(raw, metadata)
 
-            # Include operation-specific validation in success and timing.
-            parsed = _require_parsed_output(raw)
+            phase = CallPhase.PROCESSING
             result = process_output(parsed)
             success = True
             return result
+        except Exception as exc:
+            error_info = ErrorInfo(
+                phase=phase,
+                type=type(exc).__name__,
+                message=_error_message(exc),
+            )
+            raise
         finally:
             # Deliver one summary for every attempted call.
             elapsed = perf_counter() - started
@@ -257,6 +313,7 @@ def _call_model[Parsed: BaseModel, Result](
                         base_url=client.base_url,
                         settings=settings,
                         usage=usage,
+                        error=error_info,
                     )
                 )
 

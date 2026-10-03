@@ -752,7 +752,7 @@ def test_quantity_records_retain_tables_excluded_from_requests(config_path, tmp_
     assert json.loads(result.stdout)["data"]["segments"] == [{"id": 0, "value": body, "kind": "table"}]
 
 
-def call_summary(*, success=True, response_id="response"):
+def call_summary(*, success=True, response_id="response", error=None):
     """Return synthetic metadata independent of production model defaults."""
     from gcn_circular_parser import llm
 
@@ -763,6 +763,7 @@ def call_summary(*, success=True, response_id="response"):
         base_url="https://example.invalid/v1",
         settings={"model": "test"},
         usage=llm.TokenUsage(input=100, output=20, cached_input=10),
+        error=error,
     )
 
 
@@ -771,7 +772,12 @@ def test_lines_serializes_complete_call_summaries(config_path, tmp_path, monkeyp
     from dataclasses import asdict
 
     paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
-    summaries = [call_summary(success=False), call_summary()]
+    error = llm.ErrorInfo(
+        phase=llm.CallPhase.PROCESSING,
+        type="ModelOutputError",
+        message="ModelOutputError: invalid annotations",
+    )
+    summaries = [call_summary(success=False, error=error), call_summary()]
 
     def annotate(circular, *, on_call, **kwargs):
         for summary in summaries:
@@ -785,6 +791,11 @@ def test_lines_serializes_complete_call_summaries(config_path, tmp_path, monkeyp
     record = json.loads(result.stdout)
     assert set(record) == {"meta", "data"}
     assert record["meta"] == [{"stage": "lines", **asdict(summary)} for summary in summaries]
+    assert record["meta"][0]["error"] == {
+        "phase": "processing",
+        "type": "ModelOutputError",
+        "message": "ModelOutputError: invalid annotations",
+    }
     assert record["data"]["circularId"] == 1
 
 

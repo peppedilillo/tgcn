@@ -1,0 +1,23 @@
+{
+  "connection": {
+    "base_url": "https://openrouter.ai/api/v1"
+  },
+    "lines": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash",
+      "max_output_tokens": 1024,
+      "reasoning": {
+        "effort": "low"
+      }
+    }
+  ],
+  "quantities": [
+    {
+      "model": "deepseek/deepseek-v4.1-flash",
+      "max_output_tokens": 8192,
+      "reasoning": {
+        "effort": "low"
+      }
+    }
+  ]
+}
