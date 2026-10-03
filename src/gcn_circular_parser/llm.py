@@ -612,7 +612,7 @@ class _Segment(Line):
 
 
 class _QuantityInput(BaseModel):
-    number: Annotated[StrictInt, Field(ge=0)]
+    circularId: Annotated[StrictInt, Field(ge=0)]
     subject: str
     date: AwareDatetime
     submitter: str
@@ -727,7 +727,7 @@ def process_quantities(
 def extract_quantities(
     segments: list[Segment],
     *,
-    number: int,
+    circularId: int,
     subject: str,
     date: datetime,
     submitter: str,
@@ -739,7 +739,7 @@ def extract_quantities(
 
     Args:
         segments: Ordered, classified circular segments.
-        number: Circular number.
+        circularId: Circular number.
         subject: Circular subject.
         date: Circular publication date.
         submitter: Circular submitter.
@@ -760,7 +760,7 @@ def extract_quantities(
 
     # Validate input before resolving configuration or making a request.
     source = _QuantityInput(
-        number=number,
+        circularId=circularId,
         subject=subject,
         date=date,
         submitter=submitter,

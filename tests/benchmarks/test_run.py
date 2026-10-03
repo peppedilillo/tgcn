@@ -139,7 +139,7 @@ def test_lines_allows_duplicate_manifest_records_when_requested(config_path, tmp
     calls = []
 
     def fake_annotation(circular):
-        calls.append(circular.number)
+        calls.append(circular.circularId)
         return annotated(circular)
 
     monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
@@ -168,7 +168,7 @@ def test_lines_reads_a_filtered_manifest_from_standard_input(config_path, tmp_pa
     attempted = []
 
     def fake_annotation(circular):
-        attempted.append(circular.number)
+        attempted.append(circular.circularId)
         return annotated(circular)
 
     monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
@@ -211,12 +211,12 @@ def test_lines_preserves_manifest_order_after_out_of_order_completions(config_pa
 
     def fake_annotation(circular):
         nonlocal first_may_finish
-        if circular.number == 1:
+        if circular.circularId == 1:
             while not first_may_finish:
                 time.sleep(0.001)
         else:
             first_may_finish = True
-        completion_order.append(circular.number)
+        completion_order.append(circular.circularId)
         return annotated(circular)
 
     monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
@@ -241,12 +241,12 @@ def test_lines_replenishes_the_pool_without_exceeding_batch_size(config_path, tm
         nonlocal active, maximum_active, first_finished, third_started_before_first_finished
         active += 1
         maximum_active = max(maximum_active, active)
-        started.append(circular.number)
-        if circular.number == 1:
+        started.append(circular.circularId)
+        if circular.circularId == 1:
             while 3 not in started:
                 await asyncio.sleep(0)
             first_finished = True
-        elif circular.number == 3:
+        elif circular.circularId == 3:
             third_started_before_first_finished = not first_finished
         else:
             await asyncio.sleep(0)
@@ -286,7 +286,7 @@ def test_lines_emits_null_for_failed_requests_and_monitors_stderr(config_path, t
     paths = benchmark_paths(tmp_path, [1, 2, 3], [circular_record(identifier) for identifier in range(1, 4)])
 
     def fake_annotation(circular):
-        if circular.number == 2:
+        if circular.circularId == 2:
             raise RuntimeError("request timed out")
         return annotated(circular)
 
@@ -406,7 +406,7 @@ def test_quantities_annotate_contextually_without_lines_file(config_path, tmp_pa
     attempted = []
 
     def fake_annotation(circular):
-        attempted.append(circular.number)
+        attempted.append(circular.circularId)
         return annotated(circular)
 
     monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
@@ -588,12 +588,12 @@ def test_quantities_replenish_the_pool_without_exceeding_batch_size(config_path,
         nonlocal active, maximum_active, first_finished, third_started_before_first_finished
         active += 1
         maximum_active = max(maximum_active, active)
-        started.append(circular.number)
-        if circular.number == 1:
+        started.append(circular.circularId)
+        if circular.circularId == 1:
             while 3 not in started:
                 await asyncio.sleep(0)
             first_finished = True
-        elif circular.number == 3:
+        elif circular.circularId == 3:
             third_started_before_first_finished = not first_finished
         else:
             await asyncio.sleep(0)
@@ -622,7 +622,7 @@ def test_quantities_preserve_order_and_continue_after_annotation_and_quantity_fa
     )
 
     def fake_annotation(circular):
-        if circular.number == 1:
+        if circular.circularId == 1:
             raise RuntimeError("annotation timed out")
         return annotated(circular)
 

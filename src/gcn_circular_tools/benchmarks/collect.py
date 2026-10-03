@@ -34,7 +34,7 @@ def download_circulars(start: int, end: int) -> list[Circular]:
         if circular is None:
             click.echo(f"Skipping {identifier}: circular not found.", err=True)
             continue
-        if circular.number != identifier:
+        if circular.circularId != identifier:
             raise click.ClickException(f"Could not read circular {identifier}: circularId must match the requested ID")
         circulars.append(json.loads(circular.to_json()))
     return circulars

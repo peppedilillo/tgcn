@@ -30,7 +30,7 @@ def _format_circular(circular: Circular, segments: list[Segment]) -> str:
     date = circular.date.astimezone(UTC).strftime("%y/%m/%d %H:%M:%S GMT")
     header = [
         "TITLE:   GCN CIRCULAR",
-        f"NUMBER:  {circular.number}",
+        f"NUMBER:  {circular.circularId}",
         f"SUBJECT: {circular.subject}",
         f"DATE:    {date}",
         f"FROM:    {circular.submitter}",

@@ -27,7 +27,7 @@ from gcn_circular_parser.segmenter import Line
 from gcn_circular_parser.segmenter import Segment
 
 QUANTITY_CONTEXT = {
-    "number": 12345,
+    "circularId": 12345,
     "subject": "A test circular",
     "date": datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC),
     "submitter": "A Submitter",
@@ -356,7 +356,7 @@ def test_requests_structured_quantities_from_segments(monkeypatch):
 
     assert extract_test_quantities(segments) == [quantity]
     assert responses.request["input"] == (
-        '{"number":12345,"subject":"A test circular",'
+        '{"circularId":12345,"subject":"A test circular",'
         '"date":"2026-01-02T03:04:05Z","submitter":"A Submitter",'
         '"segments":[{"id":0,"value":"Authors report:"},'
         '{"id":1,"value":"The event triggered at 2026-01-02T03:04:05Z."}]}'
@@ -493,7 +493,7 @@ def test_rejects_a_sigma_token_that_only_matches_part_of_source_numbers(monkeypa
 
 def test_rejects_a_token_copied_from_the_header(monkeypatch):
     """Header values provide context but are not valid token sources."""
-    quantity = redshift(0, str(QUANTITY_CONTEXT["number"]))
+    quantity = redshift(0, str(QUANTITY_CONTEXT["circularId"]))
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
     with pytest.raises(llm.ModelOutputError, match="token absent"):

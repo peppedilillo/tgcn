@@ -30,11 +30,6 @@ class Circular(BaseModel):
     body: str
 
     @property
-    def number(self) -> int:
-        """Return the GCN circular ID."""
-        return self.circularId
-
-    @property
     def date(self) -> datetime:
         """Return the publication time as a UTC datetime."""
         return datetime(1970, 1, 1, tzinfo=UTC) + timedelta(milliseconds=self.createdOn)
@@ -108,7 +103,7 @@ def extract_quantities(
     ]
     return llm.extract_quantities(
         model_segments,
-        number=circular.number,
+        circularId=circular.circularId,
         subject=circular.subject,
         date=circular.date,
         submitter=circular.submitter,

@@ -34,7 +34,7 @@ def test_accepts_a_valid_circular():
     """A circular accepts a positive number and timezone-aware date."""
     circular = Circular(**circular_data())
 
-    assert circular.number == 1
+    assert circular.circularId == 1
     assert circular.date == datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
@@ -142,7 +142,7 @@ def test_quantity_extraction_drops_only_tables_longer_than_eleven_lines(monkeypa
     assert [segment.id for segment in captured] == [0, 1, 2, 4]
     assert [segment.kind for segment in captured] == ["authors", "table", "other", "other"]
     assert captured_context == {
-        "number": circular.number,
+        "circularId": circular.circularId,
         "subject": circular.subject,
         "date": circular.date,
         "submitter": circular.submitter,
@@ -171,8 +171,8 @@ def test_preserves_extra_gcn_fields_when_round_tripping_json(circular_json):
     assert json.loads(circular.to_json()) == source
 
 
-def test_preserves_extra_fields_named_after_convenience_properties():
-    """Source extras do not conflict with derived number and date properties."""
+def test_preserves_extra_fields_named_number_and_date():
+    """Source extras retain names used by former and derived fields."""
     source = {
         "circularId": 1,
         "createdOn": 1767225600001,
@@ -184,7 +184,8 @@ def test_preserves_extra_fields_named_after_convenience_properties():
     }
     circular = Circular.from_json(json.dumps(source).encode())
 
-    assert circular.number == 1
+    assert circular.circularId == 1
+    assert circular.number == "source number"
     assert circular.date == datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=1)
     assert circular.model_extra == {"number": "source number", "date": {"source": "date"}}
     assert json.loads(circular.to_json()) == source
