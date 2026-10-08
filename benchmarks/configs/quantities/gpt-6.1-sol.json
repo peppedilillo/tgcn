@@ -5,9 +5,9 @@
   "quantities": [
     {
       "model": "openai/gpt-6.1-sol",
-      "max_output_tokens": 8192,
+      "max_output_tokens": 16384,
       "reasoning": {
-        "effort": "low"
+        "effort": "medium"
       },
       "text": {
         "verbosity": "low"

@@ -32,5 +32,6 @@ handbook.md
 .env
 
 # other artifacts
+_notes_*
 .eval-artifacts/
 *.jsonl.lock

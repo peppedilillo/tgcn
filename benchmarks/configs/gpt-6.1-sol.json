@@ -2,21 +2,24 @@
   "connection": {
     "base_url": "https://openrouter.ai/api/v1"
   },
-    "lines": [
+  "lines": [
     {
-      "model": "deepseek/deepseek-v4.1-flash",
+      "model": "openai/gpt-6-luna",
       "max_output_tokens": 1024,
       "reasoning": {
         "effort": "low"
+      },
+      "text": {
+        "verbosity": "low"
       }
     }
   ],
   "quantities": [
     {
-      "model": "deepseek/deepseek-v4.1-flash",
-      "max_output_tokens": 8192,
+      "model": "openai/gpt-6.1-sol",
+      "max_output_tokens": 16384,
       "reasoning": {
-        "effort": "low"
+        "effort": "medium"
       }
     }
   ]
