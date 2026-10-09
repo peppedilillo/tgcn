@@ -1,10 +1,13 @@
-"""Shared display helpers for circulars annotated with reported quantities."""
+"""Shared display helpers for circulars, claims, quantities, and model calls."""
 
-from datetime import UTC
+from dataclasses import fields, is_dataclass
+from datetime import UTC, tzinfo
+from decimal import Decimal
+from enum import Enum
 
 import click
 
-from gcn_circular_parser import llm, reported
+from gcn_circular_parser import llm, normalized, reported
 from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.segmenter import Segment
 
@@ -36,6 +39,68 @@ QUANTITY_PREFIX = {
     "flux": "FLX",
     "fluence": "FLU",
 }
+
+
+DISPLAY_FIELD_NAMES: dict[type[object], dict[str, str]] = {
+    normalized.EnergyBand: {"start": "start_keV", "end": "end_keV"},
+    normalized.RelativeTime: {"offset": "offset_seconds"},
+    normalized.T90: {"value": "value_seconds", "uncertainty": "uncertainty_seconds"},
+    normalized.T50: {"value": "value_seconds", "uncertainty": "uncertainty_seconds"},
+    normalized.Flux: {"integration_duration": "integration_duration_seconds"},
+    normalized.Fluence: {
+        "value": "value_erg_per_cm2",
+        "uncertainty": "uncertainty_erg_per_cm2",
+        "integration_duration": "integration_duration_seconds",
+    },
+    normalized.SkyPosition: {"ra": "ra_degrees", "dec": "dec_degrees"},
+    normalized.Circle: {"radius": "radius_degrees"},
+    normalized.RadialSystematic: {"error": "error_degrees"},
+    normalized.SystematicMixtureComponent: {"error": "error_degrees", "weight": "weight_percent"},
+    normalized.Rectangle: {
+        "ra_minus": "ra_minus_degrees",
+        "ra_plus": "ra_plus_degrees",
+        "dec_minus": "dec_minus_degrees",
+        "dec_plus": "dec_plus_degrees",
+    },
+    normalized.Ellipse: {
+        "semi_major": "semi_major_degrees",
+        "semi_minor": "semi_minor_degrees",
+        "orientation": "orientation_degrees",
+    },
+    normalized.Annulus: {
+        "inner_radius": "inner_radius_degrees",
+        "outer_radius": "outer_radius_degrees",
+    },
+}
+
+
+def display_value(value: object, *, exponential: bool = False) -> object:
+    """Return a JSON-ready value for terminal display only."""
+    if isinstance(value, Decimal):
+        return format(value, "E") if exponential else str(value)
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, tzinfo):
+        return value.tzname(None) or str(value)
+    if is_dataclass(value) and not isinstance(value, type):
+        field_names = DISPLAY_FIELD_NAMES.get(type(value), {})
+        return {
+            "type": type(value).__name__,
+            **{
+                field_names.get(field.name, field.name): display_value(
+                    getattr(value, field.name),
+                    exponential=exponential
+                    or isinstance(value, (normalized.Flux, normalized.Fluence))
+                    and field.name in {"value", "uncertainty"},
+                )
+                for field in fields(value)
+            },
+        }
+    if isinstance(value, (tuple, list)):
+        return [display_value(item, exponential=exponential) for item in value]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    raise TypeError(f"Cannot display {type(value).__name__}.")
 
 
 def format_call_summary(calls: list[tuple[str, llm.Meta]]) -> str:
@@ -115,6 +180,19 @@ def format_quantity_tags(indexed: list[tuple[str, reported.Quantity]]) -> str:
     return " " + " ".join(format_quantity_identifier(index, quantity) for index, quantity in indexed)
 
 
+def format_circular_header(circular: Circular) -> str:
+    date = circular.date.astimezone(UTC).strftime("%y/%m/%d %H:%M:%S GMT")
+    return "\n".join(
+        [
+            "TITLE:   GCN CIRCULAR",
+            f"NUMBER:  {circular.circularId}",
+            f"SUBJECT: {circular.subject}",
+            f"DATE:    {date}",
+            f"FROM:    {circular.submitter}",
+        ]
+    )
+
+
 def format_annotated_circular(
     circular: Circular,
     segments: list[Segment],
@@ -123,19 +201,12 @@ def format_annotated_circular(
     references: list[str],
 ) -> str:
     """Return a quantity-annotated circular with a reference section."""
-    date = circular.date.astimezone(UTC).strftime("%y/%m/%d %H:%M:%S GMT")
-    header = [
-        "TITLE:   GCN CIRCULAR",
-        f"NUMBER:  {circular.circularId}",
-        f"SUBJECT: {circular.subject}",
-        f"DATE:    {date}",
-        f"FROM:    {circular.submitter}",
-    ]
+    header = format_circular_header(circular)
     body = "\n\n".join(
         f"{click.style(f'[{KIND_PREFIX[segment.kind]}{segment.id:02d}]', fg=KIND_COLOR[segment.kind])} "
         f"{segment.value}{format_quantity_tags(quantities_for_segment(indexed, segment.id))}"
         for segment in segments
     )
     if not indexed:
-        return "\n".join([*header, "", body])
-    return "\n".join([*header, "", body, "", section_title, *references])
+        return "\n".join([header, "", body])
+    return "\n".join([header, "", body, "", section_title, *references])

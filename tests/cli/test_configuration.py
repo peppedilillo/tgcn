@@ -10,12 +10,13 @@ from gcn_circular_parser import circulars, llm
 from gcn_circular_parser.segmenter import AnnotatedLine
 from gcn_circular_tools import _circular
 from gcn_circular_tools.benchmarks import run
-from gcn_circular_tools.cli import normalize, report, segment
+from gcn_circular_tools.cli import normalize, parse, report, segment
 
 COMMANDS = [
     pytest.param(segment.main, None, id="segment"),
     pytest.param(report.main, None, id="report"),
     pytest.param(normalize.main, None, id="normalize"),
+    pytest.param(parse.main, None, id="parse"),
     pytest.param(run.main, "lines", id="run-lines"),
     pytest.param(run.main, "quantities", id="run-quantities"),
 ]
@@ -109,10 +110,18 @@ def test_commands_use_configured_connection_and_attempts(command, subcommand, in
         record("quantities", client, settings)
         return []
 
+    def extract_claims(circular, segments, quantities, *, client, settings, on_call):
+        record("claims", client, settings)
+        return []
+
     monkeypatch.setattr(circulars, "annotate_lines", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
+    monkeypatch.setattr(circulars, "extract_claims", extract_claims)
 
     result = CliRunner().invoke(command, arguments(subcommand, inputs, config_path), input=inputs[2])
 
     assert result.exit_code == 0, result.exception
-    assert calls == (["lines"] if command is segment.main or subcommand == "lines" else ["lines", "quantities"])
+    expected = ["lines"] if command is segment.main or subcommand == "lines" else ["lines", "quantities"]
+    if command is parse.main:
+        expected.append("claims")
+    assert calls == expected

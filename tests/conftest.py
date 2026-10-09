@@ -12,7 +12,7 @@ def config_path(tmp_path, monkeypatch):
     from _llm_samples import configuration_data
 
     path = tmp_path / "config.json"
-    path.write_text(json.dumps(configuration_data()))
+    path.write_text(json.dumps(configuration_data() | {"claims": [{"model": "claim-model"}]}))
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     return path
 

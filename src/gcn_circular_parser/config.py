@@ -28,6 +28,7 @@ class Configuration(BaseModel):
     connection: Connection
     lines: list[dict[str, JsonValue]] | None = Field(default=None, min_length=1)
     quantities: list[dict[str, JsonValue]] | None = Field(default=None, min_length=1)
+    claims: list[dict[str, JsonValue]] | None = Field(default=None, min_length=1)
 
     @classmethod
     def load(cls, path: Path | str) -> Self:
@@ -46,7 +47,7 @@ class Configuration(BaseModel):
 
         return cls.model_validate_json(Path(path).read_bytes())
 
-    @field_validator("lines", "quantities")
+    @field_validator("lines", "quantities", "claims")
     @classmethod
     def validate_models(cls, attempts: list[dict[str, JsonValue]] | None) -> list[dict[str, JsonValue]] | None:
         """Require a model name while preserving all request parameters."""

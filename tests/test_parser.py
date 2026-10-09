@@ -2,11 +2,14 @@
 
 from datetime import UTC, datetime
 import traceback
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from _llm_samples import configuration_data
+from _reported_samples import event_time, magnitude
 
-from gcn_circular_parser import circulars, llm, segmenter
+from gcn_circular_parser import circulars, claims, llm, normalized, reported, segmenter
 from gcn_circular_parser.config import Configuration
 from gcn_circular_parser.parser import Parser
 from gcn_circular_parser.segmenter import AnnotatedLine, Segment
@@ -359,6 +362,48 @@ def test_supplied_segments_skip_annotation_and_segmentation(configuration_json, 
             "Quantity extraction is not configured",
             id="supplied-segments-need-quantities",
         ),
+        pytest.param(
+            "extract_claims",
+            "claims",
+            {},
+            "Claims extraction is not configured",
+            id="claims-required-before-earlier-stages",
+        ),
+        pytest.param(
+            "extract_claims",
+            "claims",
+            {"segments": [], "quantities": []},
+            "Claims extraction is not configured",
+            id="supplied-inputs-need-claims",
+        ),
+        pytest.param(
+            "extract_claims",
+            "quantities",
+            {},
+            "Quantity extraction is not configured",
+            id="claims-need-quantities-before-annotation",
+        ),
+        pytest.param(
+            "extract_claims",
+            "quantities",
+            {"segments": []},
+            "Quantity extraction is not configured",
+            id="claims-with-segments-need-quantities",
+        ),
+        pytest.param(
+            "extract_claims",
+            "lines",
+            {},
+            "Line annotation is not configured",
+            id="claims-need-lines-for-missing-segments",
+        ),
+        pytest.param(
+            "extract_claims",
+            "lines",
+            {"quantities": []},
+            "Line annotation is not configured",
+            id="claims-with-quantities-still-need-lines",
+        ),
     ],
 )
 def test_missing_stage_fails_before_any_calls(
@@ -371,6 +416,7 @@ def test_missing_stage_fails_before_any_calls(
 ):
     """Unsupported operations fail before model work or callbacks begin."""
     data = Configuration.model_validate_json(configuration_json).model_dump(mode="json")
+    data["claims"] = [{"model": "claim-model"}]
     del data[missing_stage]
     parser = Parser(configuration=Configuration.model_validate(data), api_key="made-up-api-key")
     circular = circulars.Circular(
@@ -382,8 +428,12 @@ def test_missing_stage_fails_before_any_calls(
     )
     annotate = Mock(side_effect=AssertionError("No annotation should start"))
     extract = Mock(side_effect=AssertionError("No extraction should start"))
+    extract_claims = Mock(side_effect=AssertionError("No claims extraction should start"))
+    segment = Mock(side_effect=AssertionError("No segmentation should start"))
     monkeypatch.setattr(circulars, "annotate_lines", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
+    monkeypatch.setattr(circulars, "extract_claims", extract_claims)
+    monkeypatch.setattr(segmenter, "segment_lines", segment)
     on_call = Mock()
 
     with pytest.raises(ValueError, match=message):
@@ -391,7 +441,162 @@ def test_missing_stage_fails_before_any_calls(
 
     annotate.assert_not_called()
     extract.assert_not_called()
+    extract_claims.assert_not_called()
+    segment.assert_not_called()
     on_call.assert_not_called()
+
+
+@pytest.fixture
+def claims_pipeline(monkeypatch):
+    """Provide independent stage mocks and representative intermediate inputs."""
+    data = configuration_data() | {"claims": [{"model": "claim-model"}, {"model": "fallback"}]}
+    parser = Parser(Configuration.model_validate(data), "made-up-api-key")
+    circular = circulars.Circular(
+        circularId=1,
+        subject="Example",
+        createdOn=1767225600000,
+        submitter="Example",
+        body="Magnitude 20.1.",
+    )
+    stages = SimpleNamespace(
+        annotate=Mock(return_value=[AnnotatedLine(id=0, value=circular.body, kind="other")]),
+        segment=Mock(return_value=[Segment(id=0, value=circular.body, kind="other")]),
+        quantities=Mock(return_value=[magnitude(0)]),
+        claims=Mock(return_value=[]),
+    )
+    monkeypatch.setattr(circulars, "annotate_lines", stages.annotate)
+    monkeypatch.setattr(segmenter, "segment_lines", stages.segment)
+    monkeypatch.setattr(circulars, "extract_quantities", stages.quantities)
+    monkeypatch.setattr(circulars, "extract_claims", stages.claims)
+    return parser, circular, stages
+
+
+@pytest.mark.parametrize("empty", [False, True], ids=["supplied-segments", "empty-segments"])
+def test_claims_supplied_segments_bypass_annotation_and_segmentation(claims_pipeline, empty):
+    """Supplied segments work without annotation configuration, including []."""
+    parser, circular, stages = claims_pipeline
+    parser.configuration.lines = None
+    segments = [] if empty else stages.segment.return_value
+
+    assert parser.extract_claims(circular, segments=segments) is stages.claims.return_value
+
+    stages.annotate.assert_not_called()
+    stages.segment.assert_not_called()
+    stages.quantities.assert_called_once()
+    assert stages.quantities.call_args.args[1] is segments
+    assert stages.claims.call_args.args[1] is segments
+
+
+@pytest.mark.parametrize("empty", [False, True], ids=["supplied-quantities", "empty-quantities"])
+def test_claims_supplied_quantities_bypass_quantity_extraction(claims_pipeline, empty):
+    """Supplied quantities work without their stage configuration, including []."""
+    parser, circular, stages = claims_pipeline
+    parser.configuration.quantities = None
+    quantities = [] if empty else stages.quantities.return_value
+
+    assert (
+        parser.extract_claims(circular, segments=stages.segment.return_value, quantities=quantities)
+        is stages.claims.return_value
+    )
+
+    stages.quantities.assert_not_called()
+    assert stages.claims.call_args.args[2] is quantities
+
+
+def test_claims_supplied_quantities_still_compute_missing_segments(claims_pipeline):
+    """Quantity input bypasses its own stage while missing segments are built."""
+    parser, circular, stages = claims_pipeline
+    parser.configuration.quantities = None
+    quantities = stages.quantities.return_value
+
+    parser.extract_claims(circular, quantities=quantities)
+
+    stages.annotate.assert_called_once()
+    stages.segment.assert_called_once_with(stages.annotate.return_value)
+    stages.quantities.assert_not_called()
+    assert stages.claims.call_args.args[1] is stages.segment.return_value
+    assert stages.claims.call_args.args[2] is quantities
+
+
+@pytest.mark.parametrize(
+    "supply_segments, supply_quantities",
+    [
+        pytest.param(False, False, id="compute-both"),
+        pytest.param(True, False, id="compute-quantities"),
+        pytest.param(False, True, id="compute-segments"),
+    ],
+)
+def test_claim_retries_reuse_inputs_computed_once(claims_pipeline, supply_segments, supply_quantities):
+    """A claims retry reuses inputs without repeating required earlier stages."""
+    parser, circular, stages = claims_pipeline
+    segments = stages.segment.return_value
+    quantities = stages.quantities.return_value
+    kwargs = {}
+    if supply_segments:
+        kwargs["segments"] = segments
+    if supply_quantities:
+        kwargs["quantities"] = quantities
+
+    def attempt(*args, client, settings, on_call):
+        success = stages.claims.call_count == 2
+        on_call(llm.Meta(success, 0.1, None, client.base_url, settings, None))
+        if not success:
+            raise llm.ModelOutputError("Invalid claims output")
+        return stages.claims.return_value
+
+    stages.claims.side_effect = attempt
+
+    assert parser.extract_claims(circular, **kwargs) is stages.claims.return_value
+
+    assert stages.annotate.call_count == stages.segment.call_count == int(not supply_segments)
+    assert stages.quantities.call_count == int(not supply_quantities)
+    if not supply_segments:
+        stages.segment.assert_called_once_with(stages.annotate.return_value)
+    if not supply_quantities:
+        assert stages.quantities.call_args.args[1] is segments
+    assert stages.claims.call_count == 2
+    first, retry = stages.claims.call_args_list
+    assert first.args[0] is retry.args[0] is circular
+    assert first.args[1] is retry.args[1] is segments
+    assert first.args[2] is retry.args[2] is quantities
+
+
+@pytest.mark.parametrize("supply_segments", [False, True], ids=["compute-segments", "supplied-segments"])
+@pytest.mark.parametrize("supply_quantities", [False, True], ids=["compute-quantities", "supplied-quantities"])
+def test_claim_callbacks_cover_executed_stages_and_retries(claims_pipeline, supply_segments, supply_quantities):
+    """Callbacks receive each executed model stage and both claims attempts."""
+    parser, circular, stages = claims_pipeline
+    summaries = []
+    expected = []
+
+    def report(operation):
+        def invoke(*args, client, settings, on_call):
+            success = operation is not stages.claims or operation.call_count == 2
+            summary = llm.Meta(success, 0.1, None, client.base_url, settings, None)
+            expected.append(summary)
+            on_call(summary)
+            if not success:
+                raise llm.ModelOutputError("Invalid claims output")
+            return operation.return_value
+
+        return invoke
+
+    for operation in (stages.annotate, stages.quantities, stages.claims):
+        operation.side_effect = report(operation)
+    kwargs = {}
+    if supply_segments:
+        kwargs["segments"] = stages.segment.return_value
+    if supply_quantities:
+        kwargs["quantities"] = stages.quantities.return_value
+
+    parser.extract_claims(circular, on_call=summaries.append, **kwargs)
+
+    assert stages.annotate.call_count == int(not supply_segments)
+    assert stages.quantities.call_count == int(not supply_quantities)
+    assert stages.claims.call_count == 2
+    assert len(summaries) == 2 + int(not supply_segments) + int(not supply_quantities)
+    assert all(actual is emitted for actual, emitted in zip(summaries, expected, strict=True))
+    assert [summary.success for summary in summaries] == [True] * (len(summaries) - 2) + [False, True]
 
 
 def test_annotation_does_not_require_quantity_configuration(configuration_json, monkeypatch):
@@ -412,3 +617,72 @@ def test_annotation_does_not_require_quantity_configuration(configuration_json, 
 
     assert parser.annotate_lines(circular) is lines
     annotate.assert_called_once()
+
+
+def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
+    """Parsing runs each stage and returns normalized upper limits."""
+    parser, circular, stages = claims_pipeline
+    quantity = magnitude(0, is_upper_limit=True)
+    stages.quantities.return_value = [quantity]
+    stages.claims.return_value = [claims.Claim[reported.Quantity](of_="s.burst", assertions=[], measures=[quantity])]
+    callback = Mock()
+    for operation in (stages.annotate, stages.quantities, stages.claims):
+
+        def invoke(*args, client, settings, on_call, operation=operation):
+            on_call(llm.Meta(True, 0.1, None, client.base_url, settings, None))
+            return operation.return_value
+
+        operation.side_effect = invoke
+
+    (result,) = parser.parse(circular, on_call=callback)
+
+    for operation in (stages.annotate, stages.segment, stages.quantities, stages.claims):
+        operation.assert_called_once()
+    assert callback.call_count == 3
+    assert isinstance(result, claims.Claim[normalized.Quantity])
+    assert isinstance(result.measures[0], normalized.UpperLimit)
+    assert result.measures[0] == normalized.normalize(quantity)
+    assert stages.claims.return_value[0].measures[0] is quantity
+
+
+def test_parse_preserves_claims_without_measurements(claims_pipeline):
+    """Classification-only claims retain their subject, aliases, and assertions."""
+    parser, circular, stages = claims_pipeline
+    original = claims.Claim[reported.Quantity](
+        of_="s.star",
+        aliases=["Catalog star"],
+        assertions=[claims.Assertion(proposition=claims.Class(name=claims.SciClass.STAR))],
+    )
+    stages.claims.return_value = [original]
+
+    (result,) = parser.parse(circular)
+
+    assert result.of_ == original.of_
+    assert result.aliases == original.aliases
+    assert result.assertions == original.assertions
+    assert result.measures == []
+
+
+def test_parse_resolves_year_using_publication_date(claims_pipeline):
+    """A two-digit year is resolved relative to the circular's UTC year."""
+    parser, circular, stages = claims_pipeline
+    quantity = event_time(0)
+    quantity.value.date.year.text = "26"
+    stages.claims.return_value = [claims.Claim[reported.Quantity](of_="s.burst", assertions=[], measures=[quantity])]
+
+    (result,) = parser.parse(circular)
+
+    assert isinstance(result.measures[0], normalized.DetectionTime)
+    assert result.measures[0].value.year == 2026
+    assert result.measures[0].value.timezone == UTC
+
+
+def test_parse_propagates_normalization_failure(claims_pipeline):
+    """Unusable quantities are not silently dropped from parsed claims."""
+    parser, circular, stages = claims_pipeline
+    quantity = event_time(0)
+    quantity.value.date.year.text = "123"
+    stages.claims.return_value = [claims.Claim[reported.Quantity](of_="s.burst", assertions=[], measures=[quantity])]
+
+    with pytest.raises(ValueError, match="two- or four-digit year"):
+        parser.parse(circular)

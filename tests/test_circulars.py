@@ -7,6 +7,7 @@ from datetime import timedelta
 from datetime import timezone
 from io import BytesIO
 import json
+from unittest.mock import Mock
 
 from _reported_samples import event_time
 from pydantic import ValidationError
@@ -252,6 +253,47 @@ def test_forwards_call_configuration_results_and_summaries(monkeypatch, operatio
     assert captured["client"] is client
     assert captured["settings"] is settings
     assert captured["on_call"] is callback
+    assert summaries == [summary]
+
+
+def test_claim_extraction_forwards_header_inputs_and_call_configuration(monkeypatch):
+    """The circular wrapper forwards claims inputs and returns the LLM result."""
+    circular = Circular(**circular_data())
+    segments = [segmenter.Segment(id=3, value="Text", kind="other")]
+    quantities = [event_time(3)]
+    summary = circulars.llm.Meta(True, 1.0, "response", CLIENT.base_url, SETTINGS, None)
+    summaries = []
+    callback = summaries.append
+    result = []
+
+    def extract(*args, **kwargs):
+        kwargs["on_call"](summary)
+        return result
+
+    operation = Mock(side_effect=extract)
+    monkeypatch.setattr(circulars.llm, "extract_claims", operation)
+
+    assert (
+        circulars.extract_claims(circular, segments, quantities, client=CLIENT, settings=SETTINGS, on_call=callback)
+        is result
+    )
+
+    operation.assert_called_once_with(
+        segments,
+        quantities,
+        circularId=circular.circularId,
+        subject=circular.subject,
+        date=circular.date,
+        submitter=circular.submitter,
+        client=CLIENT,
+        settings=SETTINGS,
+        on_call=callback,
+    )
+    assert operation.call_args.args[0] is segments
+    assert operation.call_args.args[1] is quantities
+    assert operation.call_args.kwargs["client"] is CLIENT
+    assert operation.call_args.kwargs["settings"] is SETTINGS
+    assert operation.call_args.kwargs["on_call"] is callback
     assert summaries == [summary]
 
 

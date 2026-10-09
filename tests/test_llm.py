@@ -4,6 +4,7 @@ from _llm_samples import CLIENT, SETTINGS
 
 from datetime import datetime
 from datetime import UTC
+import json
 from types import SimpleNamespace
 from unittest.mock import Mock, MagicMock
 
@@ -16,6 +17,7 @@ from pydantic import ValidationError
 import pytest
 
 from gcn_circular_parser import llm
+from gcn_circular_parser import claims
 from gcn_circular_parser import reported
 from gcn_circular_parser.llm import _LineAnnotation
 from gcn_circular_parser.llm import _LineAnnotations
@@ -47,6 +49,23 @@ def retry_test_quantities(segments, **kwargs):
 def extract_test_quantities(segments, **kwargs):
     """Extract quantities with a representative circular header."""
     return extract_quantities(segments, **QUANTITY_CONTEXT, **({"client": CLIENT, "settings": SETTINGS} | kwargs))
+
+
+def extract_test_claims(segments, quantities, **kwargs):
+    """Extract claims with the same header context as quantities."""
+    return llm.extract_claims(
+        segments, quantities, **QUANTITY_CONTEXT, **({"client": CLIENT, "settings": SETTINGS} | kwargs)
+    )
+
+
+def model_claim(of_="s.id-0", *, measures=(), assertions=()):
+    """Return a model claim containing quantity identifiers."""
+    return claims.Claim[str](of_=of_, assertions=list(assertions), measures=list(measures), aliases=[])
+
+
+@pytest.fixture
+def claim_segments():
+    return [Segment(id=7, value="A source has magnitude 20.1 and redshift 0.1.", kind="other")]
 
 
 class Responses:
@@ -83,6 +102,182 @@ def install_openai(monkeypatch, *parsed):
     sdk.responses = responses
     monkeypatch.setattr(llm, "OpenAI", Mock(return_value=sdk))
     return responses
+
+
+def test_claim_input_contains_headers_segments_and_identified_quantities(monkeypatch, claim_segments):
+    """Claims receive source context and serialized quantities in input order."""
+    quantities = [magnitude(7), redshift(7)]
+    responses = install_openai(monkeypatch, llm._Claims(claims=[]))
+
+    extract_test_claims(claim_segments, quantities)
+
+    assert json.loads(responses.request["input"]) == {
+        **QUANTITY_CONTEXT,
+        "date": QUANTITY_CONTEXT["date"].isoformat().replace("+00:00", "Z"),
+        "segments": [{"id": segment.id, "value": segment.value} for segment in claim_segments],
+        "quantities": {
+            "{q.magnitude_0}": quantities[0].model_dump(mode="json"),
+            "{q.redshift_1}": quantities[1].model_dump(mode="json"),
+        },
+    }
+
+
+def test_claim_response_schema_uses_identifiers_without_quantity_definitions(monkeypatch, claim_segments):
+    """The response describes references rather than new measurements."""
+    responses = install_openai(monkeypatch, llm._Claims(claims=[]))
+
+    extract_test_claims(claim_segments, [magnitude(7)])
+
+    schema = responses.request["text_format"].model_json_schema()
+    claim_ref = schema["properties"]["claims"]["items"]["$ref"].split("/")[-1]
+    measures = schema["$defs"][claim_ref]["properties"]["measures"]
+    assert measures["type"] == "array"
+    assert measures["items"] == {"type": "string"}
+    assert schema["$defs"].keys().isdisjoint(llm._Quantities.model_json_schema()["$defs"])
+
+
+def test_claim_identifiers_resolve_to_original_quantities(monkeypatch, claim_segments):
+    """Returned measurements preserve reference order and object identity."""
+    quantities = [magnitude(7), redshift(7)]
+    install_openai(monkeypatch, llm._Claims(claims=[model_claim(measures=["{q.redshift_1}", "{q.magnitude_0}"])]))
+
+    (claim,) = extract_test_claims(claim_segments, quantities)
+
+    assert len(claim.measures) == 2
+    assert claim.measures[0] is quantities[1]
+    assert claim.measures[1] is quantities[0]
+
+
+@pytest.mark.parametrize(
+    "reference, error_type",
+    [
+        pytest.param(0, "string_type", id="integer"),
+        pytest.param(0.0, "string_type", id="integral-float"),
+        pytest.param(0.5, "string_type", id="fractional-float"),
+        pytest.param(True, "string_type", id="boolean"),
+    ],
+)
+def test_claim_response_rejects_invalid_quantity_identifiers(monkeypatch, claim_segments, reference, error_type):
+    """Invalid references fail schema validation through SDK response parsing."""
+    payload = {"claims": [model_claim().model_dump() | {"measures": [reference]}]}
+    with pytest.raises(ValidationError) as invalid:
+        llm._Claims.model_validate(payload)
+    assert invalid.value.errors()[0]["loc"] == ("claims", 0, "measures", 0)
+    assert invalid.value.errors()[0]["type"] == error_type
+    install_openai(monkeypatch, invalid.value)
+
+    with pytest.raises(llm.ModelOutputError) as caught:
+        extract_test_claims(claim_segments, [magnitude(7)])
+
+    assert caught.value.__cause__ is invalid.value
+
+
+def test_claim_response_rejects_unknown_quantity_identifier(monkeypatch, claim_segments):
+    """An unknown identifier cannot resolve to a measurement."""
+    install_openai(monkeypatch, llm._Claims(claims=[model_claim(measures=["missing"])]))
+
+    with pytest.raises(llm.ModelOutputError, match="unknown quantity: 'missing'"):
+        extract_test_claims(claim_segments, [magnitude(7)])
+
+
+@pytest.fixture(
+    params=[
+        claims.Relation(to="s.id-1"),
+        claims.Counterpart(to="s.id-1"),
+        claims.Host(to="s.id-1"),
+        claims.LocalizationCompatible(to="s.id-1"),
+        claims.CommonOrigin(of_=["s.id-0", "s.id-1"]),
+        claims.Not(proposition=claims.Relation(to="s.id-1")),
+        claims.Not(proposition=claims.Counterpart(to="s.id-1")),
+        claims.Not(proposition=claims.Host(to="s.id-1")),
+        claims.Not(proposition=claims.LocalizationCompatible(to="s.id-1")),
+        claims.Not(proposition=claims.CommonOrigin(of_=["s.id-0", "s.id-1"])),
+    ],
+    ids=[
+        "relation",
+        "counterpart",
+        "host",
+        "localization-compatible",
+        "common-origin",
+        "negated-relation",
+        "negated-counterpart",
+        "negated-host",
+        "negated-localization-compatible",
+        "negated-common-origin",
+    ],
+)
+def subject_proposition(request):
+    return request.param
+
+
+def test_claim_response_rejects_unknown_subject(monkeypatch, claim_segments, subject_proposition):
+    """All relations require a claim for each referenced subject."""
+    assertion = claims.Assertion(proposition=subject_proposition)
+    install_openai(monkeypatch, llm._Claims(claims=[model_claim(assertions=[assertion])]))
+
+    with pytest.raises(llm.ModelOutputError, match=r"unknown subject: 's\.id-1'"):
+        extract_test_claims(claim_segments, [])
+
+
+def test_claim_response_resolves_subjects_declared_later(monkeypatch, claim_segments, subject_proposition):
+    """A relation can refer to a later subject without measurements."""
+    assertion = claims.Assertion(proposition=subject_proposition)
+    install_openai(
+        monkeypatch,
+        llm._Claims(claims=[model_claim(assertions=[assertion]), model_claim("s.id-1")]),
+    )
+
+    result = extract_test_claims(claim_segments, [])
+
+    assert [claim.of_ for claim in result] == ["s.id-0", "s.id-1"]
+    assert result[0].assertions == [assertion]
+
+
+@pytest.mark.parametrize("has_quantities", [False, True], ids=["no-quantities", "unused-quantity"])
+def test_claims_can_have_no_measurements(monkeypatch, claim_segments, has_quantities):
+    """Classification claims survive without associated measurements."""
+    assertion = claims.Assertion(proposition=claims.Class(name=claims.SciClass.GALAXY))
+    install_openai(monkeypatch, llm._Claims(claims=[model_claim(assertions=[assertion])]))
+
+    (claim,) = extract_test_claims(claim_segments, [magnitude(7)] if has_quantities else [])
+
+    assert claim.measures == []
+    assert claim.assertions == [assertion]
+
+
+def test_quantities_can_be_shared_between_claims(monkeypatch, claim_segments):
+    """Multiple claims can refer to the same original measurement object."""
+    quantity = magnitude(7)
+    install_openai(
+        monkeypatch,
+        llm._Claims(
+            claims=[model_claim(measures=["{q.magnitude_0}"]), model_claim("s.id-1", measures=["{q.magnitude_0}"])]
+        ),
+    )
+
+    first, second = extract_test_claims(claim_segments, [quantity])
+
+    assert first.measures[0] is second.measures[0] is quantity
+
+
+@pytest.mark.parametrize("reference", ["quantity", "subject"])
+def test_claim_reference_failures_appear_in_callback_metadata(monkeypatch, claim_segments, reference):
+    """Reference validation reports its failure as response processing."""
+    if reference == "quantity":
+        parsed = model_claim(measures=["{q.magnitude_0}"])
+    else:
+        parsed = model_claim(assertions=[claims.Assertion(proposition=claims.Relation(to="missing"))])
+    install_openai(monkeypatch, llm._Claims(claims=[parsed]))
+    summaries = []
+
+    with pytest.raises(llm.ModelOutputError) as caught:
+        extract_test_claims(claim_segments, [], on_call=summaries.append)
+
+    (summary,) = summaries
+    assert not summary.success
+    assert summary.error.phase is llm.CallPhase.PROCESSING
+    assert summary.error.type == "ModelOutputError"
+    assert str(caught.value) in summary.error.message
 
 
 @pytest.mark.parametrize(

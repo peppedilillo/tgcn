@@ -12,7 +12,7 @@ def test_loads_configuration_fixture(configuration_json):
     """Saved configurations load without losing request parameters."""
     configuration = Configuration.model_validate_json(configuration_json)
 
-    assert configuration.model_dump(mode="json") == json.loads(configuration_json)
+    assert configuration.model_dump(mode="json") == {"claims": None, **json.loads(configuration_json)}
 
 
 def test_loads_configuration_file(configuration_json, tmp_path):
@@ -22,7 +22,7 @@ def test_loads_configuration_file(configuration_json, tmp_path):
 
     configuration = Configuration.load(path)
 
-    assert configuration.model_dump(mode="json") == json.loads(configuration_json)
+    assert configuration.model_dump(mode="json") == {"claims": None, **json.loads(configuration_json)}
 
 
 @pytest.fixture
@@ -31,6 +31,7 @@ def configuration():
         "connection": {"base_url": "https://llm.example/v1"},
         "lines": [{"model": "line-model"}],
         "quantities": [{"model": "quantity-model"}],
+        "claims": [{"model": "claim-model"}],
     }
 
 
@@ -64,7 +65,7 @@ def configuration():
         ),
     ],
 )
-@pytest.mark.parametrize("stage", ["lines", "quantities"])
+@pytest.mark.parametrize("stage", ["lines", "quantities", "claims"])
 def test_preserves_complete_ordered_attempts(configuration, stage, attempts):
     """JSON loading preserves order and values without merging or defaults."""
     configuration[stage] = attempts
@@ -84,7 +85,7 @@ def test_requires_connection(configuration):
     assert caught.value.errors()[0]["type"] == "missing"
 
 
-@pytest.mark.parametrize("stage", ["lines", "quantities"])
+@pytest.mark.parametrize("stage", ["lines", "quantities", "claims"])
 @pytest.mark.parametrize("omitted", [True, False], ids=["omitted", "null"])
 def test_unconfigured_stages_are_optional(configuration, stage, omitted):
     if omitted:
@@ -95,6 +96,7 @@ def test_unconfigured_stages_are_optional(configuration, stage, omitted):
     loaded = Configuration.model_validate_json(json.dumps(configuration))
 
     assert getattr(loaded, stage) is None
+    assert loaded.model_dump(mode="json")[stage] is None
 
 
 @pytest.mark.parametrize(
@@ -139,7 +141,7 @@ def test_rejects_invalid_connections(configuration, connection, location, error_
         pytest.param([{"model": "primary"}, {}], "value_error", id="invalid-fallback"),
     ],
 )
-@pytest.mark.parametrize("stage", ["lines", "quantities"])
+@pytest.mark.parametrize("stage", ["lines", "quantities", "claims"])
 def test_rejects_invalid_stage_attempts(configuration, stage, attempts, error_type):
     configuration[stage] = attempts
 

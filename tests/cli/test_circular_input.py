@@ -11,11 +11,12 @@ import pytest
 
 from gcn_circular_parser import circulars
 from gcn_circular_tools.cli import normalize
+from gcn_circular_tools.cli import parse
 from gcn_circular_tools.cli import print as print_circular
 from gcn_circular_tools.cli import report
 from gcn_circular_tools.cli import segment
 
-COMMANDS = [print_circular.main, report.main, normalize.main, segment.main]
+COMMANDS = [print_circular.main, report.main, normalize.main, segment.main, parse.main]
 
 
 @pytest.mark.parametrize("command", COMMANDS)

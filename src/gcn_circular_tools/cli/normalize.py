@@ -1,11 +1,6 @@
 """Print a circular with normalized quantities."""
 
-from dataclasses import fields
-from dataclasses import is_dataclass
-from datetime import tzinfo
 from datetime import UTC
-from decimal import Decimal
-from enum import Enum
 import json
 
 from pathlib import Path
@@ -20,67 +15,7 @@ from gcn_circular_parser.segmenter import Segment
 
 from .. import _configuration, _display, _pipeline
 from .._circular import read_circular_source
-
-DISPLAY_FIELD_NAMES: dict[type[object], dict[str, str]] = {
-    normalized.EnergyBand: {"start": "start_keV", "end": "end_keV"},
-    normalized.RelativeTime: {"offset": "offset_seconds"},
-    normalized.T90: {"value": "value_seconds", "uncertainty": "uncertainty_seconds"},
-    normalized.T50: {"value": "value_seconds", "uncertainty": "uncertainty_seconds"},
-    normalized.Flux: {"integration_duration": "integration_duration_seconds"},
-    normalized.Fluence: {
-        "value": "value_erg_per_cm2",
-        "uncertainty": "uncertainty_erg_per_cm2",
-        "integration_duration": "integration_duration_seconds",
-    },
-    normalized.SkyPosition: {"ra": "ra_degrees", "dec": "dec_degrees"},
-    normalized.Circle: {"radius": "radius_degrees"},
-    normalized.RadialSystematic: {"error": "error_degrees"},
-    normalized.SystematicMixtureComponent: {"error": "error_degrees", "weight": "weight_percent"},
-    normalized.Rectangle: {
-        "ra_minus": "ra_minus_degrees",
-        "ra_plus": "ra_plus_degrees",
-        "dec_minus": "dec_minus_degrees",
-        "dec_plus": "dec_plus_degrees",
-    },
-    normalized.Ellipse: {
-        "semi_major": "semi_major_degrees",
-        "semi_minor": "semi_minor_degrees",
-        "orientation": "orientation_degrees",
-    },
-    normalized.Annulus: {
-        "inner_radius": "inner_radius_degrees",
-        "outer_radius": "outer_radius_degrees",
-    },
-}
-
-
-def _display_value(value: object, *, exponential: bool = False) -> object:
-    """Return a JSON-ready value for terminal display only."""
-    if isinstance(value, Decimal):
-        return format(value, "E") if exponential else str(value)
-    if isinstance(value, Enum):
-        return value.value
-    if isinstance(value, tzinfo):
-        return value.tzname(None) or str(value)
-    if is_dataclass(value) and not isinstance(value, type):
-        field_names = DISPLAY_FIELD_NAMES.get(type(value), {})
-        return {
-            "type": type(value).__name__,
-            **{
-                field_names.get(field.name, field.name): _display_value(
-                    getattr(value, field.name),
-                    exponential=exponential
-                    or isinstance(value, (normalized.Flux, normalized.Fluence))
-                    and field.name in {"value", "uncertainty"},
-                )
-                for field in fields(value)
-            },
-        }
-    if isinstance(value, (tuple, list)):
-        return [_display_value(item, exponential=exponential) for item in value]
-    if value is None or isinstance(value, (str, int, float, bool)):
-        return value
-    raise TypeError(f"Cannot display {type(value).__name__}.")
+from .._display import display_value as _display_value
 
 
 def _format_quantity_reference(

@@ -9,6 +9,7 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import StrictInt
 
+from . import claims
 from . import reported
 from . import llm
 from .segmenter import AnnotatedLine
@@ -103,6 +104,41 @@ def extract_quantities(
     ]
     return llm.extract_quantities(
         model_segments,
+        circularId=circular.circularId,
+        subject=circular.subject,
+        date=circular.date,
+        submitter=circular.submitter,
+        client=client,
+        settings=settings,
+        on_call=on_call,
+    )
+
+
+def extract_claims(
+    circular: Circular,
+    segments: list[Segment],
+    quantities: list[reported.Quantity],
+    *,
+    client: llm.Client,
+    settings: llm.RequestSettings,
+    on_call: Callable[[llm.Meta], None] | None = None,
+) -> list[claims.Claim[reported.Quantity]]:
+    """Extract claims using the circular header, segments, and quantities.
+
+    Args:
+        circular: Source circular supplying header context.
+        segments: Segments derived from this circular's annotated lines.
+        quantities: Quantities extracted from the circular.
+        client: Connection URL and API key.
+        settings: Model request parameters.
+        on_call: Optional call-summary callback. Exceptions propagate.
+
+    Returns:
+        Claims with validated measurement and subject references.
+    """
+    return llm.extract_claims(
+        segments,
+        quantities,
         circularId=circular.circularId,
         subject=circular.subject,
         date=circular.date,

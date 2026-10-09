@@ -26,24 +26,24 @@ parser = Parser(configuration=configuration, api_key=os.environ["LLM_API_KEY"])
 # load a circular downloaded as NASA GCN JSON
 circular = circulars.Circular.from_json(Path("circular.json").read_bytes())
 
-
 calls = []
 # classify the original lines with an LLM
 lines = parser.annotate_lines(circular, on_call=calls.append)
 # group annotated lines into segments without an LLM call
 segments = segmenter.segment_lines(lines)
 # extract using the configured attempts, without repeating annotation
-quantities = parser.extract_quantities(
-    circular,
-    segments=segments,
-    on_call=calls.append,
-)
+quantities = parser.extract_quantities(circular, segments=segments, on_call=calls.append)
+# extract subject classification and subject relations
+claims = parser.extract_claims(circular, segments=segments, quantities=quantities, on_call=calls.append)
+
 # normalize reported values and units without an LLM call
-reference_year = circular.date.astimezone(UTC).year
 normalized_quantities = [
-    normalized.normalize(quantity, reference_year=reference_year)
+    normalized.normalize(quantity, reference_year=circular.date.astimezone(UTC).year)
     for quantity in quantities
 ]
+
+# run all stages and return claims with normalized measurements
+parsed = parser.parse(circular)
 ```
 
 ## Stage configuration
@@ -55,7 +55,8 @@ normalized_quantities = [
   "quantities": [
     {"model": "openai/gpt-6-luna"},
     {"model": "openai/gpt-6-sol"}
-  ]
+  ],
+  "claims": [{"model": "openai/gpt-6-luna"}]
 }
 ```
 
@@ -81,6 +82,10 @@ model_config=benchmarks/configs/gpt-6-luna.json
 uv run print 45521
 uv run segment --config "$model_config" 45521
 uv run report --config "$model_config" 45521
+
+# run the full pipeline with all three stages configured
+uv run parse --config config.json 45521
+uv run parse --config config.json - < circular.json
 
 # run print and monitor tools on stdin
 jq -c 'select(.circularId == 44915)' benchmarks/dataset/data/*.jsonl | uv run segment --config "$model_config" -

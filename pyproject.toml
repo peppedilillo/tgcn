@@ -53,6 +53,7 @@ review = "gcn_circular_tools.benchmarks.review:main"
 print = "gcn_circular_tools.cli.print:main"
 report = "gcn_circular_tools.cli.report:main"
 normalize = "gcn_circular_tools.cli.normalize:main"
+parse = "gcn_circular_tools.cli.parse:main"
 segment = "gcn_circular_tools.cli.segment:main"
 
 [tool.pytest.ini_options]
