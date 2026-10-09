@@ -15,8 +15,9 @@ from .._circular import read_circular_source
 def _format_circular(circular: Circular, parsed: list[claims.Claim[normalized.Quantity]]) -> str:
     payload = [
         {
-            "of_": claim.of_,
+            "subject": claim.subject,
             "aliases": claim.aliases,
+            "citations": claim.citations,
             "assertions": [assertion.model_dump(mode="json") for assertion in claim.assertions],
             "measures": [_display.display_value(quantity) for quantity in claim.measures],
         }

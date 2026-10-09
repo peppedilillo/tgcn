@@ -798,10 +798,12 @@ Supplied quantities map string identifiers to measurement content. Use these
 identifiers in measures; do not extract new quantities. Claims may have no 
 measurements, and quantities need not all appear in claims.
 
+Assign supplied GCN Circular IDs to a subject's citations when the current text
+cites those circulars as reporting or discussing that subject, including comparison
+subjects. Use only the supplied IDs.
+
 A subject is intended to be an astrophysical event or source. A measure is not a 
-subject. Retain a subject if it carries a measurement or a classification/association 
-conclusion contributed by the circular, plus the subjects needed to express those 
-conclusions.
+subject.
 
 Quantity identifiers combine the quantity type and its zero-based input position, 
 for example {q.magnitude_0}.
@@ -831,7 +833,7 @@ aliases without inventing a classification.
 ```json
 {
   "claims": [
-    {"of_": "s.grb", "aliases": ["GRB 240831A", "746763872.54125", "240831100"], "measures": ["{q.detection_time_0}", "{q.localization_1}"], "assertions": [{"proposition": {"kind": "class", "name": "long_grb"}, "qualifier": "uncertain"}]}
+    {"subject": "s.grb", "aliases": ["GRB 240831A", "746763872.54125", "240831100"], "measures": ["{q.detection_time_0}", "{q.localization_1}"], "assertions": [{"proposition": {"kind": "class", "name": "long_grb"}, "qualifier": "uncertain"}], "citations": []}
   ]
 }
 ```
@@ -854,7 +856,7 @@ aliases without inventing a classification.
 ```json
 {
   "claims": [
-    {"of_": "s.grb", "aliases": ["GRB 240831B"], "measures": ["{q.detection_time_0}", "{q.duration_1}", "{q.fluence_2}"], "assertions": []}
+    {"subject": "s.grb", "aliases": ["GRB 240831B"], "measures": ["{q.detection_time_0}", "{q.duration_1}", "{q.fluence_2}"], "assertions": [], "citations": []}
   ]
 }
 ```
@@ -864,20 +866,22 @@ aliases without inventing a classification.
 
 **Circular excerpt:**
 
-[S01] We conducted follow-up observations of GRB 240831C ...
-[S03] We detect the optical counterpart ... and measure a magnitude of r = 18.60 ± 0.05.
+[S01] We conducted follow-up observations of GRB 240831C (Rivera et al., GCN Circ. 101).
+[S03] We detect the optical counterpart (Chen et al., GCN 103; Patel et al., GCN 104; Silva et al., GCN 105; Morgan et al., GCN 106; Rossi et al., GCN 107; Park et al., GCN 108) and measure a magnitude of r = 18.60 ± 0.05.
 
 **Supplied quantities (summarized):**
 
 {q.magnitude_0} = r-band magnitude in S03.
+
+**Supplied citations:** [101, 103, 104, 105, 106, 107, 108]
 
 **Response:**
 
 ```json
 {
   "claims": [
-    {"of_": "s.grb", "aliases": ["GRB 240831C"], "measures": [], "assertions": []},
-    {"of_": "s.optical_counterpart", "aliases": [], "measures": ["{q.magnitude_0}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "asserted"}]}
+    {"subject": "s.grb", "aliases": ["GRB 240831C"], "measures": [], "assertions": [], "citations": [101]},
+    {"subject": "s.optical_counterpart", "aliases": [], "measures": ["{q.magnitude_0}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "asserted"}], "citations": [103, 104, 105, 106, 107, 108]}
   ]
 }
 ```
@@ -887,21 +891,23 @@ aliases without inventing a classification.
 
 **Circular excerpt:**
 
-[S01] We observed the field of GRB 270209A (SVOM burst-id sb27020911) ...
+[S01] We observed the field of GRB 270209A (SVOM burst-id sb27020911) detected by SVOM (Patel et al., GCN 801).
 [S03] ... we do not detect any new source within the error box.
 [S04] We measure the following upper limit ... r > 20.96 AB ...
 
 **Supplied quantities (summarized):**
 
 {q.magnitude_0} = r-band upper limit in S04.
-The search limit concerns the event; no counterpart was detected.
+The search limit goes on the event without creating a new counterpart subject.
+
+**Supplied citations:** [801]
 
 **Response:**
 
 ```json
 {
   "claims": [
-    {"of_": "s.grb", "aliases": ["GRB 270209A", "sb27020911"], "measures": ["{q.magnitude_0}"], "assertions": []}
+    {"subject": "s.grb", "aliases": ["GRB 270209A", "sb27020911"], "measures": ["{q.magnitude_0}"], "assertions": [], "citations": [801]}
   ]
 }
 ```
@@ -925,8 +931,8 @@ SUBJECT: GRB 250412A: ... optical counterpart candidate
 ```json
 {
   "claims": [
-    {"of_": "s.grb", "aliases": ["GRB 250412A", "sb25041206"], "measures": [], "assertions": []},
-    {"of_": "s.uncatalogued_source", "aliases": [], "measures": ["{q.localization_0}", "{q.magnitude_1}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "uncertain"}]}
+    {"subject": "s.grb", "aliases": ["GRB 250412A", "sb25041206"], "measures": [], "assertions": [], "citations": []},
+    {"subject": "s.uncatalogued_source", "aliases": [], "measures": ["{q.localization_0}", "{q.magnitude_1}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "uncertain"}], "citations": []}
   ]
 }
 ```
@@ -948,7 +954,7 @@ The schema has no generic GRB class, so its rejection is not represented.
 ```json
 {
   "claims": [
-    {"of_": "s.bat_trigger", "aliases": ["BAT trigger 1480273"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "solar_flare"}, "qualifier": "asserted"}]}
+    {"subject": "s.bat_trigger", "aliases": ["BAT trigger 1480273"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "solar_flare"}, "qualifier": "asserted"}], "citations": []}
   ]
 }
 ```
@@ -975,9 +981,9 @@ SUBJECT: EP250918a: likely optical counterpart
 ```json
 {
   "claims": [
-    {"of_": "s.xray_transient", "aliases": ["EP250918a"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "xray_transient"}, "qualifier": "asserted"}]},
-    {"of_": "s.new_source", "aliases": [], "measures": ["{q.localization_0}", "{q.magnitude_1}", "{q.magnitude_2}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.xray_transient"}, "qualifier": "uncertain"}]},
-    {"of_": "s.host_galaxy", "aliases": [], "measures": [], "assertions": [{"proposition": {"kind": "host", "to": "s.xray_transient"}, "qualifier": "uncertain"}]}
+    {"subject": "s.xray_transient", "aliases": ["EP250918a"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "xray_transient"}, "qualifier": "asserted"}], "citations": []},
+    {"subject": "s.new_source", "aliases": [], "measures": ["{q.localization_0}", "{q.magnitude_1}", "{q.magnitude_2}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.xray_transient"}, "qualifier": "uncertain"}], "citations": []},
+    {"subject": "s.host_galaxy", "aliases": [], "measures": [], "assertions": [{"proposition": {"kind": "host", "to": "s.xray_transient"}, "qualifier": "uncertain"}], "citations": []}
   ]
 }
 ```
@@ -988,14 +994,14 @@ SUBJECT: EP250918a: likely optical counterpart
 **Circular excerpt:**
 
 SUBJECT: GRB 250721A: Candidate Optical Counterpart and Possible Association with GRB 250721B
-[S01] We observed the field of GRB 250721A (SVOM burst-id sb25072103) ...
+[S01] We observed the field of GRB 250721A (SVOM burst-id sb25072103; Silva et al., GCN 201).
 [S07] We detect a candidate optical counterpart at RA = 73.30204 deg, Dec = -32.65239 deg.
 [S09] We measure r = 21.5 mag and i = 21.4 mag.
 [S13] The counterpart is embedded in catalog source WISEA J045312.50-323908, also named WISEA J045312.50-323908.7.
 [S14] WISEA J045312.50-323908.7 is classified as a high-confidence galaxy; we conclude it is a galaxy.
 [S15] WISEA J045312.50-323908.7 has a catalog photometric redshift of 0.18.
 [S17] We disfavor the counterpart as an AGN ...
-[S18] GRB 250721B has a localization consistent with GRB 250721A and was detected 11 hours later.
+[S18] GRB 250721B, detected by Fermi (GCN 203), has a localization consistent with GRB 250721A and was detected 11 hours later.
 [S19] If these bursts are connected to the same source, this suggests a possible identification as an ultra-long GRB.
 [S20] The extended gamma-ray duration and nuclear location are also reminiscent of jetted TDEs 
 
@@ -1004,16 +1010,21 @@ SUBJECT: GRB 250721A: Candidate Optical Counterpart and Possible Association wit
 {q.localization_0} = localization in S07; {q.magnitude_1} = r-band magnitude in S09;
 {q.magnitude_2} = i-band magnitude in S09. The catalog redshift in S15 is not supplied.
 
+**Supplied citations:** [201, 203]
+
+The proposed shared source is a subject. Each burst points to it with an uncertain
+`other` relation. Positional agreement between the bursts is a separate claim.
+
 **Response:**
 
 ```json
 {
   "claims": [
-    {"of_": "s.grb", "aliases": ["GRB 250721A", "sb25072103"], "measures": [], "assertions": []},
-    {"of_": "s.grb_after", "aliases": ["GRB 250721B"], "measures": [], "assertions": []},
-    {"of_": "s.candidate_counterpart", "aliases": [], "measures": ["{q.localization_0}", "{q.magnitude_1}", "{q.magnitude_2}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "uncertain"}, {"proposition": {"kind": "not", "proposition": {"kind": "class", "name": "active_galactic_nucleus"}}, "qualifier": "uncertain"}]},
-    {"of_": "s.host_galaxy", "aliases": ["WISEA J045312.50-323908", "WISEA J045312.50-323908.7"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "galaxy"}, "qualifier": "asserted"}, {"proposition": {"kind": "host", "to": "s.candidate_counterpart"}, "qualifier": "asserted"}]},
-    {"of_": "s.shared_origin", "aliases": [], "measures": [], "assertions": [{"proposition": {"kind": "common_origin", "of_": ["s.grb", "s.grb_after"]}, "qualifier": "uncertain"}, {"proposition": {"kind": "class", "name": "ultralong_grb"}, "qualifier": "uncertain"}, {"proposition": {"kind": "class", "name": "tidal_disruption_event"}, "qualifier": "uncertain"}]}
+    {"subject": "s.grb", "aliases": ["GRB 250721A", "sb25072103"], "measures": [], "assertions": [{"proposition": {"kind": "other", "to": "s.shared_source"}, "qualifier": "uncertain"}], "citations": [201]},
+    {"subject": "s.grb_after", "aliases": ["GRB 250721B"], "measures": [], "assertions": [{"proposition": {"kind": "other", "to": "s.shared_source"}, "qualifier": "uncertain"}, {"proposition": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}], "citations": [203]},
+    {"subject": "s.candidate_counterpart", "aliases": [], "measures": ["{q.localization_0}", "{q.magnitude_1}", "{q.magnitude_2}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "uncertain"}, {"proposition": {"kind": "not", "proposition": {"kind": "class", "name": "active_galactic_nucleus"}}, "qualifier": "uncertain"}], "citations": []},
+    {"subject": "s.host_galaxy", "aliases": ["WISEA J045312.50-323908", "WISEA J045312.50-323908.7"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "galaxy"}, "qualifier": "asserted"}, {"proposition": {"kind": "host", "to": "s.candidate_counterpart"}, "qualifier": "asserted"}], "citations": []},
+    {"subject": "s.shared_source", "aliases": [], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "ultralong_grb"}, "qualifier": "uncertain"}, {"proposition": {"kind": "class", "name": "tidal_disruption_event"}, "qualifier": "uncertain"}], "citations": []}
   ]
 }
 ```
@@ -1044,10 +1055,10 @@ Catalog measurements of the northern galaxy are not supplied.
 ```json
 {
   "claims": [
-    {"of_": "s.grb", "aliases": ["GRB 240830A"], "measures": [], "assertions": []},
-    {"of_": "s.candidate_counterpart", "aliases": [], "measures": ["{q.magnitude_0}", "{q.magnitude_1}", "{q.magnitude_2}", "{q.magnitude_3}", "{q.magnitude_4}", "{q.redshift_5}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "uncertain"}]},
-    {"of_": "s.north_galaxy", "aliases": [], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "galaxy"}, "qualifier": "asserted"}, {"proposition": {"kind": "not", "proposition": {"kind": "host", "to": "s.candidate_counterpart"}}, "qualifier": "uncertain"}]},
-    {"of_": "s.underlying_object", "aliases": [], "measures": [], "assertions": [{"proposition": {"kind": "host", "to": "s.candidate_counterpart"}, "qualifier": "uncertain"}]}
+    {"subject": "s.grb", "aliases": ["GRB 240830A"], "measures": [], "assertions": [], "citations": []},
+    {"subject": "s.candidate_counterpart", "aliases": [], "measures": ["{q.magnitude_0}", "{q.magnitude_1}", "{q.magnitude_2}", "{q.magnitude_3}", "{q.magnitude_4}", "{q.redshift_5}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "uncertain"}], "citations": []},
+    {"subject": "s.north_galaxy", "aliases": [], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "galaxy"}, "qualifier": "asserted"}, {"proposition": {"kind": "not", "proposition": {"kind": "host", "to": "s.candidate_counterpart"}}, "qualifier": "uncertain"}], "citations": []},
+    {"subject": "s.underlying_object", "aliases": [], "measures": [], "assertions": [{"proposition": {"kind": "host", "to": "s.candidate_counterpart"}, "qualifier": "uncertain"}], "citations": []}
   ]
 }
 ```
@@ -1057,7 +1068,7 @@ Catalog measurements of the northern galaxy are not supplied.
 
 **Circular excerpt:**
 
-[S01] Using earlier circulars, we place GRB 250304A in the merger region of the energy diagram, unusual for a long GRB.
+[S01] Using the prompt analysis of GRB 250304A (Morgan et al., GCN Circ. 301), we place it in the merger region of the energy diagram, unusual for a long GRB.
 [S02] For a collapsar interpretation, GRB 250304A would need a higher redshift and could not be associated with the nearby galaxy.
 
 **Supplied quantities (summarized):**
@@ -1066,12 +1077,14 @@ None.
 
 The conditional host rejection is not an unconditional claim. The schema cannot express this condition.
 
+**Supplied citations:** [301]
+
 **Response:**
 
 ```json
 {
   "claims": [
-    {"of_": "s.grb", "aliases": ["GRB 250304A"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "long_grb"}, "qualifier": "asserted"}]}
+    {"subject": "s.grb", "aliases": ["GRB 250304A"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "long_grb"}, "qualifier": "asserted"}], "citations": [301]}
   ]
 }
 ```
@@ -1081,29 +1094,31 @@ The conditional host rejection is not an unconditional claim. The schema cannot 
 **Circular excerpt:**
 
 SUBJECT: AT2024ong (GOTO24fqf) is a type-Ia supernova
-[S01] We observed AT2024ong, also called GOTO24fqf, previously proposed as a counterpart of GRB 240903A.
-[S02] We measure r = 19.5 mag for the transient and z = 0.11 for the galaxy east of it, its likely host.
+[S01] We observed AT2024ong, also called GOTO24fqf (Rossi et al., GCN 401), previously proposed as a counterpart of GRB 240903A (Lee et al., GCN 403).
+[S02] We measure r = 19.5 mag for the transient and z = 0.11 for the galaxy east of it (Rossi et al., GCN 401), its likely host.
 [S03] The spectrum identifies a type-Ia supernova. The transient is unrelated to GRB 240903A and is now named SN 2024ong.
 
 **Supplied quantities (summarized):**
 
 {q.magnitude_0} = transient magnitude; {q.redshift_1} = eastern galaxy redshift.
 
-The supported class is supernova; the schema has no type-Ia subclass.
+The supported class is supernova; the schema support no supernova subclasses.
+
+**Supplied citations:** [401, 403]
 
 **Response:**
 
 ```json
 {
   "claims": [
-    {"of_": "s.grb", "aliases": ["GRB 240903A"], "measures": [], "assertions": []},
-    {"of_": "s.supernova", "aliases": ["AT2024ong", "GOTO24fqf", "SN 2024ong"], "measures": ["{q.magnitude_0}"], "assertions": [{"proposition": {"kind": "class", "name": "supernova"}, "qualifier": "asserted"}, {"proposition": {"kind": "not", "proposition": {"kind": "counterpart", "to": "s.grb"}}, "qualifier": "asserted"}]},
-    {"of_": "s.east_galaxy", "aliases": [], "measures": ["{q.redshift_1}"], "assertions": [{"proposition": {"kind": "class", "name": "galaxy"}, "qualifier": "asserted"}, {"proposition": {"kind": "host", "to": "s.supernova"}, "qualifier": "uncertain"}]}
+    {"subject": "s.grb", "aliases": ["GRB 240903A"], "measures": [], "assertions": [], "citations": [403]},
+    {"subject": "s.proposed_counterpart", "aliases": ["AT2024ong", "GOTO24fqf", "SN 2024ong"], "measures": ["{q.magnitude_0}"], "assertions": [{"proposition": {"kind": "class", "name": "supernova"}, "qualifier": "asserted"}, {"proposition": {"kind": "not", "proposition": {"kind": "counterpart", "to": "s.grb"}}, "qualifier": "asserted"}], "citations": [401]},
+    {"subject": "s.east_galaxy", "aliases": [], "measures": ["{q.redshift_1}"], "assertions": [{"proposition": {"kind": "class", "name": "galaxy"}, "qualifier": "asserted"}, {"proposition": {"kind": "host", "to": "s.supernova"}, "qualifier": "uncertain"}], "citations": [401]}
   ]
 }
 ```
 
-### Stellar flare attribution
+### Stellar flare associated with a star
 
 **Circular excerpt:**
 
@@ -1120,8 +1135,8 @@ SUBJECT: EP-WXT trigger 01817369566 is likely a flaring star
 ```json
 {
   "claims": [
-    {"of_": "s.flaring_star", "aliases": ["RX J1020.0+3152"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "star"}, "qualifier": "uncertain"}]},
-    {"of_": "s.ep_trigger", "aliases": ["EP-WXT trigger 01817369566"], "measures": ["{q.detection_time_0}", "{q.flux_1}"], "assertions": [{"proposition": {"kind": "class", "name": "stellar_flare"}, "qualifier": "uncertain"}, {"proposition": {"kind": "attributed", "to": "s.flaring_star"}, "qualifier": "uncertain"}]}
+    {"subject": "s.flaring_star", "aliases": ["RX J1020.0+3152"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "star"}, "qualifier": "uncertain"}], "citations": []},
+    {"subject": "s.ep_trigger", "aliases": ["EP-WXT trigger 01817369566"], "measures": ["{q.detection_time_0}", "{q.flux_1}"], "assertions": [{"proposition": {"kind": "class", "name": "stellar_flare"}, "qualifier": "uncertain"}, {"proposition": {"kind": "other", "to": "s.flaring_star"}, "qualifier": "uncertain"}], "citations": []}
   ]
 }
 ```
@@ -1130,18 +1145,20 @@ SUBJECT: EP-WXT trigger 01817369566 is likely a flaring star
 
 **Circular excerpt:**
 
-[S01] The previously announced GRB 250306A coincides with the Sun and was caused by a solar flare.
+[S01] The previously announced GRB 250306A, reported in GCN Circular 501, coincides with the Sun and was caused by a solar flare.
 
 **Supplied quantities (summarized):**
 
 None.
+
+**Supplied citations:** [501]
 
 **Response:**
 
 ```json
 {
   "claims": [
-    {"of_": "s.grb", "aliases": ["GRB 250306A"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "solar_flare"}, "qualifier": "asserted"}]}
+    {"subject": "s.grb", "aliases": ["GRB 250306A"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "solar_flare"}, "qualifier": "asserted"}], "citations": [501]}
   ]
 }
 ```
@@ -1162,7 +1179,7 @@ SUBJECT: GRB 250215A: trigger 761346962/250215886 is not a GRB
 ```json
 {
   "claims": [
-    {"of_": "s.grb", "aliases": ["GRB 250215A", "761346962", "250215886"], "measures": ["{q.detection_time_0}"], "assertions": [{"proposition": {"kind": "class", "name": "particle"}, "qualifier": "uncertain"}]}
+    {"subject": "s.grb", "aliases": ["GRB 250215A", "761346962", "250215886"], "measures": ["{q.detection_time_0}"], "assertions": [{"proposition": {"kind": "class", "name": "particle"}, "qualifier": "uncertain"}], "citations": []}
   ]
 }
 ```
@@ -1190,9 +1207,9 @@ The repeated identifier denotes one subject with measurements from both rows. Fi
 ```json
 {
   "claims": [
-    {"of_": "s.grb", "aliases": ["GRB 250927A"], "measures": [], "assertions": []},
-    {"of_": "s.uncatalogued_source-1", "aliases": ["EPF_J221953.3-310838"], "measures": ["{q.localization_0}", "{q.flux_1}", "{q.localization_4}", "{q.flux_5}"], "assertions": [{"proposition": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}]},
-    {"of_": "s.uncatalogued_source-2", "aliases": ["EPF_J221936.3-310537"], "measures": ["{q.localization_2}", "{q.flux_3}"], "assertions": [{"proposition": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}]}
+    {"subject": "s.grb", "aliases": ["GRB 250927A"], "measures": [], "assertions": [], "citations": []},
+    {"subject": "s.uncatalogued_source-1", "aliases": ["EPF_J221953.3-310838"], "measures": ["{q.localization_0}", "{q.flux_1}", "{q.localization_4}", "{q.flux_5}"], "assertions": [{"proposition": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}], "citations": []},
+    {"subject": "s.uncatalogued_source-2", "aliases": ["EPF_J221936.3-310537"], "measures": ["{q.localization_2}", "{q.flux_3}"], "assertions": [{"proposition": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}], "citations": []}
   ]
 }
 ```
@@ -1217,9 +1234,9 @@ SUBJECT: Gamma-ray observations of neutrino event IceCube-250608A (also called I
 ```json
 {
   "claims": [
-    {"of_": "s.neutrino", "aliases": ["IceCube-250608A", "IC250608A"], "measures": ["{q.flux_1}", "{q.flux_2}", "{q.flux_3}"], "assertions": [{"proposition": {"kind": "class", "name": "neutrino_event"}, "qualifier": "asserted"}]},
-    {"of_": "s.gamma_source", "aliases": ["FL16Y 1234.2+0151"], "measures": ["{q.flux_0}"], "assertions": [{"proposition": {"kind": "class", "name": "gamma_ray_source"}, "qualifier": "asserted"}, {"proposition": {"kind": "localization_compatible", "to": "s.neutrino"}, "qualifier": "asserted"}]},
-    {"of_": "s.radio_source", "aliases": ["CRATES J1233+0158"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "radio_source"}, "qualifier": "asserted"}, {"proposition": {"kind": "localization_compatible", "to": "s.gamma_source"}, "qualifier": "asserted"}, {"proposition": {"kind": "counterpart", "to": "s.gamma_source"}, "qualifier": "uncertain"}]}
+    {"subject": "s.neutrino", "aliases": ["IceCube-250608A", "IC250608A"], "measures": ["{q.flux_1}", "{q.flux_2}", "{q.flux_3}"], "assertions": [{"proposition": {"kind": "class", "name": "neutrino_event"}, "qualifier": "asserted"}], "citations": []},
+    {"subject": "s.gamma_source", "aliases": ["FL16Y 1234.2+0151"], "measures": ["{q.flux_0}"], "assertions": [{"proposition": {"kind": "class", "name": "gamma_ray_source"}, "qualifier": "asserted"}, {"proposition": {"kind": "localization_compatible", "to": "s.neutrino"}, "qualifier": "asserted"}], "citations": []},
+    {"subject": "s.radio_source", "aliases": ["CRATES J1233+0158"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "radio_source"}, "qualifier": "asserted"}, {"proposition": {"kind": "localization_compatible", "to": "s.gamma_source"}, "qualifier": "asserted"}, {"proposition": {"kind": "counterpart", "to": "s.gamma_source"}, "qualifier": "uncertain"}], "citations": []}
   ]
 }
 ```
@@ -1240,7 +1257,7 @@ SUBJECT: Gamma-ray observations of neutrino event IceCube-250608A (also called I
 ```json
 {
   "claims": [
-    {"of_": "s.grb", "aliases": ["GRB 270212A", "824116718", "270212388"], "measures": ["{q.detection_time_0}", "{q.localization_1}"], "assertions": [{"proposition": {"kind": "not", "proposition": {"kind": "class", "name": "particle"}}, "qualifier": "asserted"}, {"proposition": {"kind": "class", "name": "long_grb"}, "qualifier": "uncertain"}]}
+    {"subject": "s.grb", "aliases": ["GRB 270212A", "824116718", "270212388"], "measures": ["{q.detection_time_0}", "{q.localization_1}"], "assertions": [{"proposition": {"kind": "not", "proposition": {"kind": "class", "name": "particle"}}, "qualifier": "asserted"}, {"proposition": {"kind": "class", "name": "long_grb"}, "qualifier": "uncertain"}], "citations": []}
   ]
 }
 ```
@@ -1266,7 +1283,7 @@ SUBJECT: GOTO25djh / AT2025jpw: candidate orphan afterglow
 ```json
 {
   "claims": [
-    {"of_": "s.fading_source", "aliases": ["GOTO25djh", "AT2025jpw"], "measures": ["{q.detection_time_0}", "{q.localization_1}", "{q.magnitude_2}", "{q.magnitude_3}", "{q.magnitude_4}", "{q.magnitude_5}"], "assertions": [{"proposition": {"kind": "class", "name": "orphan_afterglow"}, "qualifier": "uncertain"}, {"proposition": {"kind": "class", "name": "star"}, "qualifier": "uncertain"}]}
+    {"subject": "s.fading_source", "aliases": ["GOTO25djh", "AT2025jpw"], "measures": ["{q.detection_time_0}", "{q.localization_1}", "{q.magnitude_2}", "{q.magnitude_3}", "{q.magnitude_4}", "{q.magnitude_5}"], "assertions": [{"proposition": {"kind": "class", "name": "orphan_afterglow"}, "qualifier": "uncertain"}, {"proposition": {"kind": "class", "name": "star"}, "qualifier": "uncertain"}], "citations": []}
   ]
 }
 ```
@@ -1275,7 +1292,7 @@ SUBJECT: GOTO25djh / AT2025jpw: candidate orphan afterglow
 
 **Circular excerpt:**
 
-[S01] We imaged the field of GRB 250927A, covering four previously reported X-ray sources.
+[S01] We imaged the field of GRB 250927A (Park et al., GCN 601), covering four X-ray sources previously reported by FXT (Alvarez et al., GCN 602).
 [S02] EPF_J221936.3-310537 matches a catalogued star. EPF_J221953.3-310838 matches a catalogued quasar with a published redshift.
 [S03] We detect no counterparts at the other two positions, reaching J > 19.1 mag.
 
@@ -1283,14 +1300,16 @@ SUBJECT: GOTO25djh / AT2025jpw: candidate orphan afterglow
 
 {q.magnitude_0} = search limit. The catalog redshift is not supplied.
 
+**Supplied citations:** [601, 602]
+
 **Response:**
 
 ```json
 {
   "claims": [
-    {"of_": "s.grb", "aliases": ["GRB 250927A"], "measures": ["{q.magnitude_0}"], "assertions": []},
-    {"of_": "s.field_star", "aliases": ["EPF_J221936.3-310537"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "star"}, "qualifier": "asserted"}]},
-    {"of_": "s.field_quasar", "aliases": ["EPF_J221953.3-310838"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "active_galactic_nucleus"}, "qualifier": "asserted"}]}
+    {"subject": "s.grb", "aliases": ["GRB 250927A"], "measures": ["{q.magnitude_0}"], "assertions": [], "citations": [601]},
+    {"subject": "s.field_star", "aliases": ["EPF_J221936.3-310537"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "star"}, "qualifier": "asserted"}], "citations": [602]},
+    {"subject": "s.field_quasar", "aliases": ["EPF_J221953.3-310838"], "measures": [], "assertions": [{"proposition": {"kind": "class", "name": "active_galactic_nucleus"}, "qualifier": "asserted"}], "citations": [602]}
   ]
 }
 ```
@@ -1299,40 +1318,67 @@ SUBJECT: GOTO25djh / AT2025jpw: candidate orphan afterglow
 
 class _ClaimInput(_QuantityInput):
     quantities: dict[str, reported.Quantity]
+    citations: list[int]
 
 
 class _Claims(BaseModel):
     claims: list[claims.Claim[str]]
 
 
+def _subject_references(assertion: claims.Assertion) -> list[str]:
+    proposition = assertion.proposition
+    if isinstance(proposition, claims.Not):
+        proposition = proposition.proposition
+    if isinstance(proposition, claims.Relation):
+        return [proposition.to]
+    return []
+
+
+def _retain_connected(extracted: list[claims.Claim[str]]) -> list[claims.Claim[str]]:
+    """Retain subjects connected to a measured or cited subject."""
+    neighbors = {claim.subject: set() for claim in extracted}
+    retained = {claim.subject for claim in extracted if claim.measures or claim.citations}
+    for claim in extracted:
+        for assertion in claim.assertions:
+            for reference in _subject_references(assertion):
+                neighbors[claim.subject].add(reference)
+                neighbors[reference].add(claim.subject)
+
+    pending = list(retained)
+    while pending:
+        subject = pending.pop()
+        for neighbor in neighbors[subject] - retained:
+            retained.add(neighbor)
+            pending.append(neighbor)
+    return [claim for claim in extracted if claim.subject in retained]
+
+
 def process_claims(source: _ClaimInput, parsed: _Claims) -> list[claims.Claim[reported.Quantity]]:
-    """Require measurement and subject references to resolve."""
-    subjects = {claim.of_ for claim in parsed.claims}
+    """Validate references, retain eligible subjects, and resolve measurements."""
+    subjects = {claim.subject for claim in parsed.claims}
+    if len(subjects) != len(parsed.claims):
+        raise ModelOutputError("The claims model returned duplicate subject IDs.")
+    allowed_citations = set(source.citations)
     for claim in parsed.claims:
         for reference in claim.measures:
             if reference not in source.quantities:
                 raise ModelOutputError(f"The claims model referenced an unknown quantity: {reference!r}")
         for assertion in claim.assertions:
-            proposition = assertion.proposition
-            if isinstance(proposition, claims.Not):
-                proposition = proposition.proposition
-            if isinstance(proposition, claims.Relation):
-                references = [proposition.to]
-            elif isinstance(proposition, claims.CommonOrigin):
-                references = proposition.of_
-            else:
-                continue
-            for reference in references:
+            for reference in _subject_references(assertion):
                 if reference not in subjects:
                     raise ModelOutputError(f"The claims model referenced an unknown subject: {reference!r}")
+        unknown = set(claim.citations) - allowed_citations
+        if unknown:
+            raise ModelOutputError(f"The claims model referenced unknown circular citations: {sorted(unknown)}")
     return [
         claims.Claim[reported.Quantity](
-            of_=claim.of_,
+            subject=claim.subject,
             assertions=claim.assertions,
             measures=[source.quantities[reference] for reference in claim.measures],
             aliases=claim.aliases,
+            citations=list(dict.fromkeys(claim.citations)),
         )
-        for claim in parsed.claims
+        for claim in _retain_connected(parsed.claims)
     ]
 
 
@@ -1340,6 +1386,7 @@ def extract_claims(
     segments: list[Segment],
     quantities: list[reported.Quantity],
     *,
+    citations: list[int],
     circularId: int,
     subject: str,
     date: datetime,
@@ -1353,6 +1400,7 @@ def extract_claims(
     Args:
         segments: Ordered, classified circular segments.
         quantities: Quantities extracted from the circular.
+        citations: Allowed GCN IDs extracted from the circular body.
         circularId: Circular number.
         subject: Circular subject.
         date: Circular publication date.
@@ -1373,6 +1421,7 @@ def extract_claims(
         return []
 
     source = _ClaimInput(
+        citations=citations,
         circularId=circularId,
         subject=subject,
         date=date,

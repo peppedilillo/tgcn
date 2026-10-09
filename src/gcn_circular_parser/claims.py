@@ -3,7 +3,7 @@
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 
 class SciClass(StrEnum):
@@ -18,9 +18,11 @@ class SciClass(StrEnum):
     ORPHAN_AFTERGLOW = "orphan_afterglow"
     NEUTRINO_EVENT = "neutrino_event"
     ASTROPHYSICAL_NEUTRINO = "astrophysical_neutrino"
+    GRAVITATIONAL_WAVE_EVENT = "gravitational_wave_event"
     SN = "supernova"
     TDE = "tidal_disruption_event"
     LFBOT = "luminous_fast_blue_optical_transient"
+    SSO = "solar_system_object"
     STAR = "star"
     CV = "cataclysmic_variables"
     GALAXY = "galaxy"
@@ -55,57 +57,26 @@ class Class(_Model):
     ]
 
 
-class Relation(_Model):
-    """An unspecified directed relation, from the claim's subject to another subject."""
+class RelationKind(StrEnum):
+    """The relationship between two astrophysical subjects."""
 
-    kind: Literal["attributed"] = "attributed"
+    COUNTERPART = "counterpart"
+    HOST = "host"
+    LOCALIZATION_COMPATIBLE = "localization_compatible"
+    OTHER = "other"
+
+
+class Relation(_Model):
+    """A directed relation from the claim's subject to another subject."""
+
+    kind: RelationKind
     to: Annotated[
         str,
         Field(description="Reference to the subject at the other end of the relation."),
     ]
 
 
-class Counterpart(Relation):
-    """The claim's subject is a counterpart of the referenced event or source."""
-
-    kind: Literal["counterpart"] = "counterpart"
-
-
-class Host(Relation):
-    """The claim's subject hosts the referenced event or source."""
-
-    kind: Literal["host"] = "host"
-
-
-class LocalizationCompatible(Relation):
-    """The subject's position is compatible with the reference localization.
-
-    This is a positional relation and carries no claim of physical association.
-    """
-
-    kind: Literal["localization_compatible"] = "localization_compatible"
-
-
-class CommonOrigin(_Model):
-    """The claim's subject is a proposed common origin of the listed subjects."""
-
-    kind: Literal["common_origin"] = "common_origin"
-    of_: Annotated[
-        list[str],
-        Field(description="References to the events or sources sharing this origin."),
-    ]
-
-
-# fmt: off
-type Proposition = (
-    Class
-    | Relation
-    | Counterpart
-    | Host
-    | LocalizationCompatible
-    | CommonOrigin
-)
-# fmt: on
+type Proposition = Class | Relation
 
 
 class Not(_Model):
@@ -129,7 +100,7 @@ class Assertion(_Model):
     """
 
     proposition: Annotated[
-        Class | Relation | Counterpart | Host | LocalizationCompatible | CommonOrigin | Not,
+        Proposition | Not,
         Field(
             description="The classification, relation, or negation concerning the subject.",
         ),
@@ -141,12 +112,12 @@ class Assertion(_Model):
 
 
 class Claim[T](_Model):
-    """Measurements, aliases and assertions concerning one astrophysical subject."""
+    """Measurements, aliases, citations and assertions about one astrophysical subject."""
 
     # Normalized times contain native tzinfo objects.
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
-    of_: Annotated[str, Field(description="A reference string identifying this claim's subject.")]
+    subject: Annotated[str, Field(description="A reference string identifying this claim's subject.")]
     assertions: Annotated[list[Assertion], Field(description="A list of classification and relation statements.")]
     measures: Annotated[
         list[T],
@@ -165,3 +136,7 @@ class Claim[T](_Model):
             )
         ),
     ] = Field(default_factory=list)
+    citations: list[Annotated[StrictInt, Field(gt=0)]] = Field(
+        default_factory=list,
+        description=("GCN Circular IDs cited in the current text as reporting or " "discussing this subject."),
+    )

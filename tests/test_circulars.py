@@ -256,9 +256,17 @@ def test_forwards_call_configuration_results_and_summaries(monkeypatch, operatio
     assert summaries == [summary]
 
 
-def test_claim_extraction_forwards_header_inputs_and_call_configuration(monkeypatch):
+@pytest.mark.parametrize(
+    "subject, expected_citations",
+    [
+        ("A subject", [12345, 12346]),
+        ("Retraction of GCN 12344", [12344, 12345, 12346]),
+        ("Follow-up of GCN 12346", [12346, 12345]),
+    ],
+)
+def test_claim_extraction_forwards_header_inputs_and_call_configuration(monkeypatch, subject, expected_citations):
     """The circular wrapper forwards claims inputs and returns the LLM result."""
-    circular = Circular(**circular_data())
+    circular = Circular(**circular_data(subject=subject, body="Earlier source: GCN 12345 and GCN 12346."))
     segments = [segmenter.Segment(id=3, value="Text", kind="other")]
     quantities = [event_time(3)]
     summary = circulars.llm.Meta(True, 1.0, "response", CLIENT.base_url, SETTINGS, None)
@@ -281,6 +289,7 @@ def test_claim_extraction_forwards_header_inputs_and_call_configuration(monkeypa
     operation.assert_called_once_with(
         segments,
         quantities,
+        citations=expected_citations,
         circularId=circular.circularId,
         subject=circular.subject,
         date=circular.date,

@@ -9,6 +9,7 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import StrictInt
 
+from .citations import extract_citations
 from . import claims
 from . import reported
 from . import llm
@@ -135,10 +136,14 @@ def extract_claims(
 
     Returns:
         Claims with validated measurement and subject references.
+
+    Notes:
+        Does not support extraction from URLs.
     """
     return llm.extract_claims(
         segments,
         quantities,
+        citations=list(dict.fromkeys(extract_citations(circular.subject) + extract_citations(circular.body))),
         circularId=circular.circularId,
         subject=circular.subject,
         date=circular.date,

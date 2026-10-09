@@ -154,12 +154,13 @@ class Parser:
         extracted = self.extract_claims(circular, on_call=on_call)
         return [
             claims.Claim[normalized.Quantity](
-                of_=claim.of_,
+                subject=claim.subject,
                 assertions=claim.assertions,
                 measures=[
                     normalized.normalize(quantity, reference_year=circular.date.year) for quantity in claim.measures
                 ],
                 aliases=claim.aliases,
+                citations=claim.citations,
             )
             for claim in extracted
         ]

@@ -624,7 +624,9 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     parser, circular, stages = claims_pipeline
     quantity = magnitude(0, is_upper_limit=True)
     stages.quantities.return_value = [quantity]
-    stages.claims.return_value = [claims.Claim[reported.Quantity](of_="s.burst", assertions=[], measures=[quantity])]
+    stages.claims.return_value = [
+        claims.Claim[reported.Quantity](subject="s.burst", assertions=[], measures=[quantity])
+    ]
     callback = Mock()
     for operation in (stages.annotate, stages.quantities, stages.claims):
 
@@ -649,16 +651,18 @@ def test_parse_preserves_claims_without_measurements(claims_pipeline):
     """Classification-only claims retain their subject, aliases, and assertions."""
     parser, circular, stages = claims_pipeline
     original = claims.Claim[reported.Quantity](
-        of_="s.star",
+        subject="s.star",
         aliases=["Catalog star"],
+        citations=[12345],
         assertions=[claims.Assertion(proposition=claims.Class(name=claims.SciClass.STAR))],
     )
     stages.claims.return_value = [original]
 
     (result,) = parser.parse(circular)
 
-    assert result.of_ == original.of_
+    assert result.subject == original.subject
     assert result.aliases == original.aliases
+    assert result.citations == original.citations
     assert result.assertions == original.assertions
     assert result.measures == []
 
@@ -668,7 +672,9 @@ def test_parse_resolves_year_using_publication_date(claims_pipeline):
     parser, circular, stages = claims_pipeline
     quantity = event_time(0)
     quantity.value.date.year.text = "26"
-    stages.claims.return_value = [claims.Claim[reported.Quantity](of_="s.burst", assertions=[], measures=[quantity])]
+    stages.claims.return_value = [
+        claims.Claim[reported.Quantity](subject="s.burst", assertions=[], measures=[quantity])
+    ]
 
     (result,) = parser.parse(circular)
 
@@ -682,7 +688,9 @@ def test_parse_propagates_normalization_failure(claims_pipeline):
     parser, circular, stages = claims_pipeline
     quantity = event_time(0)
     quantity.value.date.year.text = "123"
-    stages.claims.return_value = [claims.Claim[reported.Quantity](of_="s.burst", assertions=[], measures=[quantity])]
+    stages.claims.return_value = [
+        claims.Claim[reported.Quantity](subject="s.burst", assertions=[], measures=[quantity])
+    ]
 
     with pytest.raises(ValueError, match="two- or four-digit year"):
         parser.parse(circular)

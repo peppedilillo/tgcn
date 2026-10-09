@@ -35,7 +35,7 @@ def pipeline(circular, monkeypatch):
         claims=Mock(
             return_value=[
                 claims.Claim[reported.Quantity](
-                    of_="s.burst", aliases=["GRB 260430B"], assertions=[], measures=[quantity]
+                    subject="s.burst", aliases=["GRB 260430B"], assertions=[], measures=[quantity]
                 )
             ]
         ),
@@ -121,7 +121,7 @@ def test_displays_aliases_uncertainty_and_negation(config_path, circular, pipeli
 
     assert result.exit_code == 0, result.exception
     claim = claim_payload(result.stdout)[0]
-    assert claim["of_"] == "s.burst"
+    assert claim["subject"] == "s.burst"
     assert claim["aliases"] == ["GRB 260430B"]
     assert claim["assertions"] == [
         {"proposition": {"kind": "class", "name": "long_grb"}, "qualifier": "asserted"},
@@ -135,11 +135,10 @@ def test_displays_aliases_uncertainty_and_negation(config_path, circular, pipeli
 @pytest.mark.parametrize(
     "proposition",
     [
-        claims.Relation(to="s.burst"),
-        claims.Counterpart(to="s.burst"),
-        claims.Host(to="s.burst"),
-        claims.LocalizationCompatible(to="s.burst"),
-        claims.CommonOrigin(of_=["s.burst", "s.other"]),
+        claims.Relation(kind="counterpart", to="s.burst"),
+        claims.Relation(kind="host", to="s.burst"),
+        claims.Relation(kind="localization_compatible", to="s.burst"),
+        claims.Relation(kind="other", to="s.burst"),
     ],
 )
 @pytest.mark.parametrize("negated", [False, True])
@@ -148,16 +147,17 @@ def test_preserves_relation_targets_and_measurement_free_subjects(
 ):
     proposition = claims.Not(proposition=proposition) if negated else proposition
     assertion = claims.Assertion(proposition=proposition, qualifier=claims.Qualifier.UNCERTAIN)
-    pipeline.claims.return_value.append(claims.Claim[reported.Quantity](of_="s.other", assertions=[assertion]))
+    pipeline.claims.return_value.append(claims.Claim[reported.Quantity](subject="s.other", assertions=[assertion]))
 
     result = invoke(config_path, circular)
 
     assert result.exit_code == 0, result.exception
     burst, other = claim_payload(result.stdout)
-    assert burst["of_"] == "s.burst"
+    assert burst["subject"] == "s.burst"
     assert other == {
-        "of_": "s.other",
+        "subject": "s.other",
         "aliases": [],
+        "citations": [],
         "assertions": [assertion.model_dump(mode="json")],
         "measures": [],
     }
@@ -341,3 +341,12 @@ def test_empty_circular_displays_empty_claims_without_calls(config_path, circula
     assert claim_payload(result.stdout) == []
     assert "LLM CALLS:" not in result.stdout
     model.assert_not_called()
+
+
+def test_displays_citations(config_path, circular, pipeline):
+    pipeline.claims.return_value[0].citations = [12345, 12346]
+
+    result = invoke(config_path, circular)
+
+    assert result.exit_code == 0, result.exception
+    assert claim_payload(result.stdout)[0]["citations"] == [12345, 12346]
