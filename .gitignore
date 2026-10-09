@@ -23,7 +23,6 @@ site/
 # IDE & LLM
 .idea
 prompt.md
-handbook.md
 
 # Secrets and env vars
 .secrets
