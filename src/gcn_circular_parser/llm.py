@@ -669,8 +669,12 @@ def _token_is_in_source(
     source: str,
 ) -> bool:
     """Check source spelling using validation rules customized for the token's context."""
-    # Dates and time formats are wild: we loosen the test in this case
-    if reported.CalendarDate in parents or reported.ClockTime in parents:
+    # Dates, sexagesimal and time formats are wild: we loosen the test in this case
+    if (
+        reported.CalendarDate in parents
+        or reported.ClockTime in parents
+        or reported.SexagesimalCoordinatePair in parents
+    ):
         return token.text in source
 
     token_type = type(token)
