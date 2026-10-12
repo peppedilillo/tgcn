@@ -47,46 +47,46 @@ type Claim = claims.Claim[normalized.Quantity]
 # should we compare the view and its context? maybe, but the user could be working with
 # these and simultaneously be completely unaware of `context`, as we are actively
 # choosing not to `repr` it to keep displays short.
-@dataclass(eq=False)
+@dataclass(frozen=True, eq=False)
 class Parsed:
     """A view of claims with filters and subject navigation."""
 
     __rich_repr__ = parsed_rich_repr
     __repr__ = parsed_repr
 
-    claims: list[Claim]
-    context: list[Claim] | None = field(default=None, kw_only=True, repr=False)
+    claims: tuple[Claim, ...]
+    context: tuple[Claim, ...] | None = field(default=None, kw_only=True, repr=False)
 
     def __post_init__(self) -> None:
         # keep this an init field so replace() preserves it across views.
-        if self.context is None:
-            self.context = list(self.claims)
+        object.__setattr__(self, "claims", tuple(self.claims))
+        object.__setattr__(self, "context", self.claims if self.context is None else tuple(self.context))
 
     def __bool__(self) -> bool:
         return bool(self.claims)
 
     @property
-    def quantities(self) -> list[normalized.Quantity]:
+    def quantities(self) -> tuple[normalized.Quantity, ...]:
         """Returns all extracted quantities in claims."""
-        return [q for claim in self.claims for q in claim.quantities]
+        return tuple(q for claim in self.claims for q in claim.quantities)
 
     @property
-    def assertions(self) -> list[claims.Assertion]:
+    def assertions(self) -> tuple[claims.Assertion, ...]:
         """Returns all assertions in claims."""
-        return [assertion for claim in self.claims for assertion in claim.assertions]
+        return tuple(assertion for claim in self.claims for assertion in claim.assertions)
 
     @property
-    def subjects(self) -> list[claims.Subject]:
+    def subjects(self) -> tuple[claims.Subject, ...]:
         """Returns all claims subjects."""
-        return [c.subject for c in self.claims]
+        return tuple(c.subject for c in self.claims)
 
     @property
-    def aliases(self) -> list[str]:
+    def aliases(self) -> tuple[str, ...]:
         """Returns all claims subjects' aliases."""
-        return list(dict.fromkeys(alias for subject in self.subjects for alias in subject.aliases))
+        return tuple(dict.fromkeys(alias for subject in self.subjects for alias in subject.aliases))
 
     @property
-    def instruments(self) -> list[Instrument]:
+    def instruments(self) -> tuple[Instrument, ...]:
         """Returns all different instruments for the claims extracted quantities.."""
         insts = []
         seen = set()
@@ -96,12 +96,12 @@ class Parsed:
                 if inst not in seen:
                     insts.append(inst)
                     seen.add(inst)
-        return insts
+        return tuple(insts)
 
     def _filter_quantities(self, predicate: Callable[[normalized.Quantity], bool]) -> Self:
         selected = []
         for claim in self.claims:
-            quantities = [q for q in claim.quantities if predicate(q)]
+            quantities = tuple(q for q in claim.quantities if predicate(q))
             if quantities:
                 selected.append(claim.model_copy(update={"quantities": quantities}))
         return replace(self, claims=selected)

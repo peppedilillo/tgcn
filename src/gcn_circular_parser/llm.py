@@ -1351,7 +1351,7 @@ class _Claims(BaseModel):
     claims: list[claims.Claim[str]]
 
 
-def _retain_connected(extracted: list[claims.Claim[str]]) -> list[claims.Claim[str]]:
+def _retain_connected(extracted: Sequence[claims.Claim[str]]) -> list[claims.Claim[str]]:
     """Retain subjects connected to a measured or cited subject."""
     roots = {claim.subject.id for claim in extracted if claim.quantities or claim.subject.citations}
     retained = claims.connected_subject_ids(extracted, roots)
@@ -1377,7 +1377,7 @@ def process_claims(source: _ClaimInput, parsed: _Claims) -> list[claims.Claim[re
             raise ModelOutputError(f"The claims model referenced unknown circular citations: {sorted(unknown)}")
     return [
         claims.Claim[reported.Quantity](
-            subject=claim.subject.model_copy(update={"citations": list(dict.fromkeys(claim.subject.citations))}),
+            subject=claim.subject,
             assertions=claim.assertions,
             quantities=[source.quantities[reference] for reference in claim.quantities],
         )

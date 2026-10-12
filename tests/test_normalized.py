@@ -1,6 +1,7 @@
 """Tests for normalized scientific quantities."""
 
 from datetime import timezone
+from dataclasses import FrozenInstanceError
 from decimal import Decimal
 
 from _reported_samples import event_duration
@@ -1211,6 +1212,26 @@ def test_normalize_polygon_removes_normalized_closing_vertex_and_keeps_center():
     )
 
 
+def test_normalized_polygon_detaches_vertices_and_positions():
+    """Reported vertices and their coordinates can change after normalization."""
+    vertices = [sky_position(decimal_pair(ra, dec)) for ra, dec in [("10", "20"), ("11", "21"), ("12", "22")]]
+    source = reported.LocalizationPolygon(kind="polygon", vertices=vertices, center=None, level=None)
+
+    result = normalized_localization(source)
+    source.vertices[0].representations[0].ra.text = "99"
+    source.vertices.clear()
+
+    assert result.geometry.vertices == (
+        normalized.SkyPosition(Decimal("10"), Decimal("20")),
+        normalized.SkyPosition(Decimal("11"), Decimal("21")),
+        normalized.SkyPosition(Decimal("12"), Decimal("22")),
+    )
+    with pytest.raises(TypeError):
+        result.geometry.vertices[0] = result.geometry.vertices[0]
+    with pytest.raises(FrozenInstanceError):
+        result.geometry.vertices[0].ra = Decimal("99")
+
+
 def test_normalize_annulus_derives_asymmetric_boundaries():
     """Annulus uncertainty defines lower and upper radial boundaries."""
     result = normalized_localization(
@@ -1348,6 +1369,46 @@ def systematic_localizations() -> list[reported.LocalizationRepresentation]:
             systematic_level=None,
         ),
     ]
+
+
+def test_normalized_systematic_mixture_detaches_components():
+    """Reported components can change without altering normalized terms."""
+    source = systematic_localizations()[1]
+
+    result = normalized_localization(source)
+    source.systematics[0].systematic_error.text = "99"
+    source.systematics[0].weight.value.text = "99"
+    source.systematics.clear()
+
+    assert result.systematics.components == (
+        normalized.SystematicMixtureComponent(Decimal("0.1"), Decimal("50")),
+        normalized.SystematicMixtureComponent(Decimal("0.2"), Decimal("50")),
+    )
+    with pytest.raises(TypeError):
+        result.systematics.components[0] = result.systematics.components[0]
+    with pytest.raises(FrozenInstanceError):
+        result.systematics.components[0].error = Decimal("99")
+
+
+@pytest.mark.parametrize("target", ["limit", "quantity", "uncertainty", "time"])
+def test_normalized_upper_limit_nested_values_reject_reassignment(target):
+    """An upper limit and its nested scientific values reject changes."""
+    source = make_magnitude(
+        kind="upper_limit",
+        uncertainty=reported.SymmetricUncertainty(kind="symmetric", magnitude=token("0.2")),
+        time=event_time(0).value,
+    )
+    result = normalized.normalize(source)
+    objects = {
+        "limit": (result, "quantity"),
+        "quantity": (result.quantity, "value"),
+        "uncertainty": (result.quantity.uncertainty, "upper"),
+        "time": (result.quantity.time, "minute"),
+    }
+    owner, field = objects[target]
+
+    with pytest.raises(FrozenInstanceError):
+        setattr(owner, field, getattr(owner, field))
 
 
 @pytest.mark.parametrize("value", systematic_localizations())

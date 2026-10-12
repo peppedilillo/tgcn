@@ -33,7 +33,7 @@ def test_rich_preserves_compact_values_and_expands_sequences():
 
     text = pretty_repr(parsed, max_width=60)
 
-    assert "\n    claims=[\n" in text
+    assert "\n    claims=(\n" in text
     assert "UpperLimit(" in text
     assert "value=≈19.1235" in text
     assert "time=..." in text
@@ -64,4 +64,4 @@ def test_rich_preserves_empty_subject_aliases():
     subject = claims.Subject(id="s.unnamed")
 
     assert pretty_repr(subject) == repr(subject)
-    assert pretty_repr(Parsed([])) == "Parsed(claims=[])"
+    assert pretty_repr(Parsed([])) == "Parsed(claims=())"

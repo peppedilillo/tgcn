@@ -1,6 +1,7 @@
 """Parser construction and fallback attempts."""
 
 from datetime import UTC, datetime
+from decimal import Decimal
 import traceback
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -11,6 +12,7 @@ from _reported_samples import event_time, magnitude
 
 from gcn_circular_parser import circulars, claims, llm, normalized, reported, segmenter
 from gcn_circular_parser.config import Configuration
+from gcn_circular_parser.instruments import Instrument
 from gcn_circular_parser.parser import Parsed, Parser
 from gcn_circular_parser.segmenter import AnnotatedLine, Segment
 
@@ -665,7 +667,7 @@ def test_parse_preserves_claims_without_measurements(claims_pipeline):
     assert result.subject.aliases == original.subject.aliases
     assert result.subject.citations == original.subject.citations
     assert result.assertions == original.assertions
-    assert result.quantities == []
+    assert result.quantities == ()
 
 
 def test_parse_resolves_year_using_publication_date(claims_pipeline):
@@ -705,8 +707,43 @@ def test_parse_returns_empty_view_without_claims(claims_pipeline):
     parsed = parser.parse(circular)
 
     assert isinstance(parsed, Parsed)
-    assert parsed.claims == []
-    assert parsed.subject("missing").connected.quantities == []
+    assert parsed.claims == ()
+    assert parsed.subject("missing").connected.quantities == ()
+
+
+@pytest.mark.parametrize("changed_field", ["instruments", "value", "uncertainty", "time"])
+def test_parse_does_not_retain_mutable_reported_values(claims_pipeline, changed_field):
+    """Reported lists and nested tokens can change without altering output."""
+    parser, circular, stages = claims_pipeline
+    quantity = magnitude(0, is_upper_limit=True)
+    quantity.instruments = [Instrument.SWIFT_BAT]
+    quantity.uncertainty = reported.SymmetricUncertainty(
+        kind="symmetric", magnitude=reported.UnsignedNumericToken(text="0.2", segment_id=0)
+    )
+    quantity.time = event_time(0).value
+    original = claims.Claim[reported.Quantity](
+        subject=claims.Subject(id="source"), assertions=[], quantities=[quantity]
+    )
+    stages.claims.return_value = [original]
+
+    parsed = parser.parse(circular)
+
+    if changed_field == "instruments":
+        quantity.instruments.clear()
+    elif changed_field == "value":
+        quantity.value.text = "99"
+    elif changed_field == "uncertainty":
+        quantity.uncertainty.magnitude.text = "99"
+    else:
+        quantity.time.clock.minute.text = "59"
+
+    result = parsed.quantities[0].quantity
+    assert result.instruments == (Instrument.SWIFT_BAT,)
+    assert result.value == Decimal("20.1")
+    assert result.uncertainty == normalized.Uncertainty(Decimal("0.2"), Decimal("0.2"))
+    assert result.time.minute == 4
+    assert result.time.timezone is UTC
+    assert parsed.claims[0].subject is original.subject
 
 
 @pytest.mark.parametrize("arguments", [{}, {"api_key": None}, {"api_key": ""}, {"api_key": "  "}])

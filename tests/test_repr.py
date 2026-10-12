@@ -108,11 +108,11 @@ def test_claim_preview_preserves_serialization_and_subject_repr():
     assert displayed.startswith("Claim(subject=Subject(")
     assert f"assertions={claim.assertions!r}" in displayed
     assert f"quantities={claim.quantities!r}" in displayed
-    assert "citations=[123]" in displayed
+    assert "citations=(123,)" in displayed
     assert str(claim) == displayed
     assert claim.model_dump() == before
-    assert repr(subject) == "Subject(id='s.grb', aliases=['GRB example'], citations=[123])"
-    assert str(subject) == "id='s.grb' aliases=['GRB example'] citations=[123]"
+    assert repr(subject) == "Subject(id='s.grb', aliases=('GRB example',), citations=(123,))"
+    assert str(subject) == "id='s.grb' aliases=('GRB example',) citations=(123,)"
 
 
 def test_assertion_preview_keeps_negation_and_uncertainty_visible():
@@ -142,8 +142,8 @@ def test_parsed_displays_claims():
     """The top-level representation includes the claim sequence."""
     claim = claims.Claim[str](subject=claims.Subject(id="s.grb"), assertions=[])
 
-    assert repr(Parsed([claim])) == f"Parsed(claims=[{claim!r}])"
-    assert repr(Parsed([])) == "Parsed(claims=[])"
+    assert repr(Parsed([claim])) == f"Parsed(claims=({claim!r},))"
+    assert repr(Parsed([])) == "Parsed(claims=())"
 
 
 def test_geometry_sequences_show_every_element():

@@ -231,7 +231,7 @@ def test_claim_response_resolves_subjects_declared_later(monkeypatch, claim_segm
     result = extract_test_claims(claim_segments, [], citations=[123])
 
     assert [claim.subject.id for claim in result] == ["s.id-0", "s.id-1"]
-    assert result[0].assertions == [assertion]
+    assert result[0].assertions == (assertion,)
 
 
 @pytest.mark.parametrize("has_quantities", [False, True], ids=["no-quantities", "unused-quantity"])
@@ -1196,9 +1196,9 @@ def test_cited_classification_is_retained_and_citations_deduplicated(monkeypatch
 
     (claim,) = extract_test_claims(claim_segments, [], citations=[123, 456])
 
-    assert claim.subject.citations == [456, 123]
-    assert claim.assertions == [assertion]
-    assert claim.quantities == []
+    assert claim.subject.citations == (456, 123)
+    assert claim.assertions == (assertion,)
+    assert claim.quantities == ()
 
 
 @pytest.mark.parametrize("citation", [0, -1, True, "123", 123.0])
@@ -1228,11 +1228,12 @@ def test_connected_subjects_follow_multiple_edges_in_both_directions(monkeypatch
             proposition=claims.Relation(kind="counterpart", to=target), qualifier=claims.Qualifier.UNCERTAIN
         )
 
-    root = model_claim("s.root", assertions=[relation("s.middle")])
-    if root_kind == "measurement":
-        root.quantities = ["{q.magnitude_0}"]
-    else:
-        root.subject.citations = [123]
+    root = model_claim(
+        "s.root",
+        assertions=[relation("s.middle")],
+        quantities=["{q.magnitude_0}"] if root_kind == "measurement" else [],
+        citations=[123] if root_kind == "citation" else [],
+    )
     extracted = [
         model_claim("s.last", assertions=[relation("s.middle")]),
         model_claim("s.middle"),

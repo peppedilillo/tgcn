@@ -115,7 +115,8 @@ def test_displays_aliases_uncertainty_and_negation(config_path, circular, pipeli
             qualifier=claims.Qualifier.UNCERTAIN,
         ),
     ]
-    pipeline.claims.return_value[0].assertions = assertions
+    original = pipeline.claims.return_value[0]
+    pipeline.claims.return_value[0] = original.model_copy(update={"assertions": tuple(assertions)})
 
     result = invoke(config_path, circular)
 
@@ -169,12 +170,17 @@ def test_displays_normalized_precision_units_uncertainties_and_limits(config_pat
     duration.uncertainty = reported.SymmetricUncertainty(
         kind="symmetric", magnitude=reported.UnsignedNumericToken(text="0.20", segment_id=0)
     )
-    pipeline.claims.return_value[0].quantities = [
-        duration,
-        fluence(0),
-        flux(0, kind="upper_limit"),
-        magnitude(0, is_upper_limit=True),
-    ]
+    original = pipeline.claims.return_value[0]
+    pipeline.claims.return_value[0] = original.model_copy(
+        update={
+            "quantities": (
+                duration,
+                fluence(0),
+                flux(0, kind="upper_limit"),
+                magnitude(0, is_upper_limit=True),
+            )
+        }
+    )
 
     result = invoke(config_path, circular)
 
@@ -202,7 +208,8 @@ def test_displays_calendar_and_relative_times(config_path, circular, pipeline):
         offset_unit="minute",
         direction="before",
     )
-    pipeline.claims.return_value[0].quantities = [time, photometry]
+    original = pipeline.claims.return_value[0]
+    pipeline.claims.return_value[0] = original.model_copy(update={"quantities": (time, photometry)})
 
     result = invoke(config_path, circular)
 
@@ -344,7 +351,10 @@ def test_empty_circular_displays_empty_claims_without_calls(config_path, circula
 
 
 def test_displays_citations(config_path, circular, pipeline):
-    pipeline.claims.return_value[0].subject.citations = [12345, 12346]
+    original = pipeline.claims.return_value[0]
+    pipeline.claims.return_value[0] = original.model_copy(
+        update={"subject": original.subject.model_copy(update={"citations": (12345, 12346)})}
+    )
 
     result = invoke(config_path, circular)
 

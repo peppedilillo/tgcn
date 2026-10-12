@@ -1,10 +1,10 @@
 """Classification and relations between astrophysical subjects."""
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 from ._repr import enum_repr, model_repr, model_str, model_rich_repr
 
@@ -59,7 +59,7 @@ class _Model(BaseModel):
     __repr__ = model_repr
     __str__ = model_str
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 class Class(_Model):
@@ -133,18 +133,23 @@ class Subject(_Model):
 
     id: Annotated[str, Field(description="An unique identifier for this subject within the circular.")]
     aliases: Annotated[
-        list[str],
+        tuple[str, ...],
         Field(
             description=(
                 "Names and identifiers used in the circular for this subject. " "Empty when the subject is unnamed."
             )
         ),
-    ] = Field(default_factory=list)
+    ] = Field(default_factory=tuple)
 
-    citations: list[Annotated[StrictInt, Field(gt=0)]] = Field(
-        default_factory=list,
+    citations: tuple[Annotated[StrictInt, Field(gt=0)], ...] = Field(
+        default_factory=tuple,
         description=("GCN Circular IDs cited in the current text as reporting or " "discussing this subject."),
     )
+
+    @field_validator("citations")
+    @classmethod
+    def deduplicate_citations(cls, citations: tuple[int, ...]) -> tuple[int, ...]:
+        return tuple(dict.fromkeys(citations))
 
 
 class Claim[T](_Model):
@@ -154,19 +159,19 @@ class Claim[T](_Model):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
     subject: Subject
-    assertions: Annotated[list[Assertion], Field(description="A list of classification and relation statements.")]
+    assertions: Annotated[tuple[Assertion, ...], Field(description="A list of classification and relation statements.")]
     quantities: Annotated[
-        list[T],
+        tuple[T, ...],
         Field(
             description=(
                 "Measurements or measurement references concerning this subject. "
                 "Empty when the claim has no associated measurements."
             )
         ),
-    ] = Field(default_factory=list)
+    ] = Field(default_factory=tuple)
 
 
-def resolve_subject_ids[T](claims: list[Claim[T]], identifier: str) -> set[str]:
+def resolve_subject_ids[T](claims: Sequence[Claim[T]], identifier: str) -> set[str]:
     """Resolve an ID or alias, preferring exact IDs over alias matches."""
     subjects = [claim.subject for claim in claims]
     matches = {subject.id for subject in subjects if subject.id == identifier}
@@ -185,7 +190,7 @@ def subject_references(assertion: Assertion) -> list[str]:
     return []
 
 
-def relation_pairs[T](claims: list[Claim[T]]) -> Iterator[tuple[str, str]]:
+def relation_pairs[T](claims: Iterable[Claim[T]]) -> Iterator[tuple[str, str]]:
     """Yield connections in both directions, including negated relations."""
     for claim in claims:
         for assertion in claim.assertions:
@@ -194,7 +199,7 @@ def relation_pairs[T](claims: list[Claim[T]]) -> Iterator[tuple[str, str]]:
                 yield target, claim.subject.id
 
 
-def connected_subject_ids[T](claims: list[Claim[T]], roots: set[str]) -> set[str]:
+def connected_subject_ids[T](claims: Sequence[Claim[T]], roots: set[str]) -> set[str]:
     """Return IDs reachable from roots through relations in either direction.
 
     The roots themselves are included. Negated relations also connect subjects.
