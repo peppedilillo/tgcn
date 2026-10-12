@@ -42,7 +42,7 @@ def test_extracts_using_the_returned_segments(circular):
     parser.annotate_lines.assert_called_once_with(circular, on_call=None)
     parser.extract_quantities.assert_called_once_with(circular, segments=segments, on_call=None)
     assert parser.extract_quantities.call_args.kwargs["segments"] is segments
-    assert segments == [Segment(id=0, value=circular.body, kind="other")]
+    assert segments == [Segment(reference=(0, len(circular.body)), id=0, value=circular.body, kind="other")]
     assert quantities is parser.extract_quantities.return_value
 
 
@@ -52,6 +52,7 @@ def test_saved_annotations_skip_annotation(circular, lines):
     parser = Mock(spec=Parser)
     parser.extract_quantities.return_value = []
 
+    circular = circular.model_copy(update={"body": "\n".join(line.value for line in lines)})
     segments, _ = _pipeline.extract_quantities(circular, parser=parser, lines=lines)
 
     parser.annotate_lines.assert_not_called()
@@ -89,6 +90,7 @@ def test_empty_model_input_produces_no_calls(circular, parser, monkeypatch, filt
     summaries = []
     if filtered_table:
         lines = [AnnotatedLine(id=index, value="row", kind="table") for index in range(26)]
+        circular = circular.model_copy(update={"body": "\n".join(line.value for line in lines)})
         segments, quantities = _pipeline.extract_quantities(
             circular,
             parser=parser,

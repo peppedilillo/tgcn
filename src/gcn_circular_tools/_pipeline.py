@@ -46,7 +46,7 @@ def segment_circular(
     """
     if lines is None:
         lines = annotate_lines(circular, parser=parser, on_call=on_call)
-    return segmenter.segment_lines(lines)
+    return segmenter.segment_lines(circular.body, lines)
 
 
 def extract_quantities(

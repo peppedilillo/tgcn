@@ -98,6 +98,9 @@ def test_downloads_a_circular_by_id(config_path, circular, pipeline, monkeypatch
 @pytest.mark.parametrize("has_claims", [False, True])
 def test_prints_original_body_before_claims(config_path, circular, pipeline, has_claims):
     circular.body = "An observer reports:\n\n  Band | Magnitude\n  r    | 20.1\n"
+    pipeline.lines.return_value = [
+        AnnotatedLine(id=index, value=value, kind="other") for index, value in enumerate(circular.body.splitlines())
+    ]
     if not has_claims:
         pipeline.claims.return_value = []
 

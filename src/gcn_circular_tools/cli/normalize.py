@@ -22,11 +22,12 @@ def _format_quantity_reference(
     index: str,
     quantity: reported.Quantity,
     reference_year: int,
+    segments: list[Segment] | None = None,
 ) -> str:
     """Return one normalized quantity reference or its unsupported message."""
     prefix = _display.format_quantity_identifier(index, quantity)
     try:
-        normalized_quantity = normalized.normalize(quantity, reference_year=reference_year)
+        normalized_quantity = normalized.normalize(quantity, reference_year=reference_year, segments=segments)
     except NotImplementedError as error:
         reason = str(error) or type(error).__name__
         return f"{prefix}: Unsupported normalization: {reason}"
@@ -37,7 +38,9 @@ def _format_circular(circular: Circular, segments: list[Segment], quantities: li
     """Return a quantity-annotated circular with normalized references."""
     indexed_quantities = _display.indexed_quantities(quantities)
     reference_year = circular.date.astimezone(UTC).year
-    references = [_format_quantity_reference(index, quantity, reference_year) for index, quantity in indexed_quantities]
+    references = [
+        _format_quantity_reference(index, quantity, reference_year, segments) for index, quantity in indexed_quantities
+    ]
     return _display.format_annotated_circular(
         circular,
         segments,

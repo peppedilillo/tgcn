@@ -308,7 +308,7 @@ def test_failed_annotation_prevents_quantity_extraction(configuration_json, monk
 @pytest.mark.parametrize(
     "segments",
     [
-        pytest.param([Segment(id=7, value="Some text.", kind="other")], id="supplied-segments"),
+        pytest.param([Segment(reference=(0, 0), id=7, value="Some text.", kind="other")], id="supplied-segments"),
         pytest.param([], id="empty-segments"),
     ],
 )
@@ -463,7 +463,9 @@ def claims_pipeline(monkeypatch):
     )
     stages = SimpleNamespace(
         annotate=Mock(return_value=[AnnotatedLine(id=0, value=circular.body, kind="other")]),
-        segment=Mock(return_value=[Segment(id=0, value=circular.body, kind="other")]),
+        segment=Mock(
+            return_value=[Segment(reference=(0, len(circular.body)), id=0, value=circular.body, kind="other")]
+        ),
         quantities=Mock(return_value=[magnitude(0)]),
         claims=Mock(return_value=[]),
     )
@@ -515,7 +517,7 @@ def test_claims_supplied_quantities_still_compute_missing_segments(claims_pipeli
     parser.extract_claims(circular, quantities=quantities)
 
     stages.annotate.assert_called_once()
-    stages.segment.assert_called_once_with(stages.annotate.return_value)
+    stages.segment.assert_called_once_with(circular.body, stages.annotate.return_value)
     stages.quantities.assert_not_called()
     assert stages.claims.call_args.args[1] is stages.segment.return_value
     assert stages.claims.call_args.args[2] is quantities
@@ -554,7 +556,7 @@ def test_claim_retries_reuse_inputs_computed_once(claims_pipeline, supply_segmen
     assert stages.annotate.call_count == stages.segment.call_count == int(not supply_segments)
     assert stages.quantities.call_count == int(not supply_quantities)
     if not supply_segments:
-        stages.segment.assert_called_once_with(stages.annotate.return_value)
+        stages.segment.assert_called_once_with(circular.body, stages.annotate.return_value)
     if not supply_quantities:
         assert stages.quantities.call_args.args[1] is segments
     assert stages.claims.call_count == 2
@@ -649,8 +651,21 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     assert callback.call_count == 3
     assert isinstance(result, claims.Claim[normalized.Quantity])
     assert isinstance(result.quantities[0], normalized.UpperLimit)
-    assert result.quantities[0] == normalized.normalize(quantity)
+    assert result.quantities[0] == normalized.normalize(quantity, segments=stages.segment.return_value)
+    assert result.quantities[0].reference == ((0, len(circular.body)),)
     assert stages.claims.return_value[0].quantities[0] is quantity
+
+
+def test_parse_rejects_quantity_provenance_missing_from_segments(claims_pipeline):
+    parser, circular, stages = claims_pipeline
+    quantity = magnitude(99)
+    stages.quantities.return_value = [quantity]
+    stages.claims.return_value = [
+        claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), propositions=[], quantities=[quantity])
+    ]
+
+    with pytest.raises(ValueError, match="unknown segment IDs: \\[99\\]"):
+        parser.parse(circular)
 
 
 def test_parse_reports_omitted_table_and_pruned_claim(monkeypatch):
@@ -664,12 +679,12 @@ def test_parse_reports_omitted_table_and_pruned_claim(monkeypatch):
         submitter="Example",
         body="See GCN 123.",
     )
-    table = Segment(id=3, value="\n".join(["row"] * 26), kind="table")
-    prose = Segment(id=7, value="See GCN 123.", kind="other")
+    table = Segment(reference=(0, 0), id=3, value="\n".join(["row"] * 26), kind="table")
+    prose = Segment(reference=(0, 0), id=7, value="See GCN 123.", kind="other")
     pruned = claims.Claim[str](subject=claims.Subject(id="s.pruned"), propositions=[], quantities=[])
     root = claims.Claim[str](subject=claims.Subject(id="s.root", citations=[123]), propositions=[], quantities=[])
     monkeypatch.setattr(circulars, "annotate_lines", lambda *args, **kwargs: [])
-    monkeypatch.setattr(segmenter, "segment_lines", lambda lines: [table, prose])
+    monkeypatch.setattr(segmenter, "segment_lines", lambda body, lines: [table, prose])
     summaries = []
 
     def extract_quantities(segments, *, settings, on_call, **kwargs):

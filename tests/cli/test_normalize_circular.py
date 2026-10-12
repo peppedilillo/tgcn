@@ -27,6 +27,13 @@ from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.segmenter import AnnotatedLine, Segment
 from gcn_circular_tools.cli import normalize
 
+BODY = "C.C. Cheung reports:\nFirst sentence.\nkey | value\none | two"
+
+
+def annotated_lines():
+    kinds = ["authors", "other", "table", "table"]
+    return [AnnotatedLine(id=index, value=value, kind=kinds[index]) for index, value in enumerate(BODY.splitlines())]
+
 
 def quantity_circular():
     """Return a circular with quantities from multiple source segments."""
@@ -36,12 +43,12 @@ def quantity_circular():
             subject="GRB 260430B: Glowbug gamma-ray detection",
             createdOn=1777997199000,
             submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
-            body="original body",
+            body=BODY,
         ),
         [
-            Segment(id=0, value="C.C. Cheung reports:", kind="authors"),
-            Segment(id=1, value="First sentence.", kind="other"),
-            Segment(id=2, value="key | value\none | two", kind="table"),
+            Segment(reference=(0, 20), id=0, value="C.C. Cheung reports:", kind="authors"),
+            Segment(reference=(21, 36), id=1, value="First sentence.", kind="other"),
+            Segment(reference=(37, len(BODY)), id=2, value="key | value\none | two", kind="table"),
         ],
         [
             localization(2),
@@ -64,7 +71,7 @@ def circular_payload() -> bytes:
             "subject": "GRB 260430B: Glowbug gamma-ray detection",
             "createdOn": 1777997199000,
             "submitter": "C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
-            "body": "original body",
+            "body": BODY,
         }
     ).encode()
 
@@ -82,9 +89,7 @@ def test_downloads_and_prints_a_normalized_circular(config_path, monkeypatch):
     monkeypatch.setattr(
         circulars,
         "annotate_lines",
-        lambda circular, **kwargs: [
-            AnnotatedLine(id=item.id, value=item.value, kind=item.kind) for item in annotated[1]
-        ],
+        lambda circular, **kwargs: annotated_lines(),
     )
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: annotated[2])
 
@@ -109,9 +114,7 @@ def test_reads_a_circular_from_standard_input(config_path, monkeypatch):
     monkeypatch.setattr(
         circulars,
         "annotate_lines",
-        lambda circular, **kwargs: [
-            AnnotatedLine(id=item.id, value=item.value, kind=item.kind) for item in quantity_circular()[1]
-        ],
+        lambda circular, **kwargs: annotated_lines(),
     )
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: quantity_circular()[2])
 
@@ -146,7 +149,7 @@ def test_forwards_the_utc_publication_year_to_every_normalization(monkeypatch):
     circular = (source, segments, quantities)
     calls = []
 
-    def fake_normalize(quantity, *, reference_year):
+    def fake_normalize(quantity, *, reference_year, segments):
         calls.append((quantity, reference_year))
         return normalized.Redshift(
             value=Decimal("0.1"),
@@ -216,6 +219,7 @@ def test_display_values_preserve_precision_units_and_geometry_types():
         "integration_bounds": None,
         "confidence": None,
         "instruments": [],
+        "reference": [],
     }
     assert rendered_flux["value"] == "1.20E+0"
     assert rendered_flux["uncertainty"] == {"type": "Uncertainty", "upper": "3.0E-2", "lower": "2E-2"}
@@ -296,7 +300,7 @@ def test_displays_unsupported_normalization_and_continues(monkeypatch):
     source, segments, _ = quantity_circular()
     circular = (source, segments, [unsupported, supported])
 
-    def fake_normalize(quantity, *, reference_year):
+    def fake_normalize(quantity, *, reference_year, segments):
         if quantity is unsupported:
             raise NotImplementedError("Example normalization is not supported.")
         return normalized.Magnitude(
@@ -325,7 +329,7 @@ def test_propagates_unexpected_normalization_errors(monkeypatch):
     monkeypatch.setattr(
         normalize.normalized,
         "normalize",
-        lambda quantity, *, reference_year: (_ for _ in ()).throw(ValueError("broken quantity")),
+        lambda quantity, *, reference_year, segments: (_ for _ in ()).throw(ValueError("broken quantity")),
     )
 
     with pytest.raises(ValueError, match="broken quantity"):

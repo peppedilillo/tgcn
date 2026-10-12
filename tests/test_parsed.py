@@ -8,6 +8,7 @@ from _reported_samples import event_duration, event_time, fluence, flux, localiz
 from gcn_circular_parser import claims, normalized
 from gcn_circular_parser.instruments import Instrument
 from gcn_circular_parser.parser import Parsed
+from gcn_circular_parser.segmenter import Segment
 
 
 def claim(identifier, *targets, aliases=None, citations=(), propositions=None, quantities=()):
@@ -1015,6 +1016,20 @@ def test_collect_deduplicates_equal_objects_and_keeps_first_instance():
         )
     )
     assert parsed.claims == (first, equal)
+
+
+def test_collect_keeps_equal_measurements_with_different_references():
+    source = redshift(0)
+    first = normalized.normalize(source, segments=[Segment(id=0, value="first", kind="other", reference=(0, 6))])
+    same = normalized.normalize(source, segments=[Segment(id=0, value="first", kind="other", reference=(0, 6))])
+    later = normalized.normalize(source, segments=[Segment(id=0, value="later", kind="other", reference=(20, 25))])
+    parsed = Parsed([claim("a", quantities=(first, same, later))])
+
+    assert first == same and hash(first) == hash(same)
+    assert first != later
+    assert len({first, same, later}) == 2
+    assert parsed.collect("quantities") == (first, later)
+    assert parsed.collect("quantities", by="subject") == {"a": (first, later)}
 
 
 def test_collect_group_deduplication_is_independent_and_merges_repeated_ids():

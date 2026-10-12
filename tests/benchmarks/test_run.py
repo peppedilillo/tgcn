@@ -391,8 +391,8 @@ def test_quantities_reuse_validated_precomputed_lines(config_path, tmp_path, mon
         {
             "circularId": 1,
             "segments": [
-                {"id": 0, "value": "First.", "kind": "other"},
-                {"id": 1, "value": "Second.", "kind": "other"},
+                {"id": 0, "value": "First.", "kind": "other", "reference": [0, 6]},
+                {"id": 1, "value": "Second.", "kind": "other", "reference": [7, 14]},
             ],
             "quantities": [],
         }
@@ -420,7 +420,7 @@ def test_quantities_annotate_contextually_without_lines_file(config_path, tmp_pa
     assert [json.loads(line)["data"] for line in result.stdout.splitlines()] == [
         {
             "circularId": 1,
-            "segments": [{"id": 0, "value": "One line", "kind": "other"}],
+            "segments": [{"id": 0, "value": "One line", "kind": "other", "reference": [0, 8]}],
             "quantities": [],
         }
     ]
@@ -599,7 +599,7 @@ def test_quantities_replenish_the_pool_without_exceeding_batch_size(config_path,
         else:
             await asyncio.sleep(0)
         active -= 1
-        return ([Segment(id=0, value="One line", kind="other")], [])
+        return ([Segment(reference=(0, 0), id=0, value="One line", kind="other")], [])
 
     monkeypatch.setattr(run.asyncio, "to_thread", fake_to_thread)
 
@@ -643,7 +643,7 @@ def test_quantities_preserve_order_and_continue_after_annotation_and_quantity_fa
         {"circularId": 2, "segments": None, "quantities": None},
         {
             "circularId": 3,
-            "segments": [{"id": 0, "value": "One line", "kind": "other"}],
+            "segments": [{"id": 0, "value": "One line", "kind": "other", "reference": [0, 8]}],
             "quantities": [],
         },
     ]
@@ -750,7 +750,9 @@ def test_quantity_records_retain_tables_excluded_from_requests(config_path, tmp_
 
     assert result.exit_code == 0
     assert captured == []
-    assert json.loads(result.stdout)["data"]["segments"] == [{"id": 0, "value": body, "kind": "table"}]
+    assert json.loads(result.stdout)["data"]["segments"] == [
+        {"id": 0, "value": body, "kind": "table", "reference": [0, len(body)]}
+    ]
 
 
 def call_summary(*, success=True, response_id="response", error=None):

@@ -446,7 +446,7 @@ class Parser:
             raise ValueError("Quantity extraction is not configured.")
         if segments is None:
             lines = self.annotate_lines(circular, on_call)
-            segments = segmenter.segment_lines(lines)
+            segments = segmenter.segment_lines(circular.body, lines)
         client = llm.Client(str(self.configuration.connection.base_url), self.api_key)
         operation = partial(
             circulars.extract_quantities,
@@ -492,7 +492,7 @@ class Parser:
             raise ValueError("Quantity extraction is not configured.")
         if segments is None:
             lines = self.annotate_lines(circular, on_call)
-            segments = segmenter.segment_lines(lines)
+            segments = segmenter.segment_lines(circular.body, lines)
         if quantities is None:
             quantities = self.extract_quantities(
                 circular,
@@ -535,8 +535,15 @@ class Parser:
                 cannot be normalized.
             NotImplementedError: A quantity has no supported normalization.
         """
+        if self.configuration.claims is None:
+            raise ValueError("Claims extraction is not configured.")
+        if self.configuration.quantities is None:
+            raise ValueError("Quantity extraction is not configured.")
+        lines = self.annotate_lines(circular, on_call)
+        segments = segmenter.segment_lines(circular.body, lines)
         extracted = self.extract_claims(
             circular,
+            segments=segments,
             on_call=on_call,
             on_diagnostic=on_diagnostic,
         )
@@ -546,7 +553,7 @@ class Parser:
                     subject=claim.subject,
                     propositions=claim.propositions,
                     quantities=[
-                        normalized.normalize(quantity, reference_year=circular.date.year)
+                        normalized.normalize(quantity, reference_year=circular.date.year, segments=segments)
                         for quantity in claim.quantities
                     ],
                 )

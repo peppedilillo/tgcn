@@ -17,6 +17,77 @@ from gcn_circular_parser import instruments
 from gcn_circular_parser import normalized
 from gcn_circular_parser import reported
 from gcn_circular_parser import units
+from gcn_circular_parser.segmenter import Segment
+
+
+def test_all_top_level_quantities_expose_empty_reference_without_segments():
+    sources = [
+        localization(0),
+        event_time(0),
+        event_duration(0),
+        event_duration(0, definition="t50"),
+        magnitude(0),
+        magnitude(0, is_upper_limit=True),
+        redshift(0),
+        flux(0),
+        flux(0, kind="upper_limit"),
+        fluence(0),
+    ]
+
+    assert all(normalized.normalize(source).reference == () for source in sources)
+
+
+def test_normalize_sorts_and_deduplicates_supporting_segment_spans():
+    source = magnitude(3)
+    source.uncertainty = reported.SymmetricUncertainty(
+        kind="symmetric", magnitude=reported.UnsignedNumericToken(text="0.2", segment_id=1)
+    )
+    source.confidence_level = reported.Percent(
+        kind="percent", value=reported.UnsignedNumericToken(text="90", segment_id=4)
+    )
+    segments = [
+        Segment(id=3, value="value", kind="other", reference=(20, 30)),
+        Segment(id=4, value="confidence", kind="other", reference=(4, 9)),
+        Segment(id=1, value="uncertainty", kind="other", reference=(4, 9)),
+    ]
+
+    result = normalized.normalize(source, segments=segments)
+
+    assert reported.quantity_source_ids(source) == {1, 3, 4}
+    assert result.reference == ((4, 9), (20, 30))
+
+
+def test_multiple_tokens_in_one_segment_produce_one_reference():
+    source = magnitude(0)
+    source.uncertainty = reported.SymmetricUncertainty(
+        kind="symmetric", magnitude=reported.UnsignedNumericToken(text="0.2", segment_id=0)
+    )
+
+    segment = Segment(id=0, value="measurement", kind="other", reference=(5, 16))
+    result = normalized.normalize(source, segments=[segment])
+
+    assert result.reference == ((5, 16),)
+
+
+def test_normalize_rejects_unresolved_source_ids():
+    with pytest.raises(ValueError, match="unknown segment IDs: \\[0\\]"):
+        normalized.normalize(redshift(0), segments=[])
+
+
+def test_upper_limit_exposes_its_contained_quantity_reference():
+    segment = Segment(id=0, value="limit", kind="other", reference=(12, 17))
+
+    limit = normalized.normalize(magnitude(0, is_upper_limit=True), segments=[segment])
+
+    assert isinstance(limit, normalized.UpperLimit)
+    assert limit.reference == limit.quantity.reference == ((12, 17),)
+    assert "reference" not in vars(limit)
+    other = normalized.normalize(
+        magnitude(0, is_upper_limit=True),
+        segments=[Segment(id=0, value="another limit", kind="other", reference=(30, 43))],
+    )
+    assert limit != other
+    assert len({limit, other}) == 2
 
 
 def test_map_optional_skips_transform_for_absent_value():

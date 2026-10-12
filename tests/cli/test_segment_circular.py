@@ -15,6 +15,13 @@ from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.segmenter import AnnotatedLine, Segment
 from gcn_circular_tools.cli import segment
 
+BODY = "C.C. Cheung reports:\nFirst sentence.\nkey | value\none | two"
+
+
+def annotated_lines(body):
+    kinds = ["authors", "other", "table", "table"] if body == BODY else ["other"]
+    return [AnnotatedLine(id=index, value=value, kind=kinds[index]) for index, value in enumerate(body.splitlines())]
+
 
 def test_downloads_and_prints_a_segmented_circular(config_path, monkeypatch):
     """A circular ID downloads JSON before segmentation."""
@@ -25,7 +32,7 @@ def test_downloads_and_prints_a_segmented_circular(config_path, monkeypatch):
             "subject": "GRB 260430B: Glowbug gamma-ray detection",
             "createdOn": 1777997199000,
             "submitter": "C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
-            "body": "original body",
+            "body": BODY,
         }
     ).encode()
     segmented = (
@@ -34,12 +41,12 @@ def test_downloads_and_prints_a_segmented_circular(config_path, monkeypatch):
             subject="GRB 260430B: Glowbug gamma-ray detection",
             createdOn=1777997199000,
             submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
-            body="original body",
+            body=BODY,
         ),
         [
-            Segment(id=0, value="C.C. Cheung reports:", kind="authors"),
-            Segment(id=1, value="First sentence.", kind="other"),
-            Segment(id=2, value="key | value\none | two", kind="table"),
+            Segment(reference=(0, 20), id=0, value="C.C. Cheung reports:", kind="authors"),
+            Segment(reference=(21, 36), id=1, value="First sentence.", kind="other"),
+            Segment(reference=(37, len(BODY)), id=2, value="key | value\none | two", kind="table"),
         ],
     )
 
@@ -51,9 +58,7 @@ def test_downloads_and_prints_a_segmented_circular(config_path, monkeypatch):
     monkeypatch.setattr(
         circulars,
         "annotate_lines",
-        lambda circular, **kwargs: [
-            AnnotatedLine(id=item.id, value=item.value, kind=item.kind) for item in segmented[1]
-        ],
+        lambda circular, **kwargs: annotated_lines(circular.body),
     )
 
     result = CliRunner().invoke(segment.main, command_args(segment.main, ["44478"], config_path))
@@ -84,16 +89,14 @@ def test_reads_a_circular_from_standard_input(config_path, monkeypatch):
             subject="A subject",
             createdOn=1777997199000,
             submitter="A submitter",
-            body="original body",
+            body="A segment.",
         ),
-        [Segment(id=0, value="A segment.", kind="other")],
+        [Segment(reference=(0, 0), id=0, value="A segment.", kind="other")],
     )
     monkeypatch.setattr(
         circulars,
         "annotate_lines",
-        lambda circular, **kwargs: [
-            AnnotatedLine(id=item.id, value=item.value, kind=item.kind) for item in segmented[1]
-        ],
+        lambda circular, **kwargs: annotated_lines(circular.body),
     )
     payload = json.dumps(
         {
@@ -101,7 +104,7 @@ def test_reads_a_circular_from_standard_input(config_path, monkeypatch):
             "subject": "A subject",
             "createdOn": 1777997199000,
             "submitter": "A submitter",
-            "body": "A body",
+            "body": "A segment.",
         }
     )
 
@@ -156,9 +159,9 @@ def test_colors_segment_identifiers():
             body="original body",
         ),
         [
-            Segment(id=0, value="C.C. Cheung reports:", kind="authors"),
-            Segment(id=1, value="First sentence.", kind="other"),
-            Segment(id=2, value="key | value", kind="table"),
+            Segment(reference=(0, 0), id=0, value="C.C. Cheung reports:", kind="authors"),
+            Segment(reference=(0, 0), id=1, value="First sentence.", kind="other"),
+            Segment(reference=(0, 0), id=2, value="key | value", kind="table"),
         ],
     )
 

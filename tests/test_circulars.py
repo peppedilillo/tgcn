@@ -77,7 +77,7 @@ def test_segments_from_annotated_lines_preserve_prose_blocks():
         circulars.AnnotatedLine(id=2, value="Second block", kind="other"),
     ]
 
-    segments = segmenter.segment_lines(lines)
+    segments = segmenter.segment_lines("\n".join(line.value for line in lines), lines)
 
     assert [segment.value for segment in segments] == ["First block", "Second block"]
 
@@ -91,13 +91,14 @@ def test_blank_table_lines_remain_in_the_table_segment():
         circulars.AnnotatedLine(id=3, value="one | two", kind="table"),
     ]
 
-    segments = segmenter.segment_lines(lines)
+    segments = segmenter.segment_lines("\n".join(line.value for line in lines), lines)
 
     assert [segment.model_dump() for segment in segments] == [
         {
             "id": 0,
             "value": "key | value\n____|______\n\none | two",
             "kind": "table",
+            "reference": (0, len("\n".join(line.value for line in lines))),
         }
     ]
 
@@ -110,11 +111,11 @@ def test_blank_other_lines_keep_consecutive_tables_separate():
         circulars.AnnotatedLine(id=2, value="second | table", kind="table"),
     ]
 
-    segments = segmenter.segment_lines(lines)
+    segments = segmenter.segment_lines("\n".join(line.value for line in lines), lines)
 
     assert [segment.model_dump() for segment in segments] == [
-        {"id": 0, "value": "first | table", "kind": "table"},
-        {"id": 1, "value": "second | table", "kind": "table"},
+        {"id": 0, "value": "first | table", "kind": "table", "reference": (0, 13)},
+        {"id": 1, "value": "second | table", "kind": "table", "reference": (15, 29)},
     ]
 
 
@@ -122,11 +123,11 @@ def test_quantity_extraction_drops_only_tables_longer_than_twenty_five_lines(mon
     """Long tables are omitted without losing their surrounding context."""
     circular = Circular(**circular_data())
     segments = [
-        segmenter.Segment(id=0, value="Authors report:", kind="authors"),
-        segmenter.Segment(id=1, value="\n".join(["row"] * 25), kind="table"),
-        segmenter.Segment(id=2, value="Context before the large table.", kind="other"),
-        segmenter.Segment(id=3, value="\n".join(["row"] * 26), kind="table"),
-        segmenter.Segment(id=4, value="Context after the large table.", kind="other"),
+        segmenter.Segment(reference=(0, 0), id=0, value="Authors report:", kind="authors"),
+        segmenter.Segment(reference=(0, 0), id=1, value="\n".join(["row"] * 25), kind="table"),
+        segmenter.Segment(reference=(0, 0), id=2, value="Context before the large table.", kind="other"),
+        segmenter.Segment(reference=(0, 0), id=3, value="\n".join(["row"] * 26), kind="table"),
+        segmenter.Segment(reference=(0, 0), id=4, value="Context after the large table.", kind="other"),
     ]
     original = [segment.model_dump() for segment in segments]
     captured = []
@@ -161,10 +162,10 @@ def test_omitted_tables_report_original_segments_in_order(monkeypatch):
     """Only oversized tables report their original IDs, text, and line limit."""
     circular = Circular(**circular_data())
     limit = circulars.MAX_QUANTITY_TABLE_LINES
-    first = segmenter.Segment(id=5, value="\n".join(["first"] * (limit + 1)), kind="table")
-    boundary = segmenter.Segment(id=8, value="\n".join(["boundary"] * limit), kind="table")
-    prose = segmenter.Segment(id=13, value="\n".join(["prose"] * (limit + 1)), kind="other")
-    second = segmenter.Segment(id=21, value="\n".join(["second"] * (limit + 2)), kind="table")
+    first = segmenter.Segment(reference=(0, 0), id=5, value="\n".join(["first"] * (limit + 1)), kind="table")
+    boundary = segmenter.Segment(reference=(0, 0), id=8, value="\n".join(["boundary"] * limit), kind="table")
+    prose = segmenter.Segment(reference=(0, 0), id=13, value="\n".join(["prose"] * (limit + 1)), kind="other")
+    second = segmenter.Segment(reference=(0, 0), id=21, value="\n".join(["second"] * (limit + 2)), kind="table")
     segments = [first, boundary, prose, second]
     original = [segment.model_dump() for segment in segments]
     model_inputs = []
@@ -188,8 +189,8 @@ def test_omitted_tables_report_original_segments_in_order(monkeypatch):
 def test_omission_events_survive_model_failure_and_repeat_on_retry(monkeypatch):
     """Each failed quantity attempt can report the same omitted table."""
     circular = Circular(**circular_data())
-    table = segmenter.Segment(id=9, value="\n".join(["row"] * 26), kind="table")
-    prose = segmenter.Segment(id=12, value="context", kind="other")
+    table = segmenter.Segment(reference=(0, 0), id=9, value="\n".join(["row"] * 26), kind="table")
+    prose = segmenter.Segment(reference=(0, 0), id=12, value="context", kind="other")
     attempts = []
     summaries = []
     diagnostics = []
@@ -225,7 +226,7 @@ def test_omission_events_survive_model_failure_and_repeat_on_retry(monkeypatch):
 def test_omission_callback_error_stops_before_model_call(monkeypatch):
     """A failed omission callback propagates without a model call or retry."""
     circular = Circular(**circular_data())
-    table = segmenter.Segment(id=9, value="\n".join(["row"] * 26), kind="table")
+    table = segmenter.Segment(reference=(0, 0), id=9, value="\n".join(["row"] * 26), kind="table")
     model = Mock(side_effect=AssertionError("The model must not be called"))
     monkeypatch.setattr(circulars.llm, "extract_quantities", model)
     error = RuntimeError("Cannot report omission")
@@ -249,8 +250,8 @@ def test_omission_callback_error_stops_before_model_call(monkeypatch):
 def test_omission_callback_error_after_fallback_keeps_its_exception(monkeypatch):
     """A prior failed call cannot attach its error to a later callback error."""
     circular = Circular(**circular_data())
-    table = segmenter.Segment(id=9, value="\n".join(["row"] * 26), kind="table")
-    prose = segmenter.Segment(id=12, value="context", kind="other")
+    table = segmenter.Segment(reference=(0, 0), id=9, value="\n".join(["row"] * 26), kind="table")
+    prose = segmenter.Segment(reference=(0, 0), id=12, value="context", kind="other")
     model_calls = []
 
     def extract(values, *, settings, on_call, **kwargs):
@@ -291,8 +292,8 @@ def test_omission_callback_error_after_fallback_keeps_its_exception(monkeypatch)
 def test_omission_event_remains_after_final_model_failure(monkeypatch):
     """An omitted table remains reported when its only model attempt fails."""
     circular = Circular(**circular_data())
-    table = segmenter.Segment(id=9, value="\n".join(["row"] * 26), kind="table")
-    prose = segmenter.Segment(id=12, value="context", kind="other")
+    table = segmenter.Segment(reference=(0, 0), id=9, value="\n".join(["row"] * 26), kind="table")
+    prose = segmenter.Segment(reference=(0, 0), id=12, value="context", kind="other")
     error = RuntimeError("Model failed")
     monkeypatch.setattr(circulars.llm, "extract_quantities", Mock(side_effect=error))
     diagnostics = []
@@ -375,7 +376,7 @@ def test_annotates_circular_fixture(circular_json, monkeypatch):
 def test_forwards_call_configuration_results_and_summaries(monkeypatch, operation):
     """Circular-aware operations preserve the underlying call contract."""
     circular = Circular(**circular_data(body="First\n\nLast\n"))
-    segments = [segmenter.Segment(id=3, value="Text", kind="other")]
+    segments = [segmenter.Segment(reference=(0, 0), id=3, value="Text", kind="other")]
     client = circulars.llm.Client("https://example.invalid", "test")
     settings = {"model": "test"}
     summary = circulars.llm.Meta(True, 1.0, "response", client.base_url, settings, None)
@@ -418,7 +419,7 @@ def test_forwards_call_configuration_results_and_summaries(monkeypatch, operatio
 def test_claim_extraction_forwards_header_inputs_and_call_configuration(monkeypatch, subject, expected_citations):
     """The circular wrapper forwards claims inputs and returns the LLM result."""
     circular = Circular(**circular_data(subject=subject, body="Earlier source: GCN 12345 and GCN 12346."))
-    segments = [segmenter.Segment(id=3, value="Text", kind="other")]
+    segments = [segmenter.Segment(reference=(0, 0), id=3, value="Text", kind="other")]
     quantities = [event_time(3)]
     summary = circulars.llm.Meta(True, 1.0, "response", CLIENT.base_url, SETTINGS, None)
     summaries = []
@@ -461,7 +462,7 @@ def test_claim_extraction_forwards_header_inputs_and_call_configuration(monkeypa
 def test_circular_claim_extraction_forwards_pruning_callback(monkeypatch):
     """The circular wrapper exposes claim events from the lower-level call."""
     circular = Circular(**circular_data())
-    segment = segmenter.Segment(id=4, value="context", kind="other")
+    segment = segmenter.Segment(reference=(0, 0), id=4, value="context", kind="other")
     pruned = claims.Claim[str](subject=claims.Subject(id="s.pruned"), propositions=[], quantities=[])
     diagnostics = []
     callback = diagnostics.append
@@ -485,7 +486,7 @@ def test_circular_claim_extraction_forwards_pruning_callback(monkeypatch):
 def test_retry_composes_with_circular_operations(monkeypatch, operation):
     """Retries remain explicit and forward both stage summaries."""
     circular = Circular(**circular_data())
-    segments = [segmenter.Segment(id=0, value="A body", kind="other")]
+    segments = [segmenter.Segment(reference=(0, 0), id=0, value="A body", kind="other")]
     settings = {"model": "test"}
     summaries = []
     calls = []
@@ -548,7 +549,7 @@ def test_retrying_quantities_does_not_repeat_annotation(monkeypatch):
     monkeypatch.setattr(circulars.llm, "extract_quantities", extract)
 
     lines = circulars.annotate_lines(circular, client=CLIENT, settings=SETTINGS)
-    segments = segmenter.segment_lines(lines)
+    segments = segmenter.segment_lines("\n".join(line.value for line in lines), lines)
     circulars.llm.retry(circulars.extract_quantities, retry_settings=[settings])(
         circular,
         segments,

@@ -25,6 +25,13 @@ from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser.segmenter import AnnotatedLine, Segment
 from gcn_circular_tools.cli import report
 
+BODY = "C.C. Cheung reports:\nFirst sentence.\nkey | value\none | two"
+
+
+def annotated_lines():
+    kinds = ["authors", "other", "table", "table"]
+    return [AnnotatedLine(id=index, value=value, kind=kinds[index]) for index, value in enumerate(BODY.splitlines())]
+
 
 def quantity_circular():
     """Return a circular with overlapping sourced quantities."""
@@ -34,12 +41,12 @@ def quantity_circular():
             subject="GRB 260430B: Glowbug gamma-ray detection",
             createdOn=1777997199000,
             submitter="C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
-            body="original body",
+            body=BODY,
         ),
         [
-            Segment(id=0, value="C.C. Cheung reports:", kind="authors"),
-            Segment(id=1, value="First sentence.", kind="other"),
-            Segment(id=2, value="key | value\none | two", kind="table"),
+            Segment(reference=(0, 20), id=0, value="C.C. Cheung reports:", kind="authors"),
+            Segment(reference=(21, 36), id=1, value="First sentence.", kind="other"),
+            Segment(reference=(37, len(BODY)), id=2, value="key | value\none | two", kind="table"),
         ],
         [
             localization(2),
@@ -82,7 +89,7 @@ def test_downloads_and_prints_a_quantity_annotated_circular(config_path, monkeyp
             "subject": "GRB 260430B: Glowbug gamma-ray detection",
             "createdOn": 1777997199000,
             "submitter": "C.C. Cheung at Naval Research Lab <cheung@nrl.navy.mil>",
-            "body": "original body",
+            "body": BODY,
         }
     ).encode()
     annotated = quantity_circular()
@@ -95,9 +102,7 @@ def test_downloads_and_prints_a_quantity_annotated_circular(config_path, monkeyp
     monkeypatch.setattr(
         circulars,
         "annotate_lines",
-        lambda circular, **kwargs: [
-            AnnotatedLine(id=item.id, value=item.value, kind=item.kind) for item in annotated[1]
-        ],
+        lambda circular, **kwargs: annotated_lines(),
     )
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: annotated[2])
 
@@ -186,9 +191,7 @@ def test_reads_a_circular_from_standard_input(config_path, monkeypatch):
     monkeypatch.setattr(
         circulars,
         "annotate_lines",
-        lambda circular, **kwargs: [
-            AnnotatedLine(id=item.id, value=item.value, kind=item.kind) for item in annotated[1]
-        ],
+        lambda circular, **kwargs: annotated_lines(),
     )
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: annotated[2])
     payload = json.dumps(
@@ -197,7 +200,7 @@ def test_reads_a_circular_from_standard_input(config_path, monkeypatch):
             "subject": "A subject",
             "createdOn": 1777997199000,
             "submitter": "A submitter",
-            "body": "A body",
+            "body": BODY,
         }
     )
 

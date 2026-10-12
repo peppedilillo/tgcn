@@ -1,4 +1,11 @@
-from dataclasses import dataclass
+"""Normalized quantities.
+
+Top-level ``reference`` values contain sorted, distinct (start, end) spans of
+supporting segments in the original circular body. Offsets count Python
+characters, and each end is exclusive.
+"""
+
+from dataclasses import dataclass, replace
 from datetime import date as calendar_date
 from datetime import timezone
 from datetime import tzinfo
@@ -11,6 +18,7 @@ from astropy.time import Time
 from . import reported
 from ._repr import CompactRepr
 from .instruments import Instrument
+from .segmenter import Segment
 from .units import angle_to_degree
 from .units import energy_to_kev
 from .units import time_to_second
@@ -85,6 +93,7 @@ class CalendarTime(CompactRepr):
 class DetectionTime(CompactRepr):
     value: CalendarTime
     instruments: tuple[Instrument, ...]
+    reference: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True, repr=False)
@@ -98,6 +107,7 @@ class _Duration(CompactRepr):
     # or to report as values as stated
     confidence: Confidence | None
     instruments: tuple[Instrument, ...]
+    reference: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True, repr=False)
@@ -131,6 +141,7 @@ class Magnitude(CompactRepr):
     time_role: Literal["start", "midpoint"] | None
     confidence: Confidence | None
     instruments: tuple[Instrument, ...]
+    reference: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True, repr=False)
@@ -142,6 +153,10 @@ class UpperLimit[T](CompactRepr):
 
     quantity: T
 
+    @property
+    def reference(self) -> tuple[tuple[int, int], ...]:
+        return self.quantity.reference
+
 
 @dataclass(frozen=True, repr=False)
 class Redshift(CompactRepr):
@@ -149,6 +164,7 @@ class Redshift(CompactRepr):
     uncertainty: Uncertainty | None
     method: Literal["spectroscopic", "photometric"] | None
     instruments: tuple[Instrument, ...]
+    reference: tuple[tuple[int, int], ...] = ()
 
     @property
     def err_upper(self) -> Decimal | None:
@@ -185,6 +201,7 @@ class Flux(CompactRepr):
     integration_bounds: TimeBounds | None
     confidence: Confidence | None
     instruments: tuple[Instrument, ...]
+    reference: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True, repr=False)
@@ -196,6 +213,7 @@ class Fluence(CompactRepr):
     integration_bounds: TimeBounds | None
     confidence: Confidence | None
     instruments: tuple[Instrument, ...]
+    reference: tuple[tuple[int, int], ...] = ()
 
 
 def _require_finite(value: Decimal, name: str) -> None:
@@ -383,6 +401,7 @@ class Localization(CompactRepr):
     error_role: Literal["statistical", "systematic", "combined"] | None
     instruments: tuple[Instrument, ...]
     systematics: RadialSystematic | SystematicMixture | None = None
+    reference: tuple[tuple[int, int], ...] = ()
 
 
 def _mopt[T, U](value: T | None, transform: Callable[[T], U]) -> U | None:
@@ -897,25 +916,38 @@ def normalize(
     rq: reported.Quantity,
     *,
     reference_year: int | None = None,
+    segments: list[Segment] | None = None,
 ) -> Quantity:
     match rq:
         case reported.Localization():
-            return _normalize_localization(rq)
+            result = _normalize_localization(rq)
         case reported.DetectionTime():
-            return _normalize_detection_time(rq, reference_year)
+            result = _normalize_detection_time(rq, reference_year)
         case reported.Duration():
-            return _normalize_duration(rq)
+            result = _normalize_duration(rq)
         case reported.ApparentMagnitude(kind="upper_limit"):
-            return UpperLimit(_normalize_magnitude(rq, reference_year))
+            result = UpperLimit(_normalize_magnitude(rq, reference_year))
         case reported.ApparentMagnitude():
-            return _normalize_magnitude(rq, reference_year)
+            result = _normalize_magnitude(rq, reference_year)
         case reported.Redshift():
-            return _normalize_redshift(rq)
+            result = _normalize_redshift(rq)
         case reported.Flux(kind="upper_limit"):
-            return UpperLimit(_normalize_flux(rq, reference_year))
+            result = UpperLimit(_normalize_flux(rq, reference_year))
         case reported.Flux():
-            return _normalize_flux(rq, reference_year)
+            result = _normalize_flux(rq, reference_year)
         case reported.Fluence():
-            return _normalize_fluence(rq, reference_year)
+            result = _normalize_fluence(rq, reference_year)
         case _:
             raise NotImplementedError()
+
+    if segments is None:
+        return result
+    by_id = {segment.id: segment.reference for segment in segments}
+    source_ids = reported.quantity_source_ids(rq)
+    missing = source_ids - by_id.keys()
+    if missing:
+        raise ValueError(f"Quantity references unknown segment IDs: {sorted(missing)}")
+    reference = tuple(sorted({by_id[source_id] for source_id in source_ids}))
+    if isinstance(result, UpperLimit):
+        return UpperLimit(replace(result.quantity, reference=reference))
+    return replace(result, reference=reference)

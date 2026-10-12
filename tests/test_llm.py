@@ -70,7 +70,7 @@ def model_claim(subject="s.id-0", *, quantities=(), propositions=(), citations=(
 
 @pytest.fixture
 def claim_segments():
-    return [Segment(id=7, value="A source has magnitude 20.1 and redshift 0.1.", kind="other")]
+    return [Segment(reference=(0, 0), id=7, value="A source has magnitude 20.1 and redshift 0.1.", kind="other")]
 
 
 class Responses:
@@ -283,7 +283,11 @@ def test_claim_reference_failures_appear_in_callback_metadata(monkeypatch, claim
     "operation, input_value, parsed",
     [
         (annotate_lines, [Line(id=0, value="A line")], _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")])),
-        (extract_test_quantities, [Segment(id=0, value="A segment", kind="other")], _Quantities(quantities=[])),
+        (
+            extract_test_quantities,
+            [Segment(reference=(0, 0), id=0, value="A segment", kind="other")],
+            _Quantities(quantities=[]),
+        ),
     ],
 )
 def test_model_calls_use_supplied_connection(monkeypatch, operation, input_value, parsed):
@@ -558,8 +562,8 @@ def test_requests_structured_quantities_from_segments(monkeypatch):
     quantity = event_time(1)
     responses = install_openai(monkeypatch, _Quantities(quantities=[quantity]))
     segments = [
-        Segment(id=0, value="Authors report:", kind="authors"),
-        Segment(id=1, value="The event triggered at 2026-01-02T03:04:05Z.", kind="other"),
+        Segment(reference=(0, 0), id=0, value="Authors report:", kind="authors"),
+        Segment(reference=(0, 0), id=1, value="The event triggered at 2026-01-02T03:04:05Z.", kind="other"),
     ]
 
     assert extract_test_quantities(segments) == [quantity]
@@ -576,7 +580,7 @@ def test_quantity_extraction_succeeds_without_repair(monkeypatch):
     """A usable first response makes one extraction attempt."""
     responses = install_openai(monkeypatch, _Quantities(quantities=[]))
 
-    assert retry_test_quantities([Segment(id=0, value="A segment", kind="other")]) == []
+    assert retry_test_quantities([Segment(reference=(0, 0), id=0, value="A segment", kind="other")]) == []
     assert len(responses.requests) == 1
 
 
@@ -589,7 +593,7 @@ def test_quantity_extraction_repairs_unusable_output(monkeypatch):
         _Quantities(quantities=[quantity]),
     )
 
-    result = retry_test_quantities([Segment(id=0, value="Magnitude 20.1", kind="other")])
+    result = retry_test_quantities([Segment(reference=(0, 0), id=0, value="Magnitude 20.1", kind="other")])
 
     assert result == [quantity]
     assert len(responses.requests) == 2
@@ -601,7 +605,7 @@ def test_quantity_extraction_repairs_a_response_validation_error(monkeypatch):
         _Quantities.model_validate({"quantities": [{}]})
     responses = install_openai(monkeypatch, caught.value, _Quantities(quantities=[]))
 
-    assert retry_test_quantities([Segment(id=0, value="A segment", kind="other")]) == []
+    assert retry_test_quantities([Segment(reference=(0, 0), id=0, value="A segment", kind="other")]) == []
     assert len(responses.requests) == 2
 
 
@@ -610,7 +614,7 @@ def test_quantity_extraction_propagates_unusable_output_without_repair(monkeypat
     responses = install_openai(monkeypatch, _Quantities(quantities=[magnitude(1)]))
 
     with pytest.raises(llm.ModelOutputError):
-        extract_test_quantities([Segment(id=0, value="Magnitude 20.1", kind="other")])
+        extract_test_quantities([Segment(reference=(0, 0), id=0, value="Magnitude 20.1", kind="other")])
 
     assert len(responses.requests) == 1
 
@@ -624,7 +628,7 @@ def test_quantity_extraction_stops_after_a_failed_repair(monkeypatch):
     )
 
     with pytest.raises(llm.ModelOutputError) as caught:
-        retry_test_quantities([Segment(id=0, value="Magnitude 20.1", kind="other")])
+        retry_test_quantities([Segment(reference=(0, 0), id=0, value="Magnitude 20.1", kind="other")])
 
     assert isinstance(caught.value.__cause__, KeyError)
     initial_error = caught.value.__cause__.__cause__
@@ -643,7 +647,7 @@ def test_quantity_extraction_retries_request_errors(monkeypatch):
 
     assert (
         retry_test_quantities(
-            [Segment(id=0, value="A segment", kind="other")],
+            [Segment(reference=(0, 0), id=0, value="A segment", kind="other")],
             on_call=summaries.append,
         )
         == []
@@ -664,7 +668,10 @@ def test_empty_segments_do_not_make_a_quantity_request(monkeypatch):
 def test_rejects_duplicate_segment_ids_before_repair(monkeypatch):
     """Invalid input fails before client setup or a repair attempt."""
     monkeypatch.setattr(llm, "OpenAI", lambda **kwargs: pytest.fail("A client should not be created"))
-    segments = [Segment(id=0, value="First", kind="other"), Segment(id=0, value="Second", kind="other")]
+    segments = [
+        Segment(reference=(0, 0), id=0, value="First", kind="other"),
+        Segment(reference=(0, 0), id=0, value="Second", kind="other"),
+    ]
 
     with pytest.raises(ValueError, match="IDs must be unique"):
         retry_test_quantities(segments)
@@ -676,7 +683,7 @@ def test_rejects_a_missing_segment_for_calendar_and_clock_tokens(monkeypatch):
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
     with pytest.raises(llm.ModelOutputError, match="token outside"):
-        extract_test_quantities([Segment(id=0, value="A segment", kind="other")])
+        extract_test_quantities([Segment(reference=(0, 0), id=0, value="A segment", kind="other")])
 
 
 def test_rejects_a_token_absent_from_its_source_segment(monkeypatch):
@@ -685,7 +692,7 @@ def test_rejects_a_token_absent_from_its_source_segment(monkeypatch):
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
     with pytest.raises(llm.ModelOutputError, match="token absent"):
-        extract_test_quantities([Segment(id=0, value="The source was not detected", kind="other")])
+        extract_test_quantities([Segment(reference=(0, 0), id=0, value="The source was not detected", kind="other")])
 
 
 def test_rejects_a_sigma_token_that_only_matches_part_of_source_numbers(monkeypatch):
@@ -696,7 +703,7 @@ def test_rejects_a_sigma_token_that_only_matches_part_of_source_numbers(monkeypa
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
     with pytest.raises(llm.ModelOutputError, match="token absent"):
-        extract_test_quantities([Segment(id=0, value="Magnitude 23.2 in GCN 44903", kind="other")])
+        extract_test_quantities([Segment(reference=(0, 0), id=0, value="Magnitude 23.2 in GCN 44903", kind="other")])
 
 
 def test_rejects_a_token_copied_from_the_header(monkeypatch):
@@ -705,7 +712,7 @@ def test_rejects_a_token_copied_from_the_header(monkeypatch):
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
     with pytest.raises(llm.ModelOutputError, match="token absent"):
-        extract_test_quantities([Segment(id=0, value="No redshift is reported", kind="other")])
+        extract_test_quantities([Segment(reference=(0, 0), id=0, value="No redshift is reported", kind="other")])
 
 
 def test_discards_exact_duplicate_quantities(monkeypatch):
@@ -713,7 +720,7 @@ def test_discards_exact_duplicate_quantities(monkeypatch):
     quantity = event_time(0)
     install_openai(monkeypatch, _Quantities(quantities=[quantity, quantity]))
 
-    segment = Segment(id=0, value="The event triggered at 2026-01-02T03:04:05Z.", kind="other")
+    segment = Segment(reference=(0, 0), id=0, value="The event triggered at 2026-01-02T03:04:05Z.", kind="other")
 
     assert extract_test_quantities([segment]) == [quantity]
 
@@ -723,7 +730,9 @@ def test_preserves_a_magnitude_without_time_or_band(monkeypatch):
     quantity = magnitude(0)
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    assert extract_test_quantities([Segment(id=0, value="The source has magnitude 20.1", kind="other")]) == [quantity]
+    assert extract_test_quantities(
+        [Segment(reference=(0, 0), id=0, value="The source has magnitude 20.1", kind="other")]
+    ) == [quantity]
 
 
 def test_preserves_distinct_event_times_and_redshifts(monkeypatch):
@@ -736,10 +745,10 @@ def test_preserves_distinct_event_times_and_redshifts(monkeypatch):
     ]
     install_openai(monkeypatch, _Quantities(quantities=quantities))
     segments = [
-        Segment(id=0, value="2026-01-02T03:04:05Z", kind="other"),
-        Segment(id=1, value="2026-01-03T03:04:05Z", kind="other"),
-        Segment(id=2, value="redshift 0.1", kind="other"),
-        Segment(id=3, value="redshift 0.2", kind="other"),
+        Segment(reference=(0, 0), id=0, value="2026-01-02T03:04:05Z", kind="other"),
+        Segment(reference=(0, 0), id=1, value="2026-01-03T03:04:05Z", kind="other"),
+        Segment(reference=(0, 0), id=2, value="redshift 0.1", kind="other"),
+        Segment(reference=(0, 0), id=3, value="redshift 0.2", kind="other"),
     ]
 
     assert extract_test_quantities(segments) == quantities
@@ -750,7 +759,7 @@ def test_preserves_a_contextual_magnitude_upper_limit(monkeypatch):
     quantity = magnitude(0, "19.37", "J", is_upper_limit=True)
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    segments = [Segment(id=0, value="5-sigma upper limit: J = 19.37", kind="other")]
+    segments = [Segment(reference=(0, 0), id=0, value="5-sigma upper limit: J = 19.37", kind="other")]
 
     assert extract_test_quantities(segments) == [quantity]
 
@@ -760,7 +769,9 @@ def test_accepts_a_sigma_numeric_token_from_a_complete_source_number(monkeypatch
     quantity = magnitude_with_sigma_level({"text": "3", "segment_id": 0})
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    result = extract_test_quantities([Segment(id=0, value="A 3-sigma magnitude is 20.1", kind="other")])
+    result = extract_test_quantities(
+        [Segment(reference=(0, 0), id=0, value="A 3-sigma magnitude is 20.1", kind="other")]
+    )
 
     assert result == [quantity]
 
@@ -772,7 +783,7 @@ def test_accepts_a_calendar_year_that_is_part_of_a_source_number(monkeypatch):
     quantity.value.date.year.text = "202"
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    result = extract_test_quantities([Segment(id=0, value="2026-01-02T03:04:05Z", kind="other")])
+    result = extract_test_quantities([Segment(reference=(0, 0), id=0, value="2026-01-02T03:04:05Z", kind="other")])
 
     assert result == [quantity]
 
@@ -783,7 +794,7 @@ def test_rejects_an_integer_token_that_only_matches_part_of_a_non_date_number(mo
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
     with pytest.raises(llm.ModelOutputError, match="token absent"):
-        extract_test_quantities([Segment(id=0, value="Fluence 1.2 in 2026", kind="other")])
+        extract_test_quantities([Segment(reference=(0, 0), id=0, value="Fluence 1.2 in 2026", kind="other")])
 
 
 def test_accepts_complete_numeric_tokens_from_an_iso_datetime(monkeypatch):
@@ -791,7 +802,7 @@ def test_accepts_complete_numeric_tokens_from_an_iso_datetime(monkeypatch):
     quantity = event_time(0)
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    result = extract_test_quantities([Segment(id=0, value="2026-01-02T03:04:05Z", kind="other")])
+    result = extract_test_quantities([Segment(reference=(0, 0), id=0, value="2026-01-02T03:04:05Z", kind="other")])
 
     assert result == [quantity]
 
@@ -801,7 +812,7 @@ def test_extracts_calendar_and_clock_components_from_a_compact_timestamp(monkeyp
     quantity = reported.DetectionTime(instruments=[], value=compact_calendar_datetime(0))
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    result = extract_test_quantities([Segment(id=0, value="20260810_001106UT", kind="other")])
+    result = extract_test_quantities([Segment(reference=(0, 0), id=0, value="20260810_001106UT", kind="other")])
 
     assert result == [quantity]
 
@@ -820,7 +831,7 @@ def test_extracts_clock_components_from_unusual_clock_notation(monkeypatch):
     )
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    result = extract_test_quantities([Segment(id=0, value="08:04.35.31 UT", kind="other")])
+    result = extract_test_quantities([Segment(reference=(0, 0), id=0, value="08:04.35.31 UT", kind="other")])
 
     assert result == [quantity]
 
@@ -836,7 +847,9 @@ def test_extracts_a_calendar_day_from_a_fractional_date(monkeypatch):
     )
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    result = extract_test_quantities([Segment(id=0, value="Magnitude 20.1 on 2026 Aug 09.1158 UT", kind="other")])
+    result = extract_test_quantities(
+        [Segment(reference=(0, 0), id=0, value="Magnitude 20.1 on 2026 Aug 09.1158 UT", kind="other")]
+    )
 
     assert result == [quantity]
 
@@ -850,7 +863,7 @@ def test_rejects_an_absent_calendar_component(monkeypatch):
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
     with pytest.raises(llm.ModelOutputError, match="token absent"):
-        extract_test_quantities([Segment(id=0, value="20260810_001106UT", kind="other")])
+        extract_test_quantities([Segment(reference=(0, 0), id=0, value="20260810_001106UT", kind="other")])
 
 
 def test_rejects_a_non_date_fragment_from_a_compact_timestamp(monkeypatch):
@@ -860,7 +873,7 @@ def test_rejects_a_non_date_fragment_from_a_compact_timestamp(monkeypatch):
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
     with pytest.raises(llm.ModelOutputError, match="token absent"):
-        extract_test_quantities([Segment(id=0, value="20260810_001106UT", kind="other")])
+        extract_test_quantities([Segment(reference=(0, 0), id=0, value="20260810_001106UT", kind="other")])
 
 
 @pytest.mark.parametrize(
@@ -889,7 +902,9 @@ def test_rejects_noncalendar_time_fragments_from_a_compact_timestamp(monkeypatch
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
     with pytest.raises(llm.ModelOutputError, match="token absent"):
-        extract_test_quantities([Segment(id=0, value="Magnitude 20.1 at 20260810_001106UT", kind="other")])
+        extract_test_quantities(
+            [Segment(reference=(0, 0), id=0, value="Magnitude 20.1 at 20260810_001106UT", kind="other")]
+        )
 
 
 def test_rejects_a_duration_fragment_from_a_compact_timestamp(monkeypatch):
@@ -898,7 +913,7 @@ def test_rejects_a_duration_fragment_from_a_compact_timestamp(monkeypatch):
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
     with pytest.raises(llm.ModelOutputError, match="token absent"):
-        extract_test_quantities([Segment(id=0, value="20260810_001106UT", kind="other")])
+        extract_test_quantities([Segment(reference=(0, 0), id=0, value="20260810_001106UT", kind="other")])
 
 
 def test_accepts_a_numeric_token_before_trailing_punctuation(monkeypatch):
@@ -906,7 +921,7 @@ def test_accepts_a_numeric_token_before_trailing_punctuation(monkeypatch):
     quantity = magnitude(0, "23")
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    result = extract_test_quantities([Segment(id=0, value="The magnitude is 23.", kind="other")])
+    result = extract_test_quantities([Segment(reference=(0, 0), id=0, value="The magnitude is 23.", kind="other")])
 
     assert result == [quantity]
 
@@ -921,7 +936,7 @@ def test_extracts_asymmetric_uncertainty_from_signed_values(monkeypatch):
     )
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    result = extract_test_quantities([Segment(id=0, value="T90 = 17 +9/-5 s", kind="other")])
+    result = extract_test_quantities([Segment(reference=(0, 0), id=0, value="T90 = 17 +9/-5 s", kind="other")])
 
     assert result == [quantity]
 
@@ -935,7 +950,7 @@ def test_extracts_symmetric_uncertainty_from_a_signed_value(monkeypatch):
     )
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    result = extract_test_quantities([Segment(id=0, value="Measurement 1.03 +/-0.02", kind="other")])
+    result = extract_test_quantities([Segment(reference=(0, 0), id=0, value="Measurement 1.03 +/-0.02", kind="other")])
 
     assert result == [quantity]
 
@@ -945,7 +960,9 @@ def test_extracts_a_spelled_sigma_confidence_level(monkeypatch):
     quantity = magnitude_with_sigma_level("three")
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
-    result = extract_test_quantities([Segment(id=0, value="A three-sigma magnitude is 20.1", kind="other")])
+    result = extract_test_quantities(
+        [Segment(reference=(0, 0), id=0, value="A three-sigma magnitude is 20.1", kind="other")]
+    )
 
     assert result == [quantity]
 
@@ -960,7 +977,7 @@ def test_rejects_an_incomplete_quantity_response(monkeypatch):
     )
 
     with pytest.raises(llm.ModelOutputError, match="incomplete"):
-        extract_test_quantities([Segment(id=0, value="A segment", kind="other")])
+        extract_test_quantities([Segment(reference=(0, 0), id=0, value="A segment", kind="other")])
 
 
 def test_rejects_a_response_without_parsed_quantities(monkeypatch):
@@ -968,7 +985,7 @@ def test_rejects_a_response_without_parsed_quantities(monkeypatch):
     install_openai(monkeypatch, None)
 
     with pytest.raises(llm.ModelOutputError, match="no structured output"):
-        extract_test_quantities([Segment(id=0, value="A segment", kind="other")])
+        extract_test_quantities([Segment(reference=(0, 0), id=0, value="A segment", kind="other")])
 
 
 @pytest.mark.parametrize("sign", ["+", "-"])
@@ -985,7 +1002,7 @@ def test_rejects_a_sign_discarded_from_an_ordinary_measurement(monkeypatch, sign
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
     with pytest.raises(llm.ModelOutputError, match="token absent"):
-        extract_test_quantities([Segment(id=0, value=f"T90 = {sign}17 +/-2 s", kind="other")])
+        extract_test_quantities([Segment(reference=(0, 0), id=0, value=f"T90 = {sign}17 +/-2 s", kind="other")])
 
 
 @pytest.mark.parametrize("failure_kind", ["parsing", "source"])
@@ -1013,7 +1030,7 @@ def test_quantity_failure_preserves_usage(monkeypatch, failure_kind):
 
     with pytest.raises(ValueError) as caught:
         extract_test_quantities(
-            [Segment(id=0, value="Magnitude 20.1", kind="other")],
+            [Segment(reference=(0, 0), id=0, value="Magnitude 20.1", kind="other")],
             on_call=summaries.append,
         )
 
@@ -1045,7 +1062,7 @@ def test_quantity_callback_errors_do_not_retry(monkeypatch, callback_attempt, su
 
     with pytest.raises(llm.ModelOutputError) as caught:
         retry_test_quantities(
-            [Segment(id=0, value="A segment", kind="other")],
+            [Segment(reference=(0, 0), id=0, value="A segment", kind="other")],
             on_call=on_call,
         )
 
@@ -1062,7 +1079,7 @@ def test_quantity_configuration_diagnostic_does_not_retry(monkeypatch):
 
     with pytest.raises(ValueError) as caught:
         retry_test_quantities(
-            [Segment(id=0, value="A segment", kind="other")],
+            [Segment(reference=(0, 0), id=0, value="A segment", kind="other")],
             on_call=summaries.append,
         )
 
@@ -1079,7 +1096,7 @@ def test_quantity_core_does_not_retry(monkeypatch):
 
     with pytest.raises(RuntimeError) as caught:
         llm.extract_quantities(
-            [Segment(id=0, value="A segment", kind="other")],
+            [Segment(reference=(0, 0), id=0, value="A segment", kind="other")],
             **QUANTITY_CONTEXT,
             on_call=summaries.append,
             client=CLIENT,
@@ -1099,7 +1116,7 @@ def test_quantity_cancellation_is_not_retried(monkeypatch):
 
     with pytest.raises(KeyboardInterrupt):
         retry_test_quantities(
-            [Segment(id=0, value="A segment", kind="other")],
+            [Segment(reference=(0, 0), id=0, value="A segment", kind="other")],
             on_call=summaries.append,
         )
 
@@ -1131,7 +1148,7 @@ def test_retry_composes_with_line_annotation(monkeypatch):
     ("operation", "input_value", "schema"),
     [
         (annotate_lines, [Line(id=0, value="A line")], _LineAnnotations),
-        (extract_test_quantities, [Segment(id=0, value="A segment", kind="other")], _Quantities),
+        (extract_test_quantities, [Segment(reference=(0, 0), id=0, value="A segment", kind="other")], _Quantities),
     ],
 )
 def test_output_schema_errors_share_a_public_type(monkeypatch, operation, input_value, schema):
@@ -1153,7 +1170,7 @@ def test_output_schema_errors_share_a_public_type(monkeypatch, operation, input_
     ("operation", "input_value"),
     [
         (annotate_lines, [Line(id=0, value="A line")]),
-        (extract_test_quantities, [Segment(id=0, value="A segment", kind="other")]),
+        (extract_test_quantities, [Segment(reference=(0, 0), id=0, value="A segment", kind="other")]),
     ],
 )
 def test_unexpected_parsing_errors_are_not_reclassified(monkeypatch, operation, input_value):
@@ -1171,7 +1188,7 @@ def test_unexpected_parsing_errors_are_not_reclassified(monkeypatch, operation, 
     ("operation", "item"),
     [
         (annotate_lines, Line(id=0, value="A line")),
-        (extract_test_quantities, Segment(id=0, value="A segment", kind="other")),
+        (extract_test_quantities, Segment(reference=(0, 0), id=0, value="A segment", kind="other")),
     ],
 )
 def test_input_validation_is_not_a_model_output_error(operation, item):

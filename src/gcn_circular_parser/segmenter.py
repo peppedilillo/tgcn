@@ -25,6 +25,7 @@ class Segment(BaseModel):
     id: Annotated[StrictInt, Field(ge=0)]
     value: str
     kind: LineKind
+    reference: tuple[int, int]
 
 
 _COORDINATE_LABEL = re.compile(
@@ -54,111 +55,98 @@ class _AstronomyEnglish(English):
 
 
 class _Segmenter(pysbd.Segmenter):
-    """Segment English prose while preserving supported URLs."""
+    """Return source-relative sentence spans while protecting astronomy text."""
 
-    def __init__(self, **kwargs) -> None:
-        super().__init__(**kwargs)
+    def __init__(self) -> None:
+        super().__init__(clean=False, char_span=True, language="en")
         self.language_module = _AstronomyEnglish
         self._linkifier = LinkifyIt()
 
-    def segment(self, text: str) -> list[str]:
-        """Split TEXT into sentences without splitting URLs.
-
-        Args:
-            text: Prose to split into sentences.
-
-        Returns:
-            Sentences with the original URL text restored.
-
-        Raises:
-            ValueError: If character spans are requested.
-        """
-        if self.char_span:
-            raise ValueError("_Segmenter does not support character spans")
-
-        protected_text, replacements = self._protect_fragments(text)
-        sentences = super().segment(protected_text)
-        return [self._restore_fragments(sentence, replacements) for sentence in sentences]
-
-    def _protect_fragments(self, text: str) -> tuple[str, dict[str, str]]:
-        """Replace URLs and coordinate labels with sentence-safe
-        placeholders."""
-        spans = [(match.start(), match.end(), match.group()) for match in _COORDINATE_LABEL.finditer(text)]
-        spans.extend(
-            (match.index, match.last_index, match.raw)
-            for match in self._linkifier.match(text) or []
-            if self._is_supported_url(match)
+    def segment(self, text: str) -> list[tuple[int, int]]:
+        prepared = re.sub(r"\s", " ", text)
+        protected = [(match.start(), match.end()) for match in _COORDINATE_LABEL.finditer(prepared)]
+        protected.extend(
+            (match.index, match.last_index)
+            for match in self._linkifier.match(prepared) or []
+            if match.schema in {"http:", "https:"} or match.raw.lower().startswith("www.")
         )
-        if not spans:
-            return text, {}
-
-        parts: list[str] = []
-        replacements: dict[str, str] = {}
+        characters = list(prepared)
         cursor = 0
-        placeholder_id = 0
-        for start, end, value in sorted(spans, key=lambda span: (span[0], -span[1])):
+        for start, end in sorted(protected, key=lambda span: (span[0], -span[1])):
             if start < cursor:
                 continue
-
-            placeholder = f"@PYSBD-{placeholder_id}@"
-            while placeholder in text:
-                placeholder_id += 1
-                placeholder = f"@PYSBD-{placeholder_id}@"
-
-            parts.extend((text[cursor:start], placeholder))
-            replacements[placeholder] = value
+            characters[start:end] = "x" * (end - start)
             cursor = end
-            placeholder_id += 1
 
-        parts.append(text[cursor:])
-        return "".join(parts), replacements
+        spans = []
+        cursor = 0
+        for sentence in super().segment("".join(characters)):
+            start, end = sentence.start, sentence.end
+            if not cursor <= start <= end <= len(text) or text[cursor:start].strip():
+                raise ValueError("Sentence spans overlap, are out of order, or omit non-whitespace text")
+            while start < end and text[start].isspace():
+                start += 1
+            while end > start and text[end - 1].isspace():
+                end -= 1
+            if start < end:
+                spans.append((start, end))
+            cursor = sentence.end
+        if text[cursor:].strip():
+            raise ValueError("Sentence spans omit non-whitespace text at the end of a paragraph")
+        return spans
 
-    @staticmethod
-    def _is_supported_url(match) -> bool:
-        """Return whether MATCH is a URL form used in GCN circulars."""
-        return match.schema in {"http:", "https:"} or match.raw.lower().startswith("www.")
 
-    @staticmethod
-    def _restore_fragments(sentence: str, replacements: dict[str, str]) -> str:
-        """Restore protected placeholders in SENTENCE."""
-        for placeholder, value in replacements.items():
-            sentence = sentence.replace(placeholder, value)
-        return sentence
+def segment_lines(body: str, lines: list[AnnotatedLine]) -> list[Segment]:
+    """Split annotated body lines into source-backed segments.
 
-
-def segment_lines(lines: list[AnnotatedLine]) -> list[Segment]:
-    """Convert annotated lines into typed sentence segments.
-
-    Author and table groups retain their line structure; other lines are split
-    into sentences within each paragraph.
+    Author and table groups keep their line boundaries. Prose is split into
+    sentences within each paragraph.
 
     Args:
-        lines: Body lines classified by their content kind.
+        body: Original circular body.
+        lines: Body lines classified by content kind.
 
     Returns:
-        Ordered segments with their classified kind.
+        Ordered segments with original-body character spans.
+
+    Raises:
+        ValueError: Annotations differ from the body or sentence spans lose text.
     """
-    sentence_segmenter = _Segmenter(clean=True, language="en")
-    values: list[tuple[str, LineKind]] = []
+    if [(line.id, line.value) for line in lines] != list(enumerate(body.splitlines())):
+        raise ValueError("Annotated lines must match the original circular body")
 
-    for kind, grouped_lines in groupby(lines, key=lambda line: line.kind):
-        grouped_lines = list(grouped_lines)
-        if kind == "authors":
-            values.append(("\n".join(line.value for line in grouped_lines), kind))
-        elif kind == "table":
-            values.append(("\n".join(line.value for line in grouped_lines), kind))
-        else:
-            prose: list[str] = []
-            for line in [*grouped_lines, None]:
-                # `None` acts as a sentinel, without it we would not flush
-                # the final paragraph. Checking for blank lines will hold
-                # paragraph separation in segments too.
-                if line is not None and line.value.strip():
-                    prose.append(line.value.strip())
-                    continue
-                if prose:
-                    sentences = sentence_segmenter.segment(" ".join(prose))
-                    values.extend((sentence.strip(), kind) for sentence in sentences)
-                    prose.clear()
+    positions = []
+    offset = 0
+    for raw_line, line in zip(body.splitlines(keepends=True), lines, strict=True):
+        positions.append((offset, offset + len(line.value)))
+        offset += len(raw_line)
 
-    return [Segment(id=id_, value=value, kind=kind) for id_, (value, kind) in enumerate(values)]
+    sentence_segmenter = _Segmenter()
+    values: list[tuple[str, LineKind, tuple[int, int]]] = []
+
+    def add_group(group: list[AnnotatedLine], kind: LineKind) -> None:
+        start = positions[group[0].id][0]
+        end = positions[group[-1].id][1]
+        paragraph = body[start:end]
+        spans = sentence_segmenter.segment(paragraph) if kind == "other" else [(0, len(paragraph))]
+        values.extend(
+            (body[start + left : start + right], kind, (start + left, start + right)) for left, right in spans
+        )
+
+    for kind, grouped in groupby(lines, key=lambda line: line.kind):
+        group = list(grouped)
+        if kind != "other":
+            add_group(group, kind)
+            continue
+        paragraph: list[AnnotatedLine] = []
+        for line in [*group, None]:
+            if line is not None and line.value.strip():
+                paragraph.append(line)
+            elif paragraph:
+                add_group(paragraph, kind)
+                paragraph.clear()
+
+    return [
+        Segment(id=index, value=value, kind=kind, reference=reference)
+        for index, (value, kind, reference) in enumerate(values)
+    ]
