@@ -5,6 +5,7 @@ from _llm_samples import CLIENT, SETTINGS
 from datetime import datetime
 from datetime import UTC
 import json
+import logging
 from types import SimpleNamespace
 from unittest.mock import Mock, MagicMock
 
@@ -19,7 +20,6 @@ import pytest
 from gcn_circular_parser import llm
 from gcn_circular_parser import claims
 from gcn_circular_parser import reported
-from gcn_circular_parser.diagnostics import PrunedClaim
 from gcn_circular_parser.llm import _LineAnnotation
 from gcn_circular_parser.llm import _LineAnnotations
 from gcn_circular_parser.llm import _Quantities
@@ -1293,86 +1293,55 @@ def test_rootless_relation_cycle_is_removed(monkeypatch, claim_segments):
     assert extract_test_claims(claim_segments, []) == []
 
 
-def test_pruned_claims_report_original_extracted_objects_in_order(monkeypatch, claim_segments):
-    """Pruning reports the original reference-bearing claims, in model order."""
+def test_pruned_claims_log_debug_messages_in_order(monkeypatch, claim_segments, caplog):
+    """Pruning logs circular and subject IDs in model order."""
     relation = claims.Proposition(statement=claims.Relation(kind="other", to="s.second"))
     first = model_claim("s.first", propositions=[relation])
     root = model_claim("s.root", citations=[123])
     second = model_claim("s.second")
     install_openai(monkeypatch, llm._Claims(claims=[first, root, second]))
-    diagnostics = []
+    caplog.set_level(logging.DEBUG, logger=llm.__name__)
 
-    result = extract_test_claims(claim_segments, [], citations=[123], on_diagnostic=diagnostics.append)
+    result = extract_test_claims(claim_segments, [], citations=[123])
 
     assert [claim.subject.id for claim in result] == ["s.root"]
-    assert diagnostics == [PrunedClaim(first), PrunedClaim(second)]
-    assert diagnostics[0].claim is first
-    assert diagnostics[1].claim is second
+    records = [record for record in caplog.records if record.name == llm.__name__]
+    assert [record.levelno for record in records] == [logging.DEBUG, logging.DEBUG]
+    assert [record.args for record in records] == [
+        (QUANTITY_CONTEXT["circularId"], first.subject.id),
+        (QUANTITY_CONTEXT["circularId"], second.subject.id),
+    ]
 
 
-def test_connected_and_root_claims_emit_no_pruning_events(monkeypatch, claim_segments):
+def test_connected_and_root_claims_emit_no_pruning_logs(monkeypatch, claim_segments, caplog):
     """Measured and related subjects are retained without notifications."""
     relation = claims.Proposition(statement=claims.Relation(kind="other", to="s.root"))
     connected = model_claim("s.connected", propositions=[relation])
     root = model_claim("s.root", quantities=["{q.magnitude_0}"])
     install_openai(monkeypatch, llm._Claims(claims=[connected, root]))
-    diagnostics = []
+    caplog.set_level(logging.DEBUG, logger=llm.__name__)
 
-    result = extract_test_claims(claim_segments, [magnitude(7)], on_diagnostic=diagnostics.append)
+    result = extract_test_claims(claim_segments, [magnitude(7)])
 
     assert [claim.subject.id for claim in result] == ["s.connected", "s.root"]
-    assert diagnostics == []
+    assert not [record for record in caplog.records if record.name == llm.__name__]
 
 
-def test_invalid_claim_reference_raises_before_pruning_events(monkeypatch, claim_segments):
+def test_invalid_claim_reference_raises_before_pruning_logs(monkeypatch, claim_segments, caplog):
     """An invalid later claim prevents notifications for earlier prune candidates."""
     install_openai(
         monkeypatch,
         llm._Claims(claims=[model_claim("s.prunable"), model_claim("s.invalid", quantities=["{q.unknown}"])]),
     )
-    diagnostics = []
+    caplog.set_level(logging.DEBUG, logger=llm.__name__)
     summaries = []
 
     with pytest.raises(llm.ModelOutputError, match="unknown quantity"):
-        extract_test_claims(claim_segments, [], on_diagnostic=diagnostics.append, on_call=summaries.append)
+        extract_test_claims(claim_segments, [], on_call=summaries.append)
 
-    assert diagnostics == []
+    assert not [record for record in caplog.records if record.name == llm.__name__]
     assert len(summaries) == 1
     assert not summaries[0].success
-
-
-def test_pruning_callback_error_after_fallback_preserves_exception_and_stops_retry(monkeypatch, claim_segments):
-    """Successful processing reports success even if the pruning callback fails."""
-    pruned = model_claim("s.pruned")
-    root = model_claim("s.root", citations=[123])
-    responses = install_openai(
-        monkeypatch, llm.ModelOutputError("First output failed"), llm._Claims(claims=[pruned, root])
-    )
-    error = llm.ModelOutputError("Callback failed")
-    summaries = []
-    diagnostics = []
-
-    def on_diagnostic(diagnostic):
-        diagnostics.append(diagnostic)
-        raise error
-
-    with pytest.raises(llm.ModelOutputError) as caught:
-        llm.retry(llm.extract_claims, retry_settings=[{"model": "fallback"}, {"model": "third"}])(
-            claim_segments,
-            [],
-            **QUANTITY_CONTEXT,
-            citations=[123],
-            client=CLIENT,
-            settings=SETTINGS,
-            on_call=summaries.append,
-            on_diagnostic=on_diagnostic,
-        )
-
-    assert caught.value is error
-    assert caught.value.__cause__ is None
-    assert diagnostics == [PrunedClaim(pruned)]
-    assert len(responses.requests) == 2
-    assert [summary.success for summary in summaries] == [False, True]
 
 
 def test_other_relations_connect_participants_through_shared_source(monkeypatch, claim_segments):

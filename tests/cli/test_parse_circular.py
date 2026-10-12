@@ -44,7 +44,7 @@ def pipeline(circular, monkeypatch):
     )
 
     def emit_call(operation):
-        def invoke(*args, client, settings, on_call, on_diagnostic=None):
+        def invoke(*args, client, settings, on_call):
             on_call(llm.Meta(True, 0.1, None, client.base_url, settings, llm.TokenUsage(input=10, output=5)))
             return operation.return_value
 
@@ -244,7 +244,7 @@ def test_appends_ordered_call_metadata(config_path, circular, pipeline):
 def test_failed_model_stage_preserves_metadata_and_exception(config_path, circular, pipeline, stage):
     error = RuntimeError("Model call failed")
 
-    def fail(*args, client, settings, on_call, on_diagnostic=None):
+    def fail(*args, client, settings, on_call):
         on_call(llm.Meta(False, 0.1, None, client.base_url, settings, None))
         raise error
 
@@ -270,7 +270,7 @@ def test_claim_retries_are_reported_without_repeating_earlier_stages(config_path
     configuration["claims"].append({"model": "fallback-model"})
     config_path.write_text(json.dumps(configuration))
 
-    def attempt(*args, client, settings, on_call, on_diagnostic=None):
+    def attempt(*args, client, settings, on_call):
         success = pipeline.claims.call_count == 2
         on_call(llm.Meta(success, 0.1, None, client.base_url, settings, None))
         if not success:

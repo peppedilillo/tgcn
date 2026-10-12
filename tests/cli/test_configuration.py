@@ -106,11 +106,11 @@ def test_commands_use_configured_connection_and_attempts(command, subcommand, in
         record("lines", client, settings)
         return [AnnotatedLine(id=0, value=circular.body, kind="other")]
 
-    def extract(circular, segments, *, client, settings, on_call, on_diagnostic=None):
+    def extract(circular, segments, *, client, settings, on_call):
         record("quantities", client, settings)
         return []
 
-    def extract_claims(circular, segments, quantities, *, client, settings, on_call, on_diagnostic=None):
+    def extract_claims(circular, segments, quantities, *, client, settings, on_call):
         record("claims", client, settings)
         return []
 

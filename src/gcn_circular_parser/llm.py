@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 from collections.abc import Sequence
 from datetime import datetime
@@ -17,11 +18,12 @@ from pydantic import ValidationError
 from . import claims
 from . import instruments
 from . import reported
-from .diagnostics import Diagnostic, PrunedClaim
 from .segmenter import AnnotatedLine
 from .segmenter import Line
 from .segmenter import LineKind
 from .segmenter import Segment
+
+logger = logging.getLogger(__name__)
 
 
 class ModelOutputError(ValueError):
@@ -1408,7 +1410,6 @@ def extract_claims(
     client: Client,
     settings: RequestSettings,
     on_call: Callable[[Meta], None] | None = None,
-    on_diagnostic: Callable[[Diagnostic], None] | None = None,
 ) -> list[claims.Claim[reported.Quantity]]:
     """Extract claims in one model invocation.
 
@@ -1423,8 +1424,6 @@ def extract_claims(
         client: Connection URL and API key.
         settings: Model request parameters.
         on_call: Optional summary callback. Callback exceptions propagate.
-        on_diagnostic: Optional callback for each pruned original claim. Events
-            follow successful processing; callback errors propagate unchanged.
 
     Returns:
         Claims with validated measurement and subject references.
@@ -1455,7 +1454,10 @@ def extract_claims(
         process_output=lambda parsed: process_claims(source, parsed),
         on_call=on_call,
     )
-    if on_diagnostic is not None:
-        for claim in pruned:
-            on_diagnostic(PrunedClaim(claim))
+    for claim in pruned:
+        logger.debug(
+            "Circular %s: pruned claim %s with no connection to " "a subject with quantities or citations.",
+            circularId,
+            claim.subject.id,
+        )
     return resolved
