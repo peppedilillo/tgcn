@@ -9,6 +9,7 @@ from . import circulars, llm, reported, segmenter, claims, normalized
 from .claims import SciClass
 from .instruments import Instrument
 from .config import Configuration, get_api_key
+from .diagnostics import Diagnostic
 from .normalized import UpperLimit
 from ._repr import parsed_repr, parsed_rich_repr
 
@@ -419,6 +420,7 @@ class Parser:
         *,
         segments: list[segmenter.Segment] | None = None,
         on_call: Callable[[llm.Meta], None] | None = None,
+        on_diagnostic: Callable[[Diagnostic], None] | None = None,
     ) -> list[reported.Quantity]:
         """Extract quantities, computing segments only when not supplied.
 
@@ -430,6 +432,8 @@ class Parser:
                 circular. An empty list is used as supplied.
             on_call: Optional callback for every attempt in executed stages.
                 Exceptions propagate.
+            on_diagnostic: Optional callback for omitted tables on each quantity
+                attempt. Exceptions propagate without a model retry.
 
         Returns:
             Validated quantities extracted from the circular.
@@ -444,7 +448,13 @@ class Parser:
             lines = self.annotate_lines(circular, on_call)
             segments = segmenter.segment_lines(lines)
         client = llm.Client(str(self.configuration.connection.base_url), self.api_key)
-        operation = partial(circulars.extract_quantities, circular, segments, client=client)
+        operation = partial(
+            circulars.extract_quantities,
+            circular,
+            segments,
+            client=client,
+            on_diagnostic=on_diagnostic,
+        )
         return _run(operation, self.configuration.quantities, on_call)
 
     def extract_claims(
@@ -454,6 +464,7 @@ class Parser:
         segments: list[segmenter.Segment] | None = None,
         quantities: list[reported.Quantity] | None = None,
         on_call: Callable[[llm.Meta], None] | None = None,
+        on_diagnostic: Callable[[Diagnostic], None] | None = None,
     ) -> list[claims.Claim[reported.Quantity]]:
         """Extract claims, computing segments and quantities when omitted.
 
@@ -465,6 +476,8 @@ class Parser:
                 An empty list is used as supplied.
             on_call: Optional callback for every attempt in executed stages.
                 Exceptions propagate.
+            on_diagnostic: Optional callback for omitted tables when quantities
+                are computed and for pruned claims. Exceptions propagate.
 
         Returns:
             Claims containing the associated quantities.
@@ -481,9 +494,21 @@ class Parser:
             lines = self.annotate_lines(circular, on_call)
             segments = segmenter.segment_lines(lines)
         if quantities is None:
-            quantities = self.extract_quantities(circular, segments=segments, on_call=on_call)
+            quantities = self.extract_quantities(
+                circular,
+                segments=segments,
+                on_call=on_call,
+                on_diagnostic=on_diagnostic,
+            )
         client = llm.Client(str(self.configuration.connection.base_url), self.api_key)
-        operation = partial(circulars.extract_claims, circular, segments, quantities, client=client)
+        operation = partial(
+            circulars.extract_claims,
+            circular,
+            segments,
+            quantities,
+            client=client,
+            on_diagnostic=on_diagnostic,
+        )
         return _run(operation, self.configuration.claims, on_call)
 
     def parse(
@@ -491,6 +516,7 @@ class Parser:
         circular: circulars.Circular,
         *,
         on_call: Callable[[llm.Meta], None] | None = None,
+        on_diagnostic: Callable[[Diagnostic], None] | None = None,
     ) -> Parsed:
         """Parse a circular into claims with normalized quantities.
 
@@ -498,6 +524,8 @@ class Parser:
             circular: Source circular.
             on_call: Optional callback for every model attempt.
                 Exceptions propagate.
+            on_diagnostic: Optional callback for omitted tables and pruned claims
+                on each extraction attempt. Exceptions propagate without retry.
 
         Returns:
             Parsed claims containing normalized quantities.
@@ -507,7 +535,11 @@ class Parser:
                 cannot be normalized.
             NotImplementedError: A quantity has no supported normalization.
         """
-        extracted = self.extract_claims(circular, on_call=on_call)
+        extracted = self.extract_claims(
+            circular,
+            on_call=on_call,
+            on_diagnostic=on_diagnostic,
+        )
         return Parsed(
             claims=[
                 claims.Claim[normalized.Quantity](

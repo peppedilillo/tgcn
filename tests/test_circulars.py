@@ -14,8 +14,10 @@ from pydantic import ValidationError
 import pytest
 
 from gcn_circular_parser import circulars
+from gcn_circular_parser import claims
 from gcn_circular_parser import segmenter
 from gcn_circular_parser.circulars import Circular
+from gcn_circular_parser.diagnostics import OmittedTable, PrunedClaim
 
 
 def circular_data(**overrides):
@@ -153,6 +155,155 @@ def test_quantity_extraction_drops_only_tables_longer_than_twenty_five_lines(mon
     }
     assert [segment.model_dump() for segment in segments] == original
     assert result == [quantity]
+
+
+def test_omitted_tables_report_original_segments_in_order(monkeypatch):
+    """Only oversized tables report their original IDs, text, and line limit."""
+    circular = Circular(**circular_data())
+    limit = circulars.MAX_QUANTITY_TABLE_LINES
+    first = segmenter.Segment(id=5, value="\n".join(["first"] * (limit + 1)), kind="table")
+    boundary = segmenter.Segment(id=8, value="\n".join(["boundary"] * limit), kind="table")
+    prose = segmenter.Segment(id=13, value="\n".join(["prose"] * (limit + 1)), kind="other")
+    second = segmenter.Segment(id=21, value="\n".join(["second"] * (limit + 2)), kind="table")
+    segments = [first, boundary, prose, second]
+    original = [segment.model_dump() for segment in segments]
+    model_inputs = []
+    monkeypatch.setattr(circulars.llm, "extract_quantities", lambda values, **kwargs: model_inputs.extend(values) or [])
+    diagnostics = []
+
+    assert (
+        circulars.extract_quantities(
+            circular, segments, client=CLIENT, settings=SETTINGS, on_diagnostic=diagnostics.append
+        )
+        == []
+    )
+
+    assert [segment.id for segment in model_inputs] == [8, 13]
+    assert diagnostics == [OmittedTable(first, limit), OmittedTable(second, limit)]
+    assert diagnostics[0].segment is first
+    assert diagnostics[1].segment is second
+    assert [segment.model_dump() for segment in segments] == original
+
+
+def test_omission_events_survive_model_failure_and_repeat_on_retry(monkeypatch):
+    """Each failed quantity attempt can report the same omitted table."""
+    circular = Circular(**circular_data())
+    table = segmenter.Segment(id=9, value="\n".join(["row"] * 26), kind="table")
+    prose = segmenter.Segment(id=12, value="context", kind="other")
+    attempts = []
+    summaries = []
+    diagnostics = []
+
+    def extract(values, *, settings, on_call, **kwargs):
+        attempts.append(settings)
+        success = len(attempts) == 2
+        on_call(circulars.llm.Meta(success, 0.1, None, CLIENT.base_url, settings, None))
+        if not success:
+            assert diagnostics == [OmittedTable(table, circulars.MAX_QUANTITY_TABLE_LINES)]
+            raise circulars.llm.ModelOutputError("Bad quantities")
+        return []
+
+    monkeypatch.setattr(circulars.llm, "extract_quantities", extract)
+    wrapped = circulars.llm.retry(circulars.extract_quantities, retry_settings=[{"model": "fallback"}])
+
+    assert (
+        wrapped(
+            circular,
+            [table, prose],
+            client=CLIENT,
+            settings=SETTINGS,
+            on_call=summaries.append,
+            on_diagnostic=diagnostics.append,
+        )
+        == []
+    )
+    assert len(attempts) == 2
+    assert diagnostics == [OmittedTable(table, circulars.MAX_QUANTITY_TABLE_LINES)] * 2
+    assert [summary.success for summary in summaries] == [False, True]
+
+
+def test_omission_callback_error_stops_before_model_call(monkeypatch):
+    """A failed omission callback propagates without a model call or retry."""
+    circular = Circular(**circular_data())
+    table = segmenter.Segment(id=9, value="\n".join(["row"] * 26), kind="table")
+    model = Mock(side_effect=AssertionError("The model must not be called"))
+    monkeypatch.setattr(circulars.llm, "extract_quantities", model)
+    error = RuntimeError("Cannot report omission")
+    summaries = []
+
+    with pytest.raises(RuntimeError) as caught:
+        circulars.llm.retry(circulars.extract_quantities, retry_settings=[{"model": "fallback"}])(
+            circular,
+            [table],
+            client=CLIENT,
+            settings=SETTINGS,
+            on_call=summaries.append,
+            on_diagnostic=Mock(side_effect=error),
+        )
+
+    assert caught.value is error
+    model.assert_not_called()
+    assert summaries == []
+
+
+def test_omission_callback_error_after_fallback_keeps_its_exception(monkeypatch):
+    """A prior failed call cannot attach its error to a later callback error."""
+    circular = Circular(**circular_data())
+    table = segmenter.Segment(id=9, value="\n".join(["row"] * 26), kind="table")
+    prose = segmenter.Segment(id=12, value="context", kind="other")
+    model_calls = []
+
+    def extract(values, *, settings, on_call, **kwargs):
+        model_calls.append(settings)
+        on_call(circulars.llm.Meta(False, 0.1, None, CLIENT.base_url, settings, None))
+        raise circulars.llm.ModelOutputError("Bad output")
+
+    monkeypatch.setattr(circulars.llm, "extract_quantities", extract)
+    error = RuntimeError("Cannot report omission")
+    diagnostics = []
+    summaries = []
+
+    def on_diagnostic(diagnostic):
+        diagnostics.append(diagnostic)
+        if len(diagnostics) == 2:
+            raise error
+
+    with pytest.raises(RuntimeError) as caught:
+        circulars.llm.retry(
+            circulars.extract_quantities,
+            retry_settings=[{"model": "fallback"}, {"model": "third"}],
+        )(
+            circular,
+            [table, prose],
+            client=CLIENT,
+            settings=SETTINGS,
+            on_call=summaries.append,
+            on_diagnostic=on_diagnostic,
+        )
+
+    assert caught.value is error
+    assert caught.value.__cause__ is None
+    assert len(model_calls) == 1
+    assert diagnostics == [OmittedTable(table, circulars.MAX_QUANTITY_TABLE_LINES)] * 2
+    assert [summary.success for summary in summaries] == [False]
+
+
+def test_omission_event_remains_after_final_model_failure(monkeypatch):
+    """An omitted table remains reported when its only model attempt fails."""
+    circular = Circular(**circular_data())
+    table = segmenter.Segment(id=9, value="\n".join(["row"] * 26), kind="table")
+    prose = segmenter.Segment(id=12, value="context", kind="other")
+    error = RuntimeError("Model failed")
+    monkeypatch.setattr(circulars.llm, "extract_quantities", Mock(side_effect=error))
+    diagnostics = []
+
+    with pytest.raises(RuntimeError) as caught:
+        circulars.extract_quantities(
+            circular, [table, prose], client=CLIENT, settings=SETTINGS, on_diagnostic=diagnostics.append
+        )
+
+    assert caught.value is error
+    assert diagnostics == [OmittedTable(table, circulars.MAX_QUANTITY_TABLE_LINES)]
 
 
 def test_parses_circular_fixture(circular_json):
@@ -297,6 +448,7 @@ def test_claim_extraction_forwards_header_inputs_and_call_configuration(monkeypa
         client=CLIENT,
         settings=SETTINGS,
         on_call=callback,
+        on_diagnostic=None,
     )
     assert operation.call_args.args[0] is segments
     assert operation.call_args.args[1] is quantities
@@ -304,6 +456,29 @@ def test_claim_extraction_forwards_header_inputs_and_call_configuration(monkeypa
     assert operation.call_args.kwargs["settings"] is SETTINGS
     assert operation.call_args.kwargs["on_call"] is callback
     assert summaries == [summary]
+
+
+def test_circular_claim_extraction_forwards_pruning_callback(monkeypatch):
+    """The circular wrapper exposes claim events from the lower-level call."""
+    circular = Circular(**circular_data())
+    segment = segmenter.Segment(id=4, value="context", kind="other")
+    pruned = claims.Claim[str](subject=claims.Subject(id="s.pruned"), propositions=[], quantities=[])
+    diagnostics = []
+    callback = diagnostics.append
+
+    def extract(*args, on_diagnostic, **kwargs):
+        on_diagnostic(PrunedClaim(pruned))
+        return []
+
+    operation = Mock(side_effect=extract)
+    monkeypatch.setattr(circulars.llm, "extract_claims", operation)
+
+    assert (
+        circulars.extract_claims(circular, [segment], [], client=CLIENT, settings=SETTINGS, on_diagnostic=callback)
+        == []
+    )
+    assert operation.call_args.kwargs["on_diagnostic"] is callback
+    assert diagnostics == [PrunedClaim(pruned)]
 
 
 @pytest.mark.parametrize("operation", ["annotate_lines", "extract_quantities"])

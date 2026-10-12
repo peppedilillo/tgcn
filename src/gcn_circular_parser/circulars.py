@@ -13,6 +13,7 @@ from .citations import extract_citations
 from . import claims
 from . import reported
 from . import llm
+from .diagnostics import Diagnostic, OmittedTable
 from .segmenter import AnnotatedLine
 from .segmenter import Line
 from .segmenter import Segment
@@ -81,6 +82,7 @@ def extract_quantities(
     client: llm.Client,
     settings: llm.RequestSettings,
     on_call: Callable[[llm.Meta], None] | None = None,
+    on_diagnostic: Callable[[Diagnostic], None] | None = None,
 ) -> list[reported.Quantity]:
     """Extract quantities using the circular header and supplied segments.
 
@@ -93,16 +95,21 @@ def extract_quantities(
         client: Connection URL and API key.
         settings: Model request parameters.
         on_call: Optional call-summary callback. Exceptions propagate.
+        on_diagnostic: Optional callback for each omitted table. It receives the
+            original segment and line limit on every attempt. Exceptions
+            propagate without a model retry.
 
     Returns:
         Validated quantities whose tokens reference the supplied segments.
     """
     # Exclude large tables without renumbering the remaining segments.
-    model_segments = [
-        segment
-        for segment in segments
-        if segment.kind != "table" or len(segment.value.splitlines()) <= MAX_QUANTITY_TABLE_LINES
-    ]
+    model_segments = []
+    for segment in segments:
+        if segment.kind == "table" and len(segment.value.splitlines()) > MAX_QUANTITY_TABLE_LINES:
+            if on_diagnostic is not None:
+                on_diagnostic(OmittedTable(segment, MAX_QUANTITY_TABLE_LINES))
+        else:
+            model_segments.append(segment)
     return llm.extract_quantities(
         model_segments,
         circularId=circular.circularId,
@@ -123,6 +130,7 @@ def extract_claims(
     client: llm.Client,
     settings: llm.RequestSettings,
     on_call: Callable[[llm.Meta], None] | None = None,
+    on_diagnostic: Callable[[Diagnostic], None] | None = None,
 ) -> list[claims.Claim[reported.Quantity]]:
     """Extract claims using the circular header, segments, and quantities.
 
@@ -133,6 +141,8 @@ def extract_claims(
         client: Connection URL and API key.
         settings: Model request parameters.
         on_call: Optional call-summary callback. Exceptions propagate.
+        on_diagnostic: Optional callback for each pruned claim. Exceptions
+            propagate without a model retry.
 
     Returns:
         Claims with validated measurement and subject references.
@@ -151,4 +161,5 @@ def extract_claims(
         client=client,
         settings=settings,
         on_call=on_call,
+        on_diagnostic=on_diagnostic,
     )

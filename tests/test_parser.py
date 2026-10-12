@@ -12,6 +12,7 @@ from _reported_samples import event_time, magnitude
 
 from gcn_circular_parser import circulars, claims, llm, normalized, reported, segmenter
 from gcn_circular_parser.config import Configuration
+from gcn_circular_parser.diagnostics import OmittedTable, PrunedClaim
 from gcn_circular_parser.instruments import Instrument
 from gcn_circular_parser.parser import Parsed, Parser
 from gcn_circular_parser.segmenter import AnnotatedLine, Segment
@@ -82,7 +83,7 @@ def test_model_output_error_uses_configured_fallback(configuration_json, monkeyp
     summaries = []
     result = lines if stage == "lines" else []
 
-    def attempt(*args, client, settings, on_call):
+    def attempt(*args, client, settings, on_call, on_diagnostic=None):
         success = operation.call_count > 1
         on_call(
             llm.Meta(
@@ -149,7 +150,7 @@ def test_exhausted_attempts_preserve_every_error_in_traceback(configuration_json
     )
     errors = [llm.ModelOutputError(f"Attempt {index} returned invalid output") for index in range(1, 4)]
 
-    def fail(*args, client, settings, on_call):
+    def fail(*args, client, settings, on_call, on_diagnostic=None):
         on_call(
             llm.Meta(
                 success=False,
@@ -199,7 +200,7 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
     result = lines if stage == "lines" else []
     summaries = []
 
-    def attempt(*args, client, settings, on_call):
+    def attempt(*args, client, settings, on_call, on_diagnostic=None):
         if operation.call_count > successful_attempt:
             pytest.fail("No attempt should run after success")
         success = operation.call_count == successful_attempt
@@ -539,7 +540,7 @@ def test_claim_retries_reuse_inputs_computed_once(claims_pipeline, supply_segmen
     if supply_quantities:
         kwargs["quantities"] = quantities
 
-    def attempt(*args, client, settings, on_call):
+    def attempt(*args, client, settings, on_call, on_diagnostic=None):
         success = stages.claims.call_count == 2
         on_call(llm.Meta(success, 0.1, None, client.base_url, settings, None))
         if not success:
@@ -572,7 +573,7 @@ def test_claim_callbacks_cover_executed_stages_and_retries(claims_pipeline, supp
     expected = []
 
     def report(operation):
-        def invoke(*args, client, settings, on_call):
+        def invoke(*args, client, settings, on_call, on_diagnostic=None):
             success = operation is not stages.claims or operation.call_count == 2
             summary = llm.Meta(success, 0.1, None, client.base_url, settings, None)
             expected.append(summary)
@@ -632,7 +633,7 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     callback = Mock()
     for operation in (stages.annotate, stages.quantities, stages.claims):
 
-        def invoke(*args, client, settings, on_call, operation=operation):
+        def invoke(*args, client, settings, on_call, on_diagnostic=None, operation=operation):
             on_call(llm.Meta(True, 0.1, None, client.base_url, settings, None))
             return operation.return_value
 
@@ -650,6 +651,69 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     assert isinstance(result.quantities[0], normalized.UpperLimit)
     assert result.quantities[0] == normalized.normalize(quantity)
     assert stages.claims.return_value[0].quantities[0] is quantity
+
+
+def test_parse_reports_omitted_table_and_pruned_claim(monkeypatch):
+    """The full pipeline forwards both extraction events and call summaries."""
+    configuration = Configuration.model_validate(configuration_data() | {"claims": [{"model": "claims"}]})
+    parser = Parser(configuration, "made-up-api-key")
+    circular = circulars.Circular(
+        circularId=1,
+        subject="Example",
+        createdOn=1767225600000,
+        submitter="Example",
+        body="See GCN 123.",
+    )
+    table = Segment(id=3, value="\n".join(["row"] * 26), kind="table")
+    prose = Segment(id=7, value="See GCN 123.", kind="other")
+    pruned = claims.Claim[str](subject=claims.Subject(id="s.pruned"), propositions=[], quantities=[])
+    root = claims.Claim[str](subject=claims.Subject(id="s.root", citations=[123]), propositions=[], quantities=[])
+    monkeypatch.setattr(circulars, "annotate_lines", lambda *args, **kwargs: [])
+    monkeypatch.setattr(segmenter, "segment_lines", lambda lines: [table, prose])
+    summaries = []
+
+    def extract_quantities(segments, *, settings, on_call, **kwargs):
+        assert segments == [prose]
+        on_call(llm.Meta(True, 0.1, None, "https://example.invalid", settings, None))
+        return []
+
+    def call_model(*, process_output, settings, on_call, **kwargs):
+        result = process_output(llm._Claims(claims=[pruned, root]))
+        on_call(llm.Meta(True, 0.1, None, "https://example.invalid", settings, None))
+        return result
+
+    monkeypatch.setattr(llm, "extract_quantities", extract_quantities)
+    monkeypatch.setattr(llm, "_call_model", call_model)
+    diagnostics = []
+
+    parsed = parser.parse(circular, on_call=summaries.append, on_diagnostic=diagnostics.append)
+
+    assert [claim.subject.id for claim in parsed.claims] == ["s.root"]
+    assert diagnostics == [OmittedTable(table, circulars.MAX_QUANTITY_TABLE_LINES), PrunedClaim(pruned)]
+    assert diagnostics[0].segment is table
+    assert diagnostics[1].claim is pruned
+    assert [summary.success for summary in summaries] == [True, True]
+
+
+def test_direct_parser_extraction_methods_accept_failure_callback(claims_pipeline):
+    """Both direct parser extraction methods pass the supplied callback."""
+    parser, circular, stages = claims_pipeline
+    segments = stages.segment.return_value
+    quantities = stages.quantities.return_value
+    diagnostics = []
+    callback = diagnostics.append
+
+    assert parser.extract_quantities(circular, segments=segments, on_diagnostic=callback) is quantities
+    assert stages.quantities.call_args.kwargs["on_diagnostic"] is callback
+
+    assert (
+        parser.extract_claims(circular, segments=segments, quantities=quantities, on_diagnostic=callback)
+        is stages.claims.return_value
+    )
+    assert stages.claims.call_args.kwargs["on_diagnostic"] is callback
+
+    parser.extract_claims(circular, segments=segments, on_diagnostic=callback)
+    assert stages.quantities.call_args.kwargs["on_diagnostic"] is callback
 
 
 def test_parse_preserves_claims_without_measurements(claims_pipeline):
@@ -686,7 +750,7 @@ def test_parse_resolves_year_using_publication_date(claims_pipeline):
     assert result.quantities[0].value.timezone == UTC
 
 
-def test_parse_propagates_normalization_failure(claims_pipeline):
+def test_parse_propagates_normalization_diagnostic(claims_pipeline):
     """Unusable quantities are not silently dropped from parsed claims."""
     parser, circular, stages = claims_pipeline
     quantity = event_time(0)

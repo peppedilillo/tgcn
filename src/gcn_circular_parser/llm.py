@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from . import claims
 from . import instruments
 from . import reported
+from .diagnostics import Diagnostic, PrunedClaim
 from .segmenter import AnnotatedLine
 from .segmenter import Line
 from .segmenter import LineKind
@@ -153,12 +154,12 @@ def retry[**P, T](
                     for summary in summaries:
                         on_call(summary)
 
-            if previous_error is not None:
-                # Keep the details of both this failure and earlier failures.
-                _chain_failure(failure, previous_error)
             # Errors before a call or after a successful call should not retry.
             if not summaries or summaries[-1].success:
                 raise failure
+            if previous_error is not None:
+                # Keep the details of model failures from both attempts.
+                _chain_failure(failure, previous_error)
 
             fallback = next(fallbacks, None)
             if fallback is None:
@@ -1351,14 +1352,22 @@ class _Claims(BaseModel):
     claims: list[claims.Claim[str]]
 
 
-def _retain_connected(extracted: Sequence[claims.Claim[str]]) -> list[claims.Claim[str]]:
-    """Retain subjects connected to a measured or cited subject."""
+def _partition_connected(
+    extracted: Sequence[claims.Claim[str]],
+) -> tuple[list[claims.Claim[str]], list[claims.Claim[str]]]:
+    """Separate retained and pruned claims in extraction order."""
     roots = {claim.subject.id for claim in extracted if claim.quantities or claim.subject.citations}
     retained = claims.connected_subject_ids(extracted, roots)
-    return [claim for claim in extracted if claim.subject.id in retained]
+    kept: list[claims.Claim[str]] = []
+    pruned: list[claims.Claim[str]] = []
+    for claim in extracted:
+        (kept if claim.subject.id in retained else pruned).append(claim)
+    return kept, pruned
 
 
-def process_claims(source: _ClaimInput, parsed: _Claims) -> list[claims.Claim[reported.Quantity]]:
+def process_claims(
+    source: _ClaimInput, parsed: _Claims
+) -> tuple[list[claims.Claim[reported.Quantity]], list[claims.Claim[str]]]:
     """Validate references, retain eligible subjects, and resolve measurements."""
     subjects = {claim.subject.id for claim in parsed.claims}
     if len(subjects) != len(parsed.claims):
@@ -1375,14 +1384,16 @@ def process_claims(source: _ClaimInput, parsed: _Claims) -> list[claims.Claim[re
         unknown = set(claim.subject.citations) - allowed_citations
         if unknown:
             raise ModelOutputError(f"The claims model referenced unknown circular citations: {sorted(unknown)}")
-    return [
+    kept, pruned = _partition_connected(parsed.claims)
+    resolved = [
         claims.Claim[reported.Quantity](
             subject=claim.subject,
             propositions=claim.propositions,
             quantities=[source.quantities[reference] for reference in claim.quantities],
         )
-        for claim in _retain_connected(parsed.claims)
+        for claim in kept
     ]
+    return resolved, pruned
 
 
 def extract_claims(
@@ -1397,6 +1408,7 @@ def extract_claims(
     client: Client,
     settings: RequestSettings,
     on_call: Callable[[Meta], None] | None = None,
+    on_diagnostic: Callable[[Diagnostic], None] | None = None,
 ) -> list[claims.Claim[reported.Quantity]]:
     """Extract claims in one model invocation.
 
@@ -1411,6 +1423,8 @@ def extract_claims(
         client: Connection URL and API key.
         settings: Model request parameters.
         on_call: Optional summary callback. Callback exceptions propagate.
+        on_diagnostic: Optional callback for each pruned original claim. Events
+            follow successful processing; callback errors propagate unchanged.
 
     Returns:
         Claims with validated measurement and subject references.
@@ -1432,7 +1446,7 @@ def extract_claims(
         segments=[_Segment(id=segment.id, value=segment.value) for segment in segments],
         quantities={f"{{q.{quantity.type}_{index}}}": quantity for index, quantity in enumerate(quantities)},
     )
-    return _call_model(
+    resolved, pruned = _call_model(
         instructions=CLAIMS_PROMPT,
         input_json=source.model_dump_json(),
         output_type=_Claims,
@@ -1441,3 +1455,7 @@ def extract_claims(
         process_output=lambda parsed: process_claims(source, parsed),
         on_call=on_call,
     )
+    if on_diagnostic is not None:
+        for claim in pruned:
+            on_diagnostic(PrunedClaim(claim))
+    return resolved
