@@ -627,7 +627,7 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     quantity = magnitude(0, is_upper_limit=True)
     stages.quantities.return_value = [quantity]
     stages.claims.return_value = [
-        claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), assertions=[], quantities=[quantity])
+        claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), propositions=[], quantities=[quantity])
     ]
     callback = Mock()
     for operation in (stages.annotate, stages.quantities, stages.claims):
@@ -641,7 +641,7 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     parsed = parser.parse(circular, on_call=callback)
     assert isinstance(parsed, Parsed)
     (result,) = parsed.claims
-    assert parsed.subject("s.burst").connected.magnitudes.quantities == result.quantities
+    assert parsed.subject("s.burst").connected().magnitudes().collect("quantities") == result.quantities
 
     for operation in (stages.annotate, stages.segment, stages.quantities, stages.claims):
         operation.assert_called_once()
@@ -653,11 +653,11 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
 
 
 def test_parse_preserves_claims_without_measurements(claims_pipeline):
-    """Classification-only claims retain their subject, aliases, and assertions."""
+    """Classification-only claims retain their subject, aliases, and propositions."""
     parser, circular, stages = claims_pipeline
     original = claims.Claim[reported.Quantity](
         subject=claims.Subject(id="s.star", aliases=["Catalog star"], citations=[12345]),
-        assertions=[claims.Assertion(proposition=claims.Class(name=claims.SciClass.STAR))],
+        propositions=[claims.Proposition(statement=claims.Class(name=claims.SciClass.STAR))],
     )
     stages.claims.return_value = [original]
 
@@ -666,7 +666,7 @@ def test_parse_preserves_claims_without_measurements(claims_pipeline):
     assert result.subject == original.subject
     assert result.subject.aliases == original.subject.aliases
     assert result.subject.citations == original.subject.citations
-    assert result.assertions == original.assertions
+    assert result.propositions == original.propositions
     assert result.quantities == ()
 
 
@@ -676,7 +676,7 @@ def test_parse_resolves_year_using_publication_date(claims_pipeline):
     quantity = event_time(0)
     quantity.value.date.year.text = "26"
     stages.claims.return_value = [
-        claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), assertions=[], quantities=[quantity])
+        claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), propositions=[], quantities=[quantity])
     ]
 
     (result,) = parser.parse(circular).claims
@@ -692,7 +692,7 @@ def test_parse_propagates_normalization_failure(claims_pipeline):
     quantity = event_time(0)
     quantity.value.date.year.text = "123"
     stages.claims.return_value = [
-        claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), assertions=[], quantities=[quantity])
+        claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), propositions=[], quantities=[quantity])
     ]
 
     with pytest.raises(ValueError, match="two- or four-digit year"):
@@ -708,7 +708,7 @@ def test_parse_returns_empty_view_without_claims(claims_pipeline):
 
     assert isinstance(parsed, Parsed)
     assert parsed.claims == ()
-    assert parsed.subject("missing").connected.quantities == ()
+    assert parsed.subject("missing").connected().collect("quantities") == ()
 
 
 @pytest.mark.parametrize("changed_field", ["instruments", "value", "uncertainty", "time"])
@@ -722,7 +722,7 @@ def test_parse_does_not_retain_mutable_reported_values(claims_pipeline, changed_
     )
     quantity.time = event_time(0).value
     original = claims.Claim[reported.Quantity](
-        subject=claims.Subject(id="source"), assertions=[], quantities=[quantity]
+        subject=claims.Subject(id="source"), propositions=[], quantities=[quantity]
     )
     stages.claims.return_value = [original]
 
@@ -737,7 +737,7 @@ def test_parse_does_not_retain_mutable_reported_values(claims_pipeline, changed_
     else:
         quantity.time.clock.minute.text = "59"
 
-    result = parsed.quantities[0].quantity
+    result = parsed.collect("quantities")[0].quantity
     assert result.instruments == (Instrument.SWIFT_BAT,)
     assert result.value == Decimal("20.1")
     assert result.uncertainty == normalized.Uncertainty(Decimal("0.2"), Decimal("0.2"))

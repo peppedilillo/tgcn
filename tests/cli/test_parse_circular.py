@@ -35,7 +35,9 @@ def pipeline(circular, monkeypatch):
         claims=Mock(
             return_value=[
                 claims.Claim[reported.Quantity](
-                    subject=claims.Subject(id="s.burst", aliases=["GRB 260430B"]), assertions=[], quantities=[quantity]
+                    subject=claims.Subject(id="s.burst", aliases=["GRB 260430B"]),
+                    propositions=[],
+                    quantities=[quantity],
                 )
             ]
         ),
@@ -108,15 +110,15 @@ def test_prints_original_body_before_claims(config_path, circular, pipeline, has
 
 
 def test_displays_aliases_uncertainty_and_negation(config_path, circular, pipeline):
-    assertions = [
-        claims.Assertion(proposition=claims.Class(name=claims.SciClass.LONG_GRB)),
-        claims.Assertion(
-            proposition=claims.Not(proposition=claims.Class(name=claims.SciClass.SHORT_GRB)),
+    propositions = [
+        claims.Proposition(statement=claims.Class(name=claims.SciClass.LONG_GRB)),
+        claims.Proposition(
+            statement=claims.Not(statement=claims.Class(name=claims.SciClass.SHORT_GRB)),
             qualifier=claims.Qualifier.UNCERTAIN,
         ),
     ]
     original = pipeline.claims.return_value[0]
-    pipeline.claims.return_value[0] = original.model_copy(update={"assertions": tuple(assertions)})
+    pipeline.claims.return_value[0] = original.model_copy(update={"propositions": tuple(propositions)})
 
     result = invoke(config_path, circular)
 
@@ -124,17 +126,17 @@ def test_displays_aliases_uncertainty_and_negation(config_path, circular, pipeli
     claim = claim_payload(result.stdout)[0]
     assert claim["subject"]["id"] == "s.burst"
     assert claim["subject"]["aliases"] == ["GRB 260430B"]
-    assert claim["assertions"] == [
-        {"proposition": {"kind": "class", "name": "long_grb"}, "qualifier": "asserted"},
+    assert claim["propositions"] == [
+        {"statement": {"kind": "class", "name": "long_grb"}, "qualifier": "asserted"},
         {
-            "proposition": {"kind": "not", "proposition": {"kind": "class", "name": "short_grb"}},
+            "statement": {"kind": "not", "statement": {"kind": "class", "name": "short_grb"}},
             "qualifier": "uncertain",
         },
     ]
 
 
 @pytest.mark.parametrize(
-    "proposition",
+    "statement",
     [
         claims.Relation(kind="counterpart", to="s.burst"),
         claims.Relation(kind="host", to="s.burst"),
@@ -143,13 +145,11 @@ def test_displays_aliases_uncertainty_and_negation(config_path, circular, pipeli
     ],
 )
 @pytest.mark.parametrize("negated", [False, True])
-def test_preserves_relation_targets_and_measurement_free_subjects(
-    config_path, circular, pipeline, proposition, negated
-):
-    proposition = claims.Not(proposition=proposition) if negated else proposition
-    assertion = claims.Assertion(proposition=proposition, qualifier=claims.Qualifier.UNCERTAIN)
+def test_preserves_relation_targets_and_measurement_free_subjects(config_path, circular, pipeline, statement, negated):
+    statement = claims.Not(statement=statement) if negated else statement
+    proposition = claims.Proposition(statement=statement, qualifier=claims.Qualifier.UNCERTAIN)
     pipeline.claims.return_value.append(
-        claims.Claim[reported.Quantity](subject=claims.Subject(id="s.other"), assertions=[assertion])
+        claims.Claim[reported.Quantity](subject=claims.Subject(id="s.other"), propositions=[proposition])
     )
 
     result = invoke(config_path, circular)
@@ -159,7 +159,7 @@ def test_preserves_relation_targets_and_measurement_free_subjects(
     assert burst["subject"]["id"] == "s.burst"
     assert other == {
         "subject": {"id": "s.other", "aliases": [], "citations": []},
-        "assertions": [assertion.model_dump(mode="json")],
+        "propositions": [proposition.model_dump(mode="json")],
         "quantities": [],
     }
 

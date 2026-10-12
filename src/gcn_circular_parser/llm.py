@@ -792,9 +792,9 @@ Use the response schema as the formatting contract.
 A subject is intended to represent an astrophysical event or source. A measure is not 
 a subject.
 
-Emit exactly one claim per subject, collecting its quantities and assertions
+Emit exactly one claim per subject, collecting its quantities and propositions
 together. Every subject referenced by a relation must have its own claim, even
-if it has no quantities or assertions.
+if it has no quantities or propositions.
 
 Put each subject identifier in subject.id and its aliases in subject.aliases.
 Use concise, descriptive subject IDs with an s. prefix (e.g., s.grb, 
@@ -850,7 +850,7 @@ identifiers.
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 240831A", "746763872.54125", "240831100"], "citations": []}, "quantities": ["{q.detection_time_0}", "{q.localization_1}"], "assertions": [{"proposition": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}, {"proposition": {"kind": "class", "name": "long_grb"}, "qualifier": "uncertain"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 240831A", "746763872.54125", "240831100"], "citations": []}, "quantities": ["{q.detection_time_0}", "{q.localization_1}"], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}, {"statement": {"kind": "class", "name": "long_grb"}, "qualifier": "uncertain"}]}
   ]
 }
 ```
@@ -873,7 +873,7 @@ identifiers.
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 240831B"], "citations": []}, "quantities": ["{q.detection_time_0}", "{q.duration_1}", "{q.fluence_2}"], "assertions": [{"proposition": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 240831B"], "citations": []}, "quantities": ["{q.detection_time_0}", "{q.duration_1}", "{q.fluence_2}"], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]}
   ]
 }
 ```
@@ -897,8 +897,8 @@ identifiers.
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 240831C"], "citations": [101]}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.optical_counterpart", "aliases": [], "citations": [103, 104, 105, 106, 107, 108]}, "quantities": ["{q.magnitude_0}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "asserted"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 240831C"], "citations": [101]}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.optical_counterpart", "aliases": [], "citations": [103, 104, 105, 106, 107, 108]}, "quantities": ["{q.magnitude_0}"], "propositions": [{"statement": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "asserted"}]}
   ]
 }
 ```
@@ -924,7 +924,7 @@ The search limit goes on the event without creating a new counterpart subject.
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 270209A", "sb27020911"], "citations": [801]}, "quantities": ["{q.magnitude_0}"], "assertions": [{"proposition": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 270209A", "sb27020911"], "citations": [801]}, "quantities": ["{q.magnitude_0}"], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]}
   ]
 }
 ```
@@ -948,8 +948,8 @@ SUBJECT: GRB 250412A: ... optical counterpart candidate
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 250412A", "sb25041206"], "citations": []}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.uncatalogued_source", "aliases": [], "citations": []}, "quantities": ["{q.localization_0}", "{q.magnitude_1}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "uncertain"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 250412A", "sb25041206"], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.uncatalogued_source", "aliases": [], "citations": []}, "quantities": ["{q.localization_0}", "{q.magnitude_1}"], "propositions": [{"statement": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "uncertain"}]}
   ]
 }
 ```
@@ -971,7 +971,7 @@ The GRB rejection and the solar flare identification are both asserted.
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.bat_trigger", "aliases": ["BAT trigger 1480273"], "citations": []}, "quantities": [], "assertions": [{"proposition": {"kind": "not", "proposition": {"kind": "class", "name": "grb"}}, "qualifier": "asserted"}, {"proposition": {"kind": "class", "name": "solar_flare"}, "qualifier": "asserted"}]}
+    {"subject": {"id": "s.bat_trigger", "aliases": ["BAT trigger 1480273"], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "not", "statement": {"kind": "class", "name": "grb"}}, "qualifier": "asserted"}, {"statement": {"kind": "class", "name": "solar_flare"}, "qualifier": "asserted"}]}
   ]
 }
 ```
@@ -998,9 +998,9 @@ SUBJECT: EP250918a: likely optical counterpart
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.xray_transient", "aliases": ["EP250918a"], "citations": []}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "xray_transient"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.new_source", "aliases": [], "citations": []}, "quantities": ["{q.localization_0}", "{q.magnitude_1}", "{q.magnitude_2}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.xray_transient"}, "qualifier": "uncertain"}]},
-    {"subject": {"id": "s.host_galaxy", "aliases": [], "citations": []}, "quantities": [], "assertions": [{"proposition": {"kind": "host", "to": "s.xray_transient"}, "qualifier": "uncertain"}]}
+    {"subject": {"id": "s.xray_transient", "aliases": ["EP250918a"], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "xray_transient"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.new_source", "aliases": [], "citations": []}, "quantities": ["{q.localization_0}", "{q.magnitude_1}", "{q.magnitude_2}"], "propositions": [{"statement": {"kind": "counterpart", "to": "s.xray_transient"}, "qualifier": "uncertain"}]},
+    {"subject": {"id": "s.host_galaxy", "aliases": [], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "host", "to": "s.xray_transient"}, "qualifier": "uncertain"}]}
   ]
 }
 ```
@@ -1038,11 +1038,11 @@ Positional agreement between the bursts is a separate claim.
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 250721A", "sb25072103"], "citations": [201]}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}, {"proposition": {"kind": "other", "to": "s.shared_source"}, "qualifier": "uncertain"}]},
-    {"subject": {"id": "s.grb_after", "aliases": ["GRB 250721B"], "citations": [203]}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}, {"proposition": {"kind": "other", "to": "s.shared_source"}, "qualifier": "uncertain"}, {"proposition": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.candidate_counterpart", "aliases": [], "citations": []}, "quantities": ["{q.localization_0}", "{q.magnitude_1}", "{q.magnitude_2}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "uncertain"}, {"proposition": {"kind": "not", "proposition": {"kind": "class", "name": "active_galactic_nucleus"}}, "qualifier": "uncertain"}]},
-    {"subject": {"id": "s.host_galaxy", "aliases": ["WISEA J045312.50-323908", "WISEA J045312.50-323908.7"], "citations": []}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "galaxy"}, "qualifier": "asserted"}, {"proposition": {"kind": "host", "to": "s.candidate_counterpart"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.shared_source", "aliases": [], "citations": []}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "ultralong_grb"}, "qualifier": "uncertain"}, {"proposition": {"kind": "class", "name": "tidal_disruption_event"}, "qualifier": "uncertain"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 250721A", "sb25072103"], "citations": [201]}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}, {"statement": {"kind": "other", "to": "s.shared_source"}, "qualifier": "uncertain"}]},
+    {"subject": {"id": "s.grb_after", "aliases": ["GRB 250721B"], "citations": [203]}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}, {"statement": {"kind": "other", "to": "s.shared_source"}, "qualifier": "uncertain"}, {"statement": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.candidate_counterpart", "aliases": [], "citations": []}, "quantities": ["{q.localization_0}", "{q.magnitude_1}", "{q.magnitude_2}"], "propositions": [{"statement": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "uncertain"}, {"statement": {"kind": "not", "statement": {"kind": "class", "name": "active_galactic_nucleus"}}, "qualifier": "uncertain"}]},
+    {"subject": {"id": "s.host_galaxy", "aliases": ["WISEA J045312.50-323908", "WISEA J045312.50-323908.7"], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "galaxy"}, "qualifier": "asserted"}, {"statement": {"kind": "host", "to": "s.candidate_counterpart"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.shared_source", "aliases": [], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "ultralong_grb"}, "qualifier": "uncertain"}, {"statement": {"kind": "class", "name": "tidal_disruption_event"}, "qualifier": "uncertain"}]}
   ]
 }
 ```
@@ -1073,10 +1073,10 @@ Catalog measurements of the northern galaxy are not supplied.
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 240830A"], "citations": []}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.candidate_counterpart", "aliases": [], "citations": []}, "quantities": ["{q.magnitude_0}", "{q.magnitude_1}", "{q.magnitude_2}", "{q.magnitude_3}", "{q.magnitude_4}", "{q.redshift_5}"], "assertions": [{"proposition": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "uncertain"}]},
-    {"subject": {"id": "s.north_galaxy", "aliases": [], "citations": []}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "galaxy"}, "qualifier": "asserted"}, {"proposition": {"kind": "not", "proposition": {"kind": "host", "to": "s.candidate_counterpart"}}, "qualifier": "uncertain"}]},
-    {"subject": {"id": "s.underlying_object", "aliases": [], "citations": []}, "quantities": [], "assertions": [{"proposition": {"kind": "host", "to": "s.candidate_counterpart"}, "qualifier": "uncertain"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 240830A"], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.candidate_counterpart", "aliases": [], "citations": []}, "quantities": ["{q.magnitude_0}", "{q.magnitude_1}", "{q.magnitude_2}", "{q.magnitude_3}", "{q.magnitude_4}", "{q.redshift_5}"], "propositions": [{"statement": {"kind": "counterpart", "to": "s.grb"}, "qualifier": "uncertain"}]},
+    {"subject": {"id": "s.north_galaxy", "aliases": [], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "galaxy"}, "qualifier": "asserted"}, {"statement": {"kind": "not", "statement": {"kind": "host", "to": "s.candidate_counterpart"}}, "qualifier": "uncertain"}]},
+    {"subject": {"id": "s.underlying_object", "aliases": [], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "host", "to": "s.candidate_counterpart"}, "qualifier": "uncertain"}]}
   ]
 }
 ```
@@ -1102,7 +1102,7 @@ The conditional host rejection is not an unconditional claim. The schema cannot 
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 250304A"], "citations": [301]}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "long_grb"}, "qualifier": "asserted"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 250304A"], "citations": [301]}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "long_grb"}, "qualifier": "asserted"}]}
   ]
 }
 ```
@@ -1129,9 +1129,9 @@ The spectrum establishes the specific class `supernova_type_ia`.
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 240903A"], "citations": [403]}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.proposed_counterpart", "aliases": ["AT2024ong", "GOTO24fqf", "SN 2024ong"], "citations": [401]}, "quantities": ["{q.magnitude_0}"], "assertions": [{"proposition": {"kind": "class", "name": "supernova_type_ia"}, "qualifier": "asserted"}, {"proposition": {"kind": "not", "proposition": {"kind": "counterpart", "to": "s.grb"}}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.east_galaxy", "aliases": [], "citations": [401]}, "quantities": ["{q.redshift_1}"], "assertions": [{"proposition": {"kind": "class", "name": "galaxy"}, "qualifier": "asserted"}, {"proposition": {"kind": "host", "to": "s.proposed_counterpart"}, "qualifier": "uncertain"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 240903A"], "citations": [403]}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.proposed_counterpart", "aliases": ["AT2024ong", "GOTO24fqf", "SN 2024ong"], "citations": [401]}, "quantities": ["{q.magnitude_0}"], "propositions": [{"statement": {"kind": "class", "name": "supernova_type_ia"}, "qualifier": "asserted"}, {"statement": {"kind": "not", "statement": {"kind": "counterpart", "to": "s.grb"}}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.east_galaxy", "aliases": [], "citations": [401]}, "quantities": ["{q.redshift_1}"], "propositions": [{"statement": {"kind": "class", "name": "galaxy"}, "qualifier": "asserted"}, {"statement": {"kind": "host", "to": "s.proposed_counterpart"}, "qualifier": "uncertain"}]}
   ]
 }
 ```
@@ -1156,8 +1156,8 @@ We preserve the relation marking it with `other` kind.
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.flaring_star", "aliases": ["RX J1020.0+3152"], "citations": []}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "star"}, "qualifier": "uncertain"}]},
-    {"subject": {"id": "s.ep_trigger", "aliases": ["EP-WXT trigger 01817369566"], "citations": []}, "quantities": ["{q.detection_time_0}", "{q.flux_1}"], "assertions": [{"proposition": {"kind": "class", "name": "stellar_flare"}, "qualifier": "uncertain"}, {"proposition": {"kind": "other", "to": "s.flaring_star"}, "qualifier": "uncertain"}]}
+    {"subject": {"id": "s.flaring_star", "aliases": ["RX J1020.0+3152"], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "star"}, "qualifier": "uncertain"}]},
+    {"subject": {"id": "s.ep_trigger", "aliases": ["EP-WXT trigger 01817369566"], "citations": []}, "quantities": ["{q.detection_time_0}", "{q.flux_1}"], "propositions": [{"statement": {"kind": "class", "name": "stellar_flare"}, "qualifier": "uncertain"}, {"statement": {"kind": "other", "to": "s.flaring_star"}, "qualifier": "uncertain"}]}
   ]
 }
 ```
@@ -1179,7 +1179,7 @@ None.
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 250306A"], "citations": [501]}, "quantities": [], "assertions": [{"proposition": {"kind": "not", "proposition": {"kind": "class", "name": "grb"}}, "qualifier": "asserted"}, {"proposition": {"kind": "class", "name": "solar_flare"}, "qualifier": "asserted"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 250306A"], "citations": [501]}, "quantities": [], "propositions": [{"statement": {"kind": "not", "statement": {"kind": "class", "name": "grb"}}, "qualifier": "asserted"}, {"statement": {"kind": "class", "name": "solar_flare"}, "qualifier": "asserted"}]}
   ]
 }
 ```
@@ -1200,7 +1200,7 @@ SUBJECT: GRB 250215A: trigger 761346962/250215886 is not a GRB
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 250215A", "761346962", "250215886"], "citations": []}, "quantities": ["{q.detection_time_0}"], "assertions": [{"proposition": {"kind": "not", "proposition": {"kind": "class", "name": "grb"}}, "qualifier": "asserted"}, {"proposition": {"kind": "class", "name": "particle"}, "qualifier": "uncertain"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 250215A", "761346962", "250215886"], "citations": []}, "quantities": ["{q.detection_time_0}"], "propositions": [{"statement": {"kind": "not", "statement": {"kind": "class", "name": "grb"}}, "qualifier": "asserted"}, {"statement": {"kind": "class", "name": "particle"}, "qualifier": "uncertain"}]}
   ]
 }
 ```
@@ -1228,9 +1228,9 @@ The repeated identifier denotes one subject with measurements from both rows. Fi
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 250927A"], "citations": []}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.uncatalogued_source-1", "aliases": ["EPF_J221953.3-310838"], "citations": []}, "quantities": ["{q.localization_0}", "{q.flux_1}", "{q.localization_4}", "{q.flux_5}"], "assertions": [{"proposition": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.uncatalogued_source-2", "aliases": ["EPF_J221936.3-310537"], "citations": []}, "quantities": ["{q.localization_2}", "{q.flux_3}"], "assertions": [{"proposition": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 250927A"], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.uncatalogued_source-1", "aliases": ["EPF_J221953.3-310838"], "citations": []}, "quantities": ["{q.localization_0}", "{q.flux_1}", "{q.localization_4}", "{q.flux_5}"], "propositions": [{"statement": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.uncatalogued_source-2", "aliases": ["EPF_J221936.3-310537"], "citations": []}, "quantities": ["{q.localization_2}", "{q.flux_3}"], "propositions": [{"statement": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}]}
   ]
 }
 ```
@@ -1255,9 +1255,9 @@ SUBJECT: Gamma-ray observations of neutrino event IceCube-250608A (also called I
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.neutrino", "aliases": ["IceCube-250608A", "IC250608A"], "citations": []}, "quantities": ["{q.flux_1}", "{q.flux_2}", "{q.flux_3}"], "assertions": [{"proposition": {"kind": "class", "name": "neutrino_event"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.gamma_source", "aliases": ["FL16Y 1234.2+0151"], "citations": []}, "quantities": ["{q.flux_0}"], "assertions": [{"proposition": {"kind": "class", "name": "gamma_ray_source"}, "qualifier": "asserted"}, {"proposition": {"kind": "localization_compatible", "to": "s.neutrino"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.radio_source", "aliases": ["CRATES J1233+0158"], "citations": []}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "radio_source"}, "qualifier": "asserted"}, {"proposition": {"kind": "localization_compatible", "to": "s.gamma_source"}, "qualifier": "asserted"}, {"proposition": {"kind": "counterpart", "to": "s.gamma_source"}, "qualifier": "uncertain"}]}
+    {"subject": {"id": "s.neutrino", "aliases": ["IceCube-250608A", "IC250608A"], "citations": []}, "quantities": ["{q.flux_1}", "{q.flux_2}", "{q.flux_3}"], "propositions": [{"statement": {"kind": "class", "name": "neutrino_event"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.gamma_source", "aliases": ["FL16Y 1234.2+0151"], "citations": []}, "quantities": ["{q.flux_0}"], "propositions": [{"statement": {"kind": "class", "name": "gamma_ray_source"}, "qualifier": "asserted"}, {"statement": {"kind": "localization_compatible", "to": "s.neutrino"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.radio_source", "aliases": ["CRATES J1233+0158"], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "radio_source"}, "qualifier": "asserted"}, {"statement": {"kind": "localization_compatible", "to": "s.gamma_source"}, "qualifier": "asserted"}, {"statement": {"kind": "counterpart", "to": "s.gamma_source"}, "qualifier": "uncertain"}]}
   ]
 }
 ```
@@ -1278,7 +1278,7 @@ SUBJECT: Gamma-ray observations of neutrino event IceCube-250608A (also called I
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 270212A", "824116718", "270212388"], "citations": []}, "quantities": ["{q.detection_time_0}", "{q.localization_1}"], "assertions": [{"proposition": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}, {"proposition": {"kind": "not", "proposition": {"kind": "class", "name": "particle"}}, "qualifier": "asserted"}, {"proposition": {"kind": "class", "name": "long_grb"}, "qualifier": "uncertain"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 270212A", "824116718", "270212388"], "citations": []}, "quantities": ["{q.detection_time_0}", "{q.localization_1}"], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}, {"statement": {"kind": "not", "statement": {"kind": "class", "name": "particle"}}, "qualifier": "asserted"}, {"statement": {"kind": "class", "name": "long_grb"}, "qualifier": "uncertain"}]}
   ]
 }
 ```
@@ -1304,7 +1304,7 @@ SUBJECT: GOTO25djh / AT2025jpw: candidate orphan afterglow
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.fading_source", "aliases": ["GOTO25djh", "AT2025jpw"], "citations": []}, "quantities": ["{q.detection_time_0}", "{q.localization_1}", "{q.magnitude_2}", "{q.magnitude_3}", "{q.magnitude_4}", "{q.magnitude_5}"], "assertions": [{"proposition": {"kind": "class", "name": "orphan_afterglow"}, "qualifier": "uncertain"}, {"proposition": {"kind": "class", "name": "star"}, "qualifier": "uncertain"}]}
+    {"subject": {"id": "s.fading_source", "aliases": ["GOTO25djh", "AT2025jpw"], "citations": []}, "quantities": ["{q.detection_time_0}", "{q.localization_1}", "{q.magnitude_2}", "{q.magnitude_3}", "{q.magnitude_4}", "{q.magnitude_5}"], "propositions": [{"statement": {"kind": "class", "name": "orphan_afterglow"}, "qualifier": "uncertain"}, {"statement": {"kind": "class", "name": "star"}, "qualifier": "uncertain"}]}
   ]
 }
 ```
@@ -1328,9 +1328,9 @@ SUBJECT: GOTO25djh / AT2025jpw: candidate orphan afterglow
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 250927A"], "citations": [601]}, "quantities": ["{q.magnitude_0}"], "assertions": [{"proposition": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.field_star", "aliases": ["EPF_J221936.3-310537"], "citations": [602]}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "star"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.field_quasar", "aliases": ["EPF_J221953.3-310838"], "citations": [602]}, "quantities": [], "assertions": [{"proposition": {"kind": "class", "name": "active_galactic_nucleus"}, "qualifier": "asserted"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 250927A"], "citations": [601]}, "quantities": ["{q.magnitude_0}"], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.field_star", "aliases": ["EPF_J221936.3-310537"], "citations": [602]}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "star"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.field_quasar", "aliases": ["EPF_J221953.3-310838"], "citations": [602]}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "active_galactic_nucleus"}, "qualifier": "asserted"}]}
   ]
 }
 ```
@@ -1368,8 +1368,8 @@ def process_claims(source: _ClaimInput, parsed: _Claims) -> list[claims.Claim[re
         for reference in claim.quantities:
             if reference not in source.quantities:
                 raise ModelOutputError(f"The claims model referenced an unknown quantity: {reference!r}")
-        for assertion in claim.assertions:
-            for reference in claims.subject_references(assertion):
+        for proposition in claim.propositions:
+            for reference in claims.subject_references(proposition):
                 if reference not in subjects:
                     raise ModelOutputError(f"The claims model referenced an unknown subject: {reference!r}")
         unknown = set(claim.subject.citations) - allowed_citations
@@ -1378,7 +1378,7 @@ def process_claims(source: _ClaimInput, parsed: _Claims) -> list[claims.Claim[re
     return [
         claims.Claim[reported.Quantity](
             subject=claim.subject,
-            assertions=claim.assertions,
+            propositions=claim.propositions,
             quantities=[source.quantities[reference] for reference in claim.quantities],
         )
         for claim in _retain_connected(parsed.claims)

@@ -93,9 +93,6 @@ class Relation(_Model):
     ]
 
 
-type Proposition = Class | Relation
-
-
 class Not(_Model):
     """Negation of a classification or relation concerning the claim's subject.
 
@@ -103,28 +100,31 @@ class Not(_Model):
     """
 
     kind: Literal["not"] = "not"
-    proposition: Annotated[
-        Proposition,
+    statement: Annotated[
+        Class | Relation,
         Field(description="The classification or relation being negated."),
     ]
 
 
-class Assertion(_Model):
-    """A proposition with the degree of certainty expressed in the source.
+type Statement = Class | Relation | Not
 
-    The qualifier applies to the whole proposition, including any negation.
+
+class Proposition(_Model):
+    """A statement with the degree of certainty expressed in the source.
+
+    The qualifier applies to the whole statement, including any negation.
     An uncertain negation expresses tentative rejection.
     """
 
-    proposition: Annotated[
-        Proposition | Not,
+    statement: Annotated[
+        Statement,
         Field(
             description="The classification, relation, or negation concerning the subject.",
         ),
     ]
     qualifier: Annotated[
         Qualifier,
-        Field(description="Whether the source asserts the proposition or presents it as uncertain."),
+        Field(description="Whether the source asserts the statement or presents it as uncertain."),
     ] = Qualifier.ASSERTED
 
 
@@ -153,13 +153,15 @@ class Subject(_Model):
 
 
 class Claim[T](_Model):
-    """Measurements, aliases, citations and assertions about one astrophysical subject."""
+    """Measurements, aliases, citations and propositions about one astrophysical subject."""
 
     # Normalized times contain native tzinfo objects.
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
     subject: Subject
-    assertions: Annotated[tuple[Assertion, ...], Field(description="A list of classification and relation statements.")]
+    propositions: Annotated[
+        tuple[Proposition, ...], Field(description="A list of classification and relation statements.")
+    ]
     quantities: Annotated[
         tuple[T, ...],
         Field(
@@ -180,32 +182,41 @@ def resolve_subject_ids[T](claims: Sequence[Claim[T]], identifier: str) -> set[s
     return matches
 
 
-def subject_references(assertion: Assertion) -> list[str]:
+def subject_references(proposition: Proposition) -> list[str]:
     """Return subject IDs referenced by a relation, including a negated one."""
-    proposition = assertion.proposition
-    if isinstance(proposition, Not):
-        proposition = proposition.proposition
-    if isinstance(proposition, Relation):
-        return [proposition.to]
+    statement = proposition.statement
+    if isinstance(statement, Not):
+        statement = statement.statement
+    if isinstance(statement, Relation):
+        return [statement.to]
     return []
 
 
-def relation_pairs[T](claims: Iterable[Claim[T]]) -> Iterator[tuple[str, str]]:
-    """Yield connections in both directions, including negated relations."""
+def relation_pairs[T](
+    claims: Iterable[Claim[T]], *, include_uncertain: bool = True, include_negated: bool = True
+) -> Iterator[tuple[str, str]]:
+    """Yield permitted relations in both directions."""
     for claim in claims:
-        for assertion in claim.assertions:
-            for target in subject_references(assertion):
+        for proposition in claim.propositions:
+            if not include_uncertain and proposition.qualifier != Qualifier.ASSERTED:
+                continue
+            if not include_negated and isinstance(proposition.statement, Not):
+                continue
+            for target in subject_references(proposition):
                 yield claim.subject.id, target
                 yield target, claim.subject.id
 
 
-def connected_subject_ids[T](claims: Sequence[Claim[T]], roots: set[str]) -> set[str]:
+def connected_subject_ids[T](
+    claims: Sequence[Claim[T]], roots: set[str], *, include_uncertain: bool = True, include_negated: bool = True
+) -> set[str]:
     """Return IDs reachable from roots through relations in either direction.
 
-    The roots themselves are included. Negated relations also connect subjects.
+    The roots themselves are included. By default, uncertain and negated
+    relations also connect subjects; set either option to False to exclude them.
     """
     neighbors = {claim.subject.id: set() for claim in claims}
-    for source, target in relation_pairs(claims):
+    for source, target in relation_pairs(claims, include_uncertain=include_uncertain, include_negated=include_negated):
         neighbors.setdefault(source, set()).add(target)
 
     connected = set(roots)

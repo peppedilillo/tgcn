@@ -25,7 +25,7 @@ def test_rich_preserves_compact_values_and_expands_sequences():
     )
     claim = claims.Claim[normalized.Quantity](
         subject=claims.Subject(id="s.transient", aliases=["Example transient"], citations=[123, 456]),
-        assertions=[],
+        propositions=[],
         quantities=[normalized.UpperLimit(value)],
     )
     parsed = Parsed([claim])
@@ -46,13 +46,13 @@ def test_rich_preserves_compact_values_and_expands_sequences():
     assert value.value == Decimal("19.123456789")
 
 
-def test_rich_keeps_assertion_qualifiers_and_negation():
-    assertion = claims.Assertion(
-        proposition=claims.Not(proposition=claims.Relation(kind="counterpart", to="s.grb")),
+def test_rich_keeps_proposition_qualifiers_and_negation():
+    proposition = claims.Proposition(
+        statement=claims.Not(statement=claims.Relation(kind="counterpart", to="s.grb")),
         qualifier=claims.Qualifier.UNCERTAIN,
     )
 
-    text = pretty_repr([assertion], max_width=50)
+    text = pretty_repr([proposition], max_width=50)
 
     assert "Not(" in text
     assert "RelationKind.COUNTERPART" in text

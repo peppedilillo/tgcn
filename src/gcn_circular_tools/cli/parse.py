@@ -17,7 +17,7 @@ def _format_circular(circular: Circular, parsed: Parsed) -> str:
     payload = [
         {
             "subject": claim.subject.model_dump(mode="json"),
-            "assertions": [assertion.model_dump(mode="json") for assertion in claim.assertions],
+            "propositions": [proposition.model_dump(mode="json") for proposition in claim.propositions],
             "quantities": [_display.display_value(quantity) for quantity in claim.quantities],
         }
         for claim in parsed.claims

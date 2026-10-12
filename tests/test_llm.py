@@ -58,11 +58,11 @@ def extract_test_claims(segments, quantities, **kwargs):
     )
 
 
-def model_claim(subject="s.id-0", *, quantities=(), assertions=(), citations=()):
+def model_claim(subject="s.id-0", *, quantities=(), propositions=(), citations=()):
     """Return a model claim containing quantity identifiers."""
     return claims.Claim[str](
         subject=claims.Subject(id=subject, citations=list(citations)),
-        assertions=list(assertions),
+        propositions=list(propositions),
         quantities=list(quantities),
     )
 
@@ -191,10 +191,10 @@ def test_claim_response_rejects_unknown_quantity_identifier(monkeypatch, claim_s
         claims.Relation(kind="host", to="s.id-1"),
         claims.Relation(kind="localization_compatible", to="s.id-1"),
         claims.Relation(kind="other", to="s.id-1"),
-        claims.Not(proposition=claims.Relation(kind="counterpart", to="s.id-1")),
-        claims.Not(proposition=claims.Relation(kind="host", to="s.id-1")),
-        claims.Not(proposition=claims.Relation(kind="localization_compatible", to="s.id-1")),
-        claims.Not(proposition=claims.Relation(kind="other", to="s.id-1")),
+        claims.Not(statement=claims.Relation(kind="counterpart", to="s.id-1")),
+        claims.Not(statement=claims.Relation(kind="host", to="s.id-1")),
+        claims.Not(statement=claims.Relation(kind="localization_compatible", to="s.id-1")),
+        claims.Not(statement=claims.Relation(kind="other", to="s.id-1")),
     ],
     ids=[
         "counterpart",
@@ -207,38 +207,38 @@ def test_claim_response_rejects_unknown_quantity_identifier(monkeypatch, claim_s
         "negated-other",
     ],
 )
-def subject_proposition(request):
+def subject_statement(request):
     return request.param
 
 
-def test_claim_response_rejects_unknown_subject(monkeypatch, claim_segments, subject_proposition):
+def test_claim_response_rejects_unknown_subject(monkeypatch, claim_segments, subject_statement):
     """All relations require a claim for each referenced subject."""
-    assertion = claims.Assertion(proposition=subject_proposition)
-    install_openai(monkeypatch, llm._Claims(claims=[model_claim(assertions=[assertion])]))
+    proposition = claims.Proposition(statement=subject_statement)
+    install_openai(monkeypatch, llm._Claims(claims=[model_claim(propositions=[proposition])]))
 
     with pytest.raises(llm.ModelOutputError, match=r"unknown subject: 's\.id-1'"):
         extract_test_claims(claim_segments, [])
 
 
-def test_claim_response_resolves_subjects_declared_later(monkeypatch, claim_segments, subject_proposition):
+def test_claim_response_resolves_subjects_declared_later(monkeypatch, claim_segments, subject_statement):
     """A relation can refer to a later subject without measurements."""
-    assertion = claims.Assertion(proposition=subject_proposition)
+    proposition = claims.Proposition(statement=subject_statement)
     install_openai(
         monkeypatch,
-        llm._Claims(claims=[model_claim(assertions=[assertion]), model_claim("s.id-1", citations=[123])]),
+        llm._Claims(claims=[model_claim(propositions=[proposition]), model_claim("s.id-1", citations=[123])]),
     )
 
     result = extract_test_claims(claim_segments, [], citations=[123])
 
     assert [claim.subject.id for claim in result] == ["s.id-0", "s.id-1"]
-    assert result[0].assertions == (assertion,)
+    assert result[0].propositions == (proposition,)
 
 
 @pytest.mark.parametrize("has_quantities", [False, True], ids=["no-quantities", "unused-quantity"])
 def test_uncited_classification_claims_are_removed(monkeypatch, claim_segments, has_quantities):
     """Unused input quantities do not make a classification eligible."""
-    assertion = claims.Assertion(proposition=claims.Class(name=claims.SciClass.GALAXY))
-    install_openai(monkeypatch, llm._Claims(claims=[model_claim(assertions=[assertion])]))
+    proposition = claims.Proposition(statement=claims.Class(name=claims.SciClass.GALAXY))
+    install_openai(monkeypatch, llm._Claims(claims=[model_claim(propositions=[proposition])]))
 
     assert extract_test_claims(claim_segments, [magnitude(7)] if has_quantities else []) == []
 
@@ -264,7 +264,7 @@ def test_claim_reference_failures_appear_in_callback_metadata(monkeypatch, claim
     if reference == "quantity":
         parsed = model_claim(quantities=["{q.magnitude_0}"])
     else:
-        parsed = model_claim(assertions=[claims.Assertion(proposition=claims.Relation(kind="other", to="missing"))])
+        parsed = model_claim(propositions=[claims.Proposition(statement=claims.Relation(kind="other", to="missing"))])
     install_openai(monkeypatch, llm._Claims(claims=[parsed]))
     summaries = []
 
@@ -1191,13 +1191,15 @@ def test_empty_lines_skip_model_calls_and_reporting(monkeypatch):
 
 
 def test_cited_classification_is_retained_and_citations_deduplicated(monkeypatch, claim_segments):
-    assertion = claims.Assertion(proposition=claims.Class(name=claims.SciClass.STAR))
-    install_openai(monkeypatch, llm._Claims(claims=[model_claim(assertions=[assertion], citations=[456, 123, 456])]))
+    proposition = claims.Proposition(statement=claims.Class(name=claims.SciClass.STAR))
+    install_openai(
+        monkeypatch, llm._Claims(claims=[model_claim(propositions=[proposition], citations=[456, 123, 456])])
+    )
 
     (claim,) = extract_test_claims(claim_segments, [], citations=[123, 456])
 
     assert claim.subject.citations == (456, 123)
-    assert claim.assertions == (assertion,)
+    assert claim.propositions == (proposition,)
     assert claim.quantities == ()
 
 
@@ -1224,18 +1226,18 @@ def test_unknown_citations_are_rejected(monkeypatch, claim_segments):
 @pytest.mark.parametrize("root_kind", ["measurement", "citation"])
 def test_connected_subjects_follow_multiple_edges_in_both_directions(monkeypatch, claim_segments, root_kind):
     def relation(target):
-        return claims.Assertion(
-            proposition=claims.Relation(kind="counterpart", to=target), qualifier=claims.Qualifier.UNCERTAIN
+        return claims.Proposition(
+            statement=claims.Relation(kind="counterpart", to=target), qualifier=claims.Qualifier.UNCERTAIN
         )
 
     root = model_claim(
         "s.root",
-        assertions=[relation("s.middle")],
+        propositions=[relation("s.middle")],
         quantities=["{q.magnitude_0}"] if root_kind == "measurement" else [],
         citations=[123] if root_kind == "citation" else [],
     )
     extracted = [
-        model_claim("s.last", assertions=[relation("s.middle")]),
+        model_claim("s.last", propositions=[relation("s.middle")]),
         model_claim("s.middle"),
         model_claim("s.unrelated"),
         root,
@@ -1247,10 +1249,26 @@ def test_connected_subjects_follow_multiple_edges_in_both_directions(monkeypatch
     assert [claim.subject.id for claim in result] == ["s.last", "s.middle", "s.root"]
 
 
+def test_extraction_retains_uncertain_negated_relation_by_default(monkeypatch, claim_segments):
+    """Extraction keeps the subject of a referenced rejected relation."""
+    relation = claims.Proposition(
+        statement=claims.Not(statement=claims.Relation(kind="other", to="s.target")),
+        qualifier=claims.Qualifier.UNCERTAIN,
+    )
+    root = model_claim("s.root", propositions=[relation], citations=[123])
+    target = model_claim("s.target")
+    install_openai(monkeypatch, llm._Claims(claims=[target, root]))
+
+    result = extract_test_claims(claim_segments, [], citations=[123])
+
+    assert [claim.subject.id for claim in result] == ["s.target", "s.root"]
+    assert result[1].propositions == (relation,)
+
+
 def test_rootless_relation_cycle_is_removed(monkeypatch, claim_segments):
     extracted = [
-        model_claim("s.a", assertions=[claims.Assertion(proposition=claims.Relation(kind="other", to="s.b"))]),
-        model_claim("s.b", assertions=[claims.Assertion(proposition=claims.Relation(kind="other", to="s.a"))]),
+        model_claim("s.a", propositions=[claims.Proposition(statement=claims.Relation(kind="other", to="s.b"))]),
+        model_claim("s.b", propositions=[claims.Proposition(statement=claims.Relation(kind="other", to="s.a"))]),
     ]
     install_openai(monkeypatch, llm._Claims(claims=extracted))
 
@@ -1259,8 +1277,8 @@ def test_rootless_relation_cycle_is_removed(monkeypatch, claim_segments):
 
 def test_other_relations_connect_participants_through_shared_source(monkeypatch, claim_segments):
     origin = model_claim("s.origin")
-    relation = claims.Assertion(
-        proposition=claims.Relation(kind="other", to="s.origin"),
+    relation = claims.Proposition(
+        statement=claims.Relation(kind="other", to="s.origin"),
         qualifier=claims.Qualifier.UNCERTAIN,
     )
     install_openai(
@@ -1268,8 +1286,8 @@ def test_other_relations_connect_participants_through_shared_source(monkeypatch,
         llm._Claims(
             claims=[
                 origin,
-                model_claim("s.first", citations=[123], assertions=[relation]),
-                model_claim("s.second", assertions=[relation]),
+                model_claim("s.first", citations=[123], propositions=[relation]),
+                model_claim("s.second", propositions=[relation]),
             ]
         ),
     )

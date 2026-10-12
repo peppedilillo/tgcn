@@ -46,6 +46,31 @@ normalized_quantities = [
 parsed = parser.parse(circular)
 ```
 
+## Collecting parsed values
+
+```python
+# Collections read the current view. Equal values appear once, in first-seen order.
+redshifts = parsed.redshifts().collect("quantities")       # tuple[normalized.Quantity, ...]
+propositions = parsed.classifications().collect("propositions")  # tuple[claims.Proposition, ...]
+measured_magnitudes = parsed.magnitudes().measurements().collect("quantities")
+connected_redshifts = parsed.subject("burst").connected().redshifts().collect("quantities")
+
+# Proposition filters narrow visible propositions; navigation restricts edges and
+# returns complete claims. Uncertain propositions are included by default.
+asserted_classes = parsed.classifications(include_uncertain=False).collect("propositions")
+asserted_neighbours = parsed.subject("burst").neighbours(include_uncertain=False)
+positive_classes = parsed.classifications(include_negated=False).collect("propositions")
+positive_component = parsed.subject("burst").connected(include_uncertain=False, include_negated=False)
+# Explicitly admitting negation also matches statements that reject a class or role.
+mentioned_grbs = parsed.classified(claims.SciClass.GRB, include_negated=True)
+mentioned_hosts = parsed.subject("burst").hosts(include_negated=True)
+
+# Grouping returns a fresh dict in first-seen subject order. Each subject ID
+# maps to its own deduplicated tuple, including () when it has no values.
+citations = parsed.collect("citations", by="subject")        # dict[str, tuple[int, ...]]
+relations = parsed.relations().collect("propositions", by="subject")
+```
+
 ## Stage configuration
 
 ```json

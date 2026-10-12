@@ -98,7 +98,7 @@ def test_claim_preview_preserves_serialization_and_subject_repr():
     subject = claims.Subject(id="s.grb", aliases=["GRB example"], citations=[123])
     claim = claims.Claim[normalized.Quantity](
         subject=subject,
-        assertions=[claims.Assertion(proposition=claims.Class(name=claims.SciClass.LONG_GRB))],
+        propositions=[claims.Proposition(statement=claims.Class(name=claims.SciClass.LONG_GRB))],
         quantities=[normalized.normalize(event_time(0))],
     )
     before = claim.model_dump()
@@ -106,7 +106,7 @@ def test_claim_preview_preserves_serialization_and_subject_repr():
     displayed = repr(claim)
 
     assert displayed.startswith("Claim(subject=Subject(")
-    assert f"assertions={claim.assertions!r}" in displayed
+    assert f"propositions={claim.propositions!r}" in displayed
     assert f"quantities={claim.quantities!r}" in displayed
     assert "citations=(123,)" in displayed
     assert str(claim) == displayed
@@ -115,14 +115,14 @@ def test_claim_preview_preserves_serialization_and_subject_repr():
     assert str(subject) == "id='s.grb' aliases=('GRB example',) citations=(123,)"
 
 
-def test_assertion_preview_keeps_negation_and_uncertainty_visible():
+def test_proposition_preview_keeps_negation_and_uncertainty_visible():
     """Compact display must not turn a rejected or uncertain relation into a fact."""
-    assertion = claims.Assertion(
-        proposition=claims.Not(proposition=claims.Relation(kind="counterpart", to="s.grb")),
+    proposition = claims.Proposition(
+        statement=claims.Not(statement=claims.Relation(kind="counterpart", to="s.grb")),
         qualifier=claims.Qualifier.UNCERTAIN,
     )
 
-    displayed = repr(assertion)
+    displayed = repr(proposition)
 
     assert "Not(" in displayed
     assert "RelationKind.COUNTERPART" in displayed
@@ -140,7 +140,7 @@ def test_enum_lists_are_readable_without_changing_wire_values():
 
 def test_parsed_displays_claims():
     """The top-level representation includes the claim sequence."""
-    claim = claims.Claim[str](subject=claims.Subject(id="s.grb"), assertions=[])
+    claim = claims.Claim[str](subject=claims.Subject(id="s.grb"), propositions=[])
 
     assert repr(Parsed([claim])) == f"Parsed(claims=({claim!r},))"
     assert repr(Parsed([])) == "Parsed(claims=())"
