@@ -60,18 +60,9 @@ class Configuration(BaseModel):
         return attempts
 
 
-def _optional(name: str) -> str | None:
-    value = os.getenv(name, "").strip()
-    return value or None
-
-
-def _required(name: str) -> str:
-    value = _optional(name)
-    if value is None:
-        raise ValueError(f"Missing LLM configuration: {name}")
-    return value
-
-
 def get_api_key() -> str:
-    """Return the required API key."""
-    return _required("LLM_API_KEY")
+    """Read the API key from LLM_API_KEY, with a setup hint if missing."""
+    value = os.getenv("LLM_API_KEY", "").strip()
+    if not value:
+        raise ValueError("No API key provided. Pass api_key to Parser or set it with " "export LLM_API_KEY='your-key'.")
+    return value

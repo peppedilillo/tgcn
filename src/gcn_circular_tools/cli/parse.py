@@ -5,23 +5,22 @@ from pathlib import Path
 
 import click
 
-from gcn_circular_parser import claims, llm, normalized
+from gcn_circular_parser import llm
+from gcn_circular_parser.parser import Parsed
 from gcn_circular_parser.circulars import Circular
 
 from .. import _configuration, _display
 from .._circular import read_circular_source
 
 
-def _format_circular(circular: Circular, parsed: list[claims.Claim[normalized.Quantity]]) -> str:
+def _format_circular(circular: Circular, parsed: Parsed) -> str:
     payload = [
         {
-            "subject": claim.subject,
-            "aliases": claim.aliases,
-            "citations": claim.citations,
+            "subject": claim.subject.model_dump(mode="json"),
             "assertions": [assertion.model_dump(mode="json") for assertion in claim.assertions],
-            "measures": [_display.display_value(quantity) for quantity in claim.measures],
+            "quantities": [_display.display_value(quantity) for quantity in claim.quantities],
         }
-        for claim in parsed
+        for claim in parsed.claims
     ]
     return "\n".join(
         [

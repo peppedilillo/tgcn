@@ -1,11 +1,15 @@
 """Configured parsing with independent attempts for each stage."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
-from typing import Callable
+from typing import Callable, Self
 
 from . import circulars, llm, reported, segmenter, claims, normalized
-from .config import Configuration
+from .claims import SciClass
+from .instruments import Instrument
+from .config import Configuration, get_api_key
+from .normalized import UpperLimit
+from ._repr import parsed_repr, parsed_rich_repr
 
 
 def _run[T](
@@ -22,17 +26,230 @@ def _run[T](
     )
 
 
+def _including_upper_limits(*types: type) -> Callable[[normalized.Quantity], bool]:
+    """Match quantity types, including those wrapped in upper limits."""
+
+    def matches(quantity: normalized.Quantity) -> bool:
+        value = quantity.quantity if isinstance(quantity, UpperLimit) else quantity
+        return isinstance(value, types)
+
+    return matches
+
+
+type Claim = claims.Claim[normalized.Quantity]
+
+
+# we disable `eq` as these are views, and equality is slippery here:
+# should we compare what's actually in view? then completely different circulars
+# may resolve as equal, and still reveal differences upon navigations.
+# should we compare only the context? then two very different views of the same
+# parsed circular would resolve equality.
+# should we compare the view and its context? maybe, but the user could be working with
+# these and simultaneously be completely unaware of `context`, as we are actively
+# choosing not to `repr` it to keep displays short.
+@dataclass(eq=False)
+class Parsed:
+    """A view of claims with filters and subject navigation."""
+
+    __rich_repr__ = parsed_rich_repr
+    __repr__ = parsed_repr
+
+    claims: list[Claim]
+    context: list[Claim] | None = field(default=None, kw_only=True, repr=False)
+
+    def __post_init__(self) -> None:
+        # keep this an init field so replace() preserves it across views.
+        if self.context is None:
+            self.context = list(self.claims)
+
+    def __bool__(self) -> bool:
+        return bool(self.claims)
+
+    @property
+    def quantities(self) -> list[normalized.Quantity]:
+        """Returns all extracted quantities in claims."""
+        return [q for claim in self.claims for q in claim.quantities]
+
+    @property
+    def assertions(self) -> list[claims.Assertion]:
+        """Returns all assertions in claims."""
+        return [assertion for claim in self.claims for assertion in claim.assertions]
+
+    @property
+    def subjects(self) -> list[claims.Subject]:
+        """Returns all claims subjects."""
+        return [c.subject for c in self.claims]
+
+    @property
+    def aliases(self) -> list[str]:
+        """Returns all claims subjects' aliases."""
+        return list(dict.fromkeys(alias for subject in self.subjects for alias in subject.aliases))
+
+    @property
+    def instruments(self) -> list[Instrument]:
+        """Returns all different instruments for the claims extracted quantities.."""
+        insts = []
+        seen = set()
+        for q in self.quantities:
+            qinsts = q.quantity.instruments if isinstance(q, normalized.UpperLimit) else q.instruments
+            for inst in qinsts:
+                if inst not in seen:
+                    insts.append(inst)
+                    seen.add(inst)
+        return insts
+
+    def _filter_quantities(self, predicate: Callable[[normalized.Quantity], bool]) -> Self:
+        selected = []
+        for claim in self.claims:
+            quantities = [q for q in claim.quantities if predicate(q)]
+            if quantities:
+                selected.append(claim.model_copy(update={"quantities": quantities}))
+        return replace(self, claims=selected)
+
+    @property
+    def measurements(self) -> Self:
+        """Keep non-upper limit quantities, dropping claims with no matches."""
+        return self._filter_quantities(lambda q: not isinstance(q, UpperLimit))
+
+    @property
+    def upper_limits(self) -> Self:
+        """Keep upper-limit quantities, dropping claims with no matches."""
+        return self._filter_quantities(lambda q: isinstance(q, UpperLimit))
+
+    @property
+    def localizations(self) -> Self:
+        """Keep localizations, dropping claims with no matches."""
+        return self._filter_quantities(lambda q: isinstance(q, normalized.Localization))
+
+    @property
+    def magnitudes(self) -> Self:
+        """Keep magnitudes and their upper limits, dropping claims with no matches."""
+        return self._filter_quantities(_including_upper_limits(normalized.Magnitude))
+
+    @property
+    def detections(self) -> Self:
+        """Keep detection times, dropping claims with no matches."""
+        return self._filter_quantities(lambda q: isinstance(q, normalized.DetectionTime))
+
+    @property
+    def redshifts(self) -> Self:
+        """Keep redshifts, dropping claims with no matches."""
+        return self._filter_quantities(lambda q: isinstance(q, normalized.Redshift))
+
+    @property
+    def fluxes(self) -> Self:
+        """Keep fluxes and their upper limits, dropping claims with no matches."""
+        return self._filter_quantities(_including_upper_limits(normalized.Flux))
+
+    @property
+    def fluences(self) -> Self:
+        """Keep fluences, dropping claims with no matches."""
+        return self._filter_quantities(lambda q: isinstance(q, normalized.Fluence))
+
+    @property
+    def durations(self) -> Self:
+        """Keep T90 and T50 durations, dropping claims with no matches."""
+        return self._filter_quantities(lambda q: isinstance(q, (normalized.T90, normalized.T50)))
+
+    def by(self, instrument: Instrument) -> Self:
+        """Keep measurements perfomed by an instrument, dropping claims with no matches."""
+
+        def matches(quantity: normalized.Quantity) -> bool:
+            value = quantity.quantity if isinstance(quantity, UpperLimit) else quantity
+            return instrument in value.instruments
+
+        return self._filter_quantities(matches)
+
+    def classified(self, classification: SciClass) -> Self:
+        """Keep current claims positively asserting this classification."""
+        return replace(
+            self,
+            claims=[
+                claim
+                for claim in self.claims
+                if any(
+                    isinstance(assertion.proposition, claims.Class) and assertion.proposition.name == classification
+                    for assertion in claim.assertions
+                )
+            ],
+        )
+
+    def _select_subjects(self, identifiers: set[str]) -> Self:
+        """Keep claims for a specific subject, identified by its id or alias."""
+        return replace(self, claims=[claim for claim in self.claims if claim.subject.id in identifiers])
+
+    def subject(self, identifier: str) -> Self:
+        """Keep visible claims matching an ID or alias in the context."""
+        assert self.context is not None
+        matches = claims.resolve_subject_ids(self.context, identifier)
+        return self._select_subjects(matches)
+
+    def _navigate(self, destinations: set[str]) -> Self:
+        """Retrieve complete destination claims from the original context."""
+        assert self.context is not None
+        return replace(self, claims=[claim for claim in self.context if claim.subject.id in destinations])
+
+    @property
+    def neighbours(self) -> Self:
+        """Navigate one relation in either direction, including negated ones, for current claim subjects."""
+        assert self.context is not None
+        roots = {claim.subject.id for claim in self.claims}
+        destinations = {target for source, target in claims.relation_pairs(self.context) if source in roots}
+        return self._navigate(destinations)
+
+    def _neighbours_of_kind(self, kind: claims.RelationKind) -> Self:
+        """Navigate to neighbours with this role, excluding those under negations."""
+        assert self.context is not None
+        roots = {claim.subject.id for claim in self.claims}
+        destinations = {
+            claim.subject.id
+            for claim in self.context
+            for assertion in claim.assertions
+            if isinstance(relation := assertion.proposition, claims.Relation)
+            and relation.kind == kind
+            and relation.to in roots
+        }
+        return self._navigate(destinations)
+
+    @property
+    def counterparts(self) -> Self:
+        """Retrieve claims for direct, non-negated counterparts, for current claim subjects."""
+        return self._neighbours_of_kind(claims.RelationKind.COUNTERPART)
+
+    @property
+    def hosts(self) -> Self:
+        """Retrieve claims for direct, non-negated hosts, for current claim subjects."""
+        return self._neighbours_of_kind(claims.RelationKind.HOST)
+
+    @property
+    def connected(self) -> Self:
+        """Navigate to all claims connected to the current subjects.
+
+        Include the starting subjects and follow relations in either direction,
+        including negated ones. Retrieve complete claims from the context;
+        apply quantity filters afterward to limit the result.
+        """
+        assert self.context is not None
+        roots = {claim.subject.id for claim in self.claims}
+        connected = claims.connected_subject_ids(self.context, roots)
+        return self._navigate(connected)
+
+
 @dataclass
 class Parser:
-    """Parse circulars using configured stage attempts and explicit credentials.
+    """Parse circulars using configured stage attempts.
 
     Attributes:
         configuration: Connection and ordered settings for each stage.
-        api_key: Credential used for all model calls.
+        api_key: Credential used for all model calls; defaults to LLM_API_KEY.
     """
 
     configuration: Configuration
-    api_key: str = field(repr=False)
+    api_key: str | None = field(default=None, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.api_key is None or not self.api_key.strip():
+            self.api_key = get_api_key()
 
     def annotate_lines(
         self,
@@ -135,7 +352,7 @@ class Parser:
         circular: circulars.Circular,
         *,
         on_call: Callable[[llm.Meta], None] | None = None,
-    ) -> list[claims.Claim[normalized.Quantity]]:
+    ) -> Parsed:
         """Parse a circular into claims with normalized quantities.
 
         Args:
@@ -144,7 +361,7 @@ class Parser:
                 Exceptions propagate.
 
         Returns:
-            Claims containing normalized quantities.
+            Parsed claims containing normalized quantities.
 
         Raises:
             ValueError: A required stage is not configured or a quantity
@@ -152,15 +369,16 @@ class Parser:
             NotImplementedError: A quantity has no supported normalization.
         """
         extracted = self.extract_claims(circular, on_call=on_call)
-        return [
-            claims.Claim[normalized.Quantity](
-                subject=claim.subject,
-                assertions=claim.assertions,
-                measures=[
-                    normalized.normalize(quantity, reference_year=circular.date.year) for quantity in claim.measures
-                ],
-                aliases=claim.aliases,
-                citations=claim.citations,
-            )
-            for claim in extracted
-        ]
+        return Parsed(
+            claims=[
+                claims.Claim[normalized.Quantity](
+                    subject=claim.subject,
+                    assertions=claim.assertions,
+                    quantities=[
+                        normalized.normalize(quantity, reference_year=circular.date.year)
+                        for quantity in claim.quantities
+                    ],
+                )
+                for claim in extracted
+            ]
+        )

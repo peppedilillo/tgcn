@@ -17,7 +17,7 @@ from .segmenter import AnnotatedLine
 from .segmenter import Line
 from .segmenter import Segment
 
-MAX_QUANTITY_TABLE_LINES = 11
+MAX_QUANTITY_TABLE_LINES = 25
 GCN_CIRCULARS_URL = "https://gcn.nasa.gov/circulars"
 GCN_DOWNLOAD_TIMEOUT = 10
 

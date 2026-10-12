@@ -1,8 +1,12 @@
 from enum import StrEnum
 
+from ._repr import enum_repr
+
 
 class Instrument(StrEnum):
     """An observing instrument represented in multiple benchmark Circulars."""
+
+    __repr__ = enum_repr
 
     # Space observatories
     ASTROSAT_CZTI = "ASTROSAT_CZTI"
@@ -25,6 +29,8 @@ class Instrument(StrEnum):
     SVOM_MXT = "SVOM_MXT"
     SVOM_VT = "SVOM_VT"
     SWIFT_BAT = "SWIFT_BAT"
+    SWIFT_XRT = "SWIFT_XRT"
+    SWIFT_UVOT = "SWIFT_UVOT"
     WIND_KONUS = "WIND_KONUS"
     IPN = "INTERPLANETARY_NETWORK"
 

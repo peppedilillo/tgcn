@@ -35,7 +35,7 @@ def pipeline(circular, monkeypatch):
         claims=Mock(
             return_value=[
                 claims.Claim[reported.Quantity](
-                    subject="s.burst", aliases=["GRB 260430B"], assertions=[], measures=[quantity]
+                    subject=claims.Subject(id="s.burst", aliases=["GRB 260430B"]), assertions=[], quantities=[quantity]
                 )
             ]
         ),
@@ -75,7 +75,7 @@ def test_runs_parser_parse_once_with_mocked_model_calls(config_path, circular, p
     assert parsing.call_args.args[1] == circular
     for stage in (pipeline.lines, pipeline.quantities, pipeline.claims):
         stage.assert_called_once()
-    assert claim_payload(result.stdout)[0]["measures"][0]["value"] == "0.50"
+    assert claim_payload(result.stdout)[0]["quantities"][0]["value"] == "0.50"
 
 
 def test_downloads_a_circular_by_id(config_path, circular, pipeline, monkeypatch):
@@ -121,8 +121,8 @@ def test_displays_aliases_uncertainty_and_negation(config_path, circular, pipeli
 
     assert result.exit_code == 0, result.exception
     claim = claim_payload(result.stdout)[0]
-    assert claim["subject"] == "s.burst"
-    assert claim["aliases"] == ["GRB 260430B"]
+    assert claim["subject"]["id"] == "s.burst"
+    assert claim["subject"]["aliases"] == ["GRB 260430B"]
     assert claim["assertions"] == [
         {"proposition": {"kind": "class", "name": "long_grb"}, "qualifier": "asserted"},
         {
@@ -147,19 +147,19 @@ def test_preserves_relation_targets_and_measurement_free_subjects(
 ):
     proposition = claims.Not(proposition=proposition) if negated else proposition
     assertion = claims.Assertion(proposition=proposition, qualifier=claims.Qualifier.UNCERTAIN)
-    pipeline.claims.return_value.append(claims.Claim[reported.Quantity](subject="s.other", assertions=[assertion]))
+    pipeline.claims.return_value.append(
+        claims.Claim[reported.Quantity](subject=claims.Subject(id="s.other"), assertions=[assertion])
+    )
 
     result = invoke(config_path, circular)
 
     assert result.exit_code == 0, result.exception
     burst, other = claim_payload(result.stdout)
-    assert burst["subject"] == "s.burst"
+    assert burst["subject"]["id"] == "s.burst"
     assert other == {
-        "subject": "s.other",
-        "aliases": [],
-        "citations": [],
+        "subject": {"id": "s.other", "aliases": [], "citations": []},
         "assertions": [assertion.model_dump(mode="json")],
-        "measures": [],
+        "quantities": [],
     }
 
 
@@ -169,7 +169,7 @@ def test_displays_normalized_precision_units_uncertainties_and_limits(config_pat
     duration.uncertainty = reported.SymmetricUncertainty(
         kind="symmetric", magnitude=reported.UnsignedNumericToken(text="0.20", segment_id=0)
     )
-    pipeline.claims.return_value[0].measures = [
+    pipeline.claims.return_value[0].quantities = [
         duration,
         fluence(0),
         flux(0, kind="upper_limit"),
@@ -179,7 +179,7 @@ def test_displays_normalized_precision_units_uncertainties_and_limits(config_pat
     result = invoke(config_path, circular)
 
     assert result.exit_code == 0, result.exception
-    duration, fluence_value, flux_limit, magnitude_limit = claim_payload(result.stdout)[0]["measures"]
+    duration, fluence_value, flux_limit, magnitude_limit = claim_payload(result.stdout)[0]["quantities"]
     assert duration["value_seconds"] == "18.00"
     assert duration["uncertainty_seconds"] == {"type": "Uncertainty", "upper": "0.20", "lower": "0.20"}
     assert fluence_value["value_erg_per_cm2"] == "1.2E-6"
@@ -202,12 +202,12 @@ def test_displays_calendar_and_relative_times(config_path, circular, pipeline):
         offset_unit="minute",
         direction="before",
     )
-    pipeline.claims.return_value[0].measures = [time, photometry]
+    pipeline.claims.return_value[0].quantities = [time, photometry]
 
     result = invoke(config_path, circular)
 
     assert result.exit_code == 0, result.exception
-    detection, magnitude_value = claim_payload(result.stdout)[0]["measures"]
+    detection, magnitude_value = claim_payload(result.stdout)[0]["quantities"]
     assert detection["value"]["year"] == 2026
     assert detection["value"]["timezone"] == "UTC"
     assert magnitude_value["time"] == {"type": "RelativeTime", "offset_seconds": "-72.0"}
@@ -344,9 +344,9 @@ def test_empty_circular_displays_empty_claims_without_calls(config_path, circula
 
 
 def test_displays_citations(config_path, circular, pipeline):
-    pipeline.claims.return_value[0].citations = [12345, 12346]
+    pipeline.claims.return_value[0].subject.citations = [12345, 12346]
 
     result = invoke(config_path, circular)
 
     assert result.exit_code == 0, result.exception
-    assert claim_payload(result.stdout)[0]["citations"] == [12345, 12346]
+    assert claim_payload(result.stdout)[0]["subject"]["citations"] == [12345, 12346]

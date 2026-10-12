@@ -88,7 +88,7 @@ def test_empty_model_input_produces_no_calls(circular, parser, monkeypatch, filt
     monkeypatch.setattr(llm, "OpenAI", Mock(side_effect=AssertionError("No model input")))
     summaries = []
     if filtered_table:
-        lines = [AnnotatedLine(id=index, value="row", kind="table") for index in range(12)]
+        lines = [AnnotatedLine(id=index, value="row", kind="table") for index in range(26)]
         segments, quantities = _pipeline.extract_quantities(
             circular,
             parser=parser,

@@ -1,14 +1,20 @@
 """Classification and relations between astrophysical subjects."""
 
+from collections.abc import Iterator
 from enum import StrEnum
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
+from ._repr import enum_repr, model_repr, model_str, model_rich_repr
+
 
 class SciClass(StrEnum):
     """Scientific classifications of events, sources and their origin."""
 
+    __repr__ = enum_repr
+
+    GRB = "grb"
     SHORT_GRB = "short_grb"
     LONG_GRB = "long_grb"
     ULTRALONG_GRB = "ultralong_grb"
@@ -20,6 +26,9 @@ class SciClass(StrEnum):
     ASTROPHYSICAL_NEUTRINO = "astrophysical_neutrino"
     GRAVITATIONAL_WAVE_EVENT = "gravitational_wave_event"
     SN = "supernova"
+    SN_IA = "supernova_type_ia"
+    SN_IBC = "supernova_type_ibc"
+    SN_II = "supernova_type_ii"
     TDE = "tidal_disruption_event"
     LFBOT = "luminous_fast_blue_optical_transient"
     SSO = "solar_system_object"
@@ -39,11 +48,17 @@ class SciClass(StrEnum):
 class Qualifier(StrEnum):
     """Whether a proposition in the source text is asserted or uncertain."""
 
+    __repr__ = enum_repr
+
     ASSERTED = "asserted"
     UNCERTAIN = "uncertain"
 
 
 class _Model(BaseModel):
+    __rich_repr__ = model_rich_repr
+    __repr__ = model_repr
+    __str__ = model_str
+
     model_config = ConfigDict(extra="forbid")
 
 
@@ -59,6 +74,8 @@ class Class(_Model):
 
 class RelationKind(StrEnum):
     """The relationship between two astrophysical subjects."""
+
+    __repr__ = enum_repr
 
     COUNTERPART = "counterpart"
     HOST = "host"
@@ -111,23 +128,10 @@ class Assertion(_Model):
     ] = Qualifier.ASSERTED
 
 
-class Claim[T](_Model):
-    """Measurements, aliases, citations and assertions about one astrophysical subject."""
+class Subject(_Model):
+    """An astrophysical subject identified within a circular."""
 
-    # Normalized times contain native tzinfo objects.
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    subject: Annotated[str, Field(description="A reference string identifying this claim's subject.")]
-    assertions: Annotated[list[Assertion], Field(description="A list of classification and relation statements.")]
-    measures: Annotated[
-        list[T],
-        Field(
-            description=(
-                "Measurements or measurement references concerning this subject. "
-                "Empty when the claim has no associated measurements."
-            )
-        ),
-    ] = Field(default_factory=list)
+    id: Annotated[str, Field(description="An unique identifier for this subject within the circular.")]
     aliases: Annotated[
         list[str],
         Field(
@@ -136,7 +140,74 @@ class Claim[T](_Model):
             )
         ),
     ] = Field(default_factory=list)
+
     citations: list[Annotated[StrictInt, Field(gt=0)]] = Field(
         default_factory=list,
         description=("GCN Circular IDs cited in the current text as reporting or " "discussing this subject."),
     )
+
+
+class Claim[T](_Model):
+    """Measurements, aliases, citations and assertions about one astrophysical subject."""
+
+    # Normalized times contain native tzinfo objects.
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    subject: Subject
+    assertions: Annotated[list[Assertion], Field(description="A list of classification and relation statements.")]
+    quantities: Annotated[
+        list[T],
+        Field(
+            description=(
+                "Measurements or measurement references concerning this subject. "
+                "Empty when the claim has no associated measurements."
+            )
+        ),
+    ] = Field(default_factory=list)
+
+
+def resolve_subject_ids[T](claims: list[Claim[T]], identifier: str) -> set[str]:
+    """Resolve an ID or alias, preferring exact IDs over alias matches."""
+    subjects = [claim.subject for claim in claims]
+    matches = {subject.id for subject in subjects if subject.id == identifier}
+    if not matches:
+        matches = {subject.id for subject in subjects if identifier in subject.aliases}
+    return matches
+
+
+def subject_references(assertion: Assertion) -> list[str]:
+    """Return subject IDs referenced by a relation, including a negated one."""
+    proposition = assertion.proposition
+    if isinstance(proposition, Not):
+        proposition = proposition.proposition
+    if isinstance(proposition, Relation):
+        return [proposition.to]
+    return []
+
+
+def relation_pairs[T](claims: list[Claim[T]]) -> Iterator[tuple[str, str]]:
+    """Yield connections in both directions, including negated relations."""
+    for claim in claims:
+        for assertion in claim.assertions:
+            for target in subject_references(assertion):
+                yield claim.subject.id, target
+                yield target, claim.subject.id
+
+
+def connected_subject_ids[T](claims: list[Claim[T]], roots: set[str]) -> set[str]:
+    """Return IDs reachable from roots through relations in either direction.
+
+    The roots themselves are included. Negated relations also connect subjects.
+    """
+    neighbors = {claim.subject.id: set() for claim in claims}
+    for source, target in relation_pairs(claims):
+        neighbors.setdefault(source, set()).add(target)
+
+    connected = set(roots)
+    pending = list(roots)
+    while pending:
+        current = pending.pop()
+        for neighbor in neighbors[current] - connected:
+            connected.add(neighbor)
+            pending.append(neighbor)
+    return connected

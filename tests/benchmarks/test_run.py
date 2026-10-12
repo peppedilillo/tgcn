@@ -199,7 +199,8 @@ def test_lines_requires_credentials_before_reading_inputs(config_path, tmp_path,
     result = invoke_run(config_path, manifest, randomized)
 
     assert result.exit_code != 0
-    assert "Missing LLM configuration: LLM_API_KEY" in result.output
+    assert "No API key provided." in result.output
+    assert "export LLM_API_KEY=" in result.output
     assert result.stdout == ""
 
 
@@ -735,12 +736,12 @@ def test_empty_saved_lines_remain_a_successful_empty_result(config_path, tmp_pat
 
 def test_quantity_records_retain_tables_excluded_from_requests(config_path, tmp_path, monkeypatch):
     """Display and review records keep segments omitted from the model input."""
-    body = "\n".join(["row"] * 12)
+    body = "\n".join(["row"] * 26)
     paths = benchmark_paths(tmp_path, [1], [circular_record(1, body)])
     lines_path = tmp_path / "lines.jsonl"
     write_jsonl(
         lines_path,
-        [{"circularId": 1, "lines": [{"id": index, "value": "row", "kind": "table"} for index in range(12)]}],
+        [{"circularId": 1, "lines": [{"id": index, "value": "row", "kind": "table"} for index in range(26)]}],
     )
     captured = []
     monkeypatch.setattr(circulars.llm, "extract_quantities", lambda segments, **kwargs: captured.extend(segments) or [])

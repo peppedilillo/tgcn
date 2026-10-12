@@ -43,6 +43,13 @@
       "text": {
         "verbosity": "low"
       }
+    },
+    {
+      "model": "openai/gpt-6.1-sol",
+      "max_output_tokens": 16384,
+      "reasoning": {
+        "effort": "medium"
+      }
     }
   ]
 }

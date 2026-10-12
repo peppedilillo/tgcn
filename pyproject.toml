@@ -17,6 +17,9 @@ dependencies = [
     "pysbd>=0.3.4",
 ]
 
+[project.optional-dependencies]
+display = ["rich"]
+
 [dependency-groups]
 dev = [
     "black>=26.5.1",

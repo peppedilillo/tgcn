@@ -11,7 +11,7 @@ from _reported_samples import event_time, magnitude
 
 from gcn_circular_parser import circulars, claims, llm, normalized, reported, segmenter
 from gcn_circular_parser.config import Configuration
-from gcn_circular_parser.parser import Parser
+from gcn_circular_parser.parser import Parsed, Parser
 from gcn_circular_parser.segmenter import AnnotatedLine, Segment
 
 
@@ -625,7 +625,7 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     quantity = magnitude(0, is_upper_limit=True)
     stages.quantities.return_value = [quantity]
     stages.claims.return_value = [
-        claims.Claim[reported.Quantity](subject="s.burst", assertions=[], measures=[quantity])
+        claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), assertions=[], quantities=[quantity])
     ]
     callback = Mock()
     for operation in (stages.annotate, stages.quantities, stages.claims):
@@ -636,35 +636,36 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
 
         operation.side_effect = invoke
 
-    (result,) = parser.parse(circular, on_call=callback)
+    parsed = parser.parse(circular, on_call=callback)
+    assert isinstance(parsed, Parsed)
+    (result,) = parsed.claims
+    assert parsed.subject("s.burst").connected.magnitudes.quantities == result.quantities
 
     for operation in (stages.annotate, stages.segment, stages.quantities, stages.claims):
         operation.assert_called_once()
     assert callback.call_count == 3
     assert isinstance(result, claims.Claim[normalized.Quantity])
-    assert isinstance(result.measures[0], normalized.UpperLimit)
-    assert result.measures[0] == normalized.normalize(quantity)
-    assert stages.claims.return_value[0].measures[0] is quantity
+    assert isinstance(result.quantities[0], normalized.UpperLimit)
+    assert result.quantities[0] == normalized.normalize(quantity)
+    assert stages.claims.return_value[0].quantities[0] is quantity
 
 
 def test_parse_preserves_claims_without_measurements(claims_pipeline):
     """Classification-only claims retain their subject, aliases, and assertions."""
     parser, circular, stages = claims_pipeline
     original = claims.Claim[reported.Quantity](
-        subject="s.star",
-        aliases=["Catalog star"],
-        citations=[12345],
+        subject=claims.Subject(id="s.star", aliases=["Catalog star"], citations=[12345]),
         assertions=[claims.Assertion(proposition=claims.Class(name=claims.SciClass.STAR))],
     )
     stages.claims.return_value = [original]
 
-    (result,) = parser.parse(circular)
+    (result,) = parser.parse(circular).claims
 
     assert result.subject == original.subject
-    assert result.aliases == original.aliases
-    assert result.citations == original.citations
+    assert result.subject.aliases == original.subject.aliases
+    assert result.subject.citations == original.subject.citations
     assert result.assertions == original.assertions
-    assert result.measures == []
+    assert result.quantities == []
 
 
 def test_parse_resolves_year_using_publication_date(claims_pipeline):
@@ -673,14 +674,14 @@ def test_parse_resolves_year_using_publication_date(claims_pipeline):
     quantity = event_time(0)
     quantity.value.date.year.text = "26"
     stages.claims.return_value = [
-        claims.Claim[reported.Quantity](subject="s.burst", assertions=[], measures=[quantity])
+        claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), assertions=[], quantities=[quantity])
     ]
 
-    (result,) = parser.parse(circular)
+    (result,) = parser.parse(circular).claims
 
-    assert isinstance(result.measures[0], normalized.DetectionTime)
-    assert result.measures[0].value.year == 2026
-    assert result.measures[0].value.timezone == UTC
+    assert isinstance(result.quantities[0], normalized.DetectionTime)
+    assert result.quantities[0].value.year == 2026
+    assert result.quantities[0].value.timezone == UTC
 
 
 def test_parse_propagates_normalization_failure(claims_pipeline):
@@ -689,8 +690,59 @@ def test_parse_propagates_normalization_failure(claims_pipeline):
     quantity = event_time(0)
     quantity.value.date.year.text = "123"
     stages.claims.return_value = [
-        claims.Claim[reported.Quantity](subject="s.burst", assertions=[], measures=[quantity])
+        claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), assertions=[], quantities=[quantity])
     ]
 
     with pytest.raises(ValueError, match="two- or four-digit year"):
         parser.parse(circular)
+
+
+def test_parse_returns_empty_view_without_claims(claims_pipeline):
+    """An empty extraction still supports the query interface."""
+    parser, circular, stages = claims_pipeline
+    stages.claims.return_value = []
+
+    parsed = parser.parse(circular)
+
+    assert isinstance(parsed, Parsed)
+    assert parsed.claims == []
+    assert parsed.subject("missing").connected.quantities == []
+
+
+@pytest.mark.parametrize("arguments", [{}, {"api_key": None}, {"api_key": ""}, {"api_key": "  "}])
+def test_parser_reads_environment_key_when_not_provided(configuration_json, monkeypatch, arguments):
+    """Missing or blank credentials fall back to the environment."""
+    monkeypatch.setenv("LLM_API_KEY", "  environment-key  ")
+    configuration = Configuration.model_validate_json(configuration_json)
+
+    parser = Parser(configuration, **arguments)
+
+    assert parser.api_key == "environment-key"
+    assert "environment-key" not in repr(parser)
+
+
+def test_explicit_api_key_takes_precedence_over_environment(configuration_json, monkeypatch):
+    """An explicit credential overrides the environment."""
+    monkeypatch.setenv("LLM_API_KEY", "environment-key")
+    configuration = Configuration.model_validate_json(configuration_json)
+
+    parser = Parser(configuration, api_key="explicit-key")
+
+    assert parser.api_key == "explicit-key"
+    assert "explicit-key" not in repr(parser)
+
+
+@pytest.mark.parametrize("environment", [None, "", "  "])
+def test_missing_api_key_explains_setup(configuration_json, monkeypatch, environment):
+    """Construction fails early with both supported credential setup options."""
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    if environment is not None:
+        monkeypatch.setenv("LLM_API_KEY", environment)
+    configuration = Configuration.model_validate_json(configuration_json)
+
+    with pytest.raises(ValueError) as caught:
+        Parser(configuration)
+
+    assert str(caught.value) == (
+        "No API key provided. Pass api_key to Parser or set it with " "export LLM_API_KEY='your-key'."
+    )

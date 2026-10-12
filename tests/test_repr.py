@@ -1,0 +1,155 @@
+"""Compact previews expose omissions without changing scientific data."""
+
+from dataclasses import asdict
+from decimal import Decimal
+
+import pytest
+from _reported_samples import event_time, flux, magnitude
+
+from gcn_circular_parser import claims, normalized
+from gcn_circular_parser._repr import decimal_repr
+from gcn_circular_parser.instruments import Instrument
+from gcn_circular_parser.parser import Parsed
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("0.0001388888888888888888888888889", "≈0.000138889"),
+        ("58.30204", "≈58.3020"),
+        ("-31.65239", "≈-31.6524"),
+        ("0.111", "0.111"),
+        ("1.2E-8", "1.2e-8"),
+        ("0.000000", "0.000000"),
+        ("1.23000000", "1.23000"),
+        ("NaN", "NaN"),
+        ("sNaN", "sNaN"),
+        ("Infinity", "Infinity"),
+    ],
+)
+def test_decimal_preview_marks_only_numeric_rounding(value, expected):
+    """Significant-digit formatting preserves scale for small measurements."""
+    assert decimal_repr(Decimal(value)) == expected
+
+
+def test_nested_coordinates_are_abbreviated_without_mutation():
+    """The original repeating Decimal remains available after rendering."""
+    radius = Decimal("0.0001388888888888888888888888889")
+    circle = normalized.Circle(normalized.SkyPosition(Decimal("58.30204"), Decimal("-31.65239")), radius)
+    before = asdict(circle)
+
+    displayed = repr(circle)
+
+    assert "radius=≈0.000138889" in displayed
+    assert "ra=≈58.3020" in displayed
+    assert "Decimal(" not in displayed
+    assert asdict(circle) == before
+    assert circle.radius is radius
+
+
+def test_populated_details_are_named_but_absent_fields_are_omitted():
+    """Collapsed details stay discoverable and do not resemble absent data."""
+    value = normalized.normalize(magnitude(0, band="r"))
+    assert repr(value) == "Magnitude(value=20.1, band='r')"
+    value = normalized.Magnitude(
+        value.value,
+        None,
+        "r",
+        None,
+        normalized.RelativeTime(Decimal("60")),
+        "start",
+        None,
+        (Instrument.SWIFT_BAT,),
+    )
+
+    displayed = repr(value)
+
+    assert "time=..." in displayed
+    assert "time_role=..." in displayed
+    assert "instruments=(Instrument.SWIFT_BAT,)" in displayed
+    assert "uncertainty=" not in displayed
+    assert "system=" not in displayed
+
+
+def test_upper_limit_remains_explicit_in_list_repr():
+    """A limit never looks like an ordinary detection or an inverted magnitude."""
+    limit = normalized.normalize(magnitude(0, is_upper_limit=True))
+
+    assert repr([limit]) == "[UpperLimit(quantity=Magnitude(value=20.1))]"
+
+
+def test_false_and_zero_fields_remain_visible():
+    """Only missing values are omitted, not meaningful false or zero values."""
+    value = normalized.normalize(flux(0, text="0"))
+
+    assert "value=0" in repr(value)
+    assert "is_peak=False" in repr(value)
+
+
+def test_partial_time_does_not_invent_components():
+    """Missing years, dates, and timezones remain unspecified."""
+    time = normalized.CalendarTime(hour=0, minute=0)
+
+    assert repr(time) == "CalendarTime(hour=0, minute=0)"
+
+
+def test_claim_preview_preserves_serialization_and_subject_repr():
+    """Claim collections stay visible while serialization remains unchanged."""
+    subject = claims.Subject(id="s.grb", aliases=["GRB example"], citations=[123])
+    claim = claims.Claim[normalized.Quantity](
+        subject=subject,
+        assertions=[claims.Assertion(proposition=claims.Class(name=claims.SciClass.LONG_GRB))],
+        quantities=[normalized.normalize(event_time(0))],
+    )
+    before = claim.model_dump()
+
+    displayed = repr(claim)
+
+    assert displayed.startswith("Claim(subject=Subject(")
+    assert f"assertions={claim.assertions!r}" in displayed
+    assert f"quantities={claim.quantities!r}" in displayed
+    assert "citations=[123]" in displayed
+    assert str(claim) == displayed
+    assert claim.model_dump() == before
+    assert repr(subject) == "Subject(id='s.grb', aliases=['GRB example'], citations=[123])"
+    assert str(subject) == "id='s.grb' aliases=['GRB example'] citations=[123]"
+
+
+def test_assertion_preview_keeps_negation_and_uncertainty_visible():
+    """Compact display must not turn a rejected or uncertain relation into a fact."""
+    assertion = claims.Assertion(
+        proposition=claims.Not(proposition=claims.Relation(kind="counterpart", to="s.grb")),
+        qualifier=claims.Qualifier.UNCERTAIN,
+    )
+
+    displayed = repr(assertion)
+
+    assert "Not(" in displayed
+    assert "RelationKind.COUNTERPART" in displayed
+    assert "to='s.grb'" in displayed
+    assert "Qualifier.UNCERTAIN" in displayed
+
+
+def test_enum_lists_are_readable_without_changing_wire_values():
+    """Names identify members in the shell while serialization retains values."""
+    assert repr([Instrument.FERMI_GBM]) == "[Instrument.FERMI_GBM]"
+    assert repr([claims.SciClass.LONG_GRB]) == "[SciClass.LONG_GRB]"
+    assert str(Instrument.FERMI_GBM) == "FERMI_GBM"
+    assert claims.Class(name=claims.SciClass.LONG_GRB).model_dump(mode="json")["name"] == "long_grb"
+
+
+def test_parsed_displays_claims():
+    """The top-level representation includes the claim sequence."""
+    claim = claims.Claim[str](subject=claims.Subject(id="s.grb"), assertions=[])
+
+    assert repr(Parsed([claim])) == f"Parsed(claims=[{claim!r}])"
+    assert repr(Parsed([])) == "Parsed(claims=[])"
+
+
+def test_geometry_sequences_show_every_element():
+    """Sequence fields expand even when the type's policy hides their details."""
+    vertices = tuple(normalized.SkyPosition(Decimal(ra), Decimal(dec)) for ra, dec in [(1, 2), (3, 4), (5, 6)])
+    polygon = normalized.Polygon(vertices, None)
+
+    assert f"vertices={vertices!r}" in repr(polygon)
+    assert "..." not in repr(polygon)

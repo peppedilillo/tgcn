@@ -9,6 +9,7 @@ from typing import Callable, Literal
 from astropy.time import Time
 
 from . import reported
+from ._repr import CompactRepr
 from .instruments import Instrument
 from .units import angle_to_degree
 from .units import energy_to_kev
@@ -16,20 +17,20 @@ from .units import time_to_second
 from .units import UnitFlux
 
 
-@dataclass(frozen=True)
-class Uncertainty:
+@dataclass(frozen=True, repr=False)
+class Uncertainty(CompactRepr):
     upper: Decimal
     lower: Decimal
 
 
-@dataclass(frozen=True)
-class Confidence:
+@dataclass(frozen=True, repr=False)
+class Confidence(CompactRepr):
     kind: Literal["percent", "sigma"]
     value: Decimal
 
 
-@dataclass(frozen=True)
-class EnergyBand:
+@dataclass(frozen=True, repr=False)
+class EnergyBand(CompactRepr):
     """Energy boundaries in keV."""
 
     start: Decimal | None = None
@@ -40,8 +41,8 @@ class EnergyBand:
             raise ValueError("Energy band requires at least one boundary.")
 
 
-@dataclass(frozen=True)
-class CalendarTime:
+@dataclass(frozen=True, repr=False)
+class CalendarTime(CompactRepr):
     """A date, clock time, or both, preserving unstated components as None.
 
     A date may omit its year, and a clock may omit its seconds. A date alone
@@ -80,14 +81,14 @@ class CalendarTime:
             raise ValueError("Seconds must be finite and between 0 inclusive and 60 exclusive.")
 
 
-@dataclass(frozen=True)
-class DetectionTime:
+@dataclass(frozen=True, repr=False)
+class DetectionTime(CompactRepr):
     value: CalendarTime
     instruments: tuple[Instrument, ...]
 
 
-@dataclass(frozen=True)
-class _Duration:
+@dataclass(frozen=True, repr=False)
+class _Duration(CompactRepr):
     """Value and uncertainties in seconds, energies in keV."""
 
     value: Decimal
@@ -99,18 +100,18 @@ class _Duration:
     instruments: tuple[Instrument, ...]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, repr=False)
 class T90(_Duration):
     pass
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, repr=False)
 class T50(_Duration):
     pass
 
 
-@dataclass(frozen=True)
-class RelativeTime:
+@dataclass(frozen=True, repr=False)
+class RelativeTime(CompactRepr):
     """A signed offset in seconds from an unresolved reference.
 
     Positive offsets are after the reference; negative offsets are before it.
@@ -120,8 +121,8 @@ class RelativeTime:
     offset: Decimal
 
 
-@dataclass(frozen=True)
-class Magnitude:
+@dataclass(frozen=True, repr=False)
+class Magnitude(CompactRepr):
     value: Decimal
     uncertainty: Uncertainty | None
     band: str | None
@@ -132,8 +133,8 @@ class Magnitude:
     instruments: tuple[Instrument, ...]
 
 
-@dataclass(frozen=True)
-class UpperLimit[T]:
+@dataclass(frozen=True, repr=False)
+class UpperLimit[T](CompactRepr):
     """An upper limit on the underlying physical signal.
 
     For magnitudes this bounds brightness, not the numerical magnitude value.
@@ -142,8 +143,8 @@ class UpperLimit[T]:
     quantity: T
 
 
-@dataclass(frozen=True)
-class Redshift:
+@dataclass(frozen=True, repr=False)
+class Redshift(CompactRepr):
     value: Decimal
     uncertainty: Uncertainty | None
     method: Literal["spectroscopic", "photometric"] | None
@@ -162,8 +163,8 @@ class Redshift:
         return self.uncertainty.lower
 
 
-@dataclass(frozen=True)
-class TimeBounds:
+@dataclass(frozen=True, repr=False)
+class TimeBounds(CompactRepr):
     start: CalendarTime | RelativeTime | None = None
     end: CalendarTime | RelativeTime | None = None
 
@@ -172,8 +173,8 @@ class TimeBounds:
             raise ValueError("Time bounds require at least one boundary.")
 
 
-@dataclass(frozen=True)
-class Flux:
+@dataclass(frozen=True, repr=False)
+class Flux(CompactRepr):
     value: Decimal
     unit: UnitFlux
     uncertainty: Uncertainty | None
@@ -186,8 +187,8 @@ class Flux:
     instruments: tuple[Instrument, ...]
 
 
-@dataclass(frozen=True)
-class Fluence:
+@dataclass(frozen=True, repr=False)
+class Fluence(CompactRepr):
     value: Decimal
     uncertainty: Uncertainty | None
     energy_band: EnergyBand | None
@@ -202,8 +203,8 @@ def _require_finite(value: Decimal, name: str) -> None:
         raise ValueError(f"{name} must be finite.")
 
 
-@dataclass(frozen=True)
-class SkyPosition:
+@dataclass(frozen=True, repr=False)
+class SkyPosition(CompactRepr):
     """Equatorial coordinates in decimal degrees in an unspecified frame."""
 
     ra: Decimal
@@ -218,15 +219,15 @@ class SkyPosition:
             raise ValueError("Declination must be between -90 and 90.")
 
 
-@dataclass(frozen=True)
-class Point:
+@dataclass(frozen=True, repr=False)
+class Point(CompactRepr):
     """A single equatorial position, without an extent."""
 
     position: SkyPosition
 
 
-@dataclass(frozen=True)
-class Circle:
+@dataclass(frozen=True, repr=False)
+class Circle(CompactRepr):
     """A region within an angular radius of its position, in degrees."""
 
     position: SkyPosition
@@ -238,8 +239,8 @@ class Circle:
             raise ValueError("Circle radius must be greater than 0 and at most 180 degrees.")
 
 
-@dataclass(frozen=True)
-class Rectangle:
+@dataclass(frozen=True, repr=False)
+class Rectangle(CompactRepr):
     """A coordinate-aligned region around a position.
 
     Offsets are non-negative magnitudes in degrees of RA or declination,
@@ -265,8 +266,8 @@ class Rectangle:
                 raise ValueError(f"{name} must be non-negative.")
 
 
-@dataclass(frozen=True)
-class Ellipse:
+@dataclass(frozen=True, repr=False)
+class Ellipse(CompactRepr):
     """An elliptical region with semi-axis lengths in degrees.
 
     Orientation is the semi-major axis angle from north through east in
@@ -291,8 +292,8 @@ class Ellipse:
                 raise ValueError("Ellipse orientation must be between 0 inclusive and 180 exclusive.")
 
 
-@dataclass(frozen=True)
-class Polygon:
+@dataclass(frozen=True, repr=False)
+class Polygon(CompactRepr):
     """An ordered sequence of sky vertices with implicit closure.
 
     The center is retained only when reported; it is not a computed centroid.
@@ -306,8 +307,8 @@ class Polygon:
             raise ValueError("Polygon requires at least three vertices.")
 
 
-@dataclass(frozen=True)
-class Annulus:
+@dataclass(frozen=True, repr=False)
+class Annulus(CompactRepr):
     """A region between inner and outer angular radii in degrees.
 
     The center defines the ring, not an estimated source position.
@@ -337,8 +338,8 @@ def _validate_systematic_error(error: Decimal) -> None:
         raise ValueError("Systematic error must be non-negative.")
 
 
-@dataclass(frozen=True)
-class RadialSystematic:
+@dataclass(frozen=True, repr=False)
+class RadialSystematic(CompactRepr):
     """A separate radial systematic error in degrees and its confidence."""
 
     error: Decimal
@@ -348,8 +349,8 @@ class RadialSystematic:
         _validate_systematic_error(self.error)
 
 
-@dataclass(frozen=True)
-class SystematicMixtureComponent:
+@dataclass(frozen=True, repr=False)
+class SystematicMixtureComponent(CompactRepr):
     """A Gaussian systematic component with error in degrees and weight in percent."""
 
     error: Decimal
@@ -362,8 +363,8 @@ class SystematicMixtureComponent:
             raise ValueError("Systematic component weight must be greater than 0 and at most 100.")
 
 
-@dataclass(frozen=True)
-class SystematicMixture:
+@dataclass(frozen=True, repr=False)
+class SystematicMixture(CompactRepr):
     """Gaussian systematic components with their reported percentage weights."""
 
     components: tuple[SystematicMixtureComponent, ...]
@@ -373,8 +374,8 @@ class SystematicMixture:
             raise ValueError("Systematic mixture requires at least two components.")
 
 
-@dataclass(frozen=True)
-class Localization:
+@dataclass(frozen=True, repr=False)
+class Localization(CompactRepr):
     """A sky geometry with its reported statistical interpretation and instruments."""
 
     geometry: Geometry

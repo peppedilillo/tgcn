@@ -58,10 +58,12 @@ def extract_test_claims(segments, quantities, **kwargs):
     )
 
 
-def model_claim(subject="s.id-0", *, measures=(), assertions=(), citations=()):
+def model_claim(subject="s.id-0", *, quantities=(), assertions=(), citations=()):
     """Return a model claim containing quantity identifiers."""
     return claims.Claim[str](
-        subject=subject, assertions=list(assertions), measures=list(measures), aliases=[], citations=list(citations)
+        subject=claims.Subject(id=subject, citations=list(citations)),
+        assertions=list(assertions),
+        quantities=list(quantities),
     )
 
 
@@ -133,22 +135,22 @@ def test_claim_response_schema_uses_identifiers_without_quantity_definitions(mon
 
     schema = responses.request["text_format"].model_json_schema()
     claim_ref = schema["properties"]["claims"]["items"]["$ref"].split("/")[-1]
-    measures = schema["$defs"][claim_ref]["properties"]["measures"]
-    assert measures["type"] == "array"
-    assert measures["items"] == {"type": "string"}
+    quantities = schema["$defs"][claim_ref]["properties"]["quantities"]
+    assert quantities["type"] == "array"
+    assert quantities["items"] == {"type": "string"}
     assert schema["$defs"].keys().isdisjoint(llm._Quantities.model_json_schema()["$defs"])
 
 
 def test_claim_identifiers_resolve_to_original_quantities(monkeypatch, claim_segments):
     """Returned measurements preserve reference order and object identity."""
     quantities = [magnitude(7), redshift(7)]
-    install_openai(monkeypatch, llm._Claims(claims=[model_claim(measures=["{q.redshift_1}", "{q.magnitude_0}"])]))
+    install_openai(monkeypatch, llm._Claims(claims=[model_claim(quantities=["{q.redshift_1}", "{q.magnitude_0}"])]))
 
     (claim,) = extract_test_claims(claim_segments, quantities)
 
-    assert len(claim.measures) == 2
-    assert claim.measures[0] is quantities[1]
-    assert claim.measures[1] is quantities[0]
+    assert len(claim.quantities) == 2
+    assert claim.quantities[0] is quantities[1]
+    assert claim.quantities[1] is quantities[0]
 
 
 @pytest.mark.parametrize(
@@ -162,10 +164,10 @@ def test_claim_identifiers_resolve_to_original_quantities(monkeypatch, claim_seg
 )
 def test_claim_response_rejects_invalid_quantity_identifiers(monkeypatch, claim_segments, reference, error_type):
     """Invalid references fail schema validation through SDK response parsing."""
-    payload = {"claims": [model_claim().model_dump() | {"measures": [reference]}]}
+    payload = {"claims": [model_claim().model_dump() | {"quantities": [reference]}]}
     with pytest.raises(ValidationError) as invalid:
         llm._Claims.model_validate(payload)
-    assert invalid.value.errors()[0]["loc"] == ("claims", 0, "measures", 0)
+    assert invalid.value.errors()[0]["loc"] == ("claims", 0, "quantities", 0)
     assert invalid.value.errors()[0]["type"] == error_type
     install_openai(monkeypatch, invalid.value)
 
@@ -177,7 +179,7 @@ def test_claim_response_rejects_invalid_quantity_identifiers(monkeypatch, claim_
 
 def test_claim_response_rejects_unknown_quantity_identifier(monkeypatch, claim_segments):
     """An unknown identifier cannot resolve to a measurement."""
-    install_openai(monkeypatch, llm._Claims(claims=[model_claim(measures=["missing"])]))
+    install_openai(monkeypatch, llm._Claims(claims=[model_claim(quantities=["missing"])]))
 
     with pytest.raises(llm.ModelOutputError, match="unknown quantity: 'missing'"):
         extract_test_claims(claim_segments, [magnitude(7)])
@@ -228,7 +230,7 @@ def test_claim_response_resolves_subjects_declared_later(monkeypatch, claim_segm
 
     result = extract_test_claims(claim_segments, [], citations=[123])
 
-    assert [claim.subject for claim in result] == ["s.id-0", "s.id-1"]
+    assert [claim.subject.id for claim in result] == ["s.id-0", "s.id-1"]
     assert result[0].assertions == [assertion]
 
 
@@ -247,20 +249,20 @@ def test_quantities_can_be_shared_between_claims(monkeypatch, claim_segments):
     install_openai(
         monkeypatch,
         llm._Claims(
-            claims=[model_claim(measures=["{q.magnitude_0}"]), model_claim("s.id-1", measures=["{q.magnitude_0}"])]
+            claims=[model_claim(quantities=["{q.magnitude_0}"]), model_claim("s.id-1", quantities=["{q.magnitude_0}"])]
         ),
     )
 
     first, second = extract_test_claims(claim_segments, [quantity])
 
-    assert first.measures[0] is second.measures[0] is quantity
+    assert first.quantities[0] is second.quantities[0] is quantity
 
 
 @pytest.mark.parametrize("reference", ["quantity", "subject"])
 def test_claim_reference_failures_appear_in_callback_metadata(monkeypatch, claim_segments, reference):
     """Reference validation reports its failure as response processing."""
     if reference == "quantity":
-        parsed = model_claim(measures=["{q.magnitude_0}"])
+        parsed = model_claim(quantities=["{q.magnitude_0}"])
     else:
         parsed = model_claim(assertions=[claims.Assertion(proposition=claims.Relation(kind="other", to="missing"))])
     install_openai(monkeypatch, llm._Claims(claims=[parsed]))
@@ -412,7 +414,6 @@ def compact_calendar_datetime(segment_id: int) -> reported.CalendarDatetime:
         reported.AsymmetricUncertainty,
         reported.RelativeTimeOffset,
         reported.EnergyBand,
-        reported.SexagesimalCoordinatePair,
     ],
 )
 def test_matches_numeric_tokens_in_unsigned_contexts(source, token_type, candidate, expected, parent):
@@ -420,6 +421,21 @@ def test_matches_numeric_tokens_in_unsigned_contexts(source, token_type, candida
     token = token_type(text=candidate, segment_id=0)
 
     assert llm._token_is_in_source(token, (parent,), source) is expected
+
+
+@pytest.mark.parametrize("candidate", ["23", "12", "45.1231"])
+def test_matches_sexagesimal_components_in_dot_separated_coordinates(candidate):
+    """Coordinate components may be substrings of unusual source notation."""
+    token = reported.UnsignedNumericToken(text=candidate, segment_id=0)
+
+    assert llm._token_is_in_source(token, (reported.SexagesimalCoordinatePair,), "+23.12.45.1231")
+
+
+def test_sexagesimal_components_must_still_appear_in_source():
+    """Loose coordinate matching does not accept absent token text."""
+    token = reported.UnsignedNumericToken(text="45.1232", segment_id=0)
+
+    assert not llm._token_is_in_source(token, (reported.SexagesimalCoordinatePair,), "+23.12.45.1231")
 
 
 @pytest.mark.parametrize("source", ["T0-20 s", "T0 -20 s", "T0+20 s", "T0 +20 s"])
@@ -1180,9 +1196,9 @@ def test_cited_classification_is_retained_and_citations_deduplicated(monkeypatch
 
     (claim,) = extract_test_claims(claim_segments, [], citations=[123, 456])
 
-    assert claim.citations == [456, 123]
+    assert claim.subject.citations == [456, 123]
     assert claim.assertions == [assertion]
-    assert claim.measures == []
+    assert claim.quantities == []
 
 
 @pytest.mark.parametrize("citation", [0, -1, True, "123", 123.0])
@@ -1214,9 +1230,9 @@ def test_connected_subjects_follow_multiple_edges_in_both_directions(monkeypatch
 
     root = model_claim("s.root", assertions=[relation("s.middle")])
     if root_kind == "measurement":
-        root.measures = ["{q.magnitude_0}"]
+        root.quantities = ["{q.magnitude_0}"]
     else:
-        root.citations = [123]
+        root.subject.citations = [123]
     extracted = [
         model_claim("s.last", assertions=[relation("s.middle")]),
         model_claim("s.middle"),
@@ -1227,7 +1243,7 @@ def test_connected_subjects_follow_multiple_edges_in_both_directions(monkeypatch
 
     result = extract_test_claims(claim_segments, [magnitude(7)], citations=[123])
 
-    assert [claim.subject for claim in result] == ["s.last", "s.middle", "s.root"]
+    assert [claim.subject.id for claim in result] == ["s.last", "s.middle", "s.root"]
 
 
 def test_rootless_relation_cycle_is_removed(monkeypatch, claim_segments):
@@ -1259,4 +1275,4 @@ def test_other_relations_connect_participants_through_shared_source(monkeypatch,
 
     result = extract_test_claims(claim_segments, [], citations=[123])
 
-    assert [claim.subject for claim in result] == ["s.origin", "s.first", "s.second"]
+    assert [claim.subject.id for claim in result] == ["s.origin", "s.first", "s.second"]
