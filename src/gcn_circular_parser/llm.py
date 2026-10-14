@@ -555,8 +555,33 @@ null rather than calculating a timestamp.
 Ignore redshift values assumed for other calculations (e.g., isotropic energy)
 and redshift boundaries.
 
-For fluxes and fluences, follow the following heuristic when setting an integration
-window interval:
+Associate each flux or fluence with the observation or emission episode it
+describes. Keep initial pulses, extended emission, and later follow-up
+observations distinct. Timing may come from another segment.
+
+First use an interval attached to the measurement. A spectral interval also
+applies when the text connects the result to that analysis, for example through
+"from this spectrum" or "with this model".
+
+Otherwise, use the timing of the emission being measured. A burst or pulse
+fluence can inherit that episode's start and duration. An average flux can
+inherit the timing of the emission episode it describes. A nearby spectral
+interval alone does not override this association.
+
+When the flux or fluence describes an observation with no more specific
+measurement interval, use the observation's reported bounds or start and
+exposure. If the text leaves it unclear whether the result covers a short
+emission episode or the full observation, leave integration_window null.
+
+For a peak flux, use only timing associated with the peak measurement, such as
+its bin start and duration. Do not substitute the event duration or observation
+exposure.
+
+Leave integration_window null when the association is ambiguous or unsupported,
+or there is too little timing to form an interval.
+
+Use the reported bounds or start and duration of the selected interval.
+Represent the selected interval as follows:
 * from T0-20.5 s to T0+4.5 s: set both start and end.
 * 500-3000 s after the GBM trigger: set start to 500 seconds after and end to 3000
   seconds after.
@@ -578,18 +603,7 @@ accompanied by either an end time or a duration. Likewise, an end time cannot ap
 by itself: it must be accompanied by either a start time or a duration. A duration 
 may be reported on its own. Whenever duration is provided, duration_unit must also be 
 provided, and vice versa.
-When a circular gives the start time and exposure of the observation used to measure 
-a flux or fluence, use that start time and the exposure as the integration duration.
 
-For a peak flux, use only timing associated with the peak measurement.
-Do not substitute the event duration or the full observation exposure.
-
-Fluxes and fluences may inherit timing from the observation or spectral analysis they 
-describe, even across segments. Prefer a specific analysis interval or peak bin when 
-stated; do not replace it with the whole event's duration. A separate observation, 
-such as a follow-up, establishes its own timing context. Leave integration_window null 
-when the association is ambiguous or there is insufficient timing to form a supported 
-interval.
 This GCN describes a flare followed by a separate follow-up observation:
 ```
 [S02] The X-ray flare started at T0 = 2026-04-05T03:46:27 (UTC) with a duration of about 150s.
