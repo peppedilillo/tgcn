@@ -183,7 +183,7 @@ def test_relative_time_accepts_time_duration_units():
 
 
 def test_relative_time_keeps_direction_without_a_named_reference():
-    """A relative offset does not invent a semantic reference field."""
+    """A relative offset preserves an absent reference timestamp."""
     instant = reported.RelativeTimeOffset(
         kind="relative",
         offset=token("8.7"),
@@ -196,6 +196,7 @@ def test_relative_time_keeps_direction_without_a_named_reference():
         "offset": {"text": "8.7", "segment_id": 0},
         "offset_unit": "second",
         "direction": "after",
+        "t0": None,
     }
 
 

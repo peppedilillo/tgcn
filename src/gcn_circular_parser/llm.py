@@ -580,24 +580,34 @@ exposure.
 Leave integration_window null when the association is ambiguous or unsupported,
 or there is too little timing to form an interval.
 
-Use the reported bounds or start and duration of the selected interval.
-Represent the selected interval as follows:
-* from T0-20.5 s to T0+4.5 s: set both start and end.
-* 500-3000 s after the GBM trigger: set start to 500 seconds after and end to 3000
-  seconds after.
-* 1-sec peak flux starting from T0+8.7 s: set start and duration.
-* 0.5-sec peak flux starting from T0+1.0 to T0+1.5: set start, end and duration.
-* 1-month integration before T0: set start to one month before and duration to one
-  month; leave end null.
-* 10-second peak bin: set only duration.
+Record the bounds and duration of the selected interval as reported. Do not
+calculate missing bounds or durations.
+
+For any relative time, including magnitude times and interval bounds, record its
+offset, unit, and direction. Extract the reference time applicable to that offset
+into t0 when supplied; otherwise leave t0 null. The reference may be stated as
+the trigger, detection, or onset time without being named T0. Do not substitute
+another T0 mentioned in the circular, or treat the zero in its name as a timestamp.
+Keep relative times as offsets rather than calculating absolute timestamps.
+
+A bare reference such as "T0" is a relative time with offset, offset_unit, and
+direction all null. This means the reference itself. Populate t0 in the same way
+as for other relative times.
+
+Examples:
+* from T0-20.5 s to T0+4.5 s: set both relative bounds; leave duration null.
+* 500-3000 s after the GBM trigger: set start to 500 seconds after and end to
+  3000 seconds after, using the GBM reference when supplied.
+* from T0 to T0+100 s: start at the bare reference and end at 100 seconds after;
+  leave duration null.
+* from T0-20 s to T0: start at 20 seconds before and end at the bare reference;
+  leave duration null.
+* 1-sec peak flux starting from T0+8.7 s: set start and duration; leave end null.
+* 0.5-sec peak flux starting from T0+1.0 to T0+1.5: set start, end, and duration.
+* 1-month integration immediately before T0: end at the bare reference and set
+  duration to one month; leave start null.
+* 10-second peak bin with no bounds: set only duration.
 * from 2026 May 29 18:45:25.9 to May 30 00:22:29.8 UT: set both calendar endpoints.
-When one interval endpoint is a bare reference such as T0 and the other is an offset
-from that same reference, leave the bare-reference endpoint null and copy the written
-offset magnitude and unit into the duration.
-* from T0 to T0+100 s: leave start null, set end to 100 seconds after, and set duration
-  to 100 seconds.
-* from T0-20 s to T0: set start to 20 seconds before, leave end null, and set duration
-  to 20 seconds.
 The interval must not be empty. A start time cannot appear by itself: it must be 
 accompanied by either an end time or a duration. Likewise, an end time cannot appear 
 by itself: it must be accompanied by either a start time or a duration. A duration 

@@ -220,7 +220,7 @@ def test_displays_calendar_and_relative_times(config_path, circular, pipeline):
     detection, magnitude_value = claim_payload(result.stdout)[0]["quantities"]
     assert detection["value"]["year"] == 2026
     assert detection["value"]["timezone"] == "UTC"
-    assert magnitude_value["time"] == {"type": "RelativeTime", "offset_seconds": "-72.0"}
+    assert magnitude_value["time"] == {"type": "RelativeTime", "offset_seconds": "-72.0", "t0": None}
 
 
 def test_appends_ordered_call_metadata(config_path, circular, pipeline):

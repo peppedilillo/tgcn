@@ -275,15 +275,24 @@ class SecondsOfDay(_Model):
 
 
 class RelativeTimeOffset(_Model):
-    """An offset from a reference time stated in the source."""
+    """A relative time; absent offset components denote the reference itself."""
 
     kind: Literal["relative"]
-    offset: UnsignedNumericToken
-    offset_unit: UnitTime
+    offset: UnsignedNumericToken | None
+    offset_unit: UnitTime | None
     direction: Annotated[
-        Literal["before", "after"],
+        Literal["before", "after"] | None,
         Field(description="Whether the offset is before or after the reference."),
     ]
+
+    t0: CalendarDatetime | MJD | SecondsOfDay | ClockTime | None = None
+
+    @model_validator(mode="after")
+    def validate_offset(self):
+        components = (self.offset, self.offset_unit, self.direction)
+        if any(value is None for value in components) and not all(value is None for value in components):
+            raise ValueError("Offset, unit, and direction must be all present or all null")
+        return self
 
 
 # fmt: off

@@ -7,9 +7,10 @@ characters, and each end is exclusive.
 
 from dataclasses import dataclass, replace
 from datetime import date as calendar_date
+from datetime import timedelta
 from datetime import timezone
 from datetime import tzinfo
-from decimal import Decimal
+from decimal import Decimal, ROUND_FLOOR
 from functools import partial
 from typing import Callable, Literal
 
@@ -122,13 +123,14 @@ class T50(_Duration):
 
 @dataclass(frozen=True, repr=False)
 class RelativeTime(CompactRepr):
-    """A signed offset in seconds from an unresolved reference.
+    """A signed offset in seconds from an optional unresolved reference.
 
     Positive offsets are after the reference; negative offsets are before it.
     Months and years use the fixed Julian conversions defined in units.
     """
 
     offset: Decimal
+    t0: CalendarTime | None = None
 
 
 @dataclass(frozen=True, repr=False)
@@ -642,15 +644,48 @@ def _normalize_time(
             raise ValueError("Unsupported time representation.")
 
 
+def _resolve_relative_time(offset: Decimal, t0: CalendarTime | None) -> CalendarTime | RelativeTime:
+    """Resolve an offset without supplying missing calendar components."""
+    unresolved = RelativeTime(offset=offset, t0=t0)
+    if t0 is None:
+        return unresolved
+    if offset == 0:
+        return t0
+    if t0.hour is None or t0.minute is None or t0.second is None:
+        return unresolved
+
+    total = Decimal(t0.hour * 3600 + t0.minute * 60) + t0.second + offset
+    day_shift = int((total / Decimal(86400)).to_integral_value(rounding=ROUND_FLOOR))
+    remainder = total - day_shift * Decimal(86400)
+    hours, remainder = divmod(remainder, Decimal(3600))
+    minutes, seconds = divmod(remainder, Decimal(60))
+    year, month, day = t0.year, t0.month, t0.day
+    if year is not None and month is not None and day is not None:
+        try:
+            shifted = calendar_date(year, month, day) + timedelta(days=day_shift)
+        except OverflowError:
+            return unresolved
+        year, month, day = shifted.year, shifted.month, shifted.day
+    elif day_shift:
+        # this avoids wrapping around midnight when a date is not provided
+        return unresolved
+
+    return CalendarTime(year, month, day, int(hours), int(minutes), seconds, t0.timezone)
+
+
 def _normalize_observation_time(
     value: reported.TimeRepresentation,
     reference_year: int | None,
 ) -> CalendarTime | RelativeTime:
     if isinstance(value, reported.RelativeTimeOffset):
-        offset = time_to_second(Decimal(value.offset.text), value.offset_unit)
-        if value.direction == "before":
-            offset = -offset
-        return RelativeTime(offset=offset)
+        offset = Decimal(0)
+        if value.offset is not None:
+            assert value.offset_unit is not None
+            offset = time_to_second(Decimal(value.offset.text), value.offset_unit)
+            if value.direction == "before":
+                offset = -offset
+        t0 = _mopt(value.t0, partial(_normalize_time, reference_year=reference_year))
+        return _resolve_relative_time(offset, t0)
     return _normalize_time(value, reference_year)
 
 
