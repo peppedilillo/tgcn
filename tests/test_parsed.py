@@ -4,6 +4,7 @@ from dataclasses import FrozenInstanceError, replace
 
 import pytest
 from _reported_samples import event_duration, event_time, fluence, flux, localization, magnitude, redshift
+from _reported_samples import radio_flux
 
 from gcn_circular_parser import claims, normalized
 from gcn_circular_parser.instruments import Instrument
@@ -418,9 +419,11 @@ def mixed_quantities():
         "magnitude_limit": photometry(upper_limit=True),
         "detection": normalized.normalize(event_time(0)),
         "redshift": normalized.normalize(redshift(0)),
-        "flux": normalized.normalize(flux(0)),
+        "he_flux": normalized.normalize(flux(0)),
         "flux_limit": normalized.normalize(flux(0, kind="upper_limit")),
-        "fluence": normalized.normalize(fluence(0)),
+        "he_fluence": normalized.normalize(fluence(0)),
+        "radio_flux": normalized.normalize(radio_flux()),
+        "radio_limit": normalized.normalize(radio_flux(kind="upper_limit")),
         "t90": normalized.normalize(event_duration(0)),
         "t50": normalized.normalize(event_duration(0, definition="t50")),
     }
@@ -433,8 +436,9 @@ def mixed_quantities():
         ("magnitudes", ["magnitude", "magnitude_limit"]),
         ("detections", ["detection"]),
         ("redshifts", ["redshift"]),
-        ("fluxes", ["flux", "flux_limit"]),
-        ("fluences", ["fluence"]),
+        ("he_fluxes", ["he_flux", "flux_limit"]),
+        ("he_fluences", ["he_fluence"]),
+        ("radio_fluxes", ["radio_flux", "radio_limit"]),
         ("durations", ["t90", "t50"]),
     ],
 )
@@ -455,7 +459,7 @@ def test_quantity_extractors_preserve_matching_objects_and_order(mixed_quantitie
 
 
 @pytest.mark.parametrize(
-    "accessor", ["localizations", "magnitudes", "detections", "redshifts", "fluxes", "fluences", "durations"]
+    "accessor", ["localizations", "magnitudes", "detections", "redshifts", "he_fluxes", "he_fluences", "durations"]
 )
 def test_quantity_extractors_return_empty_without_matches(accessor):
     """Empty selections expose empty quantity tuples."""
@@ -498,7 +502,7 @@ def test_quantity_view_drops_other_types_and_empty_claims(mixed_quantities):
         citations=[123],
         quantities=[mixed_quantities["redshift"], mixed_quantities["magnitude_limit"]],
     )
-    unrelated = claim("other", quantities=(mixed_quantities["flux"],))
+    unrelated = claim("other", quantities=(mixed_quantities["he_flux"],))
     parsed = Parsed([source, unrelated, claim("empty")])
 
     selected = parsed.magnitudes()
@@ -628,18 +632,27 @@ def test_magnitudes_selects_measurements_without_upper_limits(mixed_quantities):
 def test_upper_limits_selects_limits_across_families(mixed_quantities):
     """Limit selection preserves magnitude and flux wrappers in source order."""
     source = claim("source", quantities=tuple(mixed_quantities.values()))
-    measurements = claim("measurements", quantities=(mixed_quantities["magnitude"], mixed_quantities["flux"]))
+    measurements = claim("measurements", quantities=(mixed_quantities["magnitude"], mixed_quantities["he_flux"]))
     parsed = Parsed([source, measurements])
 
     result = parsed.upper_limits()
 
     assert result.collect("subjects") == (source.subject,)
-    assert len(result.collect("quantities")) == 2
-    assert result.collect("quantities")[0] is mixed_quantities["magnitude_limit"]
-    assert result.collect("quantities")[1] is mixed_quantities["flux_limit"]
+    assert result.collect("quantities") == (
+        mixed_quantities["magnitude_limit"],
+        mixed_quantities["flux_limit"],
+        mixed_quantities["radio_limit"],
+    )
 
 
-@pytest.mark.parametrize("family, name", [("magnitudes", "magnitude_limit"), ("fluxes", "flux_limit")])
+@pytest.mark.parametrize(
+    "family, name",
+    [
+        ("magnitudes", "magnitude_limit"),
+        ("he_fluxes", "flux_limit"),
+        ("radio_fluxes", "radio_limit"),
+    ],
+)
 def test_upper_limits_composes_with_quantity_families(mixed_quantities, family, name):
     """Family and limit filters can be applied in either order."""
     source = claim("source", quantities=tuple(mixed_quantities.values()))
@@ -904,8 +917,8 @@ def test_parsed_collections_reject_item_mutation(field):
         "magnitudes",
         "detections",
         "redshifts",
-        "fluxes",
-        "fluences",
+        "he_fluxes",
+        "he_fluences",
         "durations",
     ],
 )

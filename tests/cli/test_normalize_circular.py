@@ -15,12 +15,14 @@ from _reported_samples import fluence
 from _reported_samples import flux
 from _reported_samples import localization
 from _reported_samples import magnitude
+from _reported_samples import radio_flux
 from _reported_samples import redshift
 import click
 from click.testing import CliRunner
 import pytest
 
 from gcn_circular_parser import normalized
+from gcn_circular_parser import reported
 from gcn_circular_parser import units
 from gcn_circular_parser import circulars
 from gcn_circular_parser.circulars import Circular
@@ -142,6 +144,55 @@ def test_colors_identifiers_and_tags_from_the_reported_quantities():
     assert "\x1b[34m[MAG02]\x1b[0m" in output
 
 
+@pytest.mark.parametrize(
+    "frequency, expected",
+    [
+        (
+            reported.Frequency(value=reported.UnsignedNumericToken(text="6", segment_id=1), unit="gigahertz"),
+            "6",
+        ),
+        (
+            reported.FrequencyRange(
+                start=reported.Frequency(
+                    value=reported.UnsignedNumericToken(text="4820", segment_id=1), unit="megahertz"
+                ),
+                end=reported.Frequency(
+                    value=reported.UnsignedNumericToken(text="5.33", segment_id=1), unit="gigahertz"
+                ),
+            ),
+            {"type": "FrequencyRange", "start_ghz": "4.820", "end_ghz": "5.33"},
+        ),
+    ],
+)
+def test_radio_frequency_display_names_its_ghz_unit(frequency, expected):
+    quantity = radio_flux(1, frequency=frequency)
+    displayed = normalize._display_value(normalized.normalize(quantity))
+
+    assert displayed["frequency_ghz"] == expected
+    assert "frequency" not in displayed
+    assert "frequency" in quantity.model_dump(mode="json")
+
+
+def test_radio_display_keeps_source_uncertainty_separate_from_image_rms():
+    token = lambda value: reported.UnsignedNumericToken(text=value, segment_id=1)
+    quantity = radio_flux(
+        1,
+        unit="uJy",
+        measurement="integrated",
+        uncertainty=reported.SymmetricUncertainty(kind="symmetric", magnitude=token("9")),
+        rms=reported.ImageRMS(value=token("7"), unit="uJy/beam"),
+    )
+    source, segments, _ = quantity_circular()
+    output = normalize._format_circular(source, segments, [quantity])
+    displayed = normalize._display_value(normalized.normalize(quantity))
+
+    assert "\x1b[94m[RFL01]\x1b[0m" in output
+    assert displayed["unit"] == "Jy"
+    assert displayed["uncertainty"] == {"type": "Uncertainty", "upper": "0.000009", "lower": "0.000009"}
+    assert displayed["rms"] == {"type": "ImageRMS", "value": "0.000007", "unit": "Jy/beam"}
+    assert normalize._display_value(normalized.normalize(radio_flux(1)))["unit"] == "Jy/beam"
+
+
 def test_forwards_the_utc_publication_year_to_every_normalization(monkeypatch):
     """A publication near midnight is normalized against its UTC year."""
     source, segments, quantities = quantity_circular()
@@ -184,7 +235,7 @@ def test_display_values_preserve_precision_units_and_geometry_types():
         ),
         normalized.Annulus(position, Decimal("0.1"), Decimal("0.2")),
     ]
-    fluence_value = normalized.Fluence(
+    fluence_value = normalized.HEFluence(
         value=Decimal("1.20"),
         uncertainty=normalized.Uncertainty(upper=Decimal("0.03"), lower=Decimal("0.02")),
         energy_band=normalized.EnergyBand(start=Decimal("15.0"), end=Decimal("150.00")),
@@ -193,7 +244,7 @@ def test_display_values_preserve_precision_units_and_geometry_types():
         confidence=None,
         instruments=(),
     )
-    flux_value = normalized.Flux(
+    flux_value = normalized.HEFlux(
         value=Decimal("1.20"),
         unit=units.UnitFlux.ERG_CM2_S,
         uncertainty=normalized.Uncertainty(upper=Decimal("0.030"), lower=Decimal("0.02")),
@@ -211,7 +262,7 @@ def test_display_values_preserve_precision_units_and_geometry_types():
     rendered_geometries = [normalize._display_value(geometry) for geometry in geometries]
 
     assert rendered_fluence == {
-        "type": "Fluence",
+        "type": "HEFluence",
         "value_erg_per_cm2": "1.20E+0",
         "uncertainty_erg_per_cm2": {"type": "Uncertainty", "upper": "3E-2", "lower": "2E-2"},
         "energy_band": {"type": "EnergyBand", "start_keV": "15.0", "end_keV": "150.00"},
@@ -249,7 +300,7 @@ def test_formats_upper_limits_with_their_wrapped_type(index, quantity):
     payload = json.loads(reference.split(": ", maxsplit=1)[1])
 
     assert payload["type"] == "UpperLimit"
-    assert payload["quantity"]["type"] in {"Magnitude", "Flux"}
+    assert payload["quantity"]["type"] in {"Magnitude", "HEFlux"}
 
 
 @pytest.mark.parametrize("form", ["circle", "ellipse", "mixture"])

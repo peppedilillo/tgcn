@@ -13,7 +13,7 @@ def token(text: str = "1", segment_id: int = 0) -> reported.UnsignedNumericToken
     return reported.UnsignedNumericToken(text=text, segment_id=segment_id)
 
 
-def make_flux(**changes) -> reported.Flux:
+def make_flux(**changes) -> reported.HEFlux:
     """Return an ordinary energy flux with optional field changes."""
     fields = {
         "instruments": [],
@@ -28,10 +28,10 @@ def make_flux(**changes) -> reported.Flux:
         "confidence_level": None,
     }
     fields.update(changes)
-    return reported.Flux(**fields)
+    return reported.HEFlux(**fields)
 
 
-def make_fluence(**changes) -> reported.Fluence:
+def make_fluence(**changes) -> reported.HEFluence:
     """Return a scaled energy fluence with optional field changes."""
     fields = {
         "instruments": [],
@@ -43,7 +43,7 @@ def make_fluence(**changes) -> reported.Fluence:
         "confidence_level": None,
     }
     fields.update(changes)
-    return reported.Fluence(**fields)
+    return reported.HEFluence(**fields)
 
 
 def test_shared_power_of_ten_preserves_its_written_exponent():
@@ -93,12 +93,12 @@ def test_scale_requires_an_integer_token():
 @pytest.mark.parametrize("unit", ["erg/cm2/s", "ph/cm2/s", "millicrab"])
 @pytest.mark.parametrize("kind", ["ordinary", "upper_limit", "peak", "average"])
 def test_every_flux_kind_accepts_each_flux_unit(kind, unit):
-    """The current Flux model represents every supported kind and unit."""
+    """The current HEFlux model represents every supported kind and unit."""
     quantity = make_flux(kind=kind, unit=unit)
     parsed = TypeAdapter(reported.Quantity).validate_python(quantity.model_dump(mode="json"))
 
     assert quantity.unit.value == unit
-    assert type(parsed) is reported.Flux
+    assert type(parsed) is reported.HEFlux
 
 
 def test_flux_rejects_non_flux_units():
@@ -185,7 +185,7 @@ def test_peak_flux_allows_an_unstated_integration_window():
 
 
 def test_fluence_has_no_unit_field():
-    """Fluence has no separate unit field."""
+    """HEFluence has no separate unit field."""
     fields = make_fluence().model_dump()
 
     assert "unit" not in fields

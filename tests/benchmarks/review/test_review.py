@@ -11,9 +11,10 @@ from _review_samples import annotation
 from _review_samples import raw_magnitude
 from _review_samples import save_after_signal
 from _review_samples import store
-from _reported_samples import localization
+from _reported_samples import fluence, flux, localization, radio_flux
 import pytest
 
+from gcn_circular_parser import reported
 from gcn_circular_tools.benchmarks._review.inspection import compare
 from gcn_circular_tools.benchmarks._review.inspection import differences
 from gcn_circular_tools.benchmarks._review.inspection import inspect_quantities
@@ -41,6 +42,96 @@ def test_old_schema_records_remain_inspectable(change):
     assert result.label.items[0].raw == raw
     assert result.label.diagnostics
     assert not result.label.valid
+
+
+@pytest.mark.parametrize(
+    "old_type, factory, new_type",
+    [("flux", flux, "he_flux"), ("fluence", fluence, "he_fluence")],
+)
+def test_old_high_energy_records_remain_visible_until_repaired(store, old_type, factory, new_type):
+    raw = factory(0).model_dump(mode="json")
+    raw["type"] = old_type
+    record = annotation([raw])
+    record["segments"][0]["value"] = "1.2e-7 1.2 -6"
+    records = list(store.load_snapshot().records.values())
+    records[0] = record
+    store.labels_path.write_text("\n".join(json.dumps(item) for item in records) + "\n")
+    snapshot = store.load_snapshot()
+
+    inspected = store.record(snapshot, 1)["comparison"].label
+
+    assert inspected.items[0].raw == raw
+    assert inspected.items[0].type == old_type
+    assert inspected.diagnostics == [
+        {
+            "path": "quantities[0].type",
+            "message": f"Unknown quantity type {old_type!r}. See the current schema.",
+            "level": "error",
+        }
+    ]
+    assert store.load_snapshot().records[1]["quantities"] == [raw]
+
+    repaired = {**raw, "type": new_type}
+    draft = json.dumps([repaired])
+    checked, _ = store.validate(snapshot, 1, draft, snapshot.revision)
+    assert checked["valid"]
+    saved = store.save(1, draft, snapshot.revision)
+    assert saved["label"]["quantities"] == [repaired]
+
+
+def test_review_inspects_radio_limit_and_renamed_high_energy_quantities():
+    quantities = [
+        radio_flux(kind="upper_limit").model_dump(mode="json"),
+        flux(0).model_dump(mode="json"),
+        fluence(0).model_dump(mode="json"),
+    ]
+    record = annotation(quantities)
+    record["segments"][0]["value"] = "59 1.2e-7 1.2 -6"
+
+    payload = to_payload(compare(record, deepcopy(record)))
+
+    assert payload["label"]["valid"]
+    assert [item["type"] for item in payload["label"]["items"]] == ["radio_flux", "he_flux", "he_fluence"]
+    assert payload["label"]["items"][0]["color"] == "bright_blue"
+    assert payload["label"]["items"][0]["normalized"]["$type"] == "UpperLimit"
+    assert [row["state"] for row in payload["rows"]] == ["exact"] * 3
+
+
+def test_radio_review_comparison_keeps_ancillary_differences():
+    def token(text):
+        return reported.UnsignedNumericToken(text=text, segment_id=0)
+
+    def raw(frequency, rms, measurement, offset, time_role):
+        return radio_flux(
+            frequency=reported.Frequency(value=token(frequency), unit="gigahertz"),
+            rms=reported.ImageRMS(value=token(rms), unit="uJy/beam"),
+            measurement=measurement,
+            time=reported.RelativeTimeOffset(
+                kind="relative",
+                offset=token(offset),
+                offset_unit="day",
+                direction="after",
+            ),
+            time_role=time_role,
+        ).model_dump(mode="json")
+
+    label = annotation([raw("6", "7", "peak", "2.04", "midpoint")])
+    prediction = annotation([raw("10", "8", "integrated", "3.04", "start")])
+    for record in (label, prediction):
+        record["segments"][0]["value"] = "59 6 7 10 8 2.04 3.04"
+
+    payload = to_payload(compare(label, prediction))
+    row = payload["rows"][0]
+
+    assert row["state"] == "central"
+    assert {item["path"] for item in row["normalized_differences"]} == {
+        '$["frequency"]',
+        '$["rms"]["value"]',
+        '$["measurement"]',
+        '$["time"]["offset"]',
+        '$["time_role"]',
+    }
+    assert payload["label"]["diagnostics"] == payload["prediction"]["diagnostics"] == []
 
 
 def test_reported_differences_survive_normalized_equality():

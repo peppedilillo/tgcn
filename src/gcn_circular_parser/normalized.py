@@ -24,6 +24,9 @@ from .units import angle_to_degree
 from .units import energy_to_kev
 from .units import time_to_second
 from .units import UnitFlux
+from .units import UnitRadioFlux
+from .units import frequency_to_ghz
+from .units import radio_flux_to_jy
 
 
 @dataclass(frozen=True, repr=False)
@@ -192,7 +195,40 @@ class TimeBounds(CompactRepr):
 
 
 @dataclass(frozen=True, repr=False)
-class Flux(CompactRepr):
+class FrequencyRange(CompactRepr):
+    """Observing frequency boundaries in GHz."""
+
+    start: Decimal
+    end: Decimal
+
+
+@dataclass(frozen=True, repr=False)
+class ImageRMS(CompactRepr):
+    """Image noise in Jy or Jy/beam, independent of source uncertainty."""
+
+    value: Decimal
+    unit: Literal[UnitRadioFlux.JANSKY, UnitRadioFlux.JANSKY_PER_BEAM]
+
+
+@dataclass(frozen=True, repr=False)
+class RadioFlux(CompactRepr):
+    """Radio flux density in Jy or Jy/beam, with observing frequency in GHz."""
+
+    value: Decimal
+    unit: Literal[UnitRadioFlux.JANSKY, UnitRadioFlux.JANSKY_PER_BEAM]
+    uncertainty: Uncertainty | None
+    measurement: Literal["peak", "integrated"] | None
+    frequency: Decimal | FrequencyRange | None
+    rms: ImageRMS | None
+    time: CalendarTime | RelativeTime | None
+    time_role: Literal["start", "midpoint"] | None
+    confidence: Confidence | None
+    instruments: tuple[Instrument, ...]
+    reference: tuple[tuple[int, int], ...] = ()
+
+
+@dataclass(frozen=True, repr=False)
+class HEFlux(CompactRepr):
     value: Decimal
     unit: UnitFlux
     uncertainty: Uncertainty | None
@@ -207,7 +243,7 @@ class Flux(CompactRepr):
 
 
 @dataclass(frozen=True, repr=False)
-class Fluence(CompactRepr):
+class HEFluence(CompactRepr):
     value: Decimal
     uncertainty: Uncertainty | None
     energy_band: EnergyBand | None
@@ -786,17 +822,48 @@ def _normalize_redshift(quantity: reported.Redshift) -> Redshift:
     )
 
 
-def _normalize_flux(
-    quantity: reported.Flux,
+def _normalize_frequency(frequency: reported.Frequency) -> Decimal:
+    return frequency_to_ghz(Decimal(frequency.value.text), frequency.unit)
+
+
+def _normalize_radio_flux(quantity: reported.RadioFlux, reference_year: int | None) -> RadioFlux:
+    factor, unit = radio_flux_to_jy(Decimal(1), quantity.unit)
+    if quantity.scale is not None:
+        factor *= Decimal(10) ** int(quantity.scale.text)
+    uncertainty = _mopt(quantity.uncertainty, _normalize_uncertainty)
+    frequency = quantity.frequency
+    if isinstance(frequency, reported.FrequencyRange):
+        frequency = FrequencyRange(_normalize_frequency(frequency.start), _normalize_frequency(frequency.end))
+    else:
+        frequency = _mopt(frequency, _normalize_frequency)
+    rms = quantity.rms
+    if rms is not None:
+        rms = ImageRMS(*radio_flux_to_jy(Decimal(rms.value.text), rms.unit))
+    return RadioFlux(
+        value=Decimal(quantity.value.text) * factor,
+        unit=unit,
+        uncertainty=_mopt(uncertainty, partial(_scale_uncertainty, factor=factor)),
+        measurement=quantity.measurement,
+        frequency=frequency,
+        rms=rms,
+        time=_mopt(quantity.time, partial(_normalize_observation_time, reference_year=reference_year)),
+        time_role=quantity.time_role,
+        confidence=_mopt(quantity.confidence_level, _normalize_confidence_level),
+        instruments=tuple(quantity.instruments),
+    )
+
+
+def _normalize_he_flux(
+    quantity: reported.HEFlux,
     reference_year: int | None,
-) -> Flux:
+) -> HEFlux:
     factor = Decimal(1) if quantity.scale is None else Decimal(10) ** int(quantity.scale.text)
     uncertainty = _mopt(quantity.uncertainty, _normalize_uncertainty)
     uncertainty = _mopt(uncertainty, partial(_scale_uncertainty, factor=factor))
     duration = bounds = None
     if quantity.integration_window is not None:
         duration, bounds = _normalize_integration(quantity.integration_window, reference_year)
-    return Flux(
+    return HEFlux(
         value=Decimal(quantity.value.text) * factor,
         unit=quantity.unit,
         is_peak=quantity.kind == "peak",
@@ -810,17 +877,17 @@ def _normalize_flux(
     )
 
 
-def _normalize_fluence(
-    quantity: reported.Fluence,
+def _normalize_he_fluence(
+    quantity: reported.HEFluence,
     reference_year: int | None,
-) -> Fluence:
+) -> HEFluence:
     factor = Decimal(1) if quantity.scale is None else Decimal(10) ** int(quantity.scale.text)
     uncertainty = _mopt(quantity.uncertainty, _normalize_uncertainty)
     uncertainty = _mopt(uncertainty, partial(_scale_uncertainty, factor=factor))
     duration = bounds = None
     if quantity.integration_window is not None:
         duration, bounds = _normalize_integration(quantity.integration_window, reference_year)
-    return Fluence(
+    return HEFluence(
         value=Decimal(quantity.value.text) * factor,
         uncertainty=uncertainty,
         energy_band=_mopt(quantity.energy_band, _normalize_energy_band),
@@ -940,9 +1007,11 @@ type Quantity = (
     | Magnitude
     | UpperLimit[Magnitude]
     | Redshift
-    | Flux
-    | UpperLimit[Flux]
-    | Fluence
+    | HEFlux
+    | UpperLimit[HEFlux]
+    | HEFluence
+    | RadioFlux
+    | UpperLimit[RadioFlux]
 )
 # fmt: on
 
@@ -966,12 +1035,16 @@ def normalize(
             result = _normalize_magnitude(rq, reference_year)
         case reported.Redshift():
             result = _normalize_redshift(rq)
-        case reported.Flux(kind="upper_limit"):
-            result = UpperLimit(_normalize_flux(rq, reference_year))
-        case reported.Flux():
-            result = _normalize_flux(rq, reference_year)
-        case reported.Fluence():
-            result = _normalize_fluence(rq, reference_year)
+        case reported.HEFlux(kind="upper_limit"):
+            result = UpperLimit(_normalize_he_flux(rq, reference_year))
+        case reported.HEFlux():
+            result = _normalize_he_flux(rq, reference_year)
+        case reported.HEFluence():
+            result = _normalize_he_fluence(rq, reference_year)
+        case reported.RadioFlux(kind="upper_limit"):
+            result = UpperLimit(_normalize_radio_flux(rq, reference_year))
+        case reported.RadioFlux():
+            result = _normalize_radio_flux(rq, reference_year)
         case _:
             raise NotImplementedError()
 

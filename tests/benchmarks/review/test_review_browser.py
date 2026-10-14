@@ -9,6 +9,7 @@ import time
 from _review_samples import annotation
 from _review_samples import raw_magnitude
 from _review_samples import store
+from _reported_samples import radio_flux
 import pytest
 
 pytestmark = pytest.mark.browser
@@ -212,3 +213,22 @@ def test_copy_source_segments_from_selected_side(review_page, store):
     page.locator("#circular-id").fill("2")
     page.locator("#lookup button").click()
     expect(copy).to_be_disabled()
+
+
+def test_radio_card_uses_its_bright_blue_color(review_page, store):
+    from playwright.sync_api import expect
+
+    record = annotation([radio_flux().model_dump(mode="json")])
+    record["segments"][0]["value"] = "59"
+    records = list(store.load_snapshot().records.values())
+    records[0] = record
+    store.labels_path.write_text("\n".join(json.dumps(item) for item in records) + "\n")
+    store.predictions[1] = record
+
+    review_page.reload()
+
+    heading = review_page.locator(".quantity-type").first
+    expect(heading).to_have_text("radio flux")
+    expect(heading).to_have_attribute("data-color", "bright_blue")
+    assert heading.evaluate("element => getComputedStyle(element).backgroundColor") == "rgb(35, 61, 99)"
+    assert heading.evaluate("element => getComputedStyle(element).color") == "rgb(184, 216, 255)"

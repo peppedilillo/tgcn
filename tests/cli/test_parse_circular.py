@@ -5,7 +5,7 @@ import json
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from _reported_samples import event_duration, event_time, fluence, flux, magnitude, redshift
+from _reported_samples import event_duration, event_time, fluence, flux, magnitude, radio_flux, redshift
 from click.testing import CliRunner
 import pytest
 
@@ -193,12 +193,40 @@ def test_displays_normalized_precision_units_uncertainties_and_limits(config_pat
     assert duration["uncertainty_seconds"] == {"type": "Uncertainty", "upper": "0.20", "lower": "0.20"}
     assert fluence_value["value_erg_per_cm2"] == "1.2E-6"
     assert flux_limit["type"] == "UpperLimit"
-    assert flux_limit["quantity"]["type"] == "Flux"
+    assert flux_limit["quantity"]["type"] == "HEFlux"
     assert flux_limit["quantity"]["unit"] == "ph/cm2/s"
     assert magnitude_limit["type"] == "UpperLimit"
     assert magnitude_limit["quantity"]["type"] == "Magnitude"
     assert "{q." not in result.stdout
     assert "segment_id" not in result.stdout
+
+
+def test_displays_radio_measurements_and_limits_alongside_high_energy_quantities(config_path, circular, pipeline):
+    token = reported.UnsignedNumericToken(text="6", segment_id=0)
+    frequency = reported.Frequency(value=token, unit="gigahertz")
+    original = pipeline.claims.return_value[0]
+    pipeline.claims.return_value[0] = original.model_copy(
+        update={
+            "quantities": (
+                radio_flux(0, frequency=frequency),
+                radio_flux(0, kind="upper_limit", frequency=frequency),
+                flux(0),
+                fluence(0),
+            )
+        }
+    )
+
+    result = invoke(config_path, circular)
+
+    assert result.exit_code == 0, result.exception
+    radio, radio_limit, he_flux, he_fluence = claim_payload(result.stdout)[0]["quantities"]
+    assert radio["type"] == "RadioFlux"
+    assert radio["frequency_ghz"] == "6"
+    assert radio["unit"] == "Jy/beam"
+    assert radio_limit["type"] == "UpperLimit"
+    assert radio_limit["quantity"]["type"] == "RadioFlux"
+    assert he_flux["type"] == "HEFlux"
+    assert he_fluence["type"] == "HEFluence"
 
 
 def test_displays_calendar_and_relative_times(config_path, circular, pipeline):

@@ -36,6 +36,22 @@ class UnitFlux(StrEnum):
     MILLICRAB = "millicrab"
 
 
+class UnitRadioFlux(StrEnum):
+    JANSKY = "Jy"
+    MILLIJANSKY = "mJy"
+    MICROJANSKY = "uJy"
+    JANSKY_PER_BEAM = "Jy/beam"
+    MILLIJANSKY_PER_BEAM = "mJy/beam"
+    MICROJANSKY_PER_BEAM = "uJy/beam"
+
+
+class UnitFrequency(StrEnum):
+    HERTZ = "hertz"
+    KILOHERTZ = "kilohertz"
+    MEGAHERTZ = "megahertz"
+    GIGAHERTZ = "gigahertz"
+
+
 # fmt: off
 type UnitAngularDistance = (
     Literal[UnitAngle.DEGREE]
@@ -49,8 +65,37 @@ type Unit = (
     | UnitAngularDistance
     | UnitEnergy
     | UnitFlux
+    | UnitRadioFlux
+    | UnitFrequency
 )
 # fmt: on
+
+
+_FREQUENCY_TO_GHZ = {
+    UnitFrequency.HERTZ: Decimal("1e-9"),
+    UnitFrequency.KILOHERTZ: Decimal("1e-6"),
+    UnitFrequency.MEGAHERTZ: Decimal("1e-3"),
+    UnitFrequency.GIGAHERTZ: Decimal("1"),
+}
+
+_RADIO_TO_JY = {
+    UnitRadioFlux.JANSKY: (Decimal("1"), UnitRadioFlux.JANSKY),
+    UnitRadioFlux.MILLIJANSKY: (Decimal("1e-3"), UnitRadioFlux.JANSKY),
+    UnitRadioFlux.MICROJANSKY: (Decimal("1e-6"), UnitRadioFlux.JANSKY),
+    UnitRadioFlux.JANSKY_PER_BEAM: (Decimal("1"), UnitRadioFlux.JANSKY_PER_BEAM),
+    UnitRadioFlux.MILLIJANSKY_PER_BEAM: (Decimal("1e-3"), UnitRadioFlux.JANSKY_PER_BEAM),
+    UnitRadioFlux.MICROJANSKY_PER_BEAM: (Decimal("1e-6"), UnitRadioFlux.JANSKY_PER_BEAM),
+}
+
+
+def frequency_to_ghz(value: Decimal, unit: UnitFrequency) -> Decimal:
+    return value * _FREQUENCY_TO_GHZ[unit]
+
+
+def radio_flux_to_jy(value: Decimal, unit: UnitRadioFlux) -> tuple[Decimal, UnitRadioFlux]:
+    """Convert the prefix while preserving whether the value is per beam."""
+    factor, normalized_unit = _RADIO_TO_JY[unit]
+    return value * factor, normalized_unit
 
 
 _ENERGY_TO_KEV = {

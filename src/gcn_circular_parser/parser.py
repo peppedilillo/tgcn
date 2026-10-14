@@ -252,13 +252,17 @@ class Parsed:
         """Keep redshifts, dropping claims with no matches."""
         return self._filter_quantities(lambda q: isinstance(q, normalized.Redshift))
 
-    def fluxes(self) -> Self:
-        """Keep fluxes and their upper limits, dropping claims with no matches."""
-        return self._filter_quantities(_including_upper_limits(normalized.Flux))
+    def radio_fluxes(self) -> Self:
+        """Keep radio flux densities and their upper limits."""
+        return self._filter_quantities(_including_upper_limits(normalized.RadioFlux))
 
-    def fluences(self) -> Self:
-        """Keep fluences, dropping claims with no matches."""
-        return self._filter_quantities(lambda q: isinstance(q, normalized.Fluence))
+    def he_fluxes(self) -> Self:
+        """Keep high-energy fluxes and their upper limits."""
+        return self._filter_quantities(_including_upper_limits(normalized.HEFlux))
+
+    def he_fluences(self) -> Self:
+        """Keep high-energy fluences, dropping claims with no matches."""
+        return self._filter_quantities(lambda q: isinstance(q, normalized.HEFluence))
 
     def durations(self) -> Self:
         """Keep T90 and T50 durations, dropping claims with no matches."""

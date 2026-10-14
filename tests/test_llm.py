@@ -109,6 +109,99 @@ def install_openai(monkeypatch, *parsed):
     return responses
 
 
+@pytest.fixture
+def radio_observation():
+    """A radio measurement whose supporting metadata spans four segments."""
+    from _reported_samples import radio_flux
+    from gcn_circular_parser.instruments import Instrument
+
+    def token(text, segment_id):
+        return reported.UnsignedNumericToken(text=text, segment_id=segment_id)
+
+    lines = [
+        "The VLA measured an image peak of 59 uJy/beam.",
+        "The frequency coverage was 4.82-5.33 GHz.",
+        "Image RMS was 7 uJy/beam.",
+        "The midpoint was 2.04 days after the burst.",
+    ]
+    segments = []
+    offset = 0
+    for i, line in enumerate(lines):
+        segments.append(Segment(id=i, value=line, kind="other", reference=(offset, offset + len(line))))
+        offset += len(line) + 1
+    quantity = radio_flux(
+        instruments=[Instrument.TELESCOPE_VLA],
+        frequency=reported.FrequencyRange(
+            start=reported.Frequency(value=token("4.82", 1), unit="gigahertz"),
+            end=reported.Frequency(value=token("5.33", 1), unit="gigahertz"),
+        ),
+        rms=reported.ImageRMS(value=token("7", 2), unit="uJy/beam"),
+        time=reported.RelativeTimeOffset(
+            kind="relative",
+            offset=token("2.04", 3),
+            offset_unit="day",
+            direction="after",
+        ),
+        time_role="midpoint",
+    )
+    return segments, quantity
+
+
+@pytest.mark.parametrize("kind", ["measure", "upper_limit"])
+def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch, radio_observation, kind):
+    """SDK responses pass through validation, association, and normalization."""
+    from decimal import Decimal
+    from _llm_samples import configuration_data
+    from gcn_circular_parser import Circular, Configuration, Parser, normalized, segmenter
+    from gcn_circular_parser.instruments import Instrument
+
+    segments, quantity = radio_observation
+    quantity.kind = kind
+    circular = Circular(
+        circularId=12345,
+        subject="Radio observation",
+        submitter="Example",
+        createdOn=1767225600000,
+        body="\n".join(segment.value for segment in segments),
+    )
+    parser = Parser(Configuration.model_validate(configuration_data() | {"claims": [{"model": "claims"}]}), "key")
+    monkeypatch.setattr(Parser, "annotate_lines", lambda *args, **kwargs: [])
+    monkeypatch.setattr(segmenter, "segment_lines", lambda *args: segments)
+    install_openai(
+        monkeypatch,
+        _Quantities(quantities=[quantity]),
+        llm._Claims(claims=[model_claim("s.radio", quantities=["{q.radio_flux_0}"])]),
+    )
+
+    parsed = parser.parse(circular)
+    (result,) = parsed.subject("s.radio").radio_fluxes().by(Instrument.TELESCOPE_VLA).collect("quantities")
+
+    assert result.reference == tuple(segment.reference for segment in segments)
+    if kind == "upper_limit":
+        assert isinstance(result, normalized.UpperLimit)
+        result = result.quantity
+    assert isinstance(result, normalized.RadioFlux)
+    assert result.frequency == normalized.FrequencyRange(Decimal("4.82"), Decimal("5.33"))
+    assert result.rms.value == Decimal("0.000007")
+    assert result.time == normalized.RelativeTime(Decimal("176256"))
+    assert parsed.he_fluxes().collect("quantities") == ()
+
+
+@pytest.mark.parametrize("missing_segment", [0, 1, 2, 3])
+def test_radio_tokens_must_exist_in_their_source_segments(monkeypatch, radio_observation, missing_segment):
+    segments, quantity = radio_observation
+    segments[missing_segment] = Segment(
+        id=missing_segment,
+        value="No numbers here.",
+        kind="other",
+        reference=(0, 16),
+    )
+    install_openai(monkeypatch, _Quantities(quantities=[quantity]))
+
+    with pytest.raises(llm.ModelOutputError, match="absent from its source segment"):
+        extract_test_quantities(segments)
+
+
 def test_claim_input_contains_headers_segments_and_identified_quantities(monkeypatch, claim_segments):
     """Claims receive source context and serialized quantities in input order."""
     quantities = [magnitude(7), redshift(7)]

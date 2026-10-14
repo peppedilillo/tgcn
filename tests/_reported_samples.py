@@ -81,9 +81,9 @@ def flux(
     kind: str = "ordinary",
     unit: units.UnitFlux = units.UnitFlux.PH_CM2_S,
     integration_window: reported.TimeInterval | None = None,
-) -> reported.Flux:
+) -> reported.HEFlux:
     """Return an X-ray or gamma-ray flux."""
-    return reported.Flux(
+    return reported.HEFlux(
         instruments=[],
         kind=kind,
         value=reported.UnsignedNumericToken(text=text, segment_id=segment_id),
@@ -102,9 +102,9 @@ def fluence(
     text: str = "1.2",
     exponent: str = "-6",
     integration_window: reported.TimeInterval | None = None,
-) -> reported.Fluence:
+) -> reported.HEFluence:
     """Return an X-ray or gamma-ray fluence."""
-    return reported.Fluence(
+    return reported.HEFluence(
         instruments=[],
         value=reported.UnsignedNumericToken(text=text, segment_id=segment_id),
         uncertainty=None,
@@ -113,6 +113,25 @@ def fluence(
         integration_window=integration_window,
         confidence_level=None,
     )
+
+
+def radio_flux(segment_id: int = 0, **changes) -> reported.RadioFlux:
+    """Return a radio detection with optional measurement metadata."""
+    fields = {
+        "instruments": [],
+        "value": reported.UnsignedNumericToken(text="59", segment_id=segment_id),
+        "unit": units.UnitRadioFlux.MICROJANSKY_PER_BEAM,
+        "uncertainty": None,
+        "scale": None,
+        "kind": "measure",
+        "measurement": "peak",
+        "frequency": None,
+        "rms": None,
+        "time": None,
+        "time_role": None,
+        "confidence_level": None,
+    }
+    return reported.RadioFlux(**(fields | changes))
 
 
 def localization(segment_id: int) -> reported.Localization:

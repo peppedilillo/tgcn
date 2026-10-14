@@ -22,8 +22,6 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
 
-LINE_KINDS = ["authoright", "table", "other"]
-
 
 def repository_root() -> Path:
     """Return the nearest parent directory containing the project config."""
@@ -36,7 +34,7 @@ def repository_root() -> Path:
 ROOT = repository_root()
 manifest_path = ROOT / "benchmarks/dataset/manifest.jsonl"
 label_path = ROOT / "benchmarks/dataset/labels/quantities.jsonl"
-predictions_path = ROOT / "benchmarks/dataset/predictions/quantities.gpt-6.1-sol.revised-timing.jsonl"
+predictions_path = ROOT / "benchmarks/dataset/predictions/quantities.gpt-6.1-sol.radio.jsonl"
 
 
 sep = lambda s: "\n" + "-" * (80 - len(s))
@@ -115,7 +113,7 @@ print(
 
 
 # %% [markdown]
-# ## Excluding failed predictions from evaluation
+# Failed predictions contribute no quantities, but their labels remain and count as misses.
 
 # %%
 print(f"{sep(_s:='FILTERING')}{_s}")
@@ -269,7 +267,7 @@ def noncentral_values(quantity):
     base = quantity.quantity if upper_limit else quantity
     values = {f.name: getattr(base, f.name) for f in fields(base) if f.name not in {"value", "unit"}}
     values["instruments"] = frozenset(base.instruments) or None
-    if isinstance(base, (normalized.Magnitude, normalized.Flux)):
+    if isinstance(base, (normalized.Magnitude, normalized.HEFlux, normalized.RadioFlux)):
         values["upper_limit"] = upper_limit
     if isinstance(base, normalized.Localization):
         geometry = base.geometry

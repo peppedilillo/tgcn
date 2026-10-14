@@ -20,7 +20,7 @@ def central_value(quantity):
     match quantity:
         case normalized.UpperLimit(quantity=base):
             return central_value(base)
-        case normalized.Flux(value=value, unit=unit):
+        case normalized.HEFlux(value=value, unit=unit) | normalized.RadioFlux(value=value, unit=unit):
             return type(quantity), value, unit
         case normalized.Localization(geometry=normalized.Polygon(vertices=points)):
             vertices = tuple((point.ra, point.dec) for point in points)

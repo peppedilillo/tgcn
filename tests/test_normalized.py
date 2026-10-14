@@ -143,18 +143,18 @@ def make_magnitude(**changes) -> reported.ApparentMagnitude:
     return reported.ApparentMagnitude(**fields)
 
 
-def make_flux(**changes) -> reported.Flux:
+def make_flux(**changes) -> reported.HEFlux:
     """Return a reported flux with selected changes."""
     fields = flux(0).model_dump()
     fields.update(changes)
-    return reported.Flux(**fields)
+    return reported.HEFlux(**fields)
 
 
-def make_fluence(**changes) -> reported.Fluence:
+def make_fluence(**changes) -> reported.HEFluence:
     """Return a reported fluence with selected changes."""
     fields = fluence(0).model_dump()
     fields.update(changes)
-    return reported.Fluence(**fields)
+    return reported.HEFluence(**fields)
 
 
 def relative_time(text: str, direction: str = "after") -> reported.RelativeTimeOffset:
@@ -383,15 +383,15 @@ def test_normalize_magnitude_date_year(year, expected):
     ("kind", "is_peak"),
     [("ordinary", False), ("average", False), ("peak", True)],
 )
-def test_normalize_flux_peak_role(kind, is_peak):
+def test_normalize_he_flux_peak_role(kind, is_peak):
     """Only a flux explicitly reported as peak receives the peak flag."""
     result = normalized.normalize(make_flux(kind=kind))
 
-    assert isinstance(result, normalized.Flux)
+    assert isinstance(result, normalized.HEFlux)
     assert result.is_peak is is_peak
 
 
-def test_normalize_flux_upper_limit_wraps_one_flux():
+def test_normalize_he_flux_upper_limit_wraps_one_flux():
     """An upper limit wraps a non-peak flux with the same measurements."""
     measurement = make_flux(kind="ordinary")
     expected = normalized.normalize(measurement)
@@ -402,11 +402,11 @@ def test_normalize_flux_upper_limit_wraps_one_flux():
     assert result.quantity.is_peak is False
 
 
-def test_normalize_fluence_returns_erg_per_square_centimeter_measurement():
-    """Fluence normalization returns its scaled value without a unit field."""
+def test_normalize_he_fluence_returns_erg_per_square_centimeter_measurement():
+    """HEFluence normalization returns its scaled value without a unit field."""
     result = normalized.normalize(make_fluence())
 
-    assert result == normalized.Fluence(
+    assert result == normalized.HEFluence(
         value=Decimal("0.0000012"),
         uncertainty=None,
         energy_band=None,
@@ -431,7 +431,7 @@ def test_normalize_fluence_returns_erg_per_square_centimeter_measurement():
         ),
     ],
 )
-def test_normalize_flux_and_fluence_apply_shared_scale_once(make_quantity, uncertainty, expected):
+def test_normalize_he_flux_and_fluence_apply_shared_scale_once(make_quantity, uncertainty, expected):
     """A shared exponent scales the value and every uncertainty magnitude once."""
     result = normalized.normalize(
         make_quantity(
@@ -446,7 +446,7 @@ def test_normalize_flux_and_fluence_apply_shared_scale_once(make_quantity, uncer
 
 
 @pytest.mark.parametrize("make_quantity", [make_flux, make_fluence])
-def test_normalize_flux_and_fluence_preserve_inline_exponents(make_quantity):
+def test_normalize_he_flux_and_fluence_preserve_inline_exponents(make_quantity):
     """Inline scientific notation keeps its numerical meaning without a shared scale."""
     result = normalized.normalize(make_quantity(value=token("8.2e-11"), scale=None))
 
@@ -454,23 +454,23 @@ def test_normalize_flux_and_fluence_preserve_inline_exponents(make_quantity):
 
 
 @pytest.mark.parametrize("unit", list(units.UnitFlux))
-def test_normalize_flux_preserves_units(unit):
-    """Flux normalization does not convert between physical flux units."""
+def test_normalize_he_flux_preserves_units(unit):
+    """HEFlux normalization does not convert between physical flux units."""
     result = normalized.normalize(make_flux(unit=unit))
 
     assert result.unit is unit
 
 
 @pytest.mark.parametrize("absorption", [None, "absorbed", "unabsorbed"])
-def test_normalize_flux_preserves_absorption(absorption):
+def test_normalize_he_flux_preserves_absorption(absorption):
     """The reported absorption treatment remains unchanged."""
     result = normalized.normalize(make_flux(absorption=absorption))
 
     assert result.absorption == absorption
 
 
-def test_normalize_flux_preserves_energy_band_confidence_and_instruments():
-    """Flux attributes use the existing public normalization conventions."""
+def test_normalize_he_flux_preserves_energy_band_confidence_and_instruments():
+    """HEFlux attributes use the existing public normalization conventions."""
     source_instruments = [instruments.Instrument.FERMI_GBM, instruments.Instrument.FERMI_LAT]
     energy_band = reported.EnergyBand(
         start=token("2"),
@@ -501,15 +501,15 @@ def test_normalize_flux_preserves_energy_band_confidence_and_instruments():
         (reported.SigmaLevel(kind="sigma", value=token("5")), normalized.Confidence("sigma", Decimal("5"))),
     ],
 )
-def test_normalize_flux_and_fluence_preserve_confidence_levels(make_quantity, level, expected):
-    """Flux and fluence confidence levels keep percentage and sigma values distinct."""
+def test_normalize_he_flux_and_fluence_preserve_confidence_levels(make_quantity, level, expected):
+    """HEFlux and fluence confidence levels keep percentage and sigma values distinct."""
     result = normalized.normalize(make_quantity(confidence_level=level))
 
     assert result.confidence == expected
 
 
 @pytest.mark.parametrize("make_quantity", [make_flux, make_fluence])
-def test_normalize_flux_and_fluence_keep_optional_attributes_absent(make_quantity):
+def test_normalize_he_flux_and_fluence_keep_optional_attributes_absent(make_quantity):
     """Missing common attributes remain absent."""
     result = normalized.normalize(make_quantity(scale=None))
 
@@ -552,7 +552,7 @@ def test_normalize_integration_duration_uses_julian_convention(make_quantity, un
     assert result.integration_bounds is None
 
 
-def test_normalize_flux_start_and_duration_do_not_invent_end():
+def test_normalize_he_flux_start_and_duration_do_not_invent_end():
     """A supplied start and duration remain exactly those two facts."""
     window = reported.TimeInterval(
         start=relative_time("2.5", "before"),
@@ -569,7 +569,7 @@ def test_normalize_flux_start_and_duration_do_not_invent_end():
     )
 
 
-def test_normalize_fluence_end_and_duration_forward_reference_year():
+def test_normalize_he_fluence_end_and_duration_forward_reference_year():
     """A short calendar year uses the caller's policy without inventing a start."""
     end = reported.CalendarDate(
         kind="date",

@@ -13,6 +13,7 @@ from _reported_samples import fluence
 from _reported_samples import flux
 from _reported_samples import localization
 from _reported_samples import magnitude
+from _reported_samples import radio_flux
 from _reported_samples import redshift
 from click.testing import CliRunner
 from pydantic import TypeAdapter
@@ -183,6 +184,16 @@ def test_formats_every_flux_kind_with_one_label(kind):
     output = report._format_circular(*circular)
 
     assert "\x1b[96m[FLX01]\x1b[0m" in output
+
+
+@pytest.mark.parametrize("kind", ["measure", "upper_limit"])
+def test_reports_radio_flux_with_its_own_tag_and_type(kind):
+    source, segments, _ = quantity_circular()
+    output = report._format_circular(source, segments, [radio_flux(1, kind=kind)])
+
+    assert "\x1b[94m[RFL01]\x1b[0m" in output
+    assert '"type": "radio_flux"' in output
+    assert f'"kind": "{kind}"' in output
 
 
 def test_reads_a_circular_from_standard_input(config_path, monkeypatch):

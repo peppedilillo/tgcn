@@ -1,6 +1,7 @@
 """Matching priority and ambiguity in benchmark quantities."""
 
-from _reported_samples import magnitude
+from _reported_samples import magnitude, radio_flux
+from gcn_circular_parser import reported
 
 from gcn_circular_tools.benchmarks import match_quantities
 from gcn_circular_tools.benchmarks import Quantity
@@ -71,6 +72,49 @@ def test_matching_stays_within_circular_and_type():
         ).pairs
         == []
     )
+
+
+def test_radio_matching_distinguishes_flux_density_from_per_beam_brightness():
+    label = normalized.normalize(radio_flux(unit="uJy"))
+    prediction = normalized.normalize(radio_flux(unit="uJy/beam"))
+
+    result = match_quantities(
+        [
+            Quantity(0, "label", 1, "radio_flux", label),
+            Quantity(1, "prediction", 1, "radio_flux", prediction),
+        ]
+    )
+
+    assert result.pairs == []
+
+
+def test_radio_central_match_ignores_observing_metadata():
+    label = normalized.normalize(
+        radio_flux(
+            frequency=reported.Frequency(
+                value=reported.UnsignedNumericToken(text="6", segment_id=0),
+                unit="gigahertz",
+            )
+        )
+    )
+    prediction = normalized.normalize(
+        radio_flux(
+            measurement="integrated",
+            frequency=reported.Frequency(
+                value=reported.UnsignedNumericToken(text="10", segment_id=0),
+                unit="gigahertz",
+            ),
+        )
+    )
+
+    result = match_quantities(
+        [
+            Quantity(0, "label", 1, "radio_flux", label),
+            Quantity(1, "prediction", 1, "radio_flux", prediction),
+        ]
+    )
+
+    assert result.pairs == [(0, 1, "central", False)]
 
 
 def test_candidate_group_includes_unmatched_extras():

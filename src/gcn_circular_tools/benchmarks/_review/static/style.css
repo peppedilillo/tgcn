@@ -412,6 +412,11 @@ textarea {
     color: #8ce2db;
 }
 
+.quantity-type[data-color="bright_blue"] {
+    background: #233d63;
+    color: #b8d8ff;
+}
+
 .quantity-type[data-color="bright_magenta"] {
     background: #3b2947;
     color: #e3b4ed;

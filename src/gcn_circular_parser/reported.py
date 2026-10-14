@@ -24,6 +24,8 @@ from .units import UnitAngle
 from .units import UnitAngularDistance
 from .units import UnitEnergy
 from .units import UnitFlux
+from .units import UnitFrequency
+from .units import UnitRadioFlux
 from .units import UnitTime
 
 
@@ -844,10 +846,65 @@ class Redshift(_Quantity):
     ]
 
 
-class Flux(_Quantity):
+class Frequency(_Model):
+    """An observing frequency as written in the source."""
+
+    value: UnsignedNumericToken
+    unit: UnitFrequency
+
+
+class FrequencyRange(_Model):
+    """The reported lower and upper observing frequencies."""
+
+    start: Frequency
+    end: Frequency
+
+
+class ImageRMS(_Model):
+    """Image noise, independent of the source measurement uncertainty."""
+
+    value: UnsignedNumericToken
+    unit: UnitRadioFlux
+
+
+class RadioFlux(_Quantity):
+    """A radio or millimeter flux density measurement or upper limit."""
+
+    type: Literal["radio_flux"] = "radio_flux"
+    value: UnsignedNumericToken
+    unit: UnitRadioFlux
+    uncertainty: Uncertainty | None
+    scale: Annotated[
+        IntegerToken | None,
+        Field(description="Written power-of-ten exponent shared by value and uncertainty."),
+    ]
+    kind: Literal["measure", "upper_limit"]
+    measurement: Annotated[
+        Literal["peak", "integrated"] | None,
+        Field(description="The stated spatial measurement: image peak or integrated source flux density."),
+    ]
+    frequency: Frequency | FrequencyRange | None
+    rms: ImageRMS | None
+    time: TimeRepresentation | None
+    time_role: Literal["start", "midpoint"] | None
+    confidence_level: ConfidenceLevel | None
+
+    @model_validator(mode="after")
+    def validate_scale(self):
+        _validate_shared_scale(self.value, self.uncertainty, self.scale)
+        return self
+
+    @model_validator(mode="after")
+    def validate_time_role(self):
+        if self.time_role is not None and self.time is None:
+            raise ValueError("time role requires a point-like time")
+        return self
+
+
+class HEFlux(_Quantity):
     """A reported photon or energy flux, in X-ray or gamma-ray."""
 
-    type: Literal["flux"] = "flux"
+    type: Literal["he_flux"] = "he_flux"
     kind: Annotated[
         Literal["ordinary", "upper_limit", "peak", "average"],
         Field(
@@ -914,10 +971,10 @@ class Flux(_Quantity):
         return self
 
 
-class Fluence(_Quantity):
+class HEFluence(_Quantity):
     """An X-ray or gamma-ray fluence measurement expressed in erg/cm2 units."""
 
-    type: Literal["fluence"] = "fluence"
+    type: Literal["he_fluence"] = "he_fluence"
     value: UnsignedNumericToken
     uncertainty: Uncertainty | None
     scale: Annotated[
@@ -974,8 +1031,9 @@ type Quantity = (
         | Duration
         | ApparentMagnitude
         | Redshift
-        | Flux
-        | Fluence
+        | HEFlux
+        | HEFluence
+        | RadioFlux
 )
 # fmt: on
 

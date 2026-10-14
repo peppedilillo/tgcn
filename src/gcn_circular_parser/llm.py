@@ -555,9 +555,34 @@ null rather than calculating a timestamp.
 Ignore redshift values assumed for other calculations (e.g., isotropic energy)
 and redshift boundaries.
 
-Associate each flux or fluence with the observation or emission episode it
+Use radio_flux for radio and millimeter flux densities, not optical photometry
+in Jy. Return one result per frequency and observation. Keep separately
+reported peak and integrated measurements distinct; here, peak means the image
+peak, not a maximum over time. Leave measurement null unless stated.
+
+Keep per-beam units. Map microJy, µJy, and uJy to uJy; map /b and beam^-1 to
+/beam. Record image RMS separately, with its own unit. RMS is neither a source
+uncertainty nor an upper limit: do not derive either from it. Do not derive
+significance. RMS alone, flux differences, and luminosities are not radio_flux
+results.
+
+Use the measurement's stated frequency, otherwise its frequency range. Never
+calculate a center or infer frequency from a band name or bandwidth.
+
+For time, prefer a reported midpoint over a start, then the most precise time
+with that role. A prose timestamp followed by T_mid in parentheses names the
+same midpoint: use that absolute timestamp for every row it covers, even when
+the table repeats only relative days. Otherwise use the observation start if
+no more specific time is given. Never calculate a midpoint from bounds or
+exposure. If only an observing date is given, keep it with a null time_role.
+
+The following interval rules apply to high-energy fluxes and fluences only.
+Associate each high-energy flux or fluence with the observation or emission episode it
 describes. Keep initial pulses, extended emission, and later follow-up
 observations distinct. Timing may come from another segment.
+
+Swift (and possibly other teams) uses the term "observed" for qualifying fluxes as 
+absorbed.
 
 First use an interval attached to the measurement. A spectral interval also
 applies when the text connects the result to that analysis, for example through
@@ -626,7 +651,8 @@ seconds from S02. The follow-up in S06 introduces a separate interval: give the 
 limit in S07 a start of 2026-04-05T16:23:25 UTC and a duration of 3 kiloseconds from 
 S06. Leave both end times unset.
 
-For fluxes and fluences, keep an exponent inside a numeric token when it is written
+For high-energy fluxes, fluences, and radio flux densities, keep an exponent
+inside a numeric token when it is written
 as part of that token and set `scale` to null. When one exponent applies to both the 
 value and uncertainty, store their mantissas separately and put only the written 
 exponent, including its sign and leading zeroes, in `scale`. For example, `(6.8 +/- 
@@ -717,6 +743,7 @@ def _token_is_in_source(
         or reported.AsymmetricUncertainty in parents
         or reported.RelativeTimeOffset in parents
         or reported.EnergyBand in parents
+        or reported.FrequencyRange in parents
     )
     if allows_unsigned_source and token_type in _UNSIGNED_NUMERIC_TYPES:
         return token.text in _unsigned_source_numbers(source)
@@ -893,14 +920,14 @@ identifiers.
 
 **Supplied quantities (summarized):**
 
-{q.detection_time_0} = detection time in S03; {q.duration_1} = T90 in S04; {q.fluence_2} = fluence in S09.
+{q.detection_time_0} = detection time in S03; {q.duration_1} = T90 in S04; {q.he_fluence_2} = fluence in S09.
 
 **Response:**
 
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.grb", "aliases": ["GRB 240831B"], "citations": []}, "quantities": ["{q.detection_time_0}", "{q.duration_1}", "{q.fluence_2}"], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]}
+    {"subject": {"id": "s.grb", "aliases": ["GRB 240831B"], "citations": []}, "quantities": ["{q.detection_time_0}", "{q.duration_1}", "{q.he_fluence_2}"], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]}
   ]
 }
 ```
@@ -1173,7 +1200,7 @@ SUBJECT: EP-WXT trigger 01817369566 is likely a flaring star
 
 **Supplied quantities (summarized):**
 
-{q.detection_time_0} = trigger time; {q.flux_1} = flare flux.
+{q.detection_time_0} = trigger time; {q.he_flux_1} = flare flux.
 
 None of our specialized relation kinds truly capture the relation between the trigger and the star.
 We preserve the relation marking it with `other` kind.  
@@ -1184,7 +1211,7 @@ We preserve the relation marking it with `other` kind.
 {
   "claims": [
     {"subject": {"id": "s.flaring_star", "aliases": ["RX J1020.0+3152"], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "star"}, "qualifier": "uncertain"}]},
-    {"subject": {"id": "s.ep_trigger", "aliases": ["EP-WXT trigger 01817369566"], "citations": []}, "quantities": ["{q.detection_time_0}", "{q.flux_1}"], "propositions": [{"statement": {"kind": "class", "name": "stellar_flare"}, "qualifier": "uncertain"}, {"statement": {"kind": "other", "to": "s.flaring_star"}, "qualifier": "uncertain"}]}
+    {"subject": {"id": "s.ep_trigger", "aliases": ["EP-WXT trigger 01817369566"], "citations": []}, "quantities": ["{q.detection_time_0}", "{q.he_flux_1}"], "propositions": [{"statement": {"kind": "class", "name": "stellar_flare"}, "qualifier": "uncertain"}, {"statement": {"kind": "other", "to": "s.flaring_star"}, "qualifier": "uncertain"}]}
   ]
 }
 ```
@@ -1244,9 +1271,9 @@ EPF_J221953.3-310838 | 334.9722 | -31.1440 | 2.0112e-13
 
 **Supplied quantities (summarized):**
 
-{q.localization_0}, {q.flux_1} = first row;
-{q.localization_2}, {q.flux_3} = second row;
-{q.localization_4}, {q.flux_5} = third row.
+{q.localization_0}, {q.he_flux_1} = first row;
+{q.localization_2}, {q.he_flux_3} = second row;
+{q.localization_4}, {q.he_flux_5} = third row.
 
 The repeated identifier denotes one subject with measurements from both rows. Field membership alone does not establish a counterpart.
 
@@ -1256,8 +1283,8 @@ The repeated identifier denotes one subject with measurements from both rows. Fi
 {
   "claims": [
     {"subject": {"id": "s.grb", "aliases": ["GRB 250927A"], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "grb"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.uncatalogued_source-1", "aliases": ["EPF_J221953.3-310838"], "citations": []}, "quantities": ["{q.localization_0}", "{q.flux_1}", "{q.localization_4}", "{q.flux_5}"], "propositions": [{"statement": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.uncatalogued_source-2", "aliases": ["EPF_J221936.3-310537"], "citations": []}, "quantities": ["{q.localization_2}", "{q.flux_3}"], "propositions": [{"statement": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}]}
+    {"subject": {"id": "s.uncatalogued_source-1", "aliases": ["EPF_J221953.3-310838"], "citations": []}, "quantities": ["{q.localization_0}", "{q.he_flux_1}", "{q.localization_4}", "{q.he_flux_5}"], "propositions": [{"statement": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.uncatalogued_source-2", "aliases": ["EPF_J221936.3-310537"], "citations": []}, "quantities": ["{q.localization_2}", "{q.he_flux_3}"], "propositions": [{"statement": {"kind": "localization_compatible", "to": "s.grb"}, "qualifier": "asserted"}]}
   ]
 }
 ```
@@ -1274,16 +1301,16 @@ SUBJECT: Gamma-ray observations of neutrino event IceCube-250608A (also called I
 
 **Supplied quantities (summarized):**
 
-{q.flux_0} = measured flux of FL16Y 1234.2+0151;
-{q.flux_1}, {q.flux_2}, {q.flux_3} = search limits at IceCube-250608A.
+{q.he_flux_0} = measured flux of FL16Y 1234.2+0151;
+{q.he_flux_1}, {q.he_flux_2}, {q.he_flux_3} = search limits at IceCube-250608A.
 
 **Response:**
 
 ```json
 {
   "claims": [
-    {"subject": {"id": "s.neutrino", "aliases": ["IceCube-250608A", "IC250608A"], "citations": []}, "quantities": ["{q.flux_1}", "{q.flux_2}", "{q.flux_3}"], "propositions": [{"statement": {"kind": "class", "name": "neutrino_event"}, "qualifier": "asserted"}]},
-    {"subject": {"id": "s.gamma_source", "aliases": ["FL16Y 1234.2+0151"], "citations": []}, "quantities": ["{q.flux_0}"], "propositions": [{"statement": {"kind": "class", "name": "gamma_ray_source"}, "qualifier": "asserted"}, {"statement": {"kind": "localization_compatible", "to": "s.neutrino"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.neutrino", "aliases": ["IceCube-250608A", "IC250608A"], "citations": []}, "quantities": ["{q.he_flux_1}", "{q.he_flux_2}", "{q.he_flux_3}"], "propositions": [{"statement": {"kind": "class", "name": "neutrino_event"}, "qualifier": "asserted"}]},
+    {"subject": {"id": "s.gamma_source", "aliases": ["FL16Y 1234.2+0151"], "citations": []}, "quantities": ["{q.he_flux_0}"], "propositions": [{"statement": {"kind": "class", "name": "gamma_ray_source"}, "qualifier": "asserted"}, {"statement": {"kind": "localization_compatible", "to": "s.neutrino"}, "qualifier": "asserted"}]},
     {"subject": {"id": "s.radio_source", "aliases": ["CRATES J1233+0158"], "citations": []}, "quantities": [], "propositions": [{"statement": {"kind": "class", "name": "radio_source"}, "qualifier": "asserted"}, {"statement": {"kind": "localization_compatible", "to": "s.gamma_source"}, "qualifier": "asserted"}, {"statement": {"kind": "counterpart", "to": "s.gamma_source"}, "qualifier": "uncertain"}]}
   ]
 }

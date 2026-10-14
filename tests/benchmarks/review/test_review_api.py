@@ -1,15 +1,18 @@
 """Reviewer HTTP contracts, exercised without opening server sockets."""
 
+from copy import deepcopy
 import json
 
 from _review_samples import annotation
 from _review_samples import raw_magnitude
 from _review_samples import store
+from _reported_samples import radio_flux
 from click.testing import CliRunner
 import pytest
 
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
+from gcn_circular_parser import reported
 from gcn_circular_tools.benchmarks import review
 from gcn_circular_tools.benchmarks._review.api import create_app
 
@@ -35,6 +38,66 @@ def test_read_validate_save_round_trip(client):
     saved = client.post("/api/circulars/1/save", json=payload)
     assert saved.status_code == 200
     assert saved.json()["label"]["quantities"][0]["band"] == "r"
+
+
+def test_schema_exposes_current_radio_and_high_energy_types(client):
+    schema = client.get("/api/schema").json()
+    definitions = schema["$defs"]
+
+    assert definitions["RadioFlux"]["properties"]["type"]["const"] == "radio_flux"
+    assert definitions["HEFlux"]["properties"]["type"]["const"] == "he_flux"
+    assert definitions["HEFluence"]["properties"]["type"]["const"] == "he_fluence"
+    assert "frequency" in definitions["RadioFlux"]["properties"]
+    assert "rms" in definitions["RadioFlux"]["properties"]
+
+
+def test_radio_edit_validation_and_save_round_trip(client, store):
+    def token(text):
+        return reported.UnsignedNumericToken(text=text, segment_id=0)
+
+    raw = radio_flux(
+        unit="uJy",
+        measurement="integrated",
+        uncertainty=reported.SymmetricUncertainty(kind="symmetric", magnitude=token("9")),
+        frequency=reported.FrequencyRange(
+            start=reported.Frequency(value=token("4.82"), unit="gigahertz"),
+            end=reported.Frequency(value=token("5.33"), unit="gigahertz"),
+        ),
+        rms=reported.ImageRMS(value=token("7"), unit="uJy/beam"),
+    ).model_dump(mode="json")
+    record = annotation([raw])
+    record["segments"][0]["value"] = "59 9 4.82 5.33 5.34 7"
+    records = list(store.load_snapshot().records.values())
+    records[0] = record
+    store.labels_path.write_text("\n".join(json.dumps(item) for item in records) + "\n")
+    store.predictions[1] = deepcopy(record)
+    revision = client.get("/api/circulars/1").json()["revision"]
+
+    invalid = deepcopy(raw)
+    invalid["rms"]["unit"] = "Jy/sky"
+    rejected = client.post("/api/circulars/1/validate", json={"draft": json.dumps([invalid]), "revision": revision})
+    assert not rejected.json()["valid"]
+    assert any(item["path"] == "quantities[0].rms.unit" for item in rejected.json()["diagnostics"])
+    assert (
+        client.post("/api/circulars/1/save", json={"draft": json.dumps([invalid]), "revision": revision}).status_code
+        == 422
+    )
+
+    edited = deepcopy(raw)
+    edited["frequency"]["end"]["value"]["text"] = "5.34"
+    draft = json.dumps([edited])
+    checked = client.post("/api/circulars/1/validate", json={"draft": draft, "revision": revision})
+    assert checked.status_code == 200
+    assert checked.json()["valid"]
+    saved = client.post("/api/circulars/1/save", json={"draft": draft, "revision": revision})
+
+    assert saved.status_code == 200
+    assert saved.json()["label"]["quantities"] == [edited]
+    assert store.load_snapshot().records[1]["quantities"] == [edited]
+    normalized = saved.json()["comparison"]["label"]["items"][0]["normalized"]
+    assert normalized["unit"] == "Jy"
+    assert normalized["rms"] == {"$type": "ImageRMS", "value": "0.000007", "unit": "Jy/beam"}
+    assert normalized["uncertainty"] == {"$type": "Uncertainty", "upper": "0.000009", "lower": "0.000009"}
 
 
 @pytest.mark.parametrize(

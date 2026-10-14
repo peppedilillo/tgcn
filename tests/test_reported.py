@@ -7,6 +7,7 @@ from _reported_samples import flux
 from _reported_samples import localization
 from _reported_samples import magnitude
 from _reported_samples import redshift
+from _reported_samples import radio_flux
 from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest
@@ -33,6 +34,7 @@ def make_magnitude(**changes) -> reported.ApparentMagnitude:
         event_duration(0),
         flux(0),
         fluence(0),
+        radio_flux(),
     ],
 )
 def test_quantity_union_selects_each_current_quantity_type(quantity):
@@ -88,6 +90,9 @@ def test_quantity_rejects_duplicate_instrument_tags():
     [
         (event_time(0), "detection_time"),
         (event_duration(0), "duration"),
+        (flux(0), "he_flux"),
+        (fluence(0), "he_fluence"),
+        (radio_flux(), "radio_flux"),
     ],
 )
 def test_quantities_use_current_type_names(quantity, expected_type):
@@ -152,7 +157,7 @@ def test_primary_quantity_values_reject_signed_unsigned_tokens():
 
 
 def test_flux_kinds_share_one_quantity_model():
-    """All flux kinds are represented by the Flux model."""
+    """All flux kinds are represented by the HEFlux model."""
     quantities = [flux(0, kind=kind) for kind in ("ordinary", "upper_limit", "peak", "average")]
 
-    assert all(type(quantity) is reported.Flux for quantity in quantities)
+    assert all(type(quantity) is reported.HEFlux for quantity in quantities)

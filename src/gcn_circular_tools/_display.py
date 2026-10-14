@@ -27,8 +27,9 @@ QUANTITY_COLOR = {
     "detection_time": "cyan",
     "redshift": "yellow",
     "duration": "red",
-    "flux": "bright_cyan",
-    "fluence": "bright_magenta",
+    "he_flux": "bright_cyan",
+    "radio_flux": "bright_blue",
+    "he_fluence": "bright_magenta",
 }
 QUANTITY_PREFIX = {
     "localization": "LOC",
@@ -36,8 +37,9 @@ QUANTITY_PREFIX = {
     "detection_time": "TIM",
     "redshift": "RED",
     "duration": "DUR",
-    "flux": "FLX",
-    "fluence": "FLU",
+    "he_flux": "FLX",
+    "radio_flux": "RFL",
+    "he_fluence": "FLU",
 }
 
 
@@ -46,8 +48,10 @@ DISPLAY_FIELD_NAMES: dict[type[object], dict[str, str]] = {
     normalized.RelativeTime: {"offset": "offset_seconds"},
     normalized.T90: {"value": "value_seconds", "uncertainty": "uncertainty_seconds"},
     normalized.T50: {"value": "value_seconds", "uncertainty": "uncertainty_seconds"},
-    normalized.Flux: {"integration_duration": "integration_duration_seconds"},
-    normalized.Fluence: {
+    normalized.RadioFlux: {"frequency": "frequency_ghz"},
+    normalized.FrequencyRange: {"start": "start_ghz", "end": "end_ghz"},
+    normalized.HEFlux: {"integration_duration": "integration_duration_seconds"},
+    normalized.HEFluence: {
         "value": "value_erg_per_cm2",
         "uncertainty": "uncertainty_erg_per_cm2",
         "integration_duration": "integration_duration_seconds",
@@ -90,7 +94,7 @@ def display_value(value: object, *, exponential: bool = False) -> object:
                 field_names.get(field.name, field.name): display_value(
                     getattr(value, field.name),
                     exponential=exponential
-                    or isinstance(value, (normalized.Flux, normalized.Fluence))
+                    or isinstance(value, (normalized.HEFlux, normalized.HEFluence))
                     and field.name in {"value", "uncertainty"},
                 )
                 for field in fields(value)
