@@ -8,20 +8,28 @@ from typing import Callable, Literal, Self, overload
 from . import circulars, llm, reported, segmenter, claims, normalized
 from .claims import SciClass
 from .instruments import Instrument
-from .config import Configuration, get_api_key
+from .config import Configuration, RequestSettings, get_api_key
 from .normalized import UpperLimit
 from ._repr import parsed_repr, parsed_rich_repr
 
 
 def _run[T](
-    operation: Callable[..., T],
-    attempts: list[llm.RequestSettings],
+    operations: dict[str, Callable[..., T]],
+    attempts: list[RequestSettings],
     on_call: Callable[[llm.Meta], None] | None,
+    *,
+    configuration: Configuration,
+    api_key: str,
 ) -> T:
-    """Try complete settings in order, retrying only reported call failures."""
+    """Resolve each attempt's operation and connection before calling it."""
     if not attempts:
         raise ValueError("At least one attempt is required")
-    return llm.retry(operation, retry_settings=attempts[1:])(
+
+    def invoke(*, settings: RequestSettings, on_call):
+        client = llm.Client(str(configuration.api_urls[settings.api]), api_key)
+        return operations[settings.api](client=client, settings=settings.settings, on_call=on_call)
+
+    return llm.retry(invoke, retry_settings=attempts[1:])(
         settings=attempts[0],
         on_call=on_call,
     )
@@ -413,9 +421,17 @@ class Parser:
         """
         if self.configuration.lines is None:
             raise ValueError("Line annotation is not configured.")
-        client = llm.Client(str(self.configuration.connection.base_url), self.api_key)
-        operation = partial(circulars.annotate_lines, circular, client=client)
-        return _run(operation, self.configuration.lines, on_call)
+        operations = {
+            "responses": partial(circulars.annotate_lines_responses, circular),
+            "decisions": partial(circulars.annotate_lines_decisions, circular),
+        }
+        return _run(
+            operations,
+            self.configuration.lines,
+            on_call,
+            configuration=self.configuration,
+            api_key=self.api_key,
+        )
 
     def extract_quantities(
         self,
@@ -447,14 +463,18 @@ class Parser:
         if segments is None:
             lines = self.annotate_lines(circular, on_call)
             segments = segmenter.segment_lines(circular.body, lines)
-        client = llm.Client(str(self.configuration.connection.base_url), self.api_key)
         operation = partial(
             circulars.extract_quantities,
             circular,
             segments,
-            client=client,
         )
-        return _run(operation, self.configuration.quantities, on_call)
+        return _run(
+            {"responses": operation},
+            self.configuration.quantities,
+            on_call,
+            configuration=self.configuration,
+            api_key=self.api_key,
+        )
 
     def extract_claims(
         self,
@@ -495,15 +515,19 @@ class Parser:
                 segments=segments,
                 on_call=on_call,
             )
-        client = llm.Client(str(self.configuration.connection.base_url), self.api_key)
         operation = partial(
             circulars.extract_claims,
             circular,
             segments,
             quantities,
-            client=client,
         )
-        return _run(operation, self.configuration.claims, on_call)
+        return _run(
+            {"responses": operation},
+            self.configuration.claims,
+            on_call,
+            configuration=self.configuration,
+            api_key=self.api_key,
+        )
 
     def parse(
         self,

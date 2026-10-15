@@ -1,16 +1,19 @@
 {
-  "connection": {
-    "base_url": "https://openrouter.ai/api/v1"
+  "api_urls": {
+    "responses": "https://openrouter.ai/api/v1"
   },
   "quantities": [
     {
-      "model": "openai/gpt-6.1-sol",
-      "max_output_tokens": 16384,
-      "reasoning": {
-        "effort": "medium"
-      },
-      "text": {
-        "verbosity": "low"
+      "api": "responses",
+      "settings": {
+        "model": "openai/gpt-6.1-sol",
+        "max_output_tokens": 16384,
+        "reasoning": {
+          "effort": "medium"
+        },
+        "text": {
+          "verbosity": "low"
+        }
       }
     }
   ]

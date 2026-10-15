@@ -1,40 +1,49 @@
 {
-  "connection": {
-    "base_url": "https://openrouter.ai/api/v1"
+  "api_urls": {
+    "responses": "https://openrouter.ai/api/v1"
   },
   "lines": [
     {
-      "model": "openai/gpt-6-luna",
-      "max_output_tokens": 1024,
-      "reasoning": {
-        "effort": "low"
-      },
-      "text": {
-        "verbosity": "low"
+      "api": "responses",
+      "settings": {
+        "model": "openai/gpt-6-luna",
+        "max_output_tokens": 1024,
+        "reasoning": {
+          "effort": "low"
+        },
+        "text": {
+          "verbosity": "low"
+        }
       }
     }
   ],
   "quantities": [
     {
-      "model": "openai/gpt-6-astra",
-      "max_output_tokens": 8192,
-      "reasoning": {
-        "effort": "medium"
-      },
-      "text": {
-        "verbosity": "low"
+      "api": "responses",
+      "settings": {
+        "model": "openai/gpt-6-astra",
+        "max_output_tokens": 8192,
+        "reasoning": {
+          "effort": "medium"
+        },
+        "text": {
+          "verbosity": "low"
+        }
       }
     }
   ],
   "claims": [
     {
-      "model": "openai/gpt-6-astra",
-      "max_output_tokens": 8192,
-      "reasoning": {
-        "effort": "medium"
-      },
-      "text": {
-        "verbosity": "low"
+      "api": "responses",
+      "settings": {
+        "model": "openai/gpt-6-astra",
+        "max_output_tokens": 8192,
+        "reasoning": {
+          "effort": "medium"
+        },
+        "text": {
+          "verbosity": "low"
+        }
       }
     }
   ]

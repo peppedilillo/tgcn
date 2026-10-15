@@ -102,7 +102,7 @@ def test_downloads_and_prints_a_quantity_annotated_circular(config_path, monkeyp
     monkeypatch.setattr(circulars, "urlopen", fake_urlopen)
     monkeypatch.setattr(
         circulars,
-        "annotate_lines",
+        "annotate_lines_responses",
         lambda circular, **kwargs: annotated_lines(),
     )
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: annotated[2])
@@ -201,7 +201,7 @@ def test_reads_a_circular_from_standard_input(config_path, monkeypatch):
     annotated = quantity_circular()
     monkeypatch.setattr(
         circulars,
-        "annotate_lines",
+        "annotate_lines_responses",
         lambda circular, **kwargs: annotated_lines(),
     )
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: annotated[2])

@@ -11,7 +11,7 @@ from _llm_samples import configuration_data
 from _reported_samples import event_time, magnitude
 
 from gcn_circular_parser import circulars, claims, llm, normalized, reported, segmenter
-from gcn_circular_parser.config import Configuration
+from gcn_circular_parser.config import Configuration, RequestSettings
 from gcn_circular_parser.instruments import Instrument
 from gcn_circular_parser.parser import Parsed, Parser
 from gcn_circular_parser.segmenter import AnnotatedLine, Segment
@@ -31,7 +31,9 @@ def test_creates_parser_from_configuration_fixture(configuration_json):
 def test_callback_error_stops_attempts(configuration_json, monkeypatch, success):
     """Reporting errors propagate even when a failed model call could retry."""
     configuration = Configuration.model_validate_json(configuration_json)
-    configuration.lines = [{"model": "primary"}, {"model": "fallback"}]
+    configuration.lines = [
+        RequestSettings(api="responses", settings={"model": name}) for name in ("primary", "fallback")
+    ]
     parser = Parser(configuration, "made-up-api-key")
     circular = circulars.Circular(
         circularId=1,
@@ -48,7 +50,7 @@ def test_callback_error_stops_attempts(configuration_json, monkeypatch, success)
         return [AnnotatedLine(id=0, value=circular.body, kind="other")]
 
     operation = Mock(side_effect=annotate)
-    monkeypatch.setattr(circulars, "annotate_lines", operation)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", operation)
     error = RuntimeError("Could not report call")
     callback = Mock(side_effect=error)
 
@@ -78,7 +80,7 @@ def test_model_output_error_uses_configured_fallback(configuration_json, monkeyp
     )
     lines = [AnnotatedLine(id=0, value=circular.body, kind="other")]
     annotate = Mock(return_value=lines)
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     summaries = []
     result = lines if stage == "lines" else []
 
@@ -100,20 +102,21 @@ def test_model_output_error_uses_configured_fallback(configuration_json, monkeyp
 
     operation = Mock(side_effect=attempt)
     method_name = "annotate_lines" if stage == "lines" else "extract_quantities"
-    monkeypatch.setattr(circulars, method_name, operation)
+    operation_name = "annotate_lines_responses" if stage == "lines" else method_name
+    monkeypatch.setattr(circulars, operation_name, operation)
 
     assert getattr(parser, method_name)(circular, on_call=summaries.append) is result
 
     assert operation.call_count == 2
     first, repair = operation.call_args_list
-    assert first.kwargs["settings"] == attempts[0]
-    assert repair.kwargs["settings"] == attempts[1]
+    assert first.kwargs["settings"] is attempts[0].settings
+    assert repair.kwargs["settings"] is attempts[1].settings
     assert first.args[0] is repair.args[0] is circular
     assert (
         first.kwargs["client"]
         == repair.kwargs["client"]
         == llm.Client(
-            str(configuration.connection.base_url),
+            str(configuration.api_urls["responses"]),
             "made-up-api-key",
         )
     )
@@ -128,7 +131,9 @@ def test_exhausted_attempts_preserve_every_error_in_traceback(configuration_json
     """The final failure retains tracebacks from primary and fallback calls."""
     configuration = Configuration.model_validate_json(configuration_json)
     # Three failures exercise chaining through an intermediate fallback too.
-    attempts = [{"model": name} for name in ("primary", "fallback", "last-resort")]
+    attempts = [
+        RequestSettings(api="responses", settings={"model": name}) for name in ("primary", "fallback", "last-resort")
+    ]
     setattr(configuration, stage, attempts)
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
     circular = circulars.Circular(
@@ -140,7 +145,7 @@ def test_exhausted_attempts_preserve_every_error_in_traceback(configuration_json
     )
     monkeypatch.setattr(
         circulars,
-        "annotate_lines",
+        "annotate_lines_responses",
         Mock(
             return_value=[
                 AnnotatedLine(id=0, value=circular.body, kind="other"),
@@ -164,7 +169,8 @@ def test_exhausted_attempts_preserve_every_error_in_traceback(configuration_json
 
     operation = Mock(side_effect=fail)
     method_name = "annotate_lines" if stage == "lines" else "extract_quantities"
-    monkeypatch.setattr(circulars, method_name, operation)
+    operation_name = "annotate_lines_responses" if stage == "lines" else method_name
+    monkeypatch.setattr(circulars, operation_name, operation)
 
     with pytest.raises(llm.ModelOutputError) as caught:
         getattr(parser, method_name)(circular)
@@ -184,7 +190,9 @@ def test_exhausted_attempts_preserve_every_error_in_traceback(configuration_json
 def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage, successful_attempt):
     """Success returns immediately, leaving later configured attempts unused."""
     configuration = Configuration.model_validate_json(configuration_json)
-    attempts = [{"model": name} for name in ("primary", "fallback", "last-resort")]
+    attempts = [
+        RequestSettings(api="responses", settings={"model": name}) for name in ("primary", "fallback", "last-resort")
+    ]
     setattr(configuration, stage, attempts)
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
     circular = circulars.Circular(
@@ -195,7 +203,7 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
         body="Some text.",
     )
     lines = [AnnotatedLine(id=0, value=circular.body, kind="other")]
-    monkeypatch.setattr(circulars, "annotate_lines", Mock(return_value=lines))
+    monkeypatch.setattr(circulars, "annotate_lines_responses", Mock(return_value=lines))
     result = lines if stage == "lines" else []
     summaries = []
 
@@ -219,12 +227,15 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
 
     operation = Mock(side_effect=attempt)
     method_name = "annotate_lines" if stage == "lines" else "extract_quantities"
-    monkeypatch.setattr(circulars, method_name, operation)
+    operation_name = "annotate_lines_responses" if stage == "lines" else method_name
+    monkeypatch.setattr(circulars, operation_name, operation)
 
     assert getattr(parser, method_name)(circular, on_call=summaries.append) is result
 
     assert operation.call_count == successful_attempt
-    assert [call.kwargs["settings"] for call in operation.call_args_list] == attempts[:successful_attempt]
+    assert [call.kwargs["settings"] for call in operation.call_args_list] == [
+        attempt.settings for attempt in attempts[:successful_attempt]
+    ]
     assert [summary.success for summary in summaries] == [False] * (successful_attempt - 1) + [True]
 
 
@@ -232,7 +243,7 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
 def test_error_before_call_does_not_attempt_repair(configuration_json, monkeypatch, stage):
     """An error without a call summary propagates without using a fallback."""
     configuration = Configuration.model_validate_json(configuration_json)
-    attempts = [{"model": "primary"}, {"model": "repair"}]
+    attempts = [RequestSettings(api="responses", settings={"model": name}) for name in ("primary", "repair")]
     setattr(configuration, stage, attempts)
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
     circular = circulars.Circular(
@@ -244,7 +255,7 @@ def test_error_before_call_does_not_attempt_repair(configuration_json, monkeypat
     )
     monkeypatch.setattr(
         circulars,
-        "annotate_lines",
+        "annotate_lines_responses",
         Mock(
             return_value=[
                 AnnotatedLine(id=0, value=circular.body, kind="other"),
@@ -254,7 +265,8 @@ def test_error_before_call_does_not_attempt_repair(configuration_json, monkeypat
     error = ValueError("Invalid input before calling the model")
     operation = Mock(side_effect=error)
     method_name = "annotate_lines" if stage == "lines" else "extract_quantities"
-    monkeypatch.setattr(circulars, method_name, operation)
+    operation_name = "annotate_lines_responses" if stage == "lines" else method_name
+    monkeypatch.setattr(circulars, operation_name, operation)
     on_call = Mock()
 
     with pytest.raises(ValueError) as caught:
@@ -262,14 +274,14 @@ def test_error_before_call_does_not_attempt_repair(configuration_json, monkeypat
 
     assert caught.value is error
     operation.assert_called_once()
-    assert operation.call_args.kwargs["settings"] == attempts[0]
+    assert operation.call_args.kwargs["settings"] == attempts[0].settings
     on_call.assert_not_called()
 
 
 def test_failed_annotation_prevents_quantity_extraction(configuration_json, monkeypatch):
     """Exhausted line attempts stop parsing before quantity extraction."""
     configuration = Configuration.model_validate_json(configuration_json)
-    configuration.lines = [{"model": "primary"}, {"model": "repair"}]
+    configuration.lines = [RequestSettings(api="responses", settings={"model": name}) for name in ("primary", "repair")]
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
     circular = circulars.Circular(
         circularId=1,
@@ -294,7 +306,7 @@ def test_failed_annotation_prevents_quantity_extraction(configuration_json, monk
 
     annotate = Mock(side_effect=fail_annotation)
     extract = Mock()
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
 
     with pytest.raises(llm.ModelOutputError, match="Line annotation failed"):
@@ -326,7 +338,7 @@ def test_supplied_segments_skip_annotation_and_segmentation(configuration_json, 
     annotate = Mock(side_effect=AssertionError("Annotation must be skipped"))
     segment = Mock(side_effect=AssertionError("Segmentation must be skipped"))
     extract = Mock(return_value=[])
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     monkeypatch.setattr(segmenter, "segment_lines", segment)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
 
@@ -418,7 +430,7 @@ def test_missing_stage_fails_before_any_calls(
 ):
     """Unsupported operations fail before model work or callbacks begin."""
     data = Configuration.model_validate_json(configuration_json).model_dump(mode="json")
-    data["claims"] = [{"model": "claim-model"}]
+    data["claims"] = [{"api": "responses", "settings": {"model": "claim-model"}}]
     del data[missing_stage]
     parser = Parser(configuration=Configuration.model_validate(data), api_key="made-up-api-key")
     circular = circulars.Circular(
@@ -432,7 +444,7 @@ def test_missing_stage_fails_before_any_calls(
     extract = Mock(side_effect=AssertionError("No extraction should start"))
     extract_claims = Mock(side_effect=AssertionError("No claims extraction should start"))
     segment = Mock(side_effect=AssertionError("No segmentation should start"))
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
     monkeypatch.setattr(circulars, "extract_claims", extract_claims)
     monkeypatch.setattr(segmenter, "segment_lines", segment)
@@ -451,7 +463,12 @@ def test_missing_stage_fails_before_any_calls(
 @pytest.fixture
 def claims_pipeline(monkeypatch):
     """Provide independent stage mocks and representative intermediate inputs."""
-    data = configuration_data() | {"claims": [{"model": "claim-model"}, {"model": "fallback"}]}
+    data = configuration_data() | {
+        "claims": [
+            {"api": "responses", "settings": {"model": "claim-model"}},
+            {"api": "responses", "settings": {"model": "fallback"}},
+        ]
+    }
     parser = Parser(Configuration.model_validate(data), "made-up-api-key")
     circular = circulars.Circular(
         circularId=1,
@@ -468,7 +485,7 @@ def claims_pipeline(monkeypatch):
         quantities=Mock(return_value=[magnitude(0)]),
         claims=Mock(return_value=[]),
     )
-    monkeypatch.setattr(circulars, "annotate_lines", stages.annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", stages.annotate)
     monkeypatch.setattr(segmenter, "segment_lines", stages.segment)
     monkeypatch.setattr(circulars, "extract_quantities", stages.quantities)
     monkeypatch.setattr(circulars, "extract_claims", stages.claims)
@@ -617,7 +634,7 @@ def test_annotation_does_not_require_quantity_configuration(configuration_json, 
     )
     lines = [AnnotatedLine(id=0, value=circular.body, kind="other")]
     annotate = Mock(return_value=lines)
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
 
     assert parser.annotate_lines(circular) is lines
     annotate.assert_called_once()
@@ -669,7 +686,9 @@ def test_parse_rejects_quantity_provenance_missing_from_segments(claims_pipeline
 
 def test_parse_omits_tables_and_prunes_claims(monkeypatch):
     """The full pipeline filters extraction input and output, preserving summaries."""
-    configuration = Configuration.model_validate(configuration_data() | {"claims": [{"model": "claims"}]})
+    configuration = Configuration.model_validate(
+        configuration_data() | {"claims": [{"api": "responses", "settings": {"model": "claims"}}]}
+    )
     parser = Parser(configuration, "made-up-api-key")
     circular = circulars.Circular(
         circularId=1,
@@ -682,7 +701,7 @@ def test_parse_omits_tables_and_prunes_claims(monkeypatch):
     prose = Segment(reference=(0, 0), id=7, value="See GCN 123.", kind="other")
     pruned = claims.Claim[str](subject=claims.Subject(id="s.pruned"), propositions=[], quantities=[])
     root = claims.Claim[str](subject=claims.Subject(id="s.root", citations=[123]), propositions=[], quantities=[])
-    monkeypatch.setattr(circulars, "annotate_lines", lambda *args, **kwargs: [])
+    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda *args, **kwargs: [])
     monkeypatch.setattr(segmenter, "segment_lines", lambda body, lines: [table, prose])
     summaries = []
 
@@ -691,13 +710,13 @@ def test_parse_omits_tables_and_prunes_claims(monkeypatch):
         on_call(llm.Meta(True, 0.1, None, "https://example.invalid", settings, None))
         return []
 
-    def call_model(*, process_output, settings, on_call, **kwargs):
+    def call_responses(*, process_output, settings, on_call, **kwargs):
         result = process_output(llm._Claims(claims=[pruned, root]))
         on_call(llm.Meta(True, 0.1, None, "https://example.invalid", settings, None))
         return result
 
     monkeypatch.setattr(llm, "extract_quantities", extract_quantities)
-    monkeypatch.setattr(llm, "_call_model", call_model)
+    monkeypatch.setattr(llm, "_call_responses", call_responses)
 
     parsed = parser.parse(circular, on_call=summaries.append)
 

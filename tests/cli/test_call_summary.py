@@ -24,7 +24,7 @@ def meta():
         success=True,
         elapsed_seconds=1.25,
         response_id="response",
-        base_url="https://example.invalid",
+        base_url="https://example.invalid/responses",
         settings={"model": "line-model"},
         usage=llm.TokenUsage(input=1234, output=20, cached_input=0, reasoning=30),
     )
@@ -95,7 +95,7 @@ def test_cli_appends_summary_after_existing_output(config_path, monkeypatch, met
         on_call(quantity_meta)
         return [redshift(0, "0.5")]
 
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
     result = CliRunner().invoke(command.main, command_args(command.main, ["-"], config_path), input=payload)
 
@@ -128,7 +128,7 @@ def test_failed_extraction_shows_collected_calls(config_path, monkeypatch, meta,
         on_call(replace(meta, success=False))
         raise error
 
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
     result = CliRunner().invoke(command.main, command_args(command.main, ["-"], config_path), input=payload)
 
@@ -147,7 +147,7 @@ def test_failed_annotation_shows_its_call(config_path, monkeypatch, meta, payloa
         on_call(replace(meta, success=False))
         raise error
 
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     result = CliRunner().invoke(command.main, command_args(command.main, ["-"], config_path), input=payload)
     assert result.exception is error
     assert result.stdout.splitlines()[-1].split()[:3] == ["lines", "line-model", "FAILED"]
@@ -158,7 +158,7 @@ def test_cli_reports_annotation_repair(config_path, monkeypatch, meta, payload, 
     """Every display tool uses the shared fallback and shows both attempts."""
     configuration = json.loads(config_path.read_text())
     for stage in ("lines", "quantities"):
-        configuration[stage].append({"model": "repair-model"})
+        configuration[stage].append({"api": "responses", "settings": {"model": "repair-model"}})
     config_path.write_text(json.dumps(configuration))
     attempts = []
 
@@ -174,7 +174,7 @@ def test_cli_reports_annotation_repair(config_path, monkeypatch, meta, payload, 
         on_call(meta)
         return []
 
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
     result = CliRunner().invoke(command.main, command_args(command.main, ["-"], config_path), input=payload)
 
@@ -192,7 +192,7 @@ def test_cli_repairs_quantities_without_repeating_annotation(config_path, monkey
     """Quantity repairs keep completed annotations and appear after them."""
     configuration = json.loads(config_path.read_text())
     for stage in ("lines", "quantities"):
-        configuration[stage].append({"model": "repair-model"})
+        configuration[stage].append({"api": "responses", "settings": {"model": "repair-model"}})
     config_path.write_text(json.dumps(configuration))
     annotations = []
     attempts = []
@@ -210,7 +210,7 @@ def test_cli_repairs_quantities_without_repeating_annotation(config_path, monkey
             raise llm.ModelOutputError("Bad quantity")
         return [redshift(0, "0.5")]
 
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
     result = CliRunner().invoke(command.main, command_args(command.main, ["-"], config_path), input=payload)
 

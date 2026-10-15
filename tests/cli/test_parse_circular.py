@@ -51,7 +51,7 @@ def pipeline(circular, monkeypatch):
         return invoke
 
     for stage, name in (
-        (stages.lines, "annotate_lines"),
+        (stages.lines, "annotate_lines_responses"),
         (stages.quantities, "extract_quantities"),
         (stages.claims, "extract_claims"),
     ):
@@ -295,7 +295,7 @@ def test_failed_model_stage_preserves_metadata_and_exception(config_path, circul
 
 def test_claim_retries_are_reported_without_repeating_earlier_stages(config_path, circular, pipeline):
     configuration = json.loads(config_path.read_text())
-    configuration["claims"].append({"model": "fallback-model"})
+    configuration["claims"].append({"api": "responses", "settings": {"model": "fallback-model"}})
     config_path.write_text(json.dumps(configuration))
 
     def attempt(*args, client, settings, on_call):

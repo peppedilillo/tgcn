@@ -293,17 +293,17 @@ def test_annotates_circular_fixture(circular_json, monkeypatch):
         captured.extend(lines)
         return []
 
-    monkeypatch.setattr(circulars.llm, "annotate_lines", annotate)
-    assert circulars.annotate_lines(circular, client=CLIENT, settings=SETTINGS) == []
+    monkeypatch.setattr(circulars.llm, "annotate_lines_responses", annotate)
+    assert circulars.annotate_lines_responses(circular, client=CLIENT, settings=SETTINGS) == []
     assert [(line.id, line.value) for line in captured] == list(enumerate(circular.body.splitlines()))
 
 
-@pytest.mark.parametrize("operation", ["annotate_lines", "extract_quantities"])
+@pytest.mark.parametrize("operation", ["annotate_lines_responses", "extract_quantities"])
 def test_forwards_call_configuration_results_and_summaries(monkeypatch, operation):
     """Circular-aware operations preserve the underlying call contract."""
     circular = Circular(**circular_data(body="First\n\nLast\n"))
     segments = [segmenter.Segment(reference=(0, 0), id=3, value="Text", kind="other")]
-    client = circulars.llm.Client("https://example.invalid", "test")
+    client = circulars.llm.Client("https://example.invalid/responses", "test")
     settings = {"model": "test"}
     summary = circulars.llm.Meta(True, 1.0, "response", client.base_url, settings, None)
     summaries = []
@@ -316,7 +316,7 @@ def test_forwards_call_configuration_results_and_summaries(monkeypatch, operatio
         return result
 
     monkeypatch.setattr(circulars.llm, operation, invoke)
-    args = (circular,) if operation == "annotate_lines" else (circular, segments)
+    args = (circular,) if operation == "annotate_lines_responses" else (circular, segments)
     callback = summaries.append
 
     assert (
@@ -384,7 +384,7 @@ def test_claim_extraction_forwards_header_inputs_and_call_configuration(monkeypa
     assert summaries == [summary]
 
 
-@pytest.mark.parametrize("operation", ["annotate_lines", "extract_quantities"])
+@pytest.mark.parametrize("operation", ["annotate_lines_responses", "extract_quantities"])
 def test_retry_composes_with_circular_operations(monkeypatch, operation):
     """Retries remain explicit and forward both stage summaries."""
     circular = Circular(**circular_data())
@@ -412,7 +412,7 @@ def test_retry_composes_with_circular_operations(monkeypatch, operation):
         return result
 
     monkeypatch.setattr(circulars.llm, operation, invoke)
-    args = (circular,) if operation == "annotate_lines" else (circular, segments)
+    args = (circular,) if operation == "annotate_lines_responses" else (circular, segments)
     wrapped = circulars.llm.retry(getattr(circulars, operation), retry_settings=[settings])
 
     assert wrapped(*args, settings=settings, on_call=summaries.append, client=CLIENT) is result
@@ -447,10 +447,10 @@ def test_retrying_quantities_does_not_repeat_annotation(monkeypatch):
             raise circulars.llm.ModelOutputError("Invalid output")
         return []
 
-    monkeypatch.setattr(circulars.llm, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars.llm, "annotate_lines_responses", annotate)
     monkeypatch.setattr(circulars.llm, "extract_quantities", extract)
 
-    lines = circulars.annotate_lines(circular, client=CLIENT, settings=SETTINGS)
+    lines = circulars.annotate_lines_responses(circular, client=CLIENT, settings=SETTINGS)
     segments = segmenter.segment_lines("\n".join(line.value for line in lines), lines)
     circulars.llm.retry(circulars.extract_quantities, retry_settings=[settings])(
         circular,

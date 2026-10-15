@@ -34,7 +34,7 @@ def repository_root() -> Path:
 ROOT = repository_root()
 manifest_path = ROOT / "benchmarks/dataset/manifest.jsonl"
 label_path = ROOT / "benchmarks/dataset/labels/quantities.jsonl"
-predictions_path = ROOT / "benchmarks/dataset/predictions/quantities.gpt-6.1-sol.radio.jsonl"
+predictions_path = ROOT / "benchmarks/dataset/predictions/quantities.gpt-6.1-sol.jsonl"
 
 
 sep = lambda s: "\n" + "-" * (80 - len(s))

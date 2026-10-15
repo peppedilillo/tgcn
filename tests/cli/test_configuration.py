@@ -98,8 +98,8 @@ def test_commands_use_configured_connection_and_attempts(command, subcommand, in
     calls = []
 
     def record(stage, client, settings):
-        assert client == llm.Client(configuration["connection"]["base_url"], "test-key")
-        assert settings == configuration[stage][0]
+        assert client == llm.Client(configuration["api_urls"]["responses"], "test-key")
+        assert settings == configuration[stage][0]["settings"]
         calls.append(stage)
 
     def annotate(circular, *, client, settings, on_call):
@@ -114,7 +114,7 @@ def test_commands_use_configured_connection_and_attempts(command, subcommand, in
         record("claims", client, settings)
         return []
 
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
     monkeypatch.setattr(circulars, "extract_claims", extract_claims)
 

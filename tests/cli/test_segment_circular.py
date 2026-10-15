@@ -57,7 +57,7 @@ def test_downloads_and_prints_a_segmented_circular(config_path, monkeypatch):
     monkeypatch.setattr(circulars, "urlopen", fake_urlopen)
     monkeypatch.setattr(
         circulars,
-        "annotate_lines",
+        "annotate_lines_responses",
         lambda circular, **kwargs: annotated_lines(circular.body),
     )
 
@@ -95,7 +95,7 @@ def test_reads_a_circular_from_standard_input(config_path, monkeypatch):
     )
     monkeypatch.setattr(
         circulars,
-        "annotate_lines",
+        "annotate_lines_responses",
         lambda circular, **kwargs: annotated_lines(circular.body),
     )
     payload = json.dumps(

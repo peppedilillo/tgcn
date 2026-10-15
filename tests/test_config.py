@@ -28,10 +28,10 @@ def test_loads_configuration_file(configuration_json, tmp_path):
 @pytest.fixture
 def configuration():
     return {
-        "connection": {"base_url": "https://llm.example/v1"},
-        "lines": [{"model": "line-model"}],
-        "quantities": [{"model": "quantity-model"}],
-        "claims": [{"model": "claim-model"}],
+        "api_urls": {"responses": "https://llm.example/v1"},
+        "lines": [{"api": "responses", "settings": {"model": "line-model"}}],
+        "quantities": [{"api": "responses", "settings": {"model": "quantity-model"}}],
+        "claims": [{"api": "responses", "settings": {"model": "claim-model"}}],
     }
 
 
@@ -68,20 +68,20 @@ def configuration():
 @pytest.mark.parametrize("stage", ["lines", "quantities", "claims"])
 def test_preserves_complete_ordered_attempts(configuration, stage, attempts):
     """JSON loading preserves order and values without merging or defaults."""
-    configuration[stage] = attempts
+    configuration[stage] = [{"api": "responses", "settings": settings} for settings in attempts]
 
     loaded = Configuration.model_validate_json(json.dumps(configuration))
 
     assert loaded.model_dump(mode="json") == configuration
 
 
-def test_requires_connection(configuration):
-    del configuration["connection"]
+def test_requires_api_urls(configuration):
+    del configuration["api_urls"]
 
     with pytest.raises(ValidationError) as caught:
         Configuration.model_validate_json(json.dumps(configuration))
 
-    assert caught.value.errors()[0]["loc"] == ("connection",)
+    assert caught.value.errors()[0]["loc"] == ("api_urls",)
     assert caught.value.errors()[0]["type"] == "missing"
 
 
@@ -100,28 +100,23 @@ def test_unconfigured_stages_are_optional(configuration, stage, omitted):
 
 
 @pytest.mark.parametrize(
-    "connection, location, error_type",
+    "api_urls, location, error_type",
     [
-        pytest.param({}, ("connection", "base_url"), "missing", id="missing-url"),
-        pytest.param({"base_url": ""}, ("connection", "base_url"), "url_parsing", id="empty-url"),
-        pytest.param({"base_url": "not a URL"}, ("connection", "base_url"), "url_parsing", id="invalid-url"),
-        pytest.param(
-            {"base_url": "ftp://llm.example/v1"}, ("connection", "base_url"), "url_scheme", id="unsupported-scheme"
-        ),
-        pytest.param(
-            {"base_url": "https://llm.example/v1", "unexpected": True},
-            ("connection", "unexpected"),
-            "extra_forbidden",
-            id="unknown-connection-field",
+        ({}, (), "value_error"),
+        ({"responses": ""}, ("api_urls", "responses"), "url_parsing"),
+        ({"responses": "not a URL"}, ("api_urls", "responses"), "url_parsing"),
+        ({"responses": "ftp://llm.example/v1"}, ("api_urls", "responses"), "url_scheme"),
+        (
+            {"responses": "https://llm.example/v1", "unexpected": "https://llm.example/v1"},
+            ("api_urls", "unexpected", "[key]"),
+            "literal_error",
         ),
     ],
 )
-def test_rejects_invalid_connections(configuration, connection, location, error_type):
-    configuration["connection"] = connection
-
+def test_rejects_invalid_api_urls(configuration, api_urls, location, error_type):
+    configuration["api_urls"] = api_urls
     with pytest.raises(ValidationError) as caught:
-        Configuration.model_validate_json(json.dumps(configuration))
-
+        Configuration.model_validate(configuration)
     assert caught.value.errors()[0]["loc"] == location
     assert caught.value.errors()[0]["type"] == error_type
 
@@ -131,7 +126,7 @@ def test_rejects_invalid_connections(configuration, connection, location, error_
     [
         pytest.param([], "too_short", id="empty-list"),
         pytest.param({"model": "primary"}, "list_type", id="object-instead-of-list"),
-        pytest.param(["primary"], "dict_type", id="string-instead-of-request"),
+        pytest.param(["primary"], "model_type", id="string-instead-of-request"),
         pytest.param([{}], "value_error", id="t-model"),
         pytest.param([{"model": ""}], "value_error", id="empty-model"),
         pytest.param([{"model": "  "}], "value_error", id="blank-model"),
@@ -143,7 +138,14 @@ def test_rejects_invalid_connections(configuration, connection, location, error_
 )
 @pytest.mark.parametrize("stage", ["lines", "quantities", "claims"])
 def test_rejects_invalid_stage_attempts(configuration, stage, attempts, error_type):
-    configuration[stage] = attempts
+    configuration[stage] = (
+        [
+            {"api": "responses", "settings": settings} if isinstance(settings, dict) else settings
+            for settings in attempts
+        ]
+        if isinstance(attempts, list)
+        else attempts
+    )
 
     with pytest.raises(ValidationError) as caught:
         Configuration.model_validate_json(json.dumps(configuration))
@@ -161,3 +163,49 @@ def test_rejects_unknown_configuration_fields(configuration, field):
 
     assert caught.value.errors()[0]["loc"] == (field,)
     assert caught.value.errors()[0]["type"] == "extra_forbidden"
+
+
+def test_rejects_unknown_api(configuration):
+    configuration["lines"][0]["api"] = "unknown"
+
+    with pytest.raises(ValidationError, match="Input should be"):
+        Configuration.model_validate(configuration)
+
+
+@pytest.mark.parametrize("stage", ["quantities", "claims"])
+def test_rejects_decisions_for_unsupported_stages(configuration, stage):
+    configuration["api_urls"]["decisions"] = "https://example.invalid/decisions"
+    configuration[stage][0]["api"] = "decisions"
+
+    with pytest.raises(ValidationError, match="Decisions is only supported for lines"):
+        Configuration.model_validate(configuration)
+
+
+def test_accepts_decisions_with_named_connection(configuration):
+    configuration["api_urls"]["decisions"] = "https://example.invalid/alpha"
+    configuration["lines"][0]["api"] = "decisions"
+    loaded = Configuration.model_validate(configuration)
+    assert loaded.model_dump(mode="json") == configuration
+
+
+def test_requires_connection_for_selected_api(configuration):
+    configuration["lines"][0]["api"] = "decisions"
+    with pytest.raises(ValidationError, match="No connection configured"):
+        Configuration.model_validate(configuration)
+
+
+def test_rejects_attempt_url_override(configuration):
+    configuration["lines"][0]["url"] = "https://example.invalid/v1"
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        Configuration.model_validate(configuration)
+
+
+@pytest.mark.parametrize("field", ["api", "settings"])
+def test_requires_attempt_fields(configuration, field):
+    del configuration["lines"][0][field]
+
+    with pytest.raises(ValidationError) as caught:
+        Configuration.model_validate(configuration)
+
+    assert caught.value.errors()[0]["loc"] == ("lines", 0, field)
+    assert caught.value.errors()[0]["type"] == "missing"

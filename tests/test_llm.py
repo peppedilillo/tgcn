@@ -23,7 +23,7 @@ from gcn_circular_parser import reported
 from gcn_circular_parser.llm import _LineAnnotation
 from gcn_circular_parser.llm import _LineAnnotations
 from gcn_circular_parser.llm import _Quantities
-from gcn_circular_parser.llm import annotate_lines
+from gcn_circular_parser.llm import annotate_lines_responses
 from gcn_circular_parser.llm import extract_quantities
 from gcn_circular_parser.segmenter import AnnotatedLine
 from gcn_circular_parser.segmenter import Line
@@ -164,7 +164,12 @@ def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch
         createdOn=1767225600000,
         body="\n".join(segment.value for segment in segments),
     )
-    parser = Parser(Configuration.model_validate(configuration_data() | {"claims": [{"model": "claims"}]}), "key")
+    parser = Parser(
+        Configuration.model_validate(
+            configuration_data() | {"claims": [{"api": "responses", "settings": {"model": "claims"}}]}
+        ),
+        "key",
+    )
     monkeypatch.setattr(Parser, "annotate_lines", lambda *args, **kwargs: [])
     monkeypatch.setattr(segmenter, "segment_lines", lambda *args: segments)
     install_openai(
@@ -375,7 +380,11 @@ def test_claim_reference_failures_appear_in_callback_metadata(monkeypatch, claim
 @pytest.mark.parametrize(
     "operation, input_value, parsed",
     [
-        (annotate_lines, [Line(id=0, value="A line")], _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")])),
+        (
+            annotate_lines_responses,
+            [Line(id=0, value="A line")],
+            _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")]),
+        ),
         (
             extract_test_quantities,
             [Segment(reference=(0, 0), id=0, value="A segment", kind="other")],
@@ -595,7 +604,7 @@ def test_requests_structured_line_annotations(monkeypatch):
         Line(id=1, value="key | value"),
     ]
 
-    annotations = annotate_lines(lines, client=CLIENT, settings=SETTINGS)
+    annotations = annotate_lines_responses(lines, client=CLIENT, settings=SETTINGS)
 
     assert annotations == [
         AnnotatedLine(id=0, value="First", kind="other"),
@@ -610,7 +619,7 @@ def test_rejects_a_response_without_parsed_annotations(monkeypatch):
     install_openai(monkeypatch, None)
 
     with pytest.raises(llm.ModelOutputError, match="no structured output"):
-        annotate_lines([Line(id=0, value="A line")], client=CLIENT, settings=SETTINGS)
+        annotate_lines_responses([Line(id=0, value="A line")], client=CLIENT, settings=SETTINGS)
 
 
 def test_rejects_duplicate_input_line_ids():
@@ -618,7 +627,7 @@ def test_rejects_duplicate_input_line_ids():
     lines = [Line(id=0, value="First"), Line(id=0, value="Second")]
 
     with pytest.raises(ValueError, match="IDs must be unique"):
-        annotate_lines(lines, client=CLIENT, settings=SETTINGS)
+        annotate_lines_responses(lines, client=CLIENT, settings=SETTINGS)
 
 
 @pytest.mark.parametrize(
@@ -647,7 +656,9 @@ def test_rejects_incomplete_or_invalid_line_annotations(
     install_openai(monkeypatch, parsed)
 
     with pytest.raises(ValueError, match="every circular line|expected schema"):
-        annotate_lines([Line(id=0, value="First"), Line(id=1, value="Second")], client=CLIENT, settings=SETTINGS)
+        annotate_lines_responses(
+            [Line(id=0, value="First"), Line(id=1, value="Second")], client=CLIENT, settings=SETTINGS
+        )
 
 
 def test_requests_structured_quantities_from_segments(monkeypatch):
@@ -1225,7 +1236,7 @@ def test_retry_composes_with_line_annotation(monkeypatch):
     fallback = {"model": "fallback"}
     summaries = []
 
-    result = llm.retry(annotate_lines, retry_settings=[fallback])(
+    result = llm.retry(annotate_lines_responses, retry_settings=[fallback])(
         [Line(id=0, value="A line")],
         on_call=summaries.append,
         client=CLIENT,
@@ -1240,7 +1251,7 @@ def test_retry_composes_with_line_annotation(monkeypatch):
 @pytest.mark.parametrize(
     ("operation", "input_value", "schema"),
     [
-        (annotate_lines, [Line(id=0, value="A line")], _LineAnnotations),
+        (annotate_lines_responses, [Line(id=0, value="A line")], _LineAnnotations),
         (extract_test_quantities, [Segment(reference=(0, 0), id=0, value="A segment", kind="other")], _Quantities),
     ],
 )
@@ -1262,7 +1273,7 @@ def test_output_schema_errors_share_a_public_type(monkeypatch, operation, input_
 @pytest.mark.parametrize(
     ("operation", "input_value"),
     [
-        (annotate_lines, [Line(id=0, value="A line")]),
+        (annotate_lines_responses, [Line(id=0, value="A line")]),
         (extract_test_quantities, [Segment(reference=(0, 0), id=0, value="A segment", kind="other")]),
     ],
 )
@@ -1280,7 +1291,7 @@ def test_unexpected_parsing_errors_are_not_reclassified(monkeypatch, operation, 
 @pytest.mark.parametrize(
     ("operation", "item"),
     [
-        (annotate_lines, Line(id=0, value="A line")),
+        (annotate_lines_responses, Line(id=0, value="A line")),
         (extract_test_quantities, Segment(reference=(0, 0), id=0, value="A segment", kind="other")),
     ],
 )
@@ -1297,7 +1308,7 @@ def test_empty_lines_skip_model_calls_and_reporting(monkeypatch):
     monkeypatch.setattr(llm, "OpenAI", lambda **kwargs: pytest.fail("No client needed"))
     summaries = []
 
-    assert annotate_lines([], on_call=summaries.append, client=CLIENT, settings=SETTINGS) == []
+    assert annotate_lines_responses([], on_call=summaries.append, client=CLIENT, settings=SETTINGS) == []
     assert summaries == []
 
 

@@ -56,11 +56,11 @@ class Circular(BaseModel):
             return cls.from_json(response.read())
 
 
-def annotate_lines(
+def annotate_lines_responses(
     circular: Circular,
     *,
     client: llm.Client,
-    settings: llm.RequestSettings,
+    settings: dict,
     on_call: Callable[[llm.Meta], None] | None = None,
 ) -> list[AnnotatedLine]:
     """Annotate the original body lines of a circular.
@@ -75,7 +75,29 @@ def annotate_lines(
         Annotated lines preserving their original order, IDs, and text.
     """
     lines = [Line(id=index, value=value) for index, value in enumerate(circular.body.splitlines())]
-    return llm.annotate_lines(lines, client=client, settings=settings, on_call=on_call)
+    return llm.annotate_lines_responses(lines, client=client, settings=settings, on_call=on_call)
+
+
+def annotate_lines_decisions(
+    circular: Circular,
+    *,
+    client: llm.Client,
+    settings: dict,
+    on_call: Callable[[llm.Meta], None] | None = None,
+) -> list[AnnotatedLine]:
+    """Annotate the original body lines through the Decisions API.
+
+    Args:
+        circular: Source circular.
+        client: Connection URL and API key.
+        settings: Model request parameters.
+        on_call: Optional call-summary callback. Exceptions propagate.
+
+    Returns:
+        Annotated lines preserving their original order, IDs, and text.
+    """
+    lines = [Line(id=index, value=value) for index, value in enumerate(circular.body.splitlines())]
+    return llm.annotate_lines_decisions(lines, client=client, settings=settings, on_call=on_call)
 
 
 def extract_quantities(
@@ -83,7 +105,7 @@ def extract_quantities(
     segments: list[Segment],
     *,
     client: llm.Client,
-    settings: llm.RequestSettings,
+    settings: dict,
     on_call: Callable[[llm.Meta], None] | None = None,
 ) -> list[reported.Quantity]:
     """Extract quantities using the circular header and supplied segments.
@@ -132,7 +154,7 @@ def extract_claims(
     quantities: list[reported.Quantity],
     *,
     client: llm.Client,
-    settings: llm.RequestSettings,
+    settings: dict,
     on_call: Callable[[llm.Meta], None] | None = None,
 ) -> list[claims.Claim[reported.Quantity]]:
     """Extract claims using the circular header, segments, and quantities.

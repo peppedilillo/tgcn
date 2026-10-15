@@ -90,7 +90,7 @@ def test_downloads_and_prints_a_normalized_circular(config_path, monkeypatch):
     monkeypatch.setattr(circulars, "urlopen", fake_urlopen)
     monkeypatch.setattr(
         circulars,
-        "annotate_lines",
+        "annotate_lines_responses",
         lambda circular, **kwargs: annotated_lines(),
     )
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: annotated[2])
@@ -115,7 +115,7 @@ def test_reads_a_circular_from_standard_input(config_path, monkeypatch):
     """A dash passes standard-input JSON to extraction and normalization."""
     monkeypatch.setattr(
         circulars,
-        "annotate_lines",
+        "annotate_lines_responses",
         lambda circular, **kwargs: annotated_lines(),
     )
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: quantity_circular()[2])

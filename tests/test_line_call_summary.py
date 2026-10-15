@@ -38,9 +38,9 @@ def call(monkeypatch):
     summaries = []
 
     def invoke():
-        return llm.annotate_lines(
+        return llm.annotate_lines_responses(
             [Line(id=0, value="Original text")],
-            client=llm.Client(base_url="https://example.invalid", api_key="test"),
+            client=llm.Client(base_url="https://example.invalid/v1", api_key="test"),
             settings={"model": "test"},
             on_call=summaries.append,
         )

@@ -12,7 +12,7 @@ config_option = click.option(
     "config_path",
     required=True,
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
-    help="JSON configuration containing the connection and stage attempts.",
+    help="JSON configuration containing API connections and stage attempts.",
 )
 
 

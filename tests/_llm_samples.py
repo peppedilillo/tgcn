@@ -2,16 +2,16 @@
 
 from gcn_circular_parser.llm import Client
 
-CLIENT = Client("https://example.invalid", "test-key")
+CLIENT = Client("https://example.invalid/v1", "test-key")
 SETTINGS = {"model": "test-model"}
 
 
 def configuration_data():
     """Return independent settings for the two parsing stages."""
     return {
-        "connection": {"base_url": "https://llm.example/v1"},
-        "lines": [{"model": "line-model"}],
-        "quantities": [{"model": "quantity-model"}],
+        "api_urls": {"responses": "https://llm.example/v1"},
+        "lines": [{"api": "responses", "settings": {"model": "line-model"}}],
+        "quantities": [{"api": "responses", "settings": {"model": "quantity-model"}}],
     }
 
 

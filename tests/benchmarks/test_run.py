@@ -21,7 +21,7 @@ from gcn_circular_tools.benchmarks import run
 @pytest.fixture(autouse=True)
 def llm_configuration(monkeypatch):
     """Provide deterministic annotations for benchmark jobs."""
-    monkeypatch.setattr(circulars, "annotate_lines", annotated)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotated)
 
 
 def write_jsonl(path, records):
@@ -87,7 +87,7 @@ def test_lines_writes_annotated_jsonl(config_path, tmp_path, monkeypatch):
         [circular_record(1, "First\nSecond")],
         [circular_record(2)],
     )
-    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: annotated(circular))
+    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda circular, **kwargs: annotated(circular))
 
     result = invoke_run(config_path, *paths)
 
@@ -110,7 +110,7 @@ def test_lines_writes_annotated_jsonl(config_path, tmp_path, monkeypatch):
 def test_lines_accepts_a_single_circular_source(config_path, tmp_path, monkeypatch):
     """The variadic circular-source argument accepts one source file."""
     manifest, randomized, _ = benchmark_paths(tmp_path, [1], [circular_record(1)])
-    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: annotated(circular))
+    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda circular, **kwargs: annotated(circular))
 
     result = invoke_run(config_path, manifest, randomized)
 
@@ -125,7 +125,7 @@ def test_lines_emits_every_manifest_record_in_order(config_path, tmp_path, monke
         [2, 1, 3],
         [circular_record(identifier) for identifier in [1, 2, 3]],
     )
-    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: annotated(circular))
+    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda circular, **kwargs: annotated(circular))
 
     result = invoke_run(config_path, *paths)
 
@@ -142,7 +142,7 @@ def test_lines_allows_duplicate_manifest_records_when_requested(config_path, tmp
         calls.append(circular.circularId)
         return annotated(circular)
 
-    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
+    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda circular, **kwargs: fake_annotation(circular))
 
     rejected = invoke_run(config_path, manifest, randomized)
     accepted = invoke_run(config_path, manifest, randomized, "--allow-duplicate")
@@ -171,7 +171,7 @@ def test_lines_reads_a_filtered_manifest_from_standard_input(config_path, tmp_pa
         attempted.append(circular.circularId)
         return annotated(circular)
 
-    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
+    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda circular, **kwargs: fake_annotation(circular))
 
     result = invoke_run(config_path, "-", circulars_path, standard_input=manifest)
 
@@ -220,7 +220,7 @@ def test_lines_preserves_manifest_order_after_out_of_order_completions(config_pa
         completion_order.append(circular.circularId)
         return annotated(circular)
 
-    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
+    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda circular, **kwargs: fake_annotation(circular))
 
     result = invoke_run(config_path, *paths, "--batch-size", "2")
 
@@ -291,7 +291,7 @@ def test_lines_emits_null_for_failed_requests_and_monitors_stderr(config_path, t
             raise RuntimeError("request timed out")
         return annotated(circular)
 
-    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
+    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda circular, **kwargs: fake_annotation(circular))
 
     result = invoke_run(config_path, *paths)
 
@@ -378,7 +378,9 @@ def test_quantities_reuse_validated_precomputed_lines(config_path, tmp_path, mon
     )
     captured = []
     monkeypatch.setattr(
-        circulars, "annotate_lines", lambda circular, **kwargs: pytest.fail("precomputed lines should be used")
+        circulars,
+        "annotate_lines_responses",
+        lambda circular, **kwargs: pytest.fail("precomputed lines should be used"),
     )
     monkeypatch.setattr(
         circulars, "extract_quantities", lambda circular, segments, **_context: captured.append(segments) or []
@@ -410,7 +412,7 @@ def test_quantities_annotate_contextually_without_lines_file(config_path, tmp_pa
         attempted.append(circular.circularId)
         return annotated(circular)
 
-    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
+    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda circular, **kwargs: fake_annotation(circular))
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **_context: [])
 
     result = invoke_quantities(config_path, manifest, randomized)
@@ -436,7 +438,7 @@ def test_quantities_serialize_flux_integration_windows(config_path, tmp_path, mo
         duration_unit=units.UnitTime.SECOND,
     )
     extracted = flux(0, integration_window=interval)
-    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: annotated(circular))
+    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda circular, **kwargs: annotated(circular))
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **_context: [extracted])
 
     result = invoke_quantities(config_path, manifest, randomized)
@@ -632,7 +634,7 @@ def test_quantities_preserve_order_and_continue_after_annotation_and_quantity_fa
             raise RuntimeError("quantity timed out")
         return []
 
-    monkeypatch.setattr(circulars, "annotate_lines", lambda circular, **kwargs: fake_annotation(circular))
+    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda circular, **kwargs: fake_annotation(circular))
     monkeypatch.setattr(circulars, "extract_quantities", fake_extract)
 
     result = invoke_quantities(config_path, manifest, randomized)
@@ -682,7 +684,7 @@ def test_saved_lines_do_not_require_an_annotation_model(config_path, tmp_path, m
             }
         ],
     )
-    monkeypatch.setattr(circulars, "annotate_lines", lambda _: pytest.fail("Saved lines should be used"))
+    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda _: pytest.fail("Saved lines should be used"))
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: [])
 
     result = invoke_quantities(config_path, *paths, "--lines", lines_path)
@@ -726,7 +728,7 @@ def test_empty_saved_lines_remain_a_successful_empty_result(config_path, tmp_pat
     paths = benchmark_paths(tmp_path, [1], [circular_record(1, "")])
     lines_path = tmp_path / "lines.jsonl"
     write_jsonl(lines_path, [{"circularId": 1, "lines": []}])
-    monkeypatch.setattr(circulars, "annotate_lines", lambda _: pytest.fail("Saved lines should be used"))
+    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda _: pytest.fail("Saved lines should be used"))
 
     result = invoke_quantities(config_path, *paths, "--lines", lines_path)
 
@@ -763,7 +765,7 @@ def call_summary(*, success=True, response_id="response", error=None):
         success=success,
         elapsed_seconds=1.25,
         response_id=response_id,
-        base_url="https://example.invalid/v1",
+        base_url="https://example.invalid/v1/responses",
         settings={"model": "test"},
         usage=llm.TokenUsage(input=100, output=20, cached_input=10),
         error=error,
@@ -787,7 +789,7 @@ def test_lines_serializes_complete_call_summaries(config_path, tmp_path, monkeyp
             on_call(summary)
         return annotated(circular)
 
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     result = invoke_run(config_path, *paths)
 
     assert result.exit_code == 0
@@ -820,7 +822,7 @@ def test_quantities_retains_call_history_on_success_or_failure(config_path, tmp_
         record_call("quantities", on_call)
         return []
 
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
     result = invoke_quantities(config_path, *paths)
     assert result.exit_code == 0
@@ -842,7 +844,7 @@ def test_failed_line_job_keeps_its_summary(config_path, tmp_path, monkeypatch):
         on_call(call_summary(success=False))
         raise RuntimeError("failed request")
 
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     result = invoke_run(config_path, *paths)
     assert result.exit_code == 0
     record = json.loads(result.stdout)
@@ -906,7 +908,7 @@ def test_runner_keeps_both_annotation_attempts(config_path, tmp_path, monkeypatc
     """Both benchmark commands repair annotation and retain its call history."""
     configuration = json.loads(config_path.read_text())
     for stage in ("lines", "quantities"):
-        configuration[stage].append({"model": "repair-model"})
+        configuration[stage].append({"api": "responses", "settings": {"model": "repair-model"}})
     config_path.write_text(json.dumps(configuration))
     paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
     attempts = []
@@ -920,7 +922,7 @@ def test_runner_keeps_both_annotation_attempts(config_path, tmp_path, monkeypatc
             raise llm.ModelOutputError("Bad annotation")
         return annotated(circular)
 
-    monkeypatch.setattr(circulars, "annotate_lines", annotate)
+    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", lambda circular, segments, **kwargs: [])
     result = command(config_path, *paths)
 
@@ -936,7 +938,7 @@ def test_runner_repairs_quantities_from_saved_lines(config_path, tmp_path, monke
     """Saved annotations skip the model while both extraction attempts persist."""
     configuration = json.loads(config_path.read_text())
     for stage in ("lines", "quantities"):
-        configuration[stage].append({"model": "repair-model"})
+        configuration[stage].append({"api": "responses", "settings": {"model": "repair-model"}})
     config_path.write_text(json.dumps(configuration))
     paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
     lines_path = tmp_path / "lines.jsonl"
@@ -952,7 +954,7 @@ def test_runner_repairs_quantities_from_saved_lines(config_path, tmp_path, monke
             raise llm.ModelOutputError("Bad quantity")
         return []
 
-    monkeypatch.setattr(circulars, "annotate_lines", lambda *args, **kwargs: pytest.fail("Use saved lines"))
+    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda *args, **kwargs: pytest.fail("Use saved lines"))
     monkeypatch.setattr(circulars, "extract_quantities", extract)
     result = invoke_quantities(config_path, *paths, "--lines", lines_path)
 
