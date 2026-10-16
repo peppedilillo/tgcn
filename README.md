@@ -53,7 +53,7 @@ parsed = parser.parse(circular)
 set -a
 source .secrets
 set +a
-model_config=benchmarks/configs/gpt-6-luna.json
+model_config=benchmarks/configs/cheap.json
 
 # run display, report, and segment tools by GCN circular ID
 uv run print 45521
