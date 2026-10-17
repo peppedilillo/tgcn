@@ -5,19 +5,20 @@ supporting segments in the original circular body. Offsets count Python
 characters, and each end is exclusive.
 """
 
-from dataclasses import dataclass, replace
+from collections.abc import Iterable
 from datetime import date as calendar_date
 from datetime import timedelta
 from datetime import timezone
 from datetime import tzinfo
 from decimal import Decimal, ROUND_FLOOR
 from functools import partial
-from typing import Callable, Literal
+from typing import Annotated, Callable, Literal, Self
 
 from astropy.time import Time
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer, model_validator
 
-from . import reported
-from ._repr import CompactRepr
+from . import claims, reported
+from ._repr import model_repr, model_str, model_rich_repr
 from .instruments import Instrument
 from .segmenter import Segment
 from .units import angle_to_degree
@@ -29,37 +30,75 @@ from .units import frequency_to_ghz
 from .units import radio_flux_to_jy
 
 
-@dataclass(frozen=True, repr=False)
-class Uncertainty(CompactRepr):
+def _read_timezone(value: object) -> tzinfo:
+    """Read a fixed UTC offset in seconds, or retain a Python time zone."""
+    if isinstance(value, tzinfo):
+        return value
+    if type(value) is not int:
+        raise ValueError("Timezone must be an integer UTC offset in seconds.")
+    if not -86400 < value < 86400:
+        raise ValueError("Timezone offset must be less than 24 hours.")
+    return timezone(timedelta(seconds=value))
+
+
+def _write_timezone(value: tzinfo) -> int:
+    """Serialize a fixed time zone without rounding its UTC offset."""
+    offset = value.utcoffset(None)
+    if offset is None or offset % timedelta(seconds=1):
+        raise ValueError("Timezone must have a fixed whole-second UTC offset.")
+    return offset // timedelta(seconds=1)
+
+
+_TimeZone = Annotated[
+    tzinfo,
+    BeforeValidator(_read_timezone, json_schema_input_type=int),
+    PlainSerializer(_write_timezone, return_type=int, when_used="json"),
+]
+
+
+class _Model(BaseModel):
+    """An immutable normalized value with standard Pydantic interfaces."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    __repr__ = model_repr
+    __str__ = model_str
+    __rich_repr__ = model_rich_repr
+
+
+class Uncertainty(_Model):
     upper: Decimal
     lower: Decimal
 
 
-@dataclass(frozen=True, repr=False)
-class Confidence(CompactRepr):
+class Confidence(_Model):
     kind: Literal["percent", "sigma"]
     value: Decimal
 
 
-@dataclass(frozen=True, repr=False)
-class EnergyBand(CompactRepr):
+class EnergyBand(_Model):
     """Energy boundaries in keV."""
 
     start: Decimal | None = None
     end: Decimal | None = None
 
-    def __post_init__(self) -> None:
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
         if self.start is None and self.end is None:
             raise ValueError("Energy band requires at least one boundary.")
+        return self
 
 
-@dataclass(frozen=True, repr=False)
-class CalendarTime(CompactRepr):
+class CalendarTime(_Model):
     """A date, clock time, or both, preserving unstated components as None.
 
     A date may omit its year, and a clock may omit its seconds. A date alone
     does not imply midnight.
     """
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    type: Literal["CalendarTime"] = "CalendarTime"
 
     year: int | None = None
     month: int | None = None
@@ -67,9 +106,10 @@ class CalendarTime(CompactRepr):
     hour: int | None = None
     minute: int | None = None
     second: Decimal | None = None
-    timezone: tzinfo | None = None
+    timezone: _TimeZone | None = None
 
-    def __post_init__(self) -> None:
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
         if (self.month is None) != (self.day is None):
             raise ValueError("Month and day must appear together.")
         if self.year is not None and self.month is None:
@@ -91,17 +131,18 @@ class CalendarTime(CompactRepr):
             raise ValueError("Minute must be between 0 and 59.")
         if self.second is not None and (not self.second.is_finite() or not 0 <= self.second < 60):
             raise ValueError("Seconds must be finite and between 0 inclusive and 60 exclusive.")
+        return self
 
 
-@dataclass(frozen=True, repr=False)
-class DetectionTime(CompactRepr):
+class DetectionTime(_Model):
+    type: Literal["DetectionTime"] = "DetectionTime"
+
     value: CalendarTime
     instruments: tuple[Instrument, ...]
     reference: tuple[tuple[int, int], ...] = ()
 
 
-@dataclass(frozen=True, repr=False)
-class _Duration(CompactRepr):
+class _Duration(_Model):
     """Value and uncertainties in seconds, energies in keV."""
 
     value: Decimal
@@ -114,57 +155,47 @@ class _Duration(CompactRepr):
     reference: tuple[tuple[int, int], ...] = ()
 
 
-@dataclass(frozen=True, repr=False)
 class T90(_Duration):
-    pass
+    type: Literal["T90"] = "T90"
 
 
-@dataclass(frozen=True, repr=False)
 class T50(_Duration):
-    pass
+    type: Literal["T50"] = "T50"
 
 
-@dataclass(frozen=True, repr=False)
-class RelativeTime(CompactRepr):
+class RelativeTime(_Model):
     """A signed offset in seconds from an optional unresolved reference.
 
     Positive offsets are after the reference; negative offsets are before it.
     Months and years use the fixed Julian conversions defined in units.
     """
 
+    type: Literal["RelativeTime"] = "RelativeTime"
+
     offset: Decimal
     t0: CalendarTime | None = None
 
 
-@dataclass(frozen=True, repr=False)
-class Magnitude(CompactRepr):
+type _Time = Annotated[CalendarTime | RelativeTime, Field(discriminator="type")]
+
+
+class Magnitude(_Model):
+    type: Literal["Magnitude"] = "Magnitude"
+
     value: Decimal
     uncertainty: Uncertainty | None
     band: str | None
     system: Literal["ab", "vega"] | None
-    time: CalendarTime | RelativeTime | None
+    time: _Time | None
     time_role: Literal["start", "midpoint"] | None
     confidence: Confidence | None
     instruments: tuple[Instrument, ...]
     reference: tuple[tuple[int, int], ...] = ()
 
 
-@dataclass(frozen=True, repr=False)
-class UpperLimit[T](CompactRepr):
-    """An upper limit on the underlying physical signal.
+class Redshift(_Model):
+    type: Literal["Redshift"] = "Redshift"
 
-    For magnitudes this bounds brightness, not the numerical magnitude value.
-    """
-
-    quantity: T
-
-    @property
-    def reference(self) -> tuple[tuple[int, int], ...]:
-        return self.quantity.reference
-
-
-@dataclass(frozen=True, repr=False)
-class Redshift(CompactRepr):
     value: Decimal
     uncertainty: Uncertainty | None
     method: Literal["spectroscopic", "photometric"] | None
@@ -184,35 +215,35 @@ class Redshift(CompactRepr):
         return self.uncertainty.lower
 
 
-@dataclass(frozen=True, repr=False)
-class TimeBounds(CompactRepr):
-    start: CalendarTime | RelativeTime | None = None
-    end: CalendarTime | RelativeTime | None = None
+class TimeBounds(_Model):
+    start: _Time | None = None
+    end: _Time | None = None
 
-    def __post_init__(self) -> None:
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
         if self.start is None and self.end is None:
             raise ValueError("Time bounds require at least one boundary.")
+        return self
 
 
-@dataclass(frozen=True, repr=False)
-class FrequencyRange(CompactRepr):
+class FrequencyRange(_Model):
     """Observing frequency boundaries in GHz."""
 
     start: Decimal
     end: Decimal
 
 
-@dataclass(frozen=True, repr=False)
-class ImageRMS(CompactRepr):
+class ImageRMS(_Model):
     """Image noise in Jy or Jy/beam, independent of source uncertainty."""
 
     value: Decimal
     unit: Literal[UnitRadioFlux.JANSKY, UnitRadioFlux.JANSKY_PER_BEAM]
 
 
-@dataclass(frozen=True, repr=False)
-class RadioFlux(CompactRepr):
+class RadioFlux(_Model):
     """Radio flux density in Jy or Jy/beam, with observing frequency in GHz."""
+
+    type: Literal["RadioFlux"] = "RadioFlux"
 
     value: Decimal
     unit: Literal[UnitRadioFlux.JANSKY, UnitRadioFlux.JANSKY_PER_BEAM]
@@ -220,15 +251,16 @@ class RadioFlux(CompactRepr):
     measurement: Literal["peak", "integrated"] | None
     frequency: Decimal | FrequencyRange | None
     rms: ImageRMS | None
-    time: CalendarTime | RelativeTime | None
+    time: _Time | None
     time_role: Literal["start", "midpoint"] | None
     confidence: Confidence | None
     instruments: tuple[Instrument, ...]
     reference: tuple[tuple[int, int], ...] = ()
 
 
-@dataclass(frozen=True, repr=False)
-class HEFlux(CompactRepr):
+class HEFlux(_Model):
+    type: Literal["HEFlux"] = "HEFlux"
+
     value: Decimal
     unit: UnitFlux
     uncertainty: Uncertainty | None
@@ -242,8 +274,9 @@ class HEFlux(CompactRepr):
     reference: tuple[tuple[int, int], ...] = ()
 
 
-@dataclass(frozen=True, repr=False)
-class HEFluence(CompactRepr):
+class HEFluence(_Model):
+    type: Literal["HEFluence"] = "HEFluence"
+
     value: Decimal
     uncertainty: Uncertainty | None
     energy_band: EnergyBand | None
@@ -254,49 +287,78 @@ class HEFluence(CompactRepr):
     reference: tuple[tuple[int, int], ...] = ()
 
 
+type _LimitedQuantity = Annotated[Magnitude | HEFlux | RadioFlux, Field(discriminator="type")]
+
+
+class UpperLimit[T = _LimitedQuantity](_Model):
+    """An upper limit on the underlying physical signal.
+
+    For magnitudes this bounds brightness, not the numerical magnitude value.
+    Without a type parameter, accept magnitudes, high-energy fluxes, and
+    radio fluxes.
+    """
+
+    type: Literal["UpperLimit"] = "UpperLimit"
+
+    quantity: T
+
+    @classmethod
+    def model_parametrized_name(cls, params: tuple[type, ...]) -> str:
+        # Rich uses the runtime class name rather than our compact repr.
+        return "UpperLimit"
+
+    @property
+    def reference(self) -> tuple[tuple[int, int], ...]:
+        return self.quantity.reference
+
+
 def _require_finite(value: Decimal, name: str) -> None:
     if not value.is_finite():
         raise ValueError(f"{name} must be finite.")
 
 
-@dataclass(frozen=True, repr=False)
-class SkyPosition(CompactRepr):
+class SkyPosition(_Model):
     """Equatorial coordinates in decimal degrees in an unspecified frame."""
 
     ra: Decimal
     dec: Decimal
 
-    def __post_init__(self) -> None:
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
         _require_finite(self.ra, "Right ascension")
         _require_finite(self.dec, "Declination")
         if not 0 <= self.ra < 360:
             raise ValueError("Right ascension must be between 0 inclusive and 360 exclusive.")
         if not -90 <= self.dec <= 90:
             raise ValueError("Declination must be between -90 and 90.")
+        return self
 
 
-@dataclass(frozen=True, repr=False)
-class Point(CompactRepr):
+class Point(_Model):
     """A single equatorial position, without an extent."""
+
+    type: Literal["Point"] = "Point"
 
     position: SkyPosition
 
 
-@dataclass(frozen=True, repr=False)
-class Circle(CompactRepr):
+class Circle(_Model):
     """A region within an angular radius of its position, in degrees."""
+
+    type: Literal["Circle"] = "Circle"
 
     position: SkyPosition
     radius: Decimal
 
-    def __post_init__(self) -> None:
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
         _require_finite(self.radius, "Circle radius")
         if not 0 < self.radius <= 180:
             raise ValueError("Circle radius must be greater than 0 and at most 180 degrees.")
+        return self
 
 
-@dataclass(frozen=True, repr=False)
-class Rectangle(CompactRepr):
+class Rectangle(_Model):
     """A coordinate-aligned region around a position.
 
     Offsets are non-negative magnitudes in degrees of RA or declination,
@@ -304,13 +366,16 @@ class Rectangle(CompactRepr):
     coordinate; plus offsets add to it. RA offsets are retained without wrapping.
     """
 
+    type: Literal["Rectangle"] = "Rectangle"
+
     position: SkyPosition
     ra_minus: Decimal
     ra_plus: Decimal
     dec_minus: Decimal
     dec_plus: Decimal
 
-    def __post_init__(self) -> None:
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
         for name, value in (
             ("RA minus offset", self.ra_minus),
             ("RA plus offset", self.ra_plus),
@@ -320,22 +385,25 @@ class Rectangle(CompactRepr):
             _require_finite(value, name)
             if value < 0:
                 raise ValueError(f"{name} must be non-negative.")
+        return self
 
 
-@dataclass(frozen=True, repr=False)
-class Ellipse(CompactRepr):
+class Ellipse(_Model):
     """An elliptical region with semi-axis lengths in degrees.
 
     Orientation is the semi-major axis angle from north through east in
     [0, 180) degrees. None means the orientation was not reported.
     """
 
+    type: Literal["Ellipse"] = "Ellipse"
+
     position: SkyPosition
     semi_major: Decimal
     semi_minor: Decimal
     orientation: Decimal | None
 
-    def __post_init__(self) -> None:
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
         _require_finite(self.semi_major, "Ellipse semi-major axis")
         _require_finite(self.semi_minor, "Ellipse semi-minor axis")
         if self.semi_major <= 0 or self.semi_minor <= 0:
@@ -346,35 +414,41 @@ class Ellipse(CompactRepr):
             _require_finite(self.orientation, "Ellipse orientation")
             if not 0 <= self.orientation < 180:
                 raise ValueError("Ellipse orientation must be between 0 inclusive and 180 exclusive.")
+        return self
 
 
-@dataclass(frozen=True, repr=False)
-class Polygon(CompactRepr):
+class Polygon(_Model):
     """An ordered sequence of sky vertices with implicit closure.
 
     The center is retained only when reported; it is not a computed centroid.
     """
 
+    type: Literal["Polygon"] = "Polygon"
+
     vertices: tuple[SkyPosition, ...]
     center: SkyPosition | None
 
-    def __post_init__(self) -> None:
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
         if len(self.vertices) < 3:
             raise ValueError("Polygon requires at least three vertices.")
+        return self
 
 
-@dataclass(frozen=True, repr=False)
-class Annulus(CompactRepr):
+class Annulus(_Model):
     """A region between inner and outer angular radii in degrees.
 
     The center defines the ring, not an estimated source position.
     """
 
+    type: Literal["Annulus"] = "Annulus"
+
     center: SkyPosition
     inner_radius: Decimal
     outer_radius: Decimal
 
-    def __post_init__(self) -> None:
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
         _require_finite(self.inner_radius, "Annulus inner radius")
         _require_finite(self.outer_radius, "Annulus outer radius")
         if self.inner_radius < 0:
@@ -383,9 +457,10 @@ class Annulus(CompactRepr):
             raise ValueError("Annulus outer radius must be greater than its inner radius.")
         if self.outer_radius > 180:
             raise ValueError("Annulus outer radius must be at most 180 degrees.")
+        return self
 
 
-type Geometry = Point | Circle | Rectangle | Ellipse | Polygon | Annulus
+type Geometry = Annotated[Point | Circle | Rectangle | Ellipse | Polygon | Annulus, Field(discriminator="type")]
 
 
 def _validate_systematic_error(error: Decimal) -> None:
@@ -394,51 +469,62 @@ def _validate_systematic_error(error: Decimal) -> None:
         raise ValueError("Systematic error must be non-negative.")
 
 
-@dataclass(frozen=True, repr=False)
-class RadialSystematic(CompactRepr):
+class RadialSystematic(_Model):
     """A separate radial systematic error in degrees and its confidence."""
+
+    type: Literal["RadialSystematic"] = "RadialSystematic"
 
     error: Decimal
     confidence: Confidence | None = None
 
-    def __post_init__(self) -> None:
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
         _validate_systematic_error(self.error)
+        return self
 
 
-@dataclass(frozen=True, repr=False)
-class SystematicMixtureComponent(CompactRepr):
+class SystematicMixtureComponent(_Model):
     """A Gaussian systematic component with error in degrees and weight in percent."""
 
     error: Decimal
     weight: Decimal
 
-    def __post_init__(self) -> None:
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
         _validate_systematic_error(self.error)
         _require_finite(self.weight, "Systematic component weight")
         if not 0 < self.weight <= 100:
             raise ValueError("Systematic component weight must be greater than 0 and at most 100.")
+        return self
 
 
-@dataclass(frozen=True, repr=False)
-class SystematicMixture(CompactRepr):
+class SystematicMixture(_Model):
     """Gaussian systematic components with their reported percentage weights."""
+
+    type: Literal["SystematicMixture"] = "SystematicMixture"
 
     components: tuple[SystematicMixtureComponent, ...]
 
-    def __post_init__(self) -> None:
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
         if len(self.components) < 2:
             raise ValueError("Systematic mixture requires at least two components.")
+        return self
 
 
-@dataclass(frozen=True, repr=False)
-class Localization(CompactRepr):
+type _Systematics = Annotated[RadialSystematic | SystematicMixture, Field(discriminator="type")]
+
+
+class Localization(_Model):
     """A sky geometry with its reported statistical interpretation and instruments."""
+
+    type: Literal["Localization"] = "Localization"
 
     geometry: Geometry
     confidence: Confidence | None
     error_role: Literal["statistical", "systematic", "combined"] | None
     instruments: tuple[Instrument, ...]
-    systematics: RadialSystematic | SystematicMixture | None = None
+    systematics: _Systematics | None = None
     reference: tuple[tuple[int, int], ...] = ()
 
 
@@ -706,7 +792,15 @@ def _resolve_relative_time(offset: Decimal, t0: CalendarTime | None) -> Calendar
         # this avoids wrapping around midnight when a date is not provided
         return unresolved
 
-    return CalendarTime(year, month, day, int(hours), int(minutes), seconds, t0.timezone)
+    return CalendarTime(
+        year=year,
+        month=month,
+        day=day,
+        hour=int(hours),
+        minute=int(minutes),
+        second=seconds,
+        timezone=t0.timezone,
+    )
 
 
 def _normalize_observation_time(
@@ -833,12 +927,13 @@ def _normalize_radio_flux(quantity: reported.RadioFlux, reference_year: int | No
     uncertainty = _mopt(quantity.uncertainty, _normalize_uncertainty)
     frequency = quantity.frequency
     if isinstance(frequency, reported.FrequencyRange):
-        frequency = FrequencyRange(_normalize_frequency(frequency.start), _normalize_frequency(frequency.end))
+        frequency = FrequencyRange(start=_normalize_frequency(frequency.start), end=_normalize_frequency(frequency.end))
     else:
         frequency = _mopt(frequency, _normalize_frequency)
     rms = quantity.rms
     if rms is not None:
-        rms = ImageRMS(*radio_flux_to_jy(Decimal(rms.value.text), rms.unit))
+        rms_value, rms_unit = radio_flux_to_jy(Decimal(rms.value.text), rms.unit)
+        rms = ImageRMS(value=rms_value, unit=rms_unit)
     return RadioFlux(
         value=Decimal(quantity.value.text) * factor,
         unit=unit,
@@ -916,7 +1011,7 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
     match value:
         case reported.CircleWithSystematicMixture():
             systematics = SystematicMixture(
-                tuple(
+                components=tuple(
                     SystematicMixtureComponent(
                         error=angle_to_degree(Decimal(component.systematic_error.text), component.systematic_unit),
                         weight=Decimal(component.weight.value.text),
@@ -998,22 +1093,10 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
     )
 
 
-# fmt: off
-type Quantity = (
-    Localization
-    | DetectionTime
-    | T90
-    | T50
-    | Magnitude
-    | UpperLimit[Magnitude]
-    | Redshift
-    | HEFlux
-    | UpperLimit[HEFlux]
-    | HEFluence
-    | RadioFlux
-    | UpperLimit[RadioFlux]
-)
-# fmt: on
+type Quantity = Annotated[
+    Localization | DetectionTime | T90 | T50 | Magnitude | Redshift | HEFlux | HEFluence | RadioFlux | UpperLimit,
+    Field(discriminator="type"),
+]
 
 
 def normalize(
@@ -1030,19 +1113,19 @@ def normalize(
         case reported.Duration():
             result = _normalize_duration(rq)
         case reported.ApparentMagnitude(kind="upper_limit"):
-            result = UpperLimit(_normalize_magnitude(rq, reference_year))
+            result = UpperLimit(quantity=_normalize_magnitude(rq, reference_year))
         case reported.ApparentMagnitude():
             result = _normalize_magnitude(rq, reference_year)
         case reported.Redshift():
             result = _normalize_redshift(rq)
         case reported.HEFlux(kind="upper_limit"):
-            result = UpperLimit(_normalize_he_flux(rq, reference_year))
+            result = UpperLimit(quantity=_normalize_he_flux(rq, reference_year))
         case reported.HEFlux():
             result = _normalize_he_flux(rq, reference_year)
         case reported.HEFluence():
             result = _normalize_he_fluence(rq, reference_year)
         case reported.RadioFlux(kind="upper_limit"):
-            result = UpperLimit(_normalize_radio_flux(rq, reference_year))
+            result = UpperLimit(quantity=_normalize_radio_flux(rq, reference_year))
         case reported.RadioFlux():
             result = _normalize_radio_flux(rq, reference_year)
         case _:
@@ -1057,5 +1140,37 @@ def normalize(
         raise ValueError(f"Quantity references unknown segment IDs: {sorted(missing)}")
     reference = tuple(sorted({by_id[source_id] for source_id in source_ids}))
     if isinstance(result, UpperLimit):
-        return UpperLimit(replace(result.quantity, reference=reference))
-    return replace(result, reference=reference)
+        return result.model_copy(update={"quantity": result.quantity.model_copy(update={"reference": reference})})
+    return result.model_copy(update={"reference": reference})
+
+
+def normalize_claims(
+    extracted: Iterable[claims.Claim[reported.Quantity]],
+    *,
+    reference_year: int | None = None,
+    segments: list[Segment] | None = None,
+) -> list[claims.Claim[Quantity]]:
+    """Normalize claim quantities, preserving subjects and propositions.
+
+    Args:
+        extracted: Claims containing reported quantities, in source order.
+        reference_year: Publication year used to resolve abbreviated years.
+        segments: Source segments used to attach supporting body spans.
+
+    Returns:
+        New claims with normalized quantities in their original order.
+
+    Raises:
+        ValueError: A quantity cannot be normalized or its source is missing.
+        NotImplementedError: A quantity has no supported normalization.
+    """
+    return [
+        claims.Claim[Quantity](
+            subject=claim.subject,
+            propositions=claim.propositions,
+            quantities=[
+                normalize(quantity, reference_year=reference_year, segments=segments) for quantity in claim.quantities
+            ],
+        )
+        for claim in extracted
+    ]

@@ -221,19 +221,27 @@ def test_display_values_preserve_precision_units_and_geometry_types():
     """The display-only serializer names concrete values and canonical units."""
     position = normalized.SkyPosition(ra=Decimal("1.20"), dec=Decimal("-2.30"))
     geometries = [
-        normalized.Point(position),
-        normalized.Circle(position, Decimal("0.50")),
-        normalized.Rectangle(position, Decimal("0.1"), Decimal("0.2"), Decimal("0.3"), Decimal("0.4")),
-        normalized.Ellipse(position, Decimal("0.5"), Decimal("0.4"), Decimal("30.0")),
+        normalized.Point(position=position),
+        normalized.Circle(position=position, radius=Decimal("0.50")),
+        normalized.Rectangle(
+            position=position,
+            ra_minus=Decimal("0.1"),
+            ra_plus=Decimal("0.2"),
+            dec_minus=Decimal("0.3"),
+            dec_plus=Decimal("0.4"),
+        ),
+        normalized.Ellipse(
+            position=position, semi_major=Decimal("0.5"), semi_minor=Decimal("0.4"), orientation=Decimal("30.0")
+        ),
         normalized.Polygon(
             vertices=(
                 position,
-                normalized.SkyPosition(Decimal("2"), Decimal("3")),
-                normalized.SkyPosition(Decimal("3"), Decimal("4")),
+                normalized.SkyPosition(ra=Decimal("2"), dec=Decimal("3")),
+                normalized.SkyPosition(ra=Decimal("3"), dec=Decimal("4")),
             ),
             center=None,
         ),
-        normalized.Annulus(position, Decimal("0.1"), Decimal("0.2")),
+        normalized.Annulus(center=position, inner_radius=Decimal("0.1"), outer_radius=Decimal("0.2")),
     ]
     fluence_value = normalized.HEFluence(
         value=Decimal("1.20"),
@@ -306,24 +314,26 @@ def test_formats_upper_limits_with_their_wrapped_type(index, quantity):
 @pytest.mark.parametrize("form", ["circle", "ellipse", "mixture"])
 def test_displays_localization_systematics_with_explicit_units(form):
     """Systematic terms retain their units and separate confidence in CLI output."""
-    position = normalized.SkyPosition(Decimal("1"), Decimal("2"))
+    position = normalized.SkyPosition(ra=Decimal("1"), dec=Decimal("2"))
     geometry = (
-        normalized.Ellipse(position, Decimal("1"), Decimal("0.5"), None)
+        normalized.Ellipse(position=position, semi_major=Decimal("1"), semi_minor=Decimal("0.5"), orientation=None)
         if form == "ellipse"
-        else normalized.Circle(position, Decimal("1"))
+        else normalized.Circle(position=position, radius=Decimal("1"))
     )
-    confidence = normalized.Confidence("percent", Decimal("90")) if form == "ellipse" else None
+    confidence = normalized.Confidence(kind="percent", value=Decimal("90")) if form == "ellipse" else None
     systematics = (
         normalized.SystematicMixture(
-            (
-                normalized.SystematicMixtureComponent(Decimal("0.1"), Decimal("52")),
-                normalized.SystematicMixtureComponent(Decimal("0.2"), Decimal("47")),
+            components=(
+                normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("52")),
+                normalized.SystematicMixtureComponent(error=Decimal("0.2"), weight=Decimal("47")),
             )
         )
         if form == "mixture"
-        else normalized.RadialSystematic(Decimal("0.1"), confidence)
+        else normalized.RadialSystematic(error=Decimal("0.1"), confidence=confidence)
     )
-    quantity = normalized.Localization(geometry, None, "statistical", (), systematics)
+    quantity = normalized.Localization(
+        geometry=geometry, confidence=None, error_role="statistical", instruments=(), systematics=systematics
+    )
 
     payload = normalize._display_value(quantity)
 

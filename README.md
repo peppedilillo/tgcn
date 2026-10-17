@@ -72,6 +72,9 @@ uv run collect > benchmarks/dataset/data/benchmark.jsonl
 # optionally specify a different range, diversity target, or seed
 # uv run collect 43705 45434 --min-diverse 100 --seed 42
 
+# download every circular in a range in ID order (end excluded)
+uv run collect 43705 45434 --dumb > circulars.jsonl
+
 # build a metadata manifest; --curated-benchmark is optional
 uv run manifest benchmarks/dataset/data/benchmark.jsonl \
   --curated-benchmark benchmarks/dataset/data/curated.jsonl > benchmarks/dataset/manifest.jsonl
@@ -87,6 +90,53 @@ uv run run lines --config "$model_config" benchmarks/dataset/manifest.jsonl \
 uv run run quantities --config "$model_config" benchmarks/dataset/manifest.jsonl \
   benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
   --lines benchmarks/dataset/predictions/lines.jsonl --batch-size 16 > benchmarks/dataset/predictions/quantities.jsonl
+
+# parse every circular with all three stages configured
+uv run run parse --config config.json benchmarks/dataset/manifest.jsonl \
+  benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
+  --batch-size 16 > benchmarks/dataset/predictions/parsed.jsonl
+
+# reuse saved annotations; missing entries are annotated using the configuration
+uv run run parse --config config.json benchmarks/dataset/manifest.jsonl \
+  benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
+  --lines benchmarks/dataset/predictions/lines.jsonl > benchmarks/dataset/predictions/parsed.from-lines.jsonl
+
+# reuse saved segments and quantities; missing stages are computed using the configuration
+uv run run parse --config config.json benchmarks/dataset/manifest.jsonl \
+  benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
+  --quantities benchmarks/dataset/predictions/quantities.jsonl > benchmarks/dataset/predictions/parsed.from-quantities.jsonl
+
+# --lines and --quantities are caches in both stdout and --output modes
+# checkpoint stages take precedence over cache entries; null or absent stages are computed
+# all needed stages must be configured before any model calls
+# --output must differ from the manifest, source, configuration, and cache files
+
+# --output saves ordered atomic snapshots every 30 seconds and on completion or Ctrl+C
+# a hard interruption loses completed work since the last snapshot
+# stdout streams results as before, without periodic snapshots
+
+# start or resume line annotation; complete circulars are skipped
+uv run run lines --config "$model_config" benchmarks/dataset/manifest.jsonl \
+  benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
+  --output benchmarks/dataset/predictions/lines.jsonl
+
+# resume quantity extraction, retaining segments after failures
+uv run run quantities --config "$model_config" benchmarks/dataset/manifest.jsonl \
+  benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
+  --lines benchmarks/dataset/predictions/lines.jsonl \
+  --output benchmarks/dataset/predictions/quantities.jsonl
+
+# resume parsing from the last saved stage; rerun this command after failures
+uv run run parse --config config.json benchmarks/dataset/manifest.jsonl \
+  benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl \
+  --quantities benchmarks/dataset/predictions/quantities.jsonl \
+  --output benchmarks/dataset/predictions/parsed.jsonl
+
+# extend the same run with a manifest containing all previous and added IDs
+# the checkpoint is rewritten in the larger manifest's order
+uv run run parse --config config.json larger.manifest.jsonl \
+  benchmarks/dataset/data/benchmark.jsonl benchmarks/dataset/data/curated.jsonl extra-circulars.jsonl \
+  --output benchmarks/dataset/predictions/parsed.jsonl
 
 # retry failed quantity extractions without reannotating lines
 # the file with partial extraction is `benchmarks/dataset/predictions/quantities.tmp.jsonl`

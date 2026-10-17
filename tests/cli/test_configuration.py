@@ -55,7 +55,7 @@ def test_model_commands_require_a_configuration_file(command, subcommand, inputs
 
 @pytest.mark.parametrize("command, subcommand", COMMANDS)
 @pytest.mark.parametrize("failure", ["missing-file", "json", "schema", "credential", "stage"])
-def test_invalid_setup_fails_before_inputs_and_calls(command, subcommand, inputs, config_path, monkeypatch, failure):
+def test_invalid_setup_fails_before_model_calls(command, subcommand, inputs, config_path, monkeypatch, failure):
     if failure == "missing-file":
         config_path.unlink()
         expected = "does not exist"
@@ -77,7 +77,6 @@ def test_invalid_setup_fails_before_inputs_and_calls(command, subcommand, inputs
     read_source = Mock(side_effect=AssertionError("Inputs must not be read"))
     sdk = Mock(side_effect=AssertionError("No model work should start"))
     monkeypatch.setattr(_circular, "read_circular", read_source)
-    monkeypatch.setattr(run, "load_circulars", read_source)
     monkeypatch.setattr(llm, "OpenAI", sdk)
 
     result = CliRunner().invoke(command, arguments(subcommand, inputs, config_path), input=inputs[2])

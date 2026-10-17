@@ -55,11 +55,11 @@ def test_offset_components_are_all_present_or_absent(missing):
 
 def test_old_relative_records_remain_readable():
     values = relative("1").model_dump(exclude={"t0"})
-    assert normalize(reported.RelativeTimeOffset(**values)) == normalized.RelativeTime(Decimal(1))
+    assert normalize(reported.RelativeTimeOffset(**values)) == normalized.RelativeTime(offset=Decimal(1))
 
 
 def test_bare_reference_without_timestamp_is_unresolved_zero():
-    assert normalize(relative()) == normalized.RelativeTime(Decimal(0))
+    assert normalize(relative()) == normalized.RelativeTime(offset=Decimal(0))
 
 
 @pytest.mark.parametrize("offset", [None, "0"])
@@ -99,9 +99,25 @@ def test_missing_seconds_are_not_assumed_zero():
     ],
 )
 def test_calendar_offsets_cross_date_boundaries(date, offset, expected):
-    reference = normalized.CalendarTime(*date, 23, 59, Decimal("59.123456789"), timezone.utc)
+    reference = normalized.CalendarTime(
+        year=date[0],
+        month=date[1],
+        day=date[2],
+        hour=23,
+        minute=59,
+        second=Decimal("59.123456789"),
+        timezone=timezone.utc,
+    )
     result = normalized._resolve_relative_time(Decimal(offset), reference)
-    assert result == normalized.CalendarTime(*expected[:5], Decimal(expected[5]), timezone.utc)
+    assert result == normalized.CalendarTime(
+        year=expected[0],
+        month=expected[1],
+        day=expected[2],
+        hour=expected[3],
+        minute=expected[4],
+        second=Decimal(expected[5]),
+        timezone=timezone.utc,
+    )
 
 
 @pytest.mark.parametrize(
@@ -146,12 +162,12 @@ def test_calendar_reference_resolves_through_quantity_normalization():
         clock=clock(),
     )
     assert normalize(relative("2", reference)) == normalized.CalendarTime(
-        2027,
-        1,
-        1,
-        0,
-        0,
-        Decimal("1.123456789"),
+        year=2027,
+        month=1,
+        day=1,
+        hour=0,
+        minute=0,
+        second=Decimal("1.123456789"),
     )
 
 
@@ -162,11 +178,15 @@ def test_nested_reference_is_included_in_cli_output():
 
 
 def test_calendar_overflow_retains_reference():
-    reference = normalized.CalendarTime(9999, 12, 31, 23, 59, Decimal(59))
-    assert normalized._resolve_relative_time(Decimal(2), reference) == normalized.RelativeTime(Decimal(2), reference)
+    reference = normalized.CalendarTime(year=9999, month=12, day=31, hour=23, minute=59, second=Decimal(59))
+    assert normalized._resolve_relative_time(Decimal(2), reference) == normalized.RelativeTime(
+        offset=Decimal(2), t0=reference
+    )
 
 
 def test_month_offset_uses_existing_julian_duration():
     reference = reported.MJD(kind="mjd", value=token("51544.5"))
     value = relative("1", reference).model_copy(update={"offset_unit": UnitTime.MONTH})
-    assert normalize(value) == normalized.CalendarTime(2000, 1, 31, 22, 30, Decimal(0), timezone.utc)
+    assert normalize(value) == normalized.CalendarTime(
+        year=2000, month=1, day=31, hour=22, minute=30, second=Decimal(0), timezone=timezone.utc
+    )

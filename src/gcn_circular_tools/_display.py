@@ -1,11 +1,11 @@
 """Shared display helpers for circulars, claims, quantities, and model calls."""
 
-from dataclasses import fields, is_dataclass
 from datetime import UTC, tzinfo
 from decimal import Decimal
 from enum import Enum
 
 import click
+from pydantic import BaseModel
 
 from gcn_circular_parser import llm, normalized, reported
 from gcn_circular_parser.circulars import Circular
@@ -86,18 +86,19 @@ def display_value(value: object, *, exponential: bool = False) -> object:
         return value.value
     if isinstance(value, tzinfo):
         return value.tzname(None) or str(value)
-    if is_dataclass(value) and not isinstance(value, type):
+    if isinstance(value, BaseModel):
         field_names = DISPLAY_FIELD_NAMES.get(type(value), {})
         return {
             "type": type(value).__name__,
             **{
-                field_names.get(field.name, field.name): display_value(
-                    getattr(value, field.name),
+                field_names.get(name, name): display_value(
+                    getattr(value, name),
                     exponential=exponential
                     or isinstance(value, (normalized.HEFlux, normalized.HEFluence))
-                    and field.name in {"value", "uncertainty"},
+                    and name in {"value", "uncertainty"},
                 )
-                for field in fields(value)
+                for name in type(value).model_fields
+                if name != "type"
             },
         }
     if isinstance(value, (tuple, list)):

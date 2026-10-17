@@ -1,31 +1,53 @@
-"""Run benchmark annotation jobs."""
+"""Run benchmark pipeline jobs."""
 
 import asyncio
+from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import asdict
 from functools import partial
 import json
+import os
 from pathlib import Path
 import sys
+import tempfile
+from threading import Event
 import time
 from typing import Any
 
 import click
-from pydantic import ValidationError
+from pydantic import StrictInt, TypeAdapter
 
 from gcn_circular_parser.circulars import Circular
-from gcn_circular_parser import llm, reported
+from gcn_circular_parser import claims, circulars as circular_module, llm, normalized, reported, segmenter
 from gcn_circular_parser.segmenter import Segment
-from gcn_circular_parser.parser import Parser
+from gcn_circular_parser.parser import Parsed, Parser
 from gcn_circular_parser.segmenter import AnnotatedLine
 
 from .. import _configuration, _pipeline
 from ._results import read_results
 from ._manifest import circular_id
+from ._manifest import JsonlRecord
 from ._manifest import ManifestRecord
 from ._manifest import read_jsonl
 from ._manifest import read_manifest
 
 BATCH_SIZE_DEFAULT = 16
+CHECKPOINT_INTERVAL_SECONDS = 30.0
+
+type Worker = Callable[[Circular, dict[str, Any], _pipeline.OnCall], None]
+
+output_option = click.option(
+    "--output",
+    "output_path",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help=(
+        "Save JSONL checkpoints every 30 seconds and on exit; resume from this file. "
+        "Recovery covers only finished jobs, whether successful or failed. "
+        "Active jobs lose their new stages and call metadata, even on Ctrl+C. "
+        "A crash or forced stop can also lose finished jobs since the last save. "
+        "Use a new output file if inputs change to avoid reusing old results."
+    ),
+)
 
 
 def load_circulars(paths: tuple[Path, ...]) -> dict[int, Circular]:
@@ -76,52 +98,83 @@ def error_message(error: BaseException) -> str:
     return message or type(error).__name__
 
 
-def load_annotated_lines(
-    path: Path, records: list[ManifestRecord], circulars: dict[int, Circular]
-) -> dict[int, list[AnnotatedLine]]:
-    """Read validated annotations for every circular in the manifest.
+def validate_lines(content: Any, circular: Circular) -> list[AnnotatedLine]:
+    """Read annotations and require the original body lines in order."""
+    if not isinstance(content, list):
+        raise ValueError("lines must be a list")
+    lines = [AnnotatedLine.model_validate(value) for value in content]
+    expected = list(enumerate(circular.body.splitlines()))
+    if [(line.id, line.value) for line in lines] != expected:
+        raise ValueError("lines must annotate every body line exactly once with its original ID and value")
+    return lines
 
-    Extra records are accepted so a complete annotations file can be used with
-    a manifest excerpt. Only manifest records must match a circular source.
-    """
-    annotations = {}
-    locations = {}
-    for record in read_results(path):
-        identifier = circular_id(record, path)
-        if identifier in annotations:
-            raise click.ClickException(f"Could not read {path}:{record.line_number}: duplicate circularId {identifier}")
 
-        content = record.content.get("lines")
-        if content is None:
-            raise click.ClickException(f"Could not read {path}:{record.line_number}: lines must not be null")
-        if not isinstance(content, list):
-            raise click.ClickException(f"Could not read {path}:{record.line_number}: lines must be a list")
-        try:
-            lines = [AnnotatedLine.model_validate(line) for line in content]
-        except ValidationError as error:
-            raise click.ClickException(
-                f"Could not read {path}:{record.line_number}: invalid line annotations: {error_message(error)}"
-            ) from error
-        annotations[identifier] = lines
-        locations[identifier] = record.line_number
+def validate_segments(content: Any, circular: Circular) -> list[Segment]:
+    """Read ordered, distinct segments backed by the original body."""
+    if not isinstance(content, list):
+        raise ValueError("segments must be a list")
+    segments = [Segment.model_validate(value) for value in content]
+    source_ids = set()
+    previous_end = 0
+    for segment in segments:
+        start, end = segment.reference
+        if segment.id in source_ids:
+            raise ValueError(f"duplicate segment ID {segment.id}")
+        if not previous_end <= start <= end <= len(circular.body) or circular.body[start:end] != segment.value:
+            raise ValueError("segment spans must be ordered, non-overlapping, and match the original body")
+        source_ids.add(segment.id)
+        previous_end = end
+    return segments
 
-    for record in records:
-        identifier = record.circular_id
-        try:
-            lines = annotations[identifier]
-        except KeyError as error:
-            raise click.ClickException(
-                f"Could not read {path}: missing lines for manifest circularId {identifier}"
-            ) from error
 
-        expected = [(index, value) for index, value in enumerate(circulars[identifier].body.splitlines())]
-        actual = [(line.id, line.value) for line in lines]
-        if actual != expected:
-            raise click.ClickException(
-                f"Could not read {path}:{locations[identifier]}: lines must annotate every body line exactly once "
-                "with its original ID and value"
+def validate_quantities(content: Any, segments: list[Segment]) -> list[reported.Quantity]:
+    """Read reported quantities and check their source segment IDs."""
+    if not isinstance(content, list):
+        raise ValueError("quantities must be a list")
+    quantities = TypeAdapter(list[reported.Quantity]).validate_python(content)
+    source_ids = {segment.id for segment in segments}
+    for quantity in quantities:
+        missing = reported.quantity_source_ids(quantity) - source_ids
+        if missing:
+            raise ValueError(f"quantity references unknown segment IDs: {sorted(missing)}")
+    return quantities
+
+
+def restore_claims(content: Any, quantities: list[reported.Quantity]) -> list[claims.Claim[reported.Quantity]]:
+    """Restore indexed claims without accepting coercible or negative indices."""
+    if not isinstance(content, list):
+        raise ValueError("claims must be a list")
+    indexed = TypeAdapter(list[claims.Claim[StrictInt]]).validate_python(content)
+    restored = []
+    for claim in indexed:
+        if any(index < 0 or index >= len(quantities) for index in claim.quantities):
+            raise ValueError(f"claim {claim.subject.id!r} has an out-of-range quantity index")
+        restored.append(
+            claims.Claim[reported.Quantity](
+                subject=claim.subject,
+                propositions=claim.propositions,
+                quantities=[quantities[index] for index in claim.quantities],
             )
-    return annotations
+        )
+    return restored
+
+
+def indexed_claims(
+    extracted: list[claims.Claim[reported.Quantity]], quantities: list[reported.Quantity]
+) -> list[claims.Claim[int]]:
+    """Replace claim quantities with their first equal index in QUANTITIES.
+
+    Raises:
+        ValueError: A claim quantity is absent from the extraction.
+    """
+    return [
+        claims.Claim[int](
+            subject=claim.subject,
+            propositions=claim.propositions,
+            quantities=[quantities.index(quantity) for quantity in claim.quantities],
+        )
+        for claim in extracted
+    ]
 
 
 def collect_call(calls: list[dict[str, Any]], stage: str, summary: llm.Meta) -> None:
@@ -129,113 +182,209 @@ def collect_call(calls: list[dict[str, Any]], stage: str, summary: llm.Meta) -> 
     calls.append({"stage": stage, **asdict(summary)})
 
 
-async def annotate_circulars(circulars: list[tuple[int, Circular]], batch_size: int, *, parser: Parser) -> None:
-    """Annotate CIRCULARS concurrently and emit ordered benchmark labels."""
-    total = len(circulars)
-    click.echo(f"Annotating {total} circulars with concurrency {batch_size}...", err=True)
-    started_at = time.monotonic()
-    successes = 0
-    failures = 0
-    completed: dict[int, list[dict[str, Any]] | None] = {}
-    call_summaries: dict[int, list[dict[str, Any]]] = {}
-    next_output = 0
-    pending = iter(enumerate(circulars))
-    in_flight: dict[asyncio.Task[list[AnnotatedLine]], tuple[int, int]] = {}
+def validate_stage_data(data: dict[str, Any], circular: Circular) -> None:
+    """Validate every saved stage, allowing null or absent unfinished stages."""
+    if data.get("lines") is not None:
+        validate_lines(data["lines"], circular)
+    segments = None
+    quantities = None
+    if data.get("segments") is not None:
+        segments = validate_segments(data["segments"], circular)
+    if data.get("quantities") is not None:
+        if segments is None:
+            raise ValueError("saved quantities require segments")
+        quantities = validate_quantities(data["quantities"], segments)
+    if data.get("claims") is not None:
+        if quantities is None:
+            raise ValueError("saved indexed claims require quantities")
+        restore_claims(data["claims"], quantities)
+    if data.get("parsed") is not None:
+        parsed = Parsed.from_json(json.dumps(data["parsed"]))
+        for claim in parsed.claims:
+            for quantity in claim.quantities:
+                if any(not 0 <= start <= end <= len(circular.body) for start, end in quantity.reference):
+                    raise ValueError("parsed quantity references a span outside the original body")
 
-    def status(_: object | None) -> str:
-        """Return the dynamic progress-bar status."""
-        eta = f"ETA {progress.format_eta()}" if progress.eta_known else None
-        return " ".join(part for part in [eta, f"ok={successes}", f"failed={failures}"] if part)
 
-    progress = click.progressbar(
-        length=total,
-        label="Annotating",
-        file=sys.stderr,
-        fill_char="█",
-        empty_char="░",
-        show_pos=True,
-        show_percent=True,
-        show_eta=False,
-        item_show_func=status,
-    )
-
-    def schedule_next() -> bool:
-        """Start the next annotation request, returning whether one existed."""
+def read_checkpoint(path: Path, circulars: list[tuple[int, Circular]]) -> dict[int, dict[str, Any]]:
+    """Load result snapshots without dropping historical call metadata."""
+    if not path.exists():
+        return {}
+    sources = dict(circulars)
+    saved = {}
+    for record in read_jsonl(path):
+        content = record.content
+        if "meta" in content or "data" in content:
+            data = content.get("data")
+            meta = content.get("meta", [])
+            envelope = {**content, "meta": meta}
+        else:
+            data = content
+            meta = []
+            envelope = {"meta": meta, "data": data}
         try:
-            index, (identifier, circular) = next(pending)
-        except StopIteration:
-            return False
-        calls = call_summaries[index] = []
-        task = asyncio.create_task(
-            asyncio.to_thread(
-                _pipeline.annotate_lines,
-                circular,
-                parser=parser,
-                on_call=partial(collect_call, calls),
-            )
-        )
-        in_flight[task] = (index, identifier)
-        return True
-
-    for _ in range(min(batch_size, total)):
-        schedule_next()
-
-    with progress:
-        while in_flight:
-            done, _ = await asyncio.wait(in_flight, return_when=asyncio.FIRST_COMPLETED)
-            for task in sorted(done, key=lambda completed_task: in_flight[completed_task][0]):
-                index, identifier = in_flight.pop(task)
-                try:
-                    annotated = task.result()
-                except Exception as error:
-                    failures += 1
-                    completed[index] = None
-                    schedule_next()
-                    progress.update(1)
-                    progress.render_finish()
-                    click.echo(f"Failed circular {identifier}: {error_message(error)}", err=True)
-                else:
-                    successes += 1
-                    completed[index] = [line.model_dump() for line in annotated]
-                    schedule_next()
-                    progress.update(1)
-
-            while next_output in completed:
-                identifier, _ = circulars[next_output]
-                lines = completed.pop(next_output)
-                click.echo(
-                    json.dumps(
-                        {"meta": call_summaries.pop(next_output), "data": {"circularId": identifier, "lines": lines}},
-                        separators=(",", ":"),
-                    )
-                )
-                next_output += 1
-
-    elapsed = time.monotonic() - started_at
-    click.echo(
-        f"Completed {total} circulars in {elapsed:.1f}s: {successes} succeeded, {failures} failed.",
-        err=True,
-    )
+            if not isinstance(data, dict):
+                raise ValueError("data must be a JSON object")
+            if not isinstance(meta, list) or any(not isinstance(call, dict) for call in meta):
+                raise ValueError("meta must be a list of JSON objects")
+            identifier = circular_id(JsonlRecord(data, record.line_number), path)
+            if identifier in saved:
+                raise ValueError(f"duplicate circularId {identifier}")
+            if identifier not in sources:
+                raise ValueError(f"circularId {identifier} is outside the current manifest")
+            validate_stage_data(data, sources[identifier])
+        except ValueError as error:
+            raise click.ClickException(f"Could not read {path}:{record.line_number}: {error_message(error)}") from error
+        saved[identifier] = envelope
+    return saved
 
 
-async def extract_circular_quantities(
+def write_checkpoint(path: Path, order: list[int], saved: dict[int, dict[str, Any]]) -> None:
+    """Atomically replace JSONL with completed snapshots in manifest order."""
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as handle:
+            temporary = Path(handle.name)
+            for identifier in order:
+                if identifier in saved:
+                    handle.write(json.dumps(saved[identifier], separators=(",", ":"), allow_nan=False) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    except (OSError, ValueError) as error:
+        raise click.ClickException(f"Could not write checkpoint {path}: {error_message(error)}") from error
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def stage_complete(data: dict[str, Any], fields: tuple[str, ...]) -> bool:
+    """Check presence after the stage values have been validated."""
+    return all(data.get(field) is not None for field in fields)
+
+
+def supplement_stages(
+    saved: dict[int, dict[str, Any]],
+    selected: list[tuple[int, Circular]],
+    required: tuple[str, ...],
+    *,
+    lines_path: Path | None,
+    quantities_path: Path | None,
+) -> None:
+    """Fill missing stages from optional caches, keeping checkpoint values."""
+    path = lines_path if lines_path is not None else quantities_path
+    if path is None:
+        return
+    needed = {}
+    for identifier, circular in selected:
+        data = saved.get(identifier, {}).get("data", {})
+        if stage_complete(data, required):
+            continue
+        if lines_path is not None:
+            missing = data.get("segments") is None and data.get("lines") is None
+        else:
+            missing = data.get("quantities") is None
+        if missing:
+            needed[identifier] = circular
+    if not needed:
+        return
+    seen = set()
+    for record in read_results(path):
+        identifier = circular_id(record, path)
+        if identifier in seen:
+            raise click.ClickException(f"Could not read {path}:{record.line_number}: duplicate circularId {identifier}")
+        seen.add(identifier)
+        if identifier not in needed:
+            continue
+        data = deepcopy(saved.get(identifier, {"meta": [], "data": {"circularId": identifier}})["data"])
+        try:
+            if lines_path is not None:
+                if record.content.get("lines") is None:
+                    continue
+                lines = validate_lines(record.content["lines"], needed[identifier])
+                segments = segmenter.segment_lines(needed[identifier].body, lines)
+                data["segments"] = [segment.model_dump(mode="json") for segment in segments]
+            else:
+                source = {key: record.content.get(key) for key in ("segments", "quantities")}
+                validate_stage_data(source, needed[identifier])
+                if source["quantities"] is not None and data.get("segments") is not None:
+                    if validate_segments(data["segments"], needed[identifier]) != validate_segments(
+                        source["segments"], needed[identifier]
+                    ):
+                        raise ValueError("saved quantities conflict with checkpoint segments")
+                for field in ("segments", "quantities"):
+                    if data.get(field) is None and source[field] is not None:
+                        data[field] = source[field]
+            validate_stage_data(data, needed[identifier])
+        except ValueError as error:
+            raise click.ClickException(f"Could not read {path}:{record.line_number}: {error_message(error)}") from error
+        if any(data.get(field) is not None for field in ("segments", "quantities")):
+            saved.setdefault(identifier, {"meta": [], "data": {}})["data"] = data
+
+
+def check_running(stop: Event | None) -> None:
+    """Stop active workers at stage and retry boundaries after a fatal error."""
+    if stop is not None and stop.is_set():
+        raise RuntimeError("Checkpoint run stopped after a fatal error")
+
+
+async def run_jobs(
     circulars: list[tuple[int, Circular]],
-    annotations: dict[int, list[AnnotatedLine]] | None,
     batch_size: int,
     *,
-    parser: Parser,
+    worker: Worker,
+    fields: tuple[str, ...],
+    label: str,
+    action: str,
+    output_path: Path | None = None,
+    checkpoint: dict[int, dict[str, Any]] | None = None,
+    required: tuple[str, ...] | None = None,
+    stop: Event | None = None,
 ) -> None:
-    """Extract quantities concurrently and emit them in manifest order."""
+    """Run bounded circular jobs and emit results in manifest order.
+
+    Each worker updates its own data after successful stages. Failed jobs keep
+    those completed stages and all call metadata, then yield to later jobs.
+    File output saves finished jobs, successful or failed, every 30 seconds
+    and on exit. Recovery excludes new stages and call metadata from active
+    jobs, even on Ctrl+C. A hard interruption also loses finished jobs since
+    the last save.
+    """
+    order = [identifier for identifier, _ in circulars]
+    saved = checkpoint if checkpoint is not None else {}
+    skipped = 0
+    if output_path is not None:
+        required = required if required is not None else fields
+        pending_circulars = [
+            (identifier, circular)
+            for identifier, circular in circulars
+            if not stage_complete(saved.get(identifier, {}).get("data", {}), required)
+        ]
+        skipped = len(circulars) - len(pending_circulars)
+        write_checkpoint(output_path, order, saved)
+        circulars = pending_circulars
     total = len(circulars)
-    click.echo(f"Extracting quantities from {total} circulars with concurrency {batch_size}...", err=True)
+    click.echo(f"{action} {total} circulars with concurrency {batch_size}...", err=True)
     started_at = time.monotonic()
+    last_checkpoint = started_at
+    dirty = False
+
+    def flush_checkpoint(*, force: bool = False) -> None:
+        """Persist buffered completions when due, or before leaving the run."""
+        nonlocal dirty, last_checkpoint
+        if not dirty or (not force and time.monotonic() - last_checkpoint < CHECKPOINT_INTERVAL_SECONDS):
+            return
+        # A failed write is fatal; do not retry it during cleanup.
+        dirty = False
+        write_checkpoint(output_path, order, saved)
+        last_checkpoint = time.monotonic()
+
     successes = 0
     failures = 0
-    completed: dict[int, tuple[list[Segment], list[reported.Quantity]] | None] = {}
-    call_summaries: dict[int, list[dict[str, Any]]] = {}
+    completed: dict[int, dict[str, Any]] = {}
     next_output = 0
     pending = iter(enumerate(circulars))
-    in_flight: dict[asyncio.Task[tuple[list[Segment], list[reported.Quantity]]], tuple[int, int]] = {}
+    in_flight: dict[asyncio.Task[None], tuple[int, dict[str, Any]]] = {}
 
     def status(_: object | None) -> str:
         """Return the dynamic progress-bar status."""
@@ -244,7 +393,7 @@ async def extract_circular_quantities(
 
     progress = click.progressbar(
         length=total,
-        label="Extracting quantities",
+        label=label,
         file=sys.stderr,
         fill_char="█",
         empty_char="░",
@@ -255,81 +404,231 @@ async def extract_circular_quantities(
     )
 
     def schedule_next() -> bool:
-        """Start the next extraction request, returning whether one existed."""
+        """Start the next circular job, returning whether one existed."""
+        if stop is not None and stop.is_set():
+            return False
         try:
             index, (identifier, circular) = next(pending)
         except StopIteration:
             return False
-        lines = annotations[identifier] if annotations is not None else None
-        calls = call_summaries[index] = []
-        task = asyncio.create_task(
-            asyncio.to_thread(
-                _pipeline.extract_quantities,
-                circular,
-                parser=parser,
-                lines=lines,
-                on_call=partial(collect_call, calls),
-            )
-        )
-        in_flight[task] = (index, identifier)
+        record = deepcopy(saved.get(identifier, {"meta": [], "data": {"circularId": identifier}}))
+        data = record["data"]
+        for field in fields:
+            data.setdefault(field, None)
+        calls = record["meta"]
+
+        def on_call(stage: str, summary: llm.Meta) -> None:
+            collect_call(calls, stage, summary)
+            check_running(stop)
+
+        task = asyncio.create_task(asyncio.to_thread(worker, circular, data=data, on_call=on_call))
+        in_flight[task] = (index, record)
         return True
 
     for _ in range(min(batch_size, total)):
         schedule_next()
 
-    with progress:
-        while in_flight:
-            done, _ = await asyncio.wait(in_flight, return_when=asyncio.FIRST_COMPLETED)
-            for task in sorted(done, key=lambda completed_task: in_flight[completed_task][0]):
-                index, identifier = in_flight.pop(task)
-                try:
-                    completed[index] = task.result()
-                except Exception as error:
-                    failures += 1
-                    completed[index] = None
-                    schedule_next()
-                    progress.update(1)
-                    progress.render_finish()
-                    click.echo(f"Failed circular {identifier}: {error_message(error)}", err=True)
-                else:
-                    successes += 1
+    try:
+        with progress:
+            while in_flight:
+                timeout = max(0, CHECKPOINT_INTERVAL_SECONDS - (time.monotonic() - last_checkpoint)) if dirty else None
+                done, _ = await asyncio.wait(in_flight, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
+                flush_checkpoint()
+                for task in sorted(done, key=lambda completed_task: in_flight[completed_task][0]):
+                    index, record = in_flight.pop(task)
+                    try:
+                        task.result()
+                    except Exception as error:
+                        failures += 1
+                        progress.render_finish()
+                        identifier = record["data"]["circularId"]
+                        click.echo(f"Failed circular {identifier}: {error_message(error)}", err=True)
+                    else:
+                        successes += 1
+                    if output_path is not None:
+                        saved[record["data"]["circularId"]] = record
+                        dirty = True
+                        flush_checkpoint()
+                    else:
+                        completed[index] = record
                     schedule_next()
                     progress.update(1)
 
-            while next_output in completed:
-                identifier, _ = circulars[next_output]
-                extraction = completed.pop(next_output)
-                segments = (
-                    [segment.model_dump(mode="json") for segment in extraction[0]] if extraction is not None else None
-                )
-                quantities = (
-                    [quantity.model_dump(mode="json") for quantity in extraction[1]] if extraction is not None else None
-                )
-                click.echo(
-                    json.dumps(
-                        {
-                            "meta": call_summaries.pop(next_output),
-                            "data": {"circularId": identifier, "segments": segments, "quantities": quantities},
-                        },
-                        separators=(",", ":"),
-                    )
-                )
-                next_output += 1
+                while next_output in completed:
+                    click.echo(json.dumps(completed.pop(next_output), separators=(",", ":")))
+                    next_output += 1
+    finally:
+        if in_flight:
+            if stop is not None:
+                stop.set()
+            for task in in_flight:
+                task.cancel()
+        try:
+            flush_checkpoint(force=True)
+        finally:
+            if in_flight:
+                await asyncio.gather(*in_flight, return_exceptions=True)
 
     elapsed = time.monotonic() - started_at
-    click.echo(
-        f"Completed {total} circulars in {elapsed:.1f}s: {successes} succeeded, {failures} failed.",
-        err=True,
+    if output_path is not None:
+        click.echo(f"Completed: {skipped} skipped, {successes} succeeded, {failures} failed.", err=True)
+    else:
+        click.echo(
+            f"Completed {total} circulars in {elapsed:.1f}s: {successes} succeeded, {failures} failed.",
+            err=True,
+        )
+
+
+def has_quantity_input(segments: list[Segment]) -> bool:
+    """Whether any segment is eligible for quantity extraction."""
+    return any(
+        segment.kind != "table" or len(segment.value.splitlines()) <= circular_module.MAX_QUANTITY_TABLE_LINES
+        for segment in segments
+    )
+
+
+def run_pipeline(
+    command: str,
+    manifest: Path,
+    circular_paths: tuple[Path, ...],
+    *,
+    output_path: Path | None,
+    allow_duplicate: bool,
+    batch_size: int,
+    config_path: Path,
+    lines_path: Path | None = None,
+    quantities_path: Path | None = None,
+) -> None:
+    """Prepare saved stages, validate configuration, then execute missing work."""
+    if output_path is not None and allow_duplicate:
+        raise click.UsageError("--allow-duplicate cannot be used with --output.")
+    if output_path is not None:
+        for source in (manifest, *circular_paths, config_path, lines_path, quantities_path):
+            if source is None or source == Path("-"):
+                continue
+            if output_path.resolve() == source.resolve() or (
+                output_path.exists() and source.exists() and output_path.samefile(source)
+            ):
+                raise click.UsageError(f"--output must differ from input file {source}.")
+    sources = load_circulars(circular_paths)
+    selected = manifest_circulars(read_run_manifest(manifest, allow_duplicate), sources)
+    fields = {
+        "lines": ("lines",),
+        "quantities": ("segments", "quantities"),
+        "parse": ("segments", "quantities", "claims", "parsed"),
+    }[command]
+    required = ("parsed",) if command == "parse" else fields
+    saved = read_checkpoint(output_path, selected) if output_path is not None else {}
+    if output_path is not None:
+        complete = sum(stage_complete(record["data"], required) for record in saved.values())
+        click.echo(
+            f"Selected {len(selected)}: {complete} complete, {len(saved) - complete} partial, "
+            f"{len(selected) - len(saved)} missing.",
+            err=True,
+        )
+    supplement_stages(saved, selected, required, lines_path=lines_path, quantities_path=quantities_path)
+    needed = set()
+    for identifier, circular in selected:
+        data = saved.get(identifier, {}).get("data", {})
+        if stage_complete(data, required):
+            continue
+        if command == "lines":
+            if circular.body.splitlines():
+                needed.add("lines")
+            continue
+        segments = data.get("segments")
+        if segments is None and data.get("lines") is not None:
+            segments = segmenter.segment_lines(circular.body, validate_lines(data["lines"], circular))
+        elif segments is not None:
+            segments = validate_segments(segments, circular)
+        elif not circular.body.splitlines():
+            segments = []
+        # Until annotation has run, assume its downstream stages are needed.
+        if segments is None:
+            needed.add("lines")
+        if data.get("quantities") is None:
+            if segments is None or has_quantity_input(segments):
+                needed.add("quantities")
+        if command == "parse" and data.get("claims") is None and (segments is None or segments):
+            needed.add("claims")
+    parser = _configuration.load_parser(config_path, **{stage: True for stage in needed}) if needed else None
+    stop = Event()
+
+    def get_parser() -> Parser:
+        check_running(stop)
+        assert parser is not None
+        return parser
+
+    def worker(circular: Circular, data: dict[str, Any], on_call: _pipeline.OnCall) -> None:
+        check_running(stop)
+        if stage_complete(data, required):
+            return
+        if command == "lines" or data.get("segments") is None:
+            if data.get("lines") is not None:
+                lines = validate_lines(data["lines"], circular)
+            elif not circular.body.splitlines():
+                lines = []
+            else:
+                lines = _pipeline.annotate_lines(circular, parser=get_parser(), on_call=on_call)
+            if command == "lines":
+                data["lines"] = [line.model_dump(mode="json") for line in lines]
+                return
+            segments = segmenter.segment_lines(circular.body, lines)
+            data["segments"] = [segment.model_dump(mode="json") for segment in segments]
+        else:
+            segments = validate_segments(data["segments"], circular)
+
+        if data.get("quantities") is None:
+            quantities = (
+                get_parser().extract_quantities(circular, segments=segments, on_call=partial(on_call, "quantities"))
+                if has_quantity_input(segments)
+                else []
+            )
+            data["quantities"] = [quantity.model_dump(mode="json") for quantity in quantities]
+        else:
+            quantities = validate_quantities(data["quantities"], segments)
+        if command == "quantities":
+            return
+
+        if data.get("claims") is None:
+            extracted = (
+                get_parser().extract_claims(
+                    circular, segments=segments, quantities=quantities, on_call=partial(on_call, "claims")
+                )
+                if segments
+                else []
+            )
+            data["claims"] = [claim.model_dump(mode="json") for claim in indexed_claims(extracted, quantities)]
+        else:
+            extracted = restore_claims(data["claims"], quantities)
+        check_running(stop)
+        parsed = Parsed(normalized.normalize_claims(extracted, reference_year=circular.date.year, segments=segments))
+        data["parsed"] = json.loads(parsed.to_json())
+
+    asyncio.run(
+        run_jobs(
+            selected,
+            batch_size,
+            worker=worker,
+            fields=fields,
+            label="Running",
+            action="Running",
+            output_path=output_path,
+            checkpoint=saved,
+            required=required,
+            stop=stop,
+        )
     )
 
 
 @click.group()
 def main() -> None:
-    """Run benchmark annotation jobs."""
+    """Run benchmark pipeline jobs."""
 
 
 @main.command()
 @_configuration.config_option
+@output_option
 @click.argument(
     "manifest",
     type=click.Path(exists=True, dir_okay=False, readable=True, allow_dash=True, path_type=Path),
@@ -353,17 +652,28 @@ def main() -> None:
     help="Maximum number of annotation requests in flight.",
 )
 def lines(
-    manifest: Path, circulars: tuple[Path, ...], allow_duplicate: bool, batch_size: int, config_path: Path
+    manifest: Path,
+    circulars: tuple[Path, ...],
+    allow_duplicate: bool,
+    batch_size: int,
+    config_path: Path,
+    output_path: Path | None,
 ) -> None:
     """Write annotated lines for every circular in MANIFEST; use - for standard input."""
-    parser = _configuration.load_parser(config_path, lines=True)
-    source_circulars = load_circulars(circulars)
-    selected = manifest_circulars(read_run_manifest(manifest, allow_duplicate), source_circulars)
-    asyncio.run(annotate_circulars(selected, batch_size, parser=parser))
+    run_pipeline(
+        "lines",
+        manifest,
+        circulars,
+        output_path=output_path,
+        allow_duplicate=allow_duplicate,
+        batch_size=batch_size,
+        config_path=config_path,
+    )
 
 
 @main.command()
 @_configuration.config_option
+@output_option
 @click.argument(
     "manifest",
     type=click.Path(exists=True, dir_okay=False, readable=True, allow_dash=True, path_type=Path),
@@ -390,7 +700,7 @@ def lines(
     "--lines",
     "lines_path",
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
-    help="JSONL file containing precomputed annotated lines.",
+    help="Reuse available annotations from JSONL; compute missing entries.",
 )
 def quantities(
     manifest: Path,
@@ -399,14 +709,78 @@ def quantities(
     batch_size: int,
     lines_path: Path | None,
     config_path: Path,
+    output_path: Path | None,
 ) -> None:
     """Write extracted quantities for every circular in MANIFEST; use - for standard input."""
-    parser = _configuration.load_parser(config_path, lines=lines_path is None, quantities=True)
-    source_circulars = load_circulars(circulars)
-    records = read_run_manifest(manifest, allow_duplicate)
-    selected = manifest_circulars(records, source_circulars)
-    annotations = load_annotated_lines(lines_path, records, source_circulars) if lines_path is not None else None
-    asyncio.run(extract_circular_quantities(selected, annotations, batch_size, parser=parser))
+    run_pipeline(
+        "quantities",
+        manifest,
+        circulars,
+        output_path=output_path,
+        allow_duplicate=allow_duplicate,
+        batch_size=batch_size,
+        config_path=config_path,
+        lines_path=lines_path,
+    )
+
+
+@main.command()
+@_configuration.config_option
+@output_option
+@click.argument(
+    "manifest",
+    type=click.Path(exists=True, dir_okay=False, readable=True, allow_dash=True, path_type=Path),
+)
+@click.argument(
+    "circulars",
+    nargs=-1,
+    required=True,
+    type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
+)
+@click.option("--allow-duplicate", is_flag=True, help="Allow repeated circular IDs in the manifest.")
+@click.option(
+    "--batch-size",
+    type=click.IntRange(min=1),
+    default=BATCH_SIZE_DEFAULT,
+    show_default=True,
+    help="Maximum number of circulars being parsed concurrently.",
+)
+@click.option(
+    "--lines",
+    "lines_path",
+    type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
+    help="Reuse available annotations from JSONL; compute missing entries.",
+)
+@click.option(
+    "--quantities",
+    "quantities_path",
+    type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
+    help="Reuse available segments and quantities from JSONL; compute missing stages.",
+)
+def parse(
+    manifest: Path,
+    circulars: tuple[Path, ...],
+    allow_duplicate: bool,
+    batch_size: int,
+    lines_path: Path | None,
+    quantities_path: Path | None,
+    config_path: Path,
+    output_path: Path | None,
+) -> None:
+    """Write full parsed results for MANIFEST; use - for standard input."""
+    if lines_path is not None and quantities_path is not None:
+        raise click.UsageError("--lines and --quantities are mutually exclusive.")
+    run_pipeline(
+        "parse",
+        manifest,
+        circulars,
+        output_path=output_path,
+        allow_duplicate=allow_duplicate,
+        batch_size=batch_size,
+        config_path=config_path,
+        lines_path=lines_path,
+        quantities_path=quantities_path,
+    )
 
 
 if __name__ == "__main__":

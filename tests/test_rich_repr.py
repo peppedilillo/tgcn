@@ -14,19 +14,19 @@ from gcn_circular_parser.parser import Parsed
 
 def test_rich_preserves_compact_values_and_expands_sequences():
     value = normalized.Magnitude(
-        Decimal("19.123456789"),
-        None,
-        "r",
-        "ab",
-        normalized.RelativeTime(Decimal("3600")),
-        "start",
-        None,
-        (Instrument.TELESCOPE_NOT, Instrument.TELESCOPE_VLT),
+        value=Decimal("19.123456789"),
+        uncertainty=None,
+        band="r",
+        system="ab",
+        time=normalized.RelativeTime(offset=Decimal("3600")),
+        time_role="start",
+        confidence=None,
+        instruments=(Instrument.TELESCOPE_NOT, Instrument.TELESCOPE_VLT),
     )
     claim = claims.Claim[normalized.Quantity](
         subject=claims.Subject(id="s.transient", aliases=["Example transient"], citations=[123, 456]),
         propositions=[],
-        quantities=[normalized.UpperLimit(value)],
+        quantities=[normalized.UpperLimit(quantity=value)],
     )
     parsed = Parsed([claim])
     original = claim.model_dump()

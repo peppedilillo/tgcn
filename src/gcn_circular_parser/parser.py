@@ -5,6 +5,8 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Callable, Literal, Self, overload
 
+from pydantic import BaseModel, ConfigDict
+
 from . import circulars, llm, reported, segmenter, claims, normalized
 from .claims import SciClass
 from .instruments import Instrument
@@ -57,6 +59,15 @@ def _eligible_statement(
 
 type Claim = claims.Claim[normalized.Quantity]
 type CollectedValue = Claim | claims.Subject | normalized.Quantity | claims.Proposition | str | int | Instrument
+
+
+class _ParsedJSON(BaseModel):
+    """The visible claims stored by Parsed's JSON interface."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    claims: tuple[Claim, ...]
+
 
 # fmt: off
 @overload
@@ -129,6 +140,26 @@ class Parsed:
 
     def __bool__(self) -> bool:
         return bool(self.claims)
+
+    def to_json(self) -> str:
+        """Serialize the visible claims, excluding navigation context."""
+        return _ParsedJSON(claims=self.claims).model_dump_json()
+
+    @classmethod
+    def from_json(cls, payload: str | bytes) -> Self:
+        """Load claims from JSON and use them as the navigation context.
+
+        Args:
+            payload: JSON containing a claims array.
+
+        Returns:
+            A view of the imported claims.
+
+        Raises:
+            ValueError: JSON or its claims are invalid.
+        """
+        data = _ParsedJSON.model_validate_json(payload)
+        return cls(data.claims)
 
     # fmt: off
     @overload
@@ -562,15 +593,5 @@ class Parser:
             on_call=on_call,
         )
         return Parsed(
-            claims=[
-                claims.Claim[normalized.Quantity](
-                    subject=claim.subject,
-                    propositions=claim.propositions,
-                    quantities=[
-                        normalized.normalize(quantity, reference_year=circular.date.year, segments=segments)
-                        for quantity in claim.quantities
-                    ],
-                )
-                for claim in extracted
-            ]
+            claims=normalized.normalize_claims(extracted, reference_year=circular.date.year, segments=segments)
         )

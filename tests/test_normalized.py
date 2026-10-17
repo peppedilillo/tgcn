@@ -1,7 +1,6 @@
 """Tests for normalized scientific quantities."""
 
 from datetime import timezone
-from dataclasses import FrozenInstanceError
 from decimal import Decimal
 
 from _reported_samples import event_duration
@@ -12,6 +11,7 @@ from _reported_samples import localization
 from _reported_samples import magnitude
 from _reported_samples import redshift
 import pytest
+from pydantic import ValidationError
 
 from gcn_circular_parser import instruments
 from gcn_circular_parser import normalized
@@ -353,11 +353,15 @@ def test_normalize_magnitude_calendar_representations(kind):
         "mjd": reported.MJD(kind="mjd", value=token("51544.5")),
     }
     expected = {
-        "datetime": normalized.CalendarTime(2026, 1, 2, 3, 4, Decimal("5"), timezone.utc),
+        "datetime": normalized.CalendarTime(
+            year=2026, month=1, day=2, hour=3, minute=4, second=Decimal("5"), timezone=timezone.utc
+        ),
         "date": normalized.CalendarTime(year=2026, month=1, day=2),
         "time": normalized.CalendarTime(hour=3, minute=4, second=Decimal("5"), timezone=timezone.utc),
         "seconds_of_day": normalized.CalendarTime(hour=3, minute=4, second=Decimal("5")),
-        "mjd": normalized.CalendarTime(2000, 1, 1, 12, 0, Decimal("0"), timezone.utc),
+        "mjd": normalized.CalendarTime(
+            year=2000, month=1, day=1, hour=12, minute=0, second=Decimal("0"), timezone=timezone.utc
+        ),
     }
 
     result = normalized.normalize(make_magnitude(time=values[kind]))
@@ -497,8 +501,11 @@ def test_normalize_he_flux_preserves_energy_band_confidence_and_instruments():
 @pytest.mark.parametrize(
     ("level", "expected"),
     [
-        (reported.Percent(kind="percent", value=token("90")), normalized.Confidence("percent", Decimal("90"))),
-        (reported.SigmaLevel(kind="sigma", value=token("5")), normalized.Confidence("sigma", Decimal("5"))),
+        (
+            reported.Percent(kind="percent", value=token("90")),
+            normalized.Confidence(kind="percent", value=Decimal("90")),
+        ),
+        (reported.SigmaLevel(kind="sigma", value=token("5")), normalized.Confidence(kind="sigma", value=Decimal("5"))),
     ],
 )
 def test_normalize_he_flux_and_fluence_preserve_confidence_levels(make_quantity, level, expected):
@@ -565,7 +572,7 @@ def test_normalize_he_flux_start_and_duration_do_not_invent_end():
 
     assert result.integration_duration == Decimal("4")
     assert result.integration_bounds == normalized.TimeBounds(
-        start=normalized.RelativeTime(Decimal("-2.5")),
+        start=normalized.RelativeTime(offset=Decimal("-2.5")),
     )
 
 
@@ -605,22 +612,22 @@ def test_normalize_supplied_flux_bounds_do_not_create_duration_or_ordering():
 
     assert result.integration_duration is None
     assert result.integration_bounds == normalized.TimeBounds(
-        start=normalized.RelativeTime(Decimal("10")),
-        end=normalized.RelativeTime(Decimal("-5")),
+        start=normalized.RelativeTime(offset=Decimal("10")),
+        end=normalized.RelativeTime(offset=Decimal("-5")),
     )
 
 
 @pytest.mark.parametrize(
     ("start", "end"),
     [
-        (normalized.RelativeTime(Decimal("1")), None),
-        (None, normalized.RelativeTime(Decimal("2"))),
-        (normalized.RelativeTime(Decimal("1")), normalized.RelativeTime(Decimal("2"))),
+        (normalized.RelativeTime(offset=Decimal("1")), None),
+        (None, normalized.RelativeTime(offset=Decimal("2"))),
+        (normalized.RelativeTime(offset=Decimal("1")), normalized.RelativeTime(offset=Decimal("2"))),
     ],
 )
 def test_time_bounds_accept_supplied_boundaries(start, end):
     """Either boundary alone or both boundaries form valid time bounds."""
-    assert normalized.TimeBounds(start=start, end=end) == normalized.TimeBounds(start, end)
+    assert normalized.TimeBounds(start=start, end=end) == normalized.TimeBounds(start=start, end=end)
 
 
 def test_time_bounds_reject_empty_construction():
@@ -712,7 +719,7 @@ def test_normalize_uncertainty_rejects_unsupported_input():
 def test_normalize_dispatches_localizations():
     """Localization quantities reach the localization normalizer."""
     assert normalized.normalize(localization(0)) == normalized.Localization(
-        geometry=normalized.Point(normalized.SkyPosition(Decimal("1"), Decimal("2"))),
+        geometry=normalized.Point(position=normalized.SkyPosition(ra=Decimal("1"), dec=Decimal("2"))),
         confidence=None,
         error_role=None,
         instruments=(),
@@ -1142,7 +1149,7 @@ def test_normalize_point_preserves_instruments_without_metadata():
     )
 
     assert result == normalized.Localization(
-        geometry=normalized.Point(position=normalized.SkyPosition(Decimal("12.5"), Decimal("-4.2"))),
+        geometry=normalized.Point(position=normalized.SkyPosition(ra=Decimal("12.5"), dec=Decimal("-4.2"))),
         confidence=None,
         error_role=None,
         instruments=(instruments.Instrument.TELESCOPE_LIVERPOOL,),
@@ -1164,7 +1171,7 @@ def test_normalize_circle_converts_units_and_preserves_ordinary_error_roles(erro
     )
 
     assert result.geometry == normalized.Circle(
-        position=normalized.SkyPosition(Decimal("12.5"), Decimal("-4.2")),
+        position=normalized.SkyPosition(ra=Decimal("12.5"), dec=Decimal("-4.2")),
         radius=Decimal("0.5"),
     )
     assert result.confidence == normalized.Confidence(kind="percent", value=Decimal("90"))
@@ -1189,7 +1196,7 @@ def test_normalize_rectangle_converts_asymmetric_coordinate_offsets():
     )
 
     assert result.geometry == normalized.Rectangle(
-        position=normalized.SkyPosition(Decimal("12.5"), Decimal("-4.2")),
+        position=normalized.SkyPosition(ra=Decimal("12.5"), dec=Decimal("-4.2")),
         ra_minus=Decimal(1) / 240,
         ra_plus=Decimal(1) / 120,
         dec_minus=Decimal(1) / 3600,
@@ -1222,7 +1229,7 @@ def test_normalize_ellipse_converts_axes_and_orientation(direction, angle, expec
     )
 
     assert result.geometry == normalized.Ellipse(
-        position=normalized.SkyPosition(Decimal("12.5"), Decimal("-4.2")),
+        position=normalized.SkyPosition(ra=Decimal("12.5"), dec=Decimal("-4.2")),
         semi_major=Decimal("1"),
         semi_minor=Decimal("0.5"),
         orientation=expected,
@@ -1275,11 +1282,11 @@ def test_normalize_polygon_removes_normalized_closing_vertex_and_keeps_center():
 
     assert result.geometry == normalized.Polygon(
         vertices=(
-            normalized.SkyPosition(Decimal("10"), Decimal("20")),
-            normalized.SkyPosition(Decimal("11"), Decimal("21")),
-            normalized.SkyPosition(Decimal("12"), Decimal("22")),
+            normalized.SkyPosition(ra=Decimal("10"), dec=Decimal("20")),
+            normalized.SkyPosition(ra=Decimal("11"), dec=Decimal("21")),
+            normalized.SkyPosition(ra=Decimal("12"), dec=Decimal("22")),
         ),
-        center=normalized.SkyPosition(Decimal("11"), Decimal("21")),
+        center=normalized.SkyPosition(ra=Decimal("11"), dec=Decimal("21")),
     )
 
 
@@ -1293,13 +1300,13 @@ def test_normalized_polygon_detaches_vertices_and_positions():
     source.vertices.clear()
 
     assert result.geometry.vertices == (
-        normalized.SkyPosition(Decimal("10"), Decimal("20")),
-        normalized.SkyPosition(Decimal("11"), Decimal("21")),
-        normalized.SkyPosition(Decimal("12"), Decimal("22")),
+        normalized.SkyPosition(ra=Decimal("10"), dec=Decimal("20")),
+        normalized.SkyPosition(ra=Decimal("11"), dec=Decimal("21")),
+        normalized.SkyPosition(ra=Decimal("12"), dec=Decimal("22")),
     )
     with pytest.raises(TypeError):
         result.geometry.vertices[0] = result.geometry.vertices[0]
-    with pytest.raises(FrozenInstanceError):
+    with pytest.raises(ValidationError, match="frozen"):
         result.geometry.vertices[0].ra = Decimal("99")
 
 
@@ -1321,7 +1328,7 @@ def test_normalize_annulus_derives_asymmetric_boundaries():
     )
 
     assert result.geometry == normalized.Annulus(
-        center=normalized.SkyPosition(Decimal("12.5"), Decimal("-4.2")),
+        center=normalized.SkyPosition(ra=Decimal("12.5"), dec=Decimal("-4.2")),
         inner_radius=Decimal("0.9"),
         outer_radius=Decimal("1.2"),
     )
@@ -1344,37 +1351,39 @@ def test_normalize_polygon_rejects_too_few_vertices_after_closing_removal():
 
 def test_normalized_geometries_reject_invalid_relationships():
     """Invalid radii and axis ordering fail instead of being repaired."""
-    position = normalized.SkyPosition(Decimal("1"), Decimal("2"))
+    position = normalized.SkyPosition(ra=Decimal("1"), dec=Decimal("2"))
     with pytest.raises(ValueError, match="Circle radius"):
-        normalized.Circle(position, Decimal("0"))
+        normalized.Circle(position=position, radius=Decimal("0"))
     with pytest.raises(ValueError, match="semi-major"):
-        normalized.Ellipse(position, Decimal("1"), Decimal("2"), None)
+        normalized.Ellipse(position=position, semi_major=Decimal("1"), semi_minor=Decimal("2"), orientation=None)
     with pytest.raises(ValueError, match="inner radius"):
-        normalized.Annulus(position, Decimal("-0.1"), Decimal("1"))
+        normalized.Annulus(center=position, inner_radius=Decimal("-0.1"), outer_radius=Decimal("1"))
     with pytest.raises(ValueError, match="outer radius"):
-        normalized.Annulus(position, Decimal("1"), Decimal("1"))
+        normalized.Annulus(center=position, inner_radius=Decimal("1"), outer_radius=Decimal("1"))
 
 
 def test_circle_accepts_a_radius_of_180_degrees():
     """The maximum angular radius is a valid boundary value."""
-    position = normalized.SkyPosition(Decimal("1"), Decimal("2"))
+    position = normalized.SkyPosition(ra=Decimal("1"), dec=Decimal("2"))
 
-    assert normalized.Circle(position, Decimal("180")).radius == Decimal("180")
+    assert normalized.Circle(position=position, radius=Decimal("180")).radius == Decimal("180")
 
 
 def test_circle_rejects_a_radius_above_180_degrees():
     """A radius cannot exceed the maximum angular separation."""
-    position = normalized.SkyPosition(Decimal("1"), Decimal("2"))
+    position = normalized.SkyPosition(ra=Decimal("1"), dec=Decimal("2"))
 
     with pytest.raises(ValueError, match="at most 180"):
-        normalized.Circle(position, Decimal("180.001"))
+        normalized.Circle(position=position, radius=Decimal("180.001"))
 
 
 def test_annulus_accepts_an_outer_radius_of_180_degrees():
     """An annulus may extend to the maximum angular radius."""
-    position = normalized.SkyPosition(Decimal("1"), Decimal("2"))
+    position = normalized.SkyPosition(ra=Decimal("1"), dec=Decimal("2"))
 
-    assert normalized.Annulus(position, Decimal("179"), Decimal("180")).outer_radius == Decimal("180")
+    assert normalized.Annulus(
+        center=position, inner_radius=Decimal("179"), outer_radius=Decimal("180")
+    ).outer_radius == Decimal("180")
 
 
 def test_normalize_annulus_rejects_an_outer_radius_above_180_degrees():
@@ -1452,12 +1461,12 @@ def test_normalized_systematic_mixture_detaches_components():
     source.systematics.clear()
 
     assert result.systematics.components == (
-        normalized.SystematicMixtureComponent(Decimal("0.1"), Decimal("50")),
-        normalized.SystematicMixtureComponent(Decimal("0.2"), Decimal("50")),
+        normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("50")),
+        normalized.SystematicMixtureComponent(error=Decimal("0.2"), weight=Decimal("50")),
     )
     with pytest.raises(TypeError):
         result.systematics.components[0] = result.systematics.components[0]
-    with pytest.raises(FrozenInstanceError):
+    with pytest.raises(ValidationError, match="frozen"):
         result.systematics.components[0].error = Decimal("99")
 
 
@@ -1478,7 +1487,7 @@ def test_normalized_upper_limit_nested_values_reject_reassignment(target):
     }
     owner, field = objects[target]
 
-    with pytest.raises(FrozenInstanceError):
+    with pytest.raises(ValidationError, match="frozen"):
         setattr(owner, field, getattr(owner, field))
 
 
@@ -1488,16 +1497,16 @@ def test_normalize_preserves_separate_systematics(value):
     result = normalized_localization(value)
     assert result.error_role == "statistical"
     assert result.confidence is None
-    assert result.geometry.position == normalized.SkyPosition(Decimal("12.5"), Decimal("-4.2"))
+    assert result.geometry.position == normalized.SkyPosition(ra=Decimal("12.5"), dec=Decimal("-4.2"))
     if isinstance(value, reported.CircleWithSystematicMixture):
         assert result.systematics == normalized.SystematicMixture(
-            (
-                normalized.SystematicMixtureComponent(Decimal("0.1"), Decimal("50")),
-                normalized.SystematicMixtureComponent(Decimal("0.2"), Decimal("50")),
+            components=(
+                normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("50")),
+                normalized.SystematicMixtureComponent(error=Decimal("0.2"), weight=Decimal("50")),
             )
         )
     else:
-        assert result.systematics == normalized.RadialSystematic(Decimal("0.1"))
+        assert result.systematics == normalized.RadialSystematic(error=Decimal("0.1"))
     if isinstance(value, reported.LocalizationCircle):
         assert result.geometry.radius == Decimal("1")
     else:
@@ -1518,8 +1527,8 @@ def test_systematic_confidence_is_separate_from_region_confidence():
     value.level = reported.Percent(kind="percent", value=token("90"))
     value.systematic_level = reported.Percent(kind="percent", value=token("68"))
     result = normalized_localization(value)
-    assert result.confidence == normalized.Confidence("percent", Decimal("90"))
-    assert result.systematics.confidence == normalized.Confidence("percent", Decimal("68"))
+    assert result.confidence == normalized.Confidence(kind="percent", value=Decimal("90"))
+    assert result.systematics.confidence == normalized.Confidence(kind="percent", value=Decimal("68"))
 
 
 def test_mixture_converts_angles_without_rescaling_weights():
@@ -1529,9 +1538,9 @@ def test_mixture_converts_angles_without_rescaling_weights():
         component.systematic_unit = units.UnitAngle.ARCMINUTE
         component.weight = reported.Percent(kind="percent", value=token(weight))
     assert normalized_localization(value).systematics == normalized.SystematicMixture(
-        (
-            normalized.SystematicMixtureComponent(Decimal("0.1"), Decimal("52")),
-            normalized.SystematicMixtureComponent(Decimal("0.2"), Decimal("47")),
+        components=(
+            normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("52")),
+            normalized.SystematicMixtureComponent(error=Decimal("0.2"), weight=Decimal("47")),
         )
     )
 
@@ -1541,19 +1550,19 @@ def test_mixture_converts_angles_without_rescaling_weights():
 def test_systematic_rejects_invalid_angular_error(error, mixture):
     with pytest.raises(ValueError):
         if mixture:
-            normalized.SystematicMixtureComponent(Decimal(error), Decimal("50"))
+            normalized.SystematicMixtureComponent(error=Decimal(error), weight=Decimal("50"))
         else:
-            normalized.RadialSystematic(Decimal(error))
+            normalized.RadialSystematic(error=Decimal(error))
 
 
 @pytest.mark.parametrize("weight", ["0", "-1", "101", "NaN", "Infinity"])
 def test_mixture_rejects_invalid_percentage_weight(weight):
     with pytest.raises(ValueError):
-        normalized.SystematicMixtureComponent(Decimal("1"), Decimal(weight))
+        normalized.SystematicMixtureComponent(error=Decimal("1"), weight=Decimal(weight))
 
 
 @pytest.mark.parametrize("count", [0, 1])
 def test_mixture_requires_multiple_components(count):
-    component = normalized.SystematicMixtureComponent(Decimal("1"), Decimal("50"))
+    component = normalized.SystematicMixtureComponent(error=Decimal("1"), weight=Decimal("50"))
     with pytest.raises(ValueError):
-        normalized.SystematicMixture((component,) * count)
+        normalized.SystematicMixture(components=(component,) * count)

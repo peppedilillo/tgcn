@@ -1,6 +1,5 @@
 """Compact previews expose omissions without changing scientific data."""
 
-from dataclasses import asdict
 from decimal import Decimal
 
 import pytest
@@ -35,15 +34,17 @@ def test_decimal_preview_marks_only_numeric_rounding(value, expected):
 def test_nested_coordinates_are_abbreviated_without_mutation():
     """The original repeating Decimal remains available after rendering."""
     radius = Decimal("0.0001388888888888888888888888889")
-    circle = normalized.Circle(normalized.SkyPosition(Decimal("58.30204"), Decimal("-31.65239")), radius)
-    before = asdict(circle)
+    circle = normalized.Circle(
+        position=normalized.SkyPosition(ra=Decimal("58.30204"), dec=Decimal("-31.65239")), radius=radius
+    )
+    before = circle.model_dump()
 
     displayed = repr(circle)
 
     assert "radius=≈0.000138889" in displayed
     assert "ra=≈58.3020" in displayed
     assert "Decimal(" not in displayed
-    assert asdict(circle) == before
+    assert circle.model_dump() == before
     assert circle.radius is radius
 
 
@@ -52,14 +53,14 @@ def test_populated_details_are_named_but_absent_fields_are_omitted():
     value = normalized.normalize(magnitude(0, band="r"))
     assert repr(value) == "Magnitude(value=20.1, band='r')"
     value = normalized.Magnitude(
-        value.value,
-        None,
-        "r",
-        None,
-        normalized.RelativeTime(Decimal("60")),
-        "start",
-        None,
-        (Instrument.SWIFT_BAT,),
+        value=value.value,
+        uncertainty=None,
+        band="r",
+        system=None,
+        time=normalized.RelativeTime(offset=Decimal("60")),
+        time_role="start",
+        confidence=None,
+        instruments=(Instrument.SWIFT_BAT,),
     )
 
     displayed = repr(value)
@@ -148,8 +149,8 @@ def test_parsed_displays_claims():
 
 def test_geometry_sequences_show_every_element():
     """Sequence fields expand even when the type's policy hides their details."""
-    vertices = tuple(normalized.SkyPosition(Decimal(ra), Decimal(dec)) for ra, dec in [(1, 2), (3, 4), (5, 6)])
-    polygon = normalized.Polygon(vertices, None)
+    vertices = tuple(normalized.SkyPosition(ra=Decimal(ra), dec=Decimal(dec)) for ra, dec in [(1, 2), (3, 4), (5, 6)])
+    polygon = normalized.Polygon(vertices=vertices, center=None)
 
     assert f"vertices={vertices!r}" in repr(polygon)
     assert "..." not in repr(polygon)

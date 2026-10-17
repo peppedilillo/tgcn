@@ -37,6 +37,23 @@ QUANTITY_CONTEXT = {
 }
 
 
+@pytest.mark.parametrize("model", [_LineAnnotations, _Quantities, llm._Claims])
+def test_client_schemas_do_not_contain_discriminators_or_oneof(model):
+    """Persistence discriminators must not reach OpenAI response schemas."""
+
+    def check(schema):
+        if isinstance(schema, dict):
+            assert "discriminator" not in schema
+            assert "oneOf" not in schema
+            for child in schema.values():
+                check(child)
+        elif isinstance(schema, list):
+            for child in schema:
+                check(child)
+
+    check(model.model_json_schema())
+
+
 def retry_test_quantities(segments, **kwargs):
     """Explicitly allow a second extraction with caller-supplied settings."""
     fallback = {"model": "fallback"}
@@ -186,9 +203,9 @@ def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch
         assert isinstance(result, normalized.UpperLimit)
         result = result.quantity
     assert isinstance(result, normalized.RadioFlux)
-    assert result.frequency == normalized.FrequencyRange(Decimal("4.82"), Decimal("5.33"))
+    assert result.frequency == normalized.FrequencyRange(start=Decimal("4.82"), end=Decimal("5.33"))
     assert result.rms.value == Decimal("0.000007")
-    assert result.time == normalized.RelativeTime(Decimal("176256"))
+    assert result.time == normalized.RelativeTime(offset=Decimal("176256"))
     assert parsed.he_fluxes().collect("quantities") == ()
 
 

@@ -61,6 +61,22 @@ def test_writes_complete_records_and_keeps_first_duplicate_body(downloads):
     assert "Removed 1 circulars with duplicate body." in result.stderr
 
 
+def test_dumb_returns_requested_range_in_id_order(downloads):
+    """Dumb mode returns each record from START through END - 1 in ID order."""
+    result = CliRunner().invoke(collect.main, ["2", "5", "--dumb", "--min-diverse", "0"])
+
+    assert result.exit_code == 0
+    assert [json.loads(line) for line in result.stdout.splitlines()] == downloads[1:4]
+
+
+def test_dumb_keeps_duplicate_bodies(downloads):
+    """Dumb mode retains separate circulars even when their bodies match."""
+    result = CliRunner().invoke(collect.main, ["1", "6", "--dumb"])
+
+    assert result.exit_code == 0
+    assert [json.loads(line) for line in result.stdout.splitlines()] == downloads
+
+
 def test_selection_is_repeatable(downloads):
     """Identical downloads and seeds produce identical JSONL in the same order."""
     runner = CliRunner()
@@ -100,7 +116,8 @@ def test_defaults_retain_original_range_and_selection(monkeypatch):
     assert [json.loads(line) for line in result.stdout.splitlines()] == collect.build_benchmark(records, 100, 42)
 
 
-def test_skips_missing_circulars(monkeypatch):
+@pytest.mark.parametrize("options", [[], ["--dumb"]])
+def test_skips_missing_circulars(monkeypatch, options):
     """A 404 does not prevent subsequent circulars from being collected."""
 
     def download(url, timeout):
@@ -109,7 +126,7 @@ def test_skips_missing_circulars(monkeypatch):
         return BytesIO(json.dumps(circular_record(2, body="two", eventId="a")).encode())
 
     monkeypatch.setattr(circulars, "urlopen", download)
-    result = CliRunner().invoke(collect.main, ["1", "3"])
+    result = CliRunner().invoke(collect.main, ["1", "3", *options])
 
     assert result.exit_code == 0
     assert json.loads(result.stdout)["circularId"] == 2

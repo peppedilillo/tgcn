@@ -1,6 +1,5 @@
 """Compact shell representations; formatting never changes stored values."""
 
-from dataclasses import fields
 from datetime import tzinfo
 from decimal import Decimal
 from enum import Enum
@@ -74,6 +73,8 @@ def _display_fields(items, model_type: type):
     expanded, units = _policies()
     visible = expanded.get(model_type)
     for name, item in items:
+        if name == "type":
+            continue
         if item is None or (isinstance(item, (list, tuple, dict)) and not item):
             continue
         show = isinstance(item, (list, tuple)) or visible is None or name in visible
@@ -111,16 +112,6 @@ def _rich_value(value: object):
 def _rich_fields(items, model_type: type):
     for name, value in _display_fields(items, model_type):
         yield name, _rich_value(value)
-
-
-class CompactRepr:
-    """Delegate dataclass display to this module's policies."""
-
-    def __repr__(self) -> str:
-        return _compact(self, ((field.name, getattr(self, field.name)) for field in fields(self)))
-
-    def __rich_repr__(self):
-        yield from _rich_fields(((field.name, getattr(self, field.name)) for field in fields(self)), type(self))
 
 
 def model_repr(value: BaseModel) -> str:

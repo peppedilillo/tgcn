@@ -7,7 +7,7 @@ from decimal import Decimal
 from enum import Enum
 import json
 
-from pydantic import TypeAdapter
+from pydantic import BaseModel, TypeAdapter
 from pydantic import ValidationError
 
 from .. import central_value
@@ -59,6 +59,11 @@ def parse_json(text):
 
 def display_value(value):
     """Convert normalized values for display without losing decimal precision."""
+    if isinstance(value, BaseModel):
+        return {
+            "$type": type(value).__name__,
+            **{name: display_value(getattr(value, name)) for name in type(value).model_fields if name != "type"},
+        }
     if is_dataclass(value):
         return {
             "$type": type(value).__name__,

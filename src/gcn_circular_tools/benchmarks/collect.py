@@ -3,11 +3,14 @@
 Increasing ``--min-diverse`` keeps every circular selected for lower values,
 as long as the downloaded records do not change. This makes it possible to
 grow a benchmark corpus in batches.
+
+Use ``--dumb`` to return the full range in ID order, including duplicate bodies.
 """
 
 import hashlib
 import json
 import random
+import sys
 from typing import Any
 
 import click
@@ -29,14 +32,44 @@ def count_diverse(key: str, circulars: list[Circular]) -> int:
 def download_circulars(start: int, end: int) -> list[Circular]:
     """Download circulars in ascending ID order, skipping missing IDs."""
     circulars = []
-    for identifier in range(start, end):
-        circular = read_circular_from_web(identifier, missing_ok=True)
-        if circular is None:
-            click.echo(f"Skipping {identifier}: circular not found.", err=True)
-            continue
-        if circular.circularId != identifier:
-            raise click.ClickException(f"Could not read circular {identifier}: circularId must match the requested ID")
-        circulars.append(json.loads(circular.to_json()))
+    failures = 0
+
+    def status(_: object | None) -> str:
+        """Return the dynamic progress-bar status."""
+        eta = f"ETA {progress.format_eta()}" if progress.eta_known else None
+        return " ".join(part for part in [eta, f"downloaded={len(circulars)}", f"failed={failures}"] if part)
+
+    progress = click.progressbar(
+        length=end - start,
+        label="Downloading",
+        file=sys.stderr,
+        fill_char="█",
+        empty_char="░",
+        show_pos=True,
+        show_percent=True,
+        show_eta=False,
+        item_show_func=status,
+    )
+
+    with progress:
+        for identifier in range(start, end):
+            try:
+                circular = read_circular_from_web(identifier, missing_ok=True)
+                if circular is None:
+                    progress.render_finish()
+                    click.echo(f"Skipping {identifier}: circular not found.", err=True)
+                    continue
+                if circular.circularId != identifier:
+                    raise click.ClickException(
+                        f"Could not read circular {identifier}: circularId must match the requested ID"
+                    )
+                circulars.append(json.loads(circular.to_json()))
+            except click.ClickException as error:
+                if isinstance(error.__cause__, OSError):
+                    failures += 1
+                raise
+            finally:
+                progress.update(1)
     return circulars
 
 
@@ -82,6 +115,11 @@ def build_benchmark(circulars: list[Circular], min_diverse: int, seed: int) -> l
 @click.argument("start", type=click.IntRange(min=0), default=43705)
 @click.argument("end", type=click.IntRange(min=0), default=45434)
 @click.option(
+    "--dumb",
+    is_flag=True,
+    help="Return every downloaded circular in ID order, including duplicate bodies. Ignores --min-diverse and --seed.",
+)
+@click.option(
     "--min-diverse",
     type=click.IntRange(min=0),
     default=MIN_DIVERSE_DEFAULT,
@@ -95,7 +133,7 @@ def build_benchmark(circulars: list[Circular], min_diverse: int, seed: int) -> l
     show_default=True,
     help="Random seed used to select the benchmark.",
 )
-def main(start: int, end: int, min_diverse: int, seed: int) -> None:
+def main(start: int, end: int, dumb: bool, min_diverse: int, seed: int) -> None:
     """Write benchmark JSONL from START through END - 1 to standard output.
 
     Defaults to IDs 43705 through 45433.
@@ -104,12 +142,14 @@ def main(start: int, end: int, min_diverse: int, seed: int) -> None:
         raise click.BadParameter("must be greater than start", param_hint="end")
     circulars = download_circulars(start, end)
     click.echo(f"Found {len(circulars)} circulars.", err=True)
-    click.echo(f"Found {count_diverse('eventId', circulars)} different IDs.", err=True)
+    click.echo(f"Found {count_diverse('eventId', circulars)} different event IDs.", err=True)
 
-    unique_circulars = remove_duplicate_bodies(circulars)
-    click.echo(f"Removed {len(circulars) - len(unique_circulars)} circulars with duplicate body.", err=True)
-
-    benchmark = build_benchmark(unique_circulars, min_diverse, seed)
+    if dumb:
+        benchmark = circulars
+    else:
+        unique_circulars = remove_duplicate_bodies(circulars)
+        click.echo(f"Removed {len(circulars) - len(unique_circulars)} circulars with duplicate body.", err=True)
+        benchmark = build_benchmark(unique_circulars, min_diverse, seed)
     click.echo(f"Benchmark contains {len(benchmark)} circulars.", err=True)
     click.echo(f"There are {count_diverse('eventId', benchmark)} circulars with different event IDs.", err=True)
     click.echo(f"There are {count_diverse('submitter', benchmark)} circulars with different submitters.", err=True)
