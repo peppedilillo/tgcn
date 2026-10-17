@@ -6,6 +6,7 @@ from copy import deepcopy
 from dataclasses import asdict
 from functools import partial
 import json
+import logging
 import os
 from pathlib import Path
 import sys
@@ -15,7 +16,7 @@ import time
 from typing import Any
 
 import click
-from pydantic import StrictInt, TypeAdapter
+from pydantic import StrictInt, TypeAdapter, ValidationError
 
 from gcn_circular_parser.circulars import Circular
 from gcn_circular_parser import claims, circulars as circular_module, llm, normalized, reported, segmenter
@@ -30,9 +31,11 @@ from ._manifest import JsonlRecord
 from ._manifest import ManifestRecord
 from ._manifest import read_jsonl
 from ._manifest import read_manifest
+from ._progress import Progress, configure_logging
 
 BATCH_SIZE_DEFAULT = 16
 CHECKPOINT_INTERVAL_SECONDS = 30.0
+logger = logging.getLogger(__name__)
 
 type Worker = Callable[[Circular, dict[str, Any], _pipeline.OnCall], None]
 
@@ -95,7 +98,24 @@ def read_run_manifest(manifest: Path, allow_duplicates: bool) -> list[ManifestRe
 def error_message(error: BaseException) -> str:
     """Return a concise one-line description of ERROR."""
     message = " ".join(str(error).split())
+    cause = error
+    seen = set()
+    while cause is not None and id(cause) not in seen:
+        seen.add(id(cause))
+        if isinstance(cause, ValidationError):
+            detail = cause.errors(include_input=False, include_url=False)[0]
+            location = ".".join(map(str, detail["loc"])) or "output"
+            return f"validation error at {location}: {detail['msg']}"
+        cause = cause.__cause__
     return message or type(error).__name__
+
+
+class StageError(Exception):
+    """A pipeline failure with the stage that was executing."""
+
+    def __init__(self, stage: str, error: Exception):
+        self.stage = stage
+        super().__init__(error_message(error))
 
 
 def validate_lines(content: Any, circular: Circular) -> list[AnnotatedLine]:
@@ -340,7 +360,7 @@ async def run_jobs(
     checkpoint: dict[int, dict[str, Any]] | None = None,
     required: tuple[str, ...] | None = None,
     stop: Event | None = None,
-) -> None:
+) -> int:
     """Run bounded circular jobs and emit results in manifest order.
 
     Each worker updates its own data after successful stages. Failed jobs keep
@@ -349,6 +369,9 @@ async def run_jobs(
     and on exit. Recovery excludes new stages and call metadata from active
     jobs, even on Ctrl+C. A hard interruption also loses finished jobs since
     the last save.
+
+    Returns:
+        Number of failed jobs, after processing the full selection.
     """
     order = [identifier for identifier, _ in circulars]
     saved = checkpoint if checkpoint is not None else {}
@@ -364,20 +387,22 @@ async def run_jobs(
         write_checkpoint(output_path, order, saved)
         circulars = pending_circulars
     total = len(circulars)
-    click.echo(f"{action} {total} circulars with concurrency {batch_size}...", err=True)
+    logger.info("%s %s circulars with concurrency %s...", action, total, batch_size)
     started_at = time.monotonic()
     last_checkpoint = started_at
     dirty = False
+    saved_count = skipped if output_path is not None else None
 
     def flush_checkpoint(*, force: bool = False) -> None:
         """Persist buffered completions when due, or before leaving the run."""
-        nonlocal dirty, last_checkpoint
+        nonlocal dirty, last_checkpoint, saved_count
         if not dirty or (not force and time.monotonic() - last_checkpoint < CHECKPOINT_INTERVAL_SECONDS):
             return
         # A failed write is fatal; do not retry it during cleanup.
         dirty = False
         write_checkpoint(output_path, order, saved)
         last_checkpoint = time.monotonic()
+        saved_count = skipped + successes + failures
 
     successes = 0
     failures = 0
@@ -386,22 +411,7 @@ async def run_jobs(
     pending = iter(enumerate(circulars))
     in_flight: dict[asyncio.Task[None], tuple[int, dict[str, Any]]] = {}
 
-    def status(_: object | None) -> str:
-        """Return the dynamic progress-bar status."""
-        eta = f"ETA {progress.format_eta()}" if progress.eta_known else None
-        return " ".join(part for part in [eta, f"ok={successes}", f"failed={failures}"] if part)
-
-    progress = click.progressbar(
-        length=total,
-        label=label,
-        file=sys.stderr,
-        fill_char="█",
-        empty_char="░",
-        show_pos=True,
-        show_percent=True,
-        show_eta=False,
-        item_show_func=status,
-    )
+    progress = Progress(len(order), label=label, skipped=skipped)
 
     def schedule_next() -> bool:
         """Start the next circular job, returning whether one existed."""
@@ -429,34 +439,40 @@ async def run_jobs(
         schedule_next()
 
     try:
-        with progress:
-            while in_flight:
-                timeout = max(0, CHECKPOINT_INTERVAL_SECONDS - (time.monotonic() - last_checkpoint)) if dirty else None
-                done, _ = await asyncio.wait(in_flight, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
-                flush_checkpoint()
-                for task in sorted(done, key=lambda completed_task: in_flight[completed_task][0]):
-                    index, record = in_flight.pop(task)
-                    try:
-                        task.result()
-                    except Exception as error:
-                        failures += 1
-                        progress.render_finish()
-                        identifier = record["data"]["circularId"]
-                        click.echo(f"Failed circular {identifier}: {error_message(error)}", err=True)
-                    else:
-                        successes += 1
-                    if output_path is not None:
-                        saved[record["data"]["circularId"]] = record
-                        dirty = True
-                        flush_checkpoint()
-                    else:
-                        completed[index] = record
-                    schedule_next()
-                    progress.update(1)
+        progress.update(successes=successes, failures=failures, active=len(in_flight), saved=saved_count, force=True)
+        while in_flight:
+            timeout = progress.timeout
+            if dirty:
+                timeout = min(timeout, max(0, CHECKPOINT_INTERVAL_SECONDS - (time.monotonic() - last_checkpoint)))
+            done, _ = await asyncio.wait(in_flight, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
+            flush_checkpoint()
+            for task in sorted(done, key=lambda completed_task: in_flight[completed_task][0]):
+                index, record = in_flight.pop(task)
+                try:
+                    task.result()
+                except Exception as error:
+                    failures += 1
+                    identifier = record["data"]["circularId"]
+                    stage = f" [{error.stage}]" if isinstance(error, StageError) else ""
+                    logger.error("Failed circular %s%s: %s", identifier, stage, error_message(error))
+                    logger.debug("Circular %s traceback", identifier, exc_info=True)
+                else:
+                    successes += 1
+                if output_path is not None:
+                    saved[record["data"]["circularId"]] = record
+                    dirty = True
+                    flush_checkpoint()
+                else:
+                    completed[index] = record
+                schedule_next()
 
-                while next_output in completed:
-                    click.echo(json.dumps(completed.pop(next_output), separators=(",", ":")))
-                    next_output += 1
+            while next_output in completed:
+                click.echo(json.dumps(completed.pop(next_output), separators=(",", ":")))
+                next_output += 1
+            progress.update(successes=successes, failures=failures, active=len(in_flight), saved=saved_count)
+    except asyncio.CancelledError:
+        logger.warning("Run interrupted; saving finished jobs. Active jobs' new progress will be lost.")
+        raise
     finally:
         if in_flight:
             if stop is not None:
@@ -466,17 +482,26 @@ async def run_jobs(
         try:
             flush_checkpoint(force=True)
         finally:
-            if in_flight:
-                await asyncio.gather(*in_flight, return_exceptions=True)
+            try:
+                if in_flight:
+                    await asyncio.gather(*in_flight, return_exceptions=True)
+            finally:
+                progress.update(successes=successes, failures=failures, active=0, saved=saved_count, force=True)
+                progress.close()
 
     elapsed = time.monotonic() - started_at
     if output_path is not None:
-        click.echo(f"Completed: {skipped} skipped, {successes} succeeded, {failures} failed.", err=True)
-    else:
-        click.echo(
-            f"Completed {total} circulars in {elapsed:.1f}s: {successes} succeeded, {failures} failed.",
-            err=True,
+        logger.info(
+            "Completed: %s skipped, %s succeeded, %s failed. Elapsed %.1fs. Checkpoint: %s",
+            skipped,
+            successes,
+            failures,
+            elapsed,
+            output_path,
         )
+    else:
+        logger.info("Completed %s circulars in %.1fs: %s succeeded, %s failed.", total, elapsed, successes, failures)
+    return failures
 
 
 def has_quantity_input(segments: list[Segment]) -> bool:
@@ -521,10 +546,9 @@ def run_pipeline(
     saved = read_checkpoint(output_path, selected) if output_path is not None else {}
     if output_path is not None:
         complete = sum(stage_complete(record["data"], required) for record in saved.values())
-        click.echo(
+        logger.info(
             f"Selected {len(selected)}: {complete} complete, {len(saved) - complete} partial, "
             f"{len(selected) - len(saved)} missing.",
-            err=True,
         )
     supplement_stages(saved, selected, required, lines_path=lines_path, quantities_path=quantities_path)
     needed = set()
@@ -560,52 +584,61 @@ def run_pipeline(
         return parser
 
     def worker(circular: Circular, data: dict[str, Any], on_call: _pipeline.OnCall) -> None:
-        check_running(stop)
-        if stage_complete(data, required):
-            return
-        if command == "lines" or data.get("segments") is None:
-            if data.get("lines") is not None:
-                lines = validate_lines(data["lines"], circular)
-            elif not circular.body.splitlines():
-                lines = []
-            else:
-                lines = _pipeline.annotate_lines(circular, parser=get_parser(), on_call=on_call)
-            if command == "lines":
-                data["lines"] = [line.model_dump(mode="json") for line in lines]
+        stage = "lines"
+        try:
+            check_running(stop)
+            if stage_complete(data, required):
                 return
-            segments = segmenter.segment_lines(circular.body, lines)
-            data["segments"] = [segment.model_dump(mode="json") for segment in segments]
-        else:
-            segments = validate_segments(data["segments"], circular)
+            if command == "lines" or data.get("segments") is None:
+                if data.get("lines") is not None:
+                    lines = validate_lines(data["lines"], circular)
+                elif not circular.body.splitlines():
+                    lines = []
+                else:
+                    lines = _pipeline.annotate_lines(circular, parser=get_parser(), on_call=on_call)
+                if command == "lines":
+                    data["lines"] = [line.model_dump(mode="json") for line in lines]
+                    return
+                segments = segmenter.segment_lines(circular.body, lines)
+                data["segments"] = [segment.model_dump(mode="json") for segment in segments]
+            else:
+                segments = validate_segments(data["segments"], circular)
 
-        if data.get("quantities") is None:
-            quantities = (
-                get_parser().extract_quantities(circular, segments=segments, on_call=partial(on_call, "quantities"))
-                if has_quantity_input(segments)
-                else []
-            )
-            data["quantities"] = [quantity.model_dump(mode="json") for quantity in quantities]
-        else:
-            quantities = validate_quantities(data["quantities"], segments)
-        if command == "quantities":
-            return
-
-        if data.get("claims") is None:
-            extracted = (
-                get_parser().extract_claims(
-                    circular, segments=segments, quantities=quantities, on_call=partial(on_call, "claims")
+            stage = "quantities"
+            if data.get("quantities") is None:
+                quantities = (
+                    get_parser().extract_quantities(circular, segments=segments, on_call=partial(on_call, "quantities"))
+                    if has_quantity_input(segments)
+                    else []
                 )
-                if segments
-                else []
-            )
-            data["claims"] = [claim.model_dump(mode="json") for claim in indexed_claims(extracted, quantities)]
-        else:
-            extracted = restore_claims(data["claims"], quantities)
-        check_running(stop)
-        parsed = Parsed(normalized.normalize_claims(extracted, reference_year=circular.date.year, segments=segments))
-        data["parsed"] = json.loads(parsed.to_json())
+                data["quantities"] = [quantity.model_dump(mode="json") for quantity in quantities]
+            else:
+                quantities = validate_quantities(data["quantities"], segments)
+            if command == "quantities":
+                return
 
-    asyncio.run(
+            stage = "claims"
+            if data.get("claims") is None:
+                extracted = (
+                    get_parser().extract_claims(
+                        circular, segments=segments, quantities=quantities, on_call=partial(on_call, "claims")
+                    )
+                    if segments
+                    else []
+                )
+                data["claims"] = [claim.model_dump(mode="json") for claim in indexed_claims(extracted, quantities)]
+            else:
+                extracted = restore_claims(data["claims"], quantities)
+            check_running(stop)
+            stage = "normalization"
+            parsed = Parsed(
+                normalized.normalize_claims(extracted, reference_year=circular.date.year, segments=segments)
+            )
+            data["parsed"] = json.loads(parsed.to_json())
+        except Exception as error:
+            raise StageError(stage, error) from error
+
+    failures = asyncio.run(
         run_jobs(
             selected,
             batch_size,
@@ -619,11 +652,20 @@ def run_pipeline(
             stop=stop,
         )
     )
+    if failures:
+        raise click.exceptions.Exit(1)
 
 
 @click.group()
-def main() -> None:
-    """Run benchmark pipeline jobs."""
+@click.option("--verbose", is_flag=True, help="Include debug messages and failure tracebacks.")
+@click.pass_context
+def main(ctx: click.Context, verbose: bool) -> None:
+    """Run benchmark pipeline jobs; exit nonzero if any jobs fail.
+
+    Show a live bar on terminal stderr, or timestamped progress every 30
+    seconds when redirected. Standard output contains only JSONL results.
+    """
+    ctx.with_resource(configure_logging(verbose=verbose))
 
 
 @main.command()

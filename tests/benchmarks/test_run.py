@@ -17,7 +17,7 @@ from gcn_circular_parser import units
 from gcn_circular_parser.segmenter import AnnotatedLine
 from gcn_circular_parser.segmenter import Segment
 from gcn_circular_tools import _configuration
-from gcn_circular_tools.benchmarks import run
+from gcn_circular_tools.benchmarks import _progress, run
 
 
 @pytest.fixture(autouse=True)
@@ -306,13 +306,13 @@ def test_lines_emits_null_for_failed_requests_and_monitors_stderr(config_path, t
 
     result = invoke_run(config_path, *paths)
 
-    assert result.exit_code == 0
+    assert result.exit_code == 1
     assert [json.loads(line)["data"] for line in result.stdout.splitlines()] == [
         {"circularId": 1, "lines": [{"id": 0, "value": "One line", "kind": "other"}]},
         {"circularId": 2, "lines": None},
         {"circularId": 3, "lines": [{"id": 0, "value": "One line", "kind": "other"}]},
     ]
-    assert "Failed circular 2: request timed out" in result.stderr
+    assert "Failed circular 2 [lines]: request timed out" in result.stderr
     assert "Running 3 circulars with concurrency 16..." in result.stderr
     assert "Completed 3 circulars in" in result.stderr
     assert "2 succeeded, 1 failed." in result.stderr
@@ -651,7 +651,7 @@ def test_quantities_preserve_order_and_continue_after_annotation_and_quantity_fa
 
     result = invoke_quantities(config_path, manifest, randomized)
 
-    assert result.exit_code == 0
+    assert result.exit_code == 1
     assert [json.loads(line)["data"] for line in result.stdout.splitlines()] == [
         {"circularId": 1, "segments": None, "quantities": None},
         {
@@ -665,8 +665,8 @@ def test_quantities_preserve_order_and_continue_after_annotation_and_quantity_fa
             "quantities": [],
         },
     ]
-    assert "Failed circular 1: annotation timed out" in result.stderr
-    assert "Failed circular 2: quantity timed out" in result.stderr
+    assert "Failed circular 1 [lines]: annotation timed out" in result.stderr
+    assert "Failed circular 2 [quantities]: quantity timed out" in result.stderr
 
 
 def test_lines_does_not_require_a_quantity_model(config_path, tmp_path, monkeypatch):
@@ -841,7 +841,7 @@ def test_quantities_retains_call_history_on_success_or_failure(config_path, tmp_
     monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
     result = invoke_quantities(config_path, *paths)
-    assert result.exit_code == 0
+    assert result.exit_code == int(failed_stage is not None)
     record = json.loads(result.stdout)
     stages = ["lines"] if failed_stage == "lines" else ["lines", "quantities"]
     assert [(call["stage"], call["success"]) for call in record["meta"]] == [
@@ -864,7 +864,7 @@ def test_failed_line_job_keeps_its_summary(config_path, tmp_path, monkeypatch):
 
     monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     result = invoke_run(config_path, *paths)
-    assert result.exit_code == 0
+    assert result.exit_code == 1
     record = json.loads(result.stdout)
     assert record["data"] == {"circularId": 1, "lines": None}
     assert record["meta"][0]["success"] is False
@@ -976,7 +976,7 @@ def test_runner_repairs_quantities_from_saved_lines(config_path, tmp_path, monke
     monkeypatch.setattr(circulars, "extract_quantities", extract)
     result = invoke_quantities(config_path, *paths, "--lines", lines_path)
 
-    assert result.exit_code == 0, result.exception
+    assert result.exit_code == int(not repair_succeeds), result.exception
     record = json.loads(result.stdout)
     assert [(call["stage"], call["success"]) for call in record["meta"]] == [
         ("quantities", False),
@@ -1120,7 +1120,7 @@ def test_parse_keeps_completed_stages_on_failure(config_path, tmp_path, monkeypa
 
     result = invoke_parse(config_path, *paths)
 
-    assert result.exit_code == 0, result.exception
+    assert result.exit_code == 1, result.exception
     record = json.loads(result.stdout)
     data = record["data"]
     completed = {
@@ -1136,7 +1136,8 @@ def test_parse_keeps_completed_stages_on_failure(config_path, tmp_path, monkeypa
         attempted = attempted[: attempted.index(failed_stage) + 1]
     assert [call["stage"] for call in record["meta"]] == attempted
     assert record["meta"][-1]["success"] == (failed_stage not in attempted)
-    assert f"Failed circular 1: {failed_stage} failed" in result.stderr
+    stage = "normalization" if failed_stage in ("normalize", "serialize") else failed_stage
+    assert f"Failed circular 1 [{stage}]: {failed_stage} failed" in result.stderr
     assert "0 succeeded, 1 failed." in result.stderr
 
 
@@ -1153,7 +1154,7 @@ def test_parse_continues_after_failed_circular(config_path, tmp_path, monkeypatc
 
     result = invoke_parse(config_path, *paths)
 
-    assert result.exit_code == 0, result.exception
+    assert result.exit_code == 1, result.exception
     records = [json.loads(line)["data"] for line in result.stdout.splitlines()]
     assert [record["circularId"] for record in records] == [1, 2]
     assert records[0]["parsed"] is None
@@ -1666,7 +1667,7 @@ def test_output_keeps_segments_on_quantity_failure_and_appends_retry_metadata(
 
     first = command(config_path, *paths, "--output", output)
 
-    assert first.exit_code == 0, first.exception
+    assert first.exit_code == 1, first.exception
     record = checkpoint_records(output)[0]
     assert record["data"]["segments"] == saved_extraction()["segments"]
     assert record["data"]["quantities"] is None
@@ -1695,7 +1696,7 @@ def test_output_normalization_failure_can_be_retried_without_models(config_path,
 
     monkeypatch.setattr(normalized, "normalize_claims", fail)
     first = invoke_parse(config_path, *paths, "--output", output)
-    assert first.exit_code == 0, first.exception
+    assert first.exit_code == 1, first.exception
     partial = checkpoint_records(output)[0]
     assert partial["data"]["claims"][0]["quantities"] == [0]
     assert partial["data"]["parsed"] is None
@@ -1786,7 +1787,7 @@ def test_output_later_job_failure_keeps_readable_earlier_results(config_path, tm
 
     result = invoke_quantities(config_path, *paths, "--output", output, "--batch-size", 1)
 
-    assert result.exit_code == 0, result.exception
+    assert result.exit_code == 1, result.exception
     records = checkpoint_records(output)
     assert records[0]["data"]["quantities"] is not None
     assert records[1]["data"]["segments"] is not None
@@ -2217,3 +2218,59 @@ def test_output_final_write_failure_preserves_previous_snapshot(config_path, tmp
     assert writes == 2
     assert checkpoint_records(output) == []
     assert set(tmp_path.iterdir()) == {*paths, config_path, output}
+
+
+def test_runner_reports_while_no_jobs_finish(config_path, tmp_path, monkeypatch):
+    """A slow request still produces heartbeats for tail -f."""
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
+    monkeypatch.setattr(_progress, "REPORT_INTERVAL_SECONDS", 0.01)
+    calls = 0
+    original_update = _progress.Progress.update
+
+    def update(self, **kwargs):
+        nonlocal calls
+        original_update(self, **kwargs)
+        calls += 1
+
+    async def to_thread(worker, circular, *, data, on_call):
+        while calls < 3:
+            await asyncio.sleep(0)
+        data["lines"] = [line.model_dump(mode="json") for line in annotated(circular)]
+
+    monkeypatch.setattr(_progress.Progress, "update", update)
+    monkeypatch.setattr(run.asyncio, "to_thread", to_thread)
+    result = invoke_run(config_path, *paths)
+
+    assert result.exit_code == 0
+    assert result.stderr.count("Progress 0/1") >= 3
+    assert "active=1" in result.stderr
+    assert "Progress 1/1" in result.stderr
+
+
+@pytest.mark.parametrize("verbose", [False, True])
+def test_tracebacks_require_verbose(config_path, tmp_path, monkeypatch, verbose):
+    """Normal failures are concise; debug mode includes their traceback."""
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("request timed out")
+
+    monkeypatch.setattr(circulars, "annotate_lines_responses", fail)
+    result = CliRunner().invoke(
+        run.main, [*(["--verbose"] if verbose else []), "lines", "--config", str(config_path), *map(str, paths)]
+    )
+
+    assert result.exit_code == 1
+    assert "Failed circular 1 [lines]: request timed out" in result.stderr
+    assert ("Traceback (most recent call last)" in result.stderr) == verbose
+
+
+def test_final_progress_reports_saved_jobs(config_path, tmp_path):
+    """The final status follows the last successful checkpoint write."""
+    paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
+    output = tmp_path / "results.jsonl"
+    result = invoke_run(config_path, *paths, "--output", output)
+    assert result.exit_code == 0
+    assert "active=0 saved=1" in result.stderr
+    assert str(output) in result.stderr
+    assert result.stdout == ""
