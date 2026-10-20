@@ -13,13 +13,9 @@
 # ---
 
 # %%
-from dataclasses import fields
-
-# %%
 import json
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import pandas as pd
 
 
@@ -34,7 +30,7 @@ def repository_root() -> Path:
 ROOT = repository_root()
 manifest_path = ROOT / "benchmarks/dataset/manifest.jsonl"
 label_path = ROOT / "benchmarks/dataset/labels/quantities.jsonl"
-predictions_path = ROOT / "benchmarks/dataset/predictions/quantities.gpt-6-luna.jsonl"
+predictions_path = ROOT / "benchmarks/dataset/predictions/quantities.gpt-6.1-sol.jsonl"
 
 
 sep = lambda s: "\n" + "-" * (80 - len(s))
@@ -265,17 +261,17 @@ def noncentral_values(quantity):
     """Return non-central attributes for comparison within matched pairs."""
     upper_limit = isinstance(quantity, normalized.UpperLimit)
     base = quantity.quantity if upper_limit else quantity
-    values = {f.name: getattr(base, f.name) for f in fields(base) if f.name not in {"value", "unit"}}
+    values = {name: getattr(base, name) for name in type(base).model_fields if name not in {"value", "unit", "type"}}
     values["instruments"] = frozenset(base.instruments) or None
     if isinstance(base, (normalized.Magnitude, normalized.HEFlux, normalized.RadioFlux)):
         values["upper_limit"] = upper_limit
     if isinstance(base, normalized.Localization):
         geometry = base.geometry
-        central = {"position", "vertices", "inner_radius", "outer_radius"}
+        central = {"position", "vertices", "inner_radius", "outer_radius", "type"}
         if isinstance(geometry, normalized.Annulus):
             central.add("center")
         values["geometry"] = type(geometry), tuple(
-            (f.name, getattr(geometry, f.name)) for f in fields(geometry) if f.name not in central
+            (name, getattr(geometry, name)) for name in type(geometry).model_fields if name not in central
         )
     return values
 
