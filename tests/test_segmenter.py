@@ -48,11 +48,23 @@ def test_preserves_a_url_with_a_query_string():
 
 
 def test_preserves_bare_www_urls_but_not_other_dotted_text():
-    """Only the selected bare URL form receives URL protection."""
+    """Bare URLs are protected while unrelated dotted text remains intact."""
 
     sentences = split_sentences("See www.pereplet.ru/lipunov/625.html. A.Li wrote the note.")
 
     assert sentences == ["See www.pereplet.ru/lipunov/625.html.", "A.Li wrote the note."]
+
+
+@pytest.mark.parametrize("url", ["example.org/data?value=1", "ftp://example.org/data?value=1"])
+def test_preserves_bare_domains_and_ftp_urls_with_source_offsets(url):
+    body = f"See {url}. We continue observing."
+
+    segments = source_segments(body)
+
+    assert [segment.value for segment in segments] == [f"See {url}.", "We continue observing."]
+    assert [body[start:end] for start, end in (segment.reference for segment in segments)] == [
+        segment.value for segment in segments
+    ]
 
 
 def test_preserves_declination_coordinate_labels():

@@ -12,6 +12,7 @@ from pydantic import StrictInt
 
 from .citations import extract_citations
 from . import claims
+from . import link
 from . import reported
 from . import llm
 from .segmenter import AnnotatedLine
@@ -54,6 +55,24 @@ class Circular(BaseModel):
         """Download and parse the GCN circular identified by CIRCULAR_ID."""
         with urlopen(f"{GCN_CIRCULARS_URL}/{circular_id}.json", timeout=timeout) as response:
             return cls.from_json(response.read())
+
+    def citations(self) -> list[int]:
+        """Return unique cited GCN IDs from subject then body, in mention order."""
+        return list(dict.fromkeys(extract_citations(self.subject) + extract_citations(self.body)))
+
+    def urls(self) -> list[str]:
+        """Return unique normalized URLs from subject then body, in mention order.
+
+        Email addresses and mailto links are excluded.
+        """
+        return list(dict.fromkeys(match.value for text in (self.subject, self.body) for match in link.urls(text)))
+
+    def emails(self) -> list[str]:
+        """Return unique email addresses from subject then body, in mention order.
+
+        Recognize bare addresses and mailto links, omitting the mailto prefix.
+        """
+        return list(dict.fromkeys(match.value for text in (self.subject, self.body) for match in link.emails(text)))
 
 
 def annotate_lines_responses(
@@ -176,7 +195,7 @@ def extract_claims(
     return llm.extract_claims(
         segments,
         quantities,
-        citations=list(dict.fromkeys(extract_citations(circular.subject) + extract_citations(circular.body))),
+        citations=circular.citations(),
         circularId=circular.circularId,
         subject=circular.subject,
         date=circular.date,

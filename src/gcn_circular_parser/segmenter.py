@@ -2,12 +2,13 @@ from itertools import groupby
 import re
 from typing import Annotated, Literal
 
-from linkify_it import LinkifyIt
 from pydantic import BaseModel
 from pydantic import Field
 from pydantic import StrictInt
 import pysbd
 from pysbd.lang.english import English
+
+from . import link
 
 LineKind = Literal["authors", "table", "other"]
 
@@ -60,16 +61,11 @@ class _Segmenter(pysbd.Segmenter):
     def __init__(self) -> None:
         super().__init__(clean=False, char_span=True, language="en")
         self.language_module = _AstronomyEnglish
-        self._linkifier = LinkifyIt()
 
     def segment(self, text: str) -> list[tuple[int, int]]:
         prepared = re.sub(r"\s", " ", text)
         protected = [(match.start(), match.end()) for match in _COORDINATE_LABEL.finditer(prepared)]
-        protected.extend(
-            (match.index, match.last_index)
-            for match in self._linkifier.match(prepared) or []
-            if match.schema in {"http:", "https:"} or match.raw.lower().startswith("www.")
-        )
+        protected.extend((match.start, match.end) for match in link.urls(prepared))
         characters = list(prepared)
         cursor = 0
         for start, end in sorted(protected, key=lambda span: (span[0], -span[1])):

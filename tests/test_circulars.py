@@ -41,6 +41,66 @@ def test_accepts_a_valid_circular():
     assert circular.date == datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
+def test_citations_preserve_first_mention_order_across_subject_and_body():
+    circular = Circular(
+        **circular_data(
+            subject="Follow-up of GCN 12346",
+            body="See GCN 12345 and 12346; GCN Circ. #12347.",
+        )
+    )
+
+    assert circular.citations() == [12346, 12345, 12347]
+
+
+def test_urls_preserve_first_mention_order_across_subject_and_body():
+    circular = Circular(
+        **circular_data(
+            subject="Results at https://example.org/results",
+            body="See https://example.org/data and https://example.org/results.",
+        )
+    )
+
+    assert circular.urls() == ["https://example.org/results", "https://example.org/data"]
+
+
+def test_urls_deduplicate_normalized_values():
+    circular = Circular(
+        **circular_data(
+            body="See (www.example.org), http://www.example.org and https://example.org/data.",
+        )
+    )
+
+    assert circular.urls() == ["http://www.example.org", "https://example.org/data"]
+
+
+def test_emails_preserve_first_mention_order_across_subject_and_body():
+    circular = Circular(
+        **circular_data(
+            subject="Contact observer@example.org",
+            body="Contact team@example.org or observer@example.org.",
+        )
+    )
+
+    assert circular.emails() == ["observer@example.org", "team@example.org"]
+
+
+def test_emails_recognize_mailto_links_and_deduplicate_bare_addresses():
+    circular = Circular(
+        **circular_data(
+            body="Contact mailto:team@example.org or <team@example.org>.",
+        )
+    )
+
+    assert circular.emails() == ["team@example.org"]
+
+
+@pytest.mark.parametrize("method", ["citations", "urls", "emails"])
+def test_missing_references_return_an_empty_list(method):
+    circular = Circular(**circular_data())
+
+    assert getattr(circular, method)() == []
+
+
 @pytest.mark.parametrize("circular_id", [-1, True, 1.0, "1"])
 def test_rejects_non_positive_or_non_integer_circular_ids(circular_id):
     """The circular number must be a strict positive integer."""
