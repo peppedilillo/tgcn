@@ -4,7 +4,9 @@
 
 ```sh
 uv sync --extra display
-set -a & source .secrets.openrouter & set +a
+set -a
+source .secrets.openrouter
+set +a
 uv run python
 ```
 
@@ -15,7 +17,7 @@ from rich.pretty import install; install()
 from gcn_circular_parser import Circular, Configuration, Parser
 
 configuration = Configuration.load("benchmarks/configs/expensive.json")
-circular = Circular.from_web(44430) # 44797
+circular = Circular.from_web(44430) # 45283
 parser = Parser(configuration=configuration)
 parsed = parser.parse(circular, on_call=(calls := []).append)
 ```
