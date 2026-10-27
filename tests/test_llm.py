@@ -196,17 +196,18 @@ def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch
     )
 
     parsed = parser.parse(circular)
-    (result,) = parsed.subject("s.radio").radio_fluxes().by(Instrument.TELESCOPE_VLA).collect("quantities")
+    (result,) = parsed.subject("s.radio").fluxes_radio
 
     assert result.reference == tuple(segment.reference for segment in segments)
     if kind == "upper_limit":
         assert isinstance(result, normalized.UpperLimit)
         result = result.quantity
     assert isinstance(result, normalized.RadioFlux)
+    assert Instrument.TELESCOPE_VLA in result.instruments
     assert result.frequency == normalized.FrequencyRange(start=Decimal("4.82"), end=Decimal("5.33"))
     assert result.rms.value == Decimal("0.000007")
     assert result.time == normalized.RelativeTime(offset=Decimal("176256"))
-    assert parsed.he_fluxes().collect("quantities") == ()
+    assert parsed.fluxes_he == []
 
 
 @pytest.mark.parametrize("missing_segment", [0, 1, 2, 3])

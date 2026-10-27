@@ -660,7 +660,7 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     parsed = parser.parse(circular, on_call=callback)
     assert isinstance(parsed, Parsed)
     (result,) = parsed.claims
-    assert parsed.subject("s.burst").connected().magnitudes().collect("quantities") == result.quantities
+    assert parsed.subject("s.burst").magnitudes == list(result.quantities)
 
     for operation in (stages.annotate, stages.segment, stages.quantities, stages.claims):
         operation.assert_called_once()
@@ -780,7 +780,7 @@ def test_parse_returns_empty_view_without_claims(claims_pipeline):
 
     assert isinstance(parsed, Parsed)
     assert parsed.claims == ()
-    assert parsed.subject("missing").connected().collect("quantities") == ()
+    assert parsed.subject("missing").quantities == []
 
 
 @pytest.mark.parametrize("changed_field", ["instruments", "value", "uncertainty", "time"])
@@ -809,7 +809,7 @@ def test_parse_does_not_retain_mutable_reported_values(claims_pipeline, changed_
     else:
         quantity.time.clock.minute.text = "59"
 
-    result = parsed.collect("quantities")[0].quantity
+    result = parsed.quantities[0].quantity
     assert result.instruments == (Instrument.SWIFT_BAT,)
     assert result.value == Decimal("20.1")
     assert result.uncertainty == normalized.Uncertainty(upper=Decimal("0.2"), lower=Decimal("0.2"))

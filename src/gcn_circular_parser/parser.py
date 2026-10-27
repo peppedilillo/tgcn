@@ -3,14 +3,14 @@
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from functools import partial
-from typing import Callable, Literal, Self, overload
+from typing import Callable, Self
 
 from pydantic import BaseModel, ConfigDict
 
 from . import circulars, llm, reported, segmenter, claims, normalized
 from .classifications import SciClass
-from .instruments import Instrument
 from .config import Configuration, RequestSettings, get_api_key
+from .instruments import Instrument
 from .normalized import UpperLimit
 from ._repr import parsed_repr, parsed_rich_repr
 
@@ -37,16 +37,6 @@ def _run[T](
     )
 
 
-def _including_upper_limits(*types: type) -> Callable[[normalized.Quantity], bool]:
-    """Match quantity types, including those wrapped in upper limits."""
-
-    def matches(quantity: normalized.Quantity) -> bool:
-        value = quantity.quantity if isinstance(quantity, UpperLimit) else quantity
-        return isinstance(value, types)
-
-    return matches
-
-
 def _eligible_statement(
     proposition: claims.Proposition, include_negated: bool
 ) -> claims.Class | claims.Relation | None:
@@ -58,7 +48,6 @@ def _eligible_statement(
 
 
 type Claim = claims.Claim[normalized.Quantity]
-type CollectedValue = Claim | claims.Subject | normalized.Quantity | claims.Proposition | str | int | Instrument
 
 
 class _ParsedJSON(BaseModel):
@@ -67,38 +56,6 @@ class _ParsedJSON(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     claims: tuple[Claim, ...]
-
-
-# fmt: off
-@overload
-def _collect[T](claims: tuple[Claim, ...], extract: Callable[[Claim], Iterable[T]], by: None = None) -> tuple[T, ...]: ...
-@overload
-def _collect[T](claims: tuple[Claim, ...], extract: Callable[[Claim], Iterable[T]], by: Literal["subject"]) -> dict[str, tuple[T, ...]]: ...
-@overload
-def _collect[T](claims: tuple[Claim, ...], extract: Callable[[Claim], Iterable[T]], by: str | None) -> tuple[T, ...] | dict[str, tuple[T, ...]]: ...
-# fmt: on
-
-
-def _collect[T](
-    claims: tuple[Claim, ...], extract: Callable[[Claim], Iterable[T]], by: str | None = None
-) -> tuple[T, ...] | dict[str, tuple[T, ...]]:
-    """Collect distinct values from visible claims in first-seen order."""
-    if by is None:
-        return tuple(dict.fromkeys(value for claim in claims for value in extract(claim)))
-    if by != "subject":
-        raise ValueError(f"Unsupported collection grouping: {by!r}")
-
-    grouped: dict[str, list[T]] = {}
-    for claim in claims:
-        grouped.setdefault(claim.subject.id, []).extend(extract(claim))
-    return {identifier: tuple(dict.fromkeys(values)) for identifier, values in grouped.items()}
-
-
-def _claim_instruments(claim: Claim) -> Iterable[Instrument]:
-    """Yield instruments from quantities, including upper limits."""
-    for quantity in claim.quantities:
-        value = quantity.quantity if isinstance(quantity, UpperLimit) else quantity
-        yield from value.instruments
 
 
 # we disable `eq` as these are views, and equality is slippery here:
@@ -112,12 +69,11 @@ def _claim_instruments(claim: Claim) -> Iterable[Instrument]:
 # the curious user can, and should, still compare .claims or .context.
 @dataclass(frozen=True, eq=False, init=False)
 class Parsed:
-    """A view of claims with filters and subject navigation.
+    """A view of claims with subject selection and navigation.
 
-    Quantity and proposition filters narrow visible contents and drop claims
-    without matches. Navigation starts from visible subjects and retrieves
-    complete claims from context, so it can restore filtered quantities and
-    propositions. ``collect()`` reads only the current view.
+    Methods select claims or navigate to complete claims from context.
+    Quantity properties return fresh lists from the visible claims, preserving
+    order and duplicates.
     """
 
     __rich_repr__ = parsed_rich_repr
@@ -161,160 +117,77 @@ class Parsed:
         data = _ParsedJSON.model_validate_json(payload)
         return cls(data.claims)
 
-    # fmt: off
-    @overload
-    def collect(self, field: Literal["claims"], *, by: None = None) -> tuple[Claim, ...]: ...
-    @overload
-    def collect(self, field: Literal["claims"], *, by: Literal["subject"]) -> dict[str, tuple[Claim, ...]]: ...
-    @overload
-    def collect(self, field: Literal["subjects"], *, by: None = None) -> tuple[claims.Subject, ...]: ...
-    @overload
-    def collect(self, field: Literal["subjects"], *, by: Literal["subject"]) -> dict[str, tuple[claims.Subject, ...]]: ...
-    @overload
-    def collect(self, field: Literal["quantities"], *, by: None = None) -> tuple[normalized.Quantity, ...]: ...
-    @overload
-    def collect(self, field: Literal["quantities"], *, by: Literal["subject"]) -> dict[str, tuple[normalized.Quantity, ...]]: ...
-    @overload
-    def collect(self, field: Literal["propositions"], *, by: None = None) -> tuple[claims.Proposition, ...]: ...
-    @overload
-    def collect(self, field: Literal["propositions"], *, by: Literal["subject"]) -> dict[str, tuple[claims.Proposition, ...]]: ...
-    @overload
-    def collect(self, field: Literal["aliases"], *, by: None = None) -> tuple[str, ...]: ...
-    @overload
-    def collect(self, field: Literal["aliases"], *, by: Literal["subject"]) -> dict[str, tuple[str, ...]]: ...
-    @overload
-    def collect(self, field: Literal["citations"], *, by: None = None) -> tuple[int, ...]: ...
-    @overload
-    def collect(self, field: Literal["citations"], *, by: Literal["subject"]) -> dict[str, tuple[int, ...]]: ...
-    @overload
-    def collect(self, field: Literal["instruments"], *, by: None = None) -> tuple[Instrument, ...]: ...
-    @overload
-    def collect(self, field: Literal["instruments"], *, by: Literal["subject"]) -> dict[str, tuple[Instrument, ...]]: ...
-    @overload
-    def collect(self, field: str, *, by: str | None = None) -> tuple[CollectedValue, ...] | dict[str, tuple[CollectedValue, ...]]: ...
-    # fmt: off
+    @property
+    def quantities(self) -> list[normalized.Quantity]:
+        """Return all visible quantities in order, including duplicates."""
+        return [quantity for claim in self.claims for quantity in claim.quantities]
 
-    def collect(
-        self, field: str, *, by: str | None = None
-    ) -> tuple[CollectedValue, ...] | dict[str, tuple[CollectedValue, ...]]:
-        """Collect distinct values from the visible claims.
-
-        Args:
-            field: One of claims, subjects, quantities, propositions, aliases,
-                citations, or instruments.
-            by: Group by subject ID when set to ``"subject"``.
-
-        Returns:
-            A tuple in first-seen order, or a fresh dictionary of subject IDs
-            to tuples. Every visible subject has a group, even if it has no values.
-
-        Raises:
-            ValueError: The field or grouping option is unsupported.
-        """
-        match field:
-            case "claims":
-                return _collect(self.claims, lambda claim: (claim,), by)
-            case "subjects":
-                return _collect(self.claims, lambda claim: (claim.subject,), by)
-            case "quantities":
-                return _collect(self.claims, lambda claim: claim.quantities, by)
-            case "propositions":
-                return _collect(self.claims, lambda claim: claim.propositions, by)
-            case "aliases":
-                return _collect(self.claims, lambda claim: claim.subject.aliases, by)
-            case "citations":
-                return _collect(self.claims, lambda claim: claim.subject.citations, by)
-            case "instruments":
-                return _collect(self.claims, _claim_instruments, by)
-            case _:
-                raise ValueError(f"Unsupported collection field: {field!r}")
-
-    def _filter_quantities(self, predicate: Callable[[normalized.Quantity], bool]) -> Self:
-        selected = []
-        for claim in self.claims:
-            quantities = tuple(q for q in claim.quantities if predicate(q))
-            if quantities:
-                selected.append(claim.model_copy(update={"quantities": quantities}))
-        return replace(self, claims=selected)
-
-    def _filter_propositions(self, predicate: Callable[[claims.Proposition], bool]) -> Self:
-        selected = []
-        for claim in self.claims:
-            propositions = tuple(proposition for proposition in claim.propositions if predicate(proposition))
-            if propositions:
-                selected.append(claim.model_copy(update={"propositions": propositions}))
-        return replace(self, claims=selected)
-
-    def classifications(self, *, include_uncertain: bool = True, include_negated: bool = True) -> Self:
-        """Keep classification propositions with the permitted certainty and polarity.
-
-        Drop claims without matches. By default, include uncertain and negated
-        propositions; set either option to False to exclude them.
-        """
-        return self._filter_propositions(
-            lambda proposition: (include_uncertain or proposition.qualifier == claims.Qualifier.ASSERTED)
-            and isinstance(_eligible_statement(proposition, include_negated), claims.Class)
-        )
-
-    def relations(self, *, include_uncertain: bool = True, include_negated: bool = True) -> Self:
-        """Keep relation propositions with the permitted certainty and polarity.
-
-        Drop claims without matches. By default, include uncertain and negated
-        propositions; set either option to False to exclude them.
-        """
-        return self._filter_propositions(
-            lambda proposition: (include_uncertain or proposition.qualifier == claims.Qualifier.ASSERTED)
-            and isinstance(_eligible_statement(proposition, include_negated), claims.Relation)
-        )
-
-    def measurements(self) -> Self:
-        """Keep non-upper limit quantities, dropping claims with no matches."""
-        return self._filter_quantities(lambda q: not isinstance(q, UpperLimit))
-
-    def upper_limits(self) -> Self:
-        """Keep upper-limit quantities, dropping claims with no matches."""
-        return self._filter_quantities(lambda q: isinstance(q, UpperLimit))
-
-    def localizations(self) -> Self:
-        """Keep localizations, dropping claims with no matches."""
-        return self._filter_quantities(lambda q: isinstance(q, normalized.Localization))
-
-    def magnitudes(self) -> Self:
-        """Keep magnitudes and their upper limits, dropping claims with no matches."""
-        return self._filter_quantities(_including_upper_limits(normalized.Magnitude))
-
-    def detections(self) -> Self:
-        """Keep detection times, dropping claims with no matches."""
-        return self._filter_quantities(lambda q: isinstance(q, normalized.DetectionTime))
-
-    def redshifts(self) -> Self:
-        """Keep redshifts, dropping claims with no matches."""
-        return self._filter_quantities(lambda q: isinstance(q, normalized.Redshift))
-
-    def radio_fluxes(self) -> Self:
-        """Keep radio flux densities and their upper limits."""
-        return self._filter_quantities(_including_upper_limits(normalized.RadioFlux))
-
-    def he_fluxes(self) -> Self:
-        """Keep high-energy fluxes and their upper limits."""
-        return self._filter_quantities(_including_upper_limits(normalized.HEFlux))
-
-    def he_fluences(self) -> Self:
-        """Keep high-energy fluences, dropping claims with no matches."""
-        return self._filter_quantities(lambda q: isinstance(q, normalized.HEFluence))
-
-    def durations(self) -> Self:
-        """Keep T90 and T50 durations, dropping claims with no matches."""
-        return self._filter_quantities(lambda q: isinstance(q, (normalized.T90, normalized.T50)))
-
-    def by(self, instrument: Instrument) -> Self:
-        """Keep measurements perfomed by an instrument, dropping claims with no matches."""
-
-        def matches(quantity: normalized.Quantity) -> bool:
+    @property
+    def instruments(self) -> list[Instrument]:
+        """Return unique visible instruments in first-seen order, including limits."""
+        instruments = []
+        for quantity in self.quantities:
             value = quantity.quantity if isinstance(quantity, UpperLimit) else quantity
-            return instrument in value.instruments
+            instruments.extend(value.instruments)
+        return list(dict.fromkeys(instruments))
 
-        return self._filter_quantities(matches)
+    @property
+    def localizations(self) -> list[normalized.Localization]:
+        """Return visible localizations."""
+        return [q for q in self.quantities if isinstance(q, normalized.Localization)]
+
+    @property
+    def magnitudes(self) -> list[normalized.Magnitude | UpperLimit[normalized.Magnitude]]:
+        """Return visible magnitudes and their upper limits."""
+        return [
+            q
+            for q in self.quantities
+            if isinstance(q, normalized.Magnitude)
+            or isinstance(q, UpperLimit)
+            and isinstance(q.quantity, normalized.Magnitude)
+        ]
+
+    @property
+    def detections(self) -> list[normalized.DetectionTime]:
+        """Return visible detection times."""
+        return [q for q in self.quantities if isinstance(q, normalized.DetectionTime)]
+
+    @property
+    def redshifts(self) -> list[normalized.Redshift]:
+        """Return visible redshifts."""
+        return [q for q in self.quantities if isinstance(q, normalized.Redshift)]
+
+    @property
+    def fluxes_radio(self) -> list[normalized.RadioFlux | UpperLimit[normalized.RadioFlux]]:
+        """Return visible radio flux densities and their upper limits."""
+        return [
+            q
+            for q in self.quantities
+            if isinstance(q, normalized.RadioFlux)
+            or isinstance(q, UpperLimit)
+            and isinstance(q.quantity, normalized.RadioFlux)
+        ]
+
+    @property
+    def fluxes_he(self) -> list[normalized.HEFlux | UpperLimit[normalized.HEFlux]]:
+        """Return visible high-energy fluxes and their upper limits."""
+        return [
+            q
+            for q in self.quantities
+            if isinstance(q, normalized.HEFlux)
+            or isinstance(q, UpperLimit)
+            and isinstance(q.quantity, normalized.HEFlux)
+        ]
+
+    @property
+    def fluences_he(self) -> list[normalized.HEFluence]:
+        """Return visible high-energy fluences."""
+        return [q for q in self.quantities if isinstance(q, normalized.HEFluence)]
+
+    @property
+    def durations(self) -> list[normalized.T90 | normalized.T50]:
+        """Return visible T90 and T50 durations."""
+        return [q for q in self.quantities if isinstance(q, (normalized.T90, normalized.T50))]
 
     def classified(
         self, classification: SciClass, *, include_uncertain: bool = True, include_negated: bool = False
@@ -352,21 +225,6 @@ class Parsed:
         """Retrieve complete destination claims from the original context."""
         return replace(self, claims=[claim for claim in self.context if claim.subject.id in destinations])
 
-    def neighbours(self, *, include_uncertain: bool = True, include_negated: bool = True) -> Self:
-        """Follow one relation in either direction from visible subjects.
-
-        Set either option to False to exclude uncertain or negated edges.
-        """
-        roots = {claim.subject.id for claim in self.claims}
-        destinations = {
-            target
-            for source, target in claims.relation_pairs(
-                self.context, include_uncertain=include_uncertain, include_negated=include_negated
-            )
-            if source in roots
-        }
-        return self._navigate(destinations)
-
     def _neighbours_of_kind(
         self, kind: claims.RelationKind, *, include_uncertain: bool = True, include_negated: bool = False
     ) -> Self:
@@ -402,19 +260,6 @@ class Parsed:
         return self._neighbours_of_kind(
             claims.RelationKind.HOST, include_uncertain=include_uncertain, include_negated=include_negated
         )
-
-    def connected(self, *, include_uncertain: bool = True, include_negated: bool = True) -> Self:
-        """Navigate to all claims connected to the current subjects.
-
-        Include the starting subjects and follow relations in either direction,
-        including negated ones by default. Set either option to False to exclude
-        uncertain or negated edges. Retrieve complete claims from the context.
-        """
-        roots = {claim.subject.id for claim in self.claims}
-        connected = claims.connected_subject_ids(
-            self.context, roots, include_uncertain=include_uncertain, include_negated=include_negated
-        )
-        return self._navigate(connected)
 
 
 @dataclass

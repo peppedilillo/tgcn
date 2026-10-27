@@ -63,7 +63,8 @@ def test_every_quantity_roundtrips_with_its_type_and_provenance(source):
     assert type(result) is type(quantity)
     assert hash(result) == hash(quantity)
     assert result.reference == ((4, 10),)
-    assert restored.collect("instruments") == (Instrument.SWIFT_BAT,)
+    value = result.quantity if isinstance(result, normalized.UpperLimit) else result
+    assert value.instruments == (Instrument.SWIFT_BAT,)
     if isinstance(quantity, normalized.UpperLimit):
         assert type(result.quantity) is type(quantity.quantity)
 
@@ -232,7 +233,7 @@ def test_empty_results_roundtrip(encode):
 
 
 def test_json_preserves_claim_order_and_duplicates():
-    """Persistence does not apply collection deduplication to stored claims."""
+    """Persistence preserves every claim in source order."""
     first = parsed_with(normalized.normalize(redshift(0))).claims[0]
     second = first.model_copy(update={"subject": claims.Subject(id="other")})
     original = Parsed([second, first, second])
@@ -242,15 +243,21 @@ def test_json_preserves_claim_order_and_duplicates():
 
 def test_filtered_view_exports_only_visible_claims_and_quantities():
     """Hidden navigation context is excluded from a filtered export."""
-    original = parsed_with(normalized.normalize(magnitude(0)), normalized.normalize(redshift(0)))
-    selected = original.magnitudes()
+    source = parsed_with(normalized.normalize(magnitude(0))).claims[0]
+    other = (
+        parsed_with(normalized.normalize(redshift(0)))
+        .claims[0]
+        .model_copy(update={"subject": claims.Subject(id="other")})
+    )
+    original = Parsed([source, other])
+    selected = original.subject("source")
 
     restored = Parsed.from_json(selected.to_json())
 
     assert restored.claims == selected.claims
     assert restored.context == restored.claims
-    assert restored.collect("quantities") == selected.collect("quantities")
-    assert len(original.collect("quantities")) == 2
+    assert restored.quantities == selected.quantities
+    assert len(original.quantities) == 2
 
 
 def test_import_retains_relations_to_subjects_outside_the_view():
