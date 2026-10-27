@@ -7,42 +7,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 from ._repr import enum_repr, model_repr, model_str, model_rich_repr
-
-
-class SciClass(StrEnum):
-    """Scientific classifications of events, sources and their origin."""
-
-    __repr__ = enum_repr
-
-    GRB = "grb"
-    SHORT_GRB = "short_grb"
-    LONG_GRB = "long_grb"
-    ULTRALONG_GRB = "ultralong_grb"
-    TYPE_I_GRB = "type_i_grb"
-    TYPE_II_GRB = "type_ii_grb"
-    XRAY_TRANSIENT = "xray_transient"
-    ORPHAN_AFTERGLOW = "orphan_afterglow"
-    NEUTRINO_EVENT = "neutrino_event"
-    ASTROPHYSICAL_NEUTRINO = "astrophysical_neutrino"
-    GRAVITATIONAL_WAVE_EVENT = "gravitational_wave_event"
-    SN = "supernova"
-    SN_IA = "supernova_type_ia"
-    SN_IBC = "supernova_type_ibc"
-    SN_II = "supernova_type_ii"
-    TDE = "tidal_disruption_event"
-    LFBOT = "luminous_fast_blue_optical_transient"
-    SSO = "solar_system_object"
-    STAR = "star"
-    CV = "cataclysmic_variables"
-    GALAXY = "galaxy"
-    AGN = "active_galactic_nucleus"
-    MAGNETAR = "magnetar"
-    GAMMA_RAY_SOURCE = "gamma_ray_source"
-    RADIO_SOURCE = "radio_source"
-    SOLAR_FLARE = "solar_flare"
-    STELLAR_FLARE = "stellar_flare"
-    PARTICLE = "particle"
-    SPURIOUS = "spurious"
+from .classifications import SciClass
 
 
 class Qualifier(StrEnum):

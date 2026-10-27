@@ -8,7 +8,7 @@ from typing import Callable, Literal, Self, overload
 from pydantic import BaseModel, ConfigDict
 
 from . import circulars, llm, reported, segmenter, claims, normalized
-from .claims import SciClass
+from .classifications import SciClass
 from .instruments import Instrument
 from .config import Configuration, RequestSettings, get_api_key
 from .normalized import UpperLimit
