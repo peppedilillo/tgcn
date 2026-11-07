@@ -1,14 +1,27 @@
 from itertools import groupby
 import re
 from typing import Annotated, Literal
+import warnings
 
 from pydantic import BaseModel
 from pydantic import Field
 from pydantic import StrictInt
-import pysbd
-from pysbd.lang.english import English
 
 from . import link
+
+
+# pysbd 0.3.4 uses invalid escapes and eagerly imports all languages.
+# There is no way to disable this from the public API.
+# TODO: replace this dep with a small in-house segmenter we can maintain.
+with warnings.catch_warnings():
+    warnings.filterwarnings(
+        "ignore",
+        message=r"invalid escape sequence",
+        category=SyntaxWarning,
+    )
+    import pysbd
+    from pysbd.lang.english import English
+
 
 LineKind = Literal["authors", "table", "other"]
 
