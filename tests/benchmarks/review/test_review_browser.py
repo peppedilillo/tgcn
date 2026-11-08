@@ -140,8 +140,15 @@ def test_edit_validate_save_reload_and_repair_null_label(review_page, store):
     expect(normalized).to_have_attribute("aria-pressed", "false")
     expect(page.locator(".quantity-values summary").first).to_have_text("Reported values")
     expect(page.locator(".difference-indicator").first).to_have_text("Reported fields differ")
+
+    def check_reload_during_save(route):
+        expect(page.locator("#reload")).to_be_disabled()
+        route.continue_()
+
+    page.route("**/api/circulars/*/save", check_reload_during_save, times=1)
     page.locator("#save").click()
     expect(page.locator("#message")).to_contain_text("saved and reloaded")
+    expect(page.locator("#reload")).to_be_enabled()
     assert store.load_snapshot().records[1]["quantities"][0]["band"] == "r"
     page.locator("#reload").click()
     expect(page.locator("#message")).to_be_hidden()

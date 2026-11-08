@@ -86,6 +86,7 @@ function updateState() {
   $("draft").textContent = draft();
   $("save").disabled = state.busy || !state.record?.editable || !isDirty() || state.validatedVersion !== state.version;
   $("validate").disabled = state.busy || !state.record?.editable;
+  $("reload").disabled = state.busy || !state.record;
   for (const id of ["add", "duplicate", "delete", "copy", "revert", "discard"]) {
     $(id).disabled = state.busy || !state.record?.editable;
   }
