@@ -1,5 +1,4 @@
 """Tests for LLM requests."""
-
 from _llm_samples import CLIENT, SETTINGS
 
 from datetime import datetime
@@ -17,6 +16,7 @@ from _reported_samples import redshift
 from pydantic import ValidationError
 import pytest
 
+from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser import llm
 from gcn_circular_parser import claims
 from gcn_circular_parser import reported
@@ -56,7 +56,7 @@ def test_client_schemas_do_not_contain_discriminators_or_oneof(model):
 
 def retry_test_quantities(segments, **kwargs):
     """Explicitly allow a second extraction with caller-supplied settings."""
-    fallback = {"model": "fallback"}
+    fallback = RequestSettings(api="responses", model="fallback", parameters={})
     return llm.retry(extract_quantities, retry_settings=[fallback])(
         segments,
         **QUANTITY_CONTEXT,
@@ -183,7 +183,7 @@ def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch
     )
     parser = Parser(
         Configuration.model_validate(
-            configuration_data() | {"claims": [{"api": "responses", "settings": {"model": "claims"}}]}
+            configuration_data() | {"claims": [{"api": "responses", "model": "claims", "parameters": {}}]}
         ),
         "key",
     )
@@ -417,7 +417,7 @@ def test_model_calls_use_supplied_connection(monkeypatch, operation, input_value
 
     operation(input_value, client=client, settings=SETTINGS)
 
-    llm.OpenAI.assert_called_once_with(base_url=client.base_url, api_key=client.api_key)
+    llm.OpenAI.assert_called_once_with(base_url=client.url, api_key=client.api_key)
 
 
 @pytest.mark.parametrize(
@@ -1206,7 +1206,7 @@ def test_quantity_configuration_diagnostic_does_not_retry(monkeypatch):
         )
 
     assert caught.value is error
-    factory.assert_called_once_with(api_key=CLIENT.api_key, base_url=CLIENT.base_url)
+    factory.assert_called_once_with(api_key=CLIENT.api_key, base_url=CLIENT.url)
     assert summaries == []
 
 
@@ -1251,7 +1251,7 @@ def test_retry_composes_with_line_annotation(monkeypatch):
     """The same wrapper can retry a failed line annotation call."""
     parsed = _LineAnnotations(body=[_LineAnnotation(id=0, kind="other")])
     responses = install_openai(monkeypatch, None, parsed)
-    fallback = {"model": "fallback"}
+    fallback = RequestSettings(api="responses", model="fallback", parameters={})
     summaries = []
 
     result = llm.retry(annotate_lines_responses, retry_settings=[fallback])(

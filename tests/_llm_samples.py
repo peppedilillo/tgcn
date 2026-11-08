@@ -1,17 +1,17 @@
 """Synthetic model configuration for offline tests."""
-
+from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser.llm import Client
 
 CLIENT = Client("https://example.invalid/v1", "test-key")
-SETTINGS = {"model": "test-model"}
+SETTINGS = RequestSettings(api="responses", model="test-model", parameters={})
 
 
 def configuration_data():
     """Return independent settings for the two parsing stages."""
     return {
         "api_urls": {"responses": "https://llm.example/v1"},
-        "lines": [{"api": "responses", "settings": {"model": "line-model"}}],
-        "quantities": [{"api": "responses", "settings": {"model": "quantity-model"}}],
+        "lines": [{"api": "responses", "model": "line-model", "parameters": {}}],
+        "quantities": [{"api": "responses", "model": "quantity-model", "parameters": {}}],
     }
 
 

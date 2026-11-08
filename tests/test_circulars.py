@@ -1,6 +1,7 @@
 """Tests for circular models."""
 
 from _llm_samples import CLIENT, SETTINGS
+from gcn_circular_parser.config import RequestSettings
 
 from datetime import datetime
 from datetime import timedelta
@@ -254,14 +255,14 @@ def test_omission_warnings_repeat_on_retry(monkeypatch, caplog):
     def extract(values, *, settings, on_call, **kwargs):
         attempts.append(settings)
         success = len(attempts) == 2
-        on_call(circulars.llm.Meta(success, 0.1, None, CLIENT.base_url, settings, None))
+        on_call(circulars.llm.Meta(success=success, elapsed_seconds=0.1, response_id=None, url=CLIENT.url, settings=settings, usage=None))
         if not success:
             assert len([record for record in caplog.records if record.name == circulars.__name__]) == 1
             raise circulars.llm.ModelOutputError("Bad quantities")
         return []
 
     monkeypatch.setattr(circulars.llm, "extract_quantities", extract)
-    wrapped = circulars.llm.retry(circulars.extract_quantities, retry_settings=[{"model": "fallback"}])
+    wrapped = circulars.llm.retry(circulars.extract_quantities, retry_settings=[RequestSettings(api="responses", model="fallback", parameters={})])
 
     assert (
         wrapped(
@@ -364,8 +365,8 @@ def test_forwards_call_configuration_results_and_summaries(monkeypatch, operatio
     circular = Circular(**circular_data(body="First\n\nLast\n"))
     segments = [segmenter.Segment(reference=(0, 0), id=3, value="Text", kind="other")]
     client = circulars.llm.Client("https://example.invalid/responses", "test")
-    settings = {"model": "test"}
-    summary = circulars.llm.Meta(True, 1.0, "response", client.base_url, settings, None)
+    settings = RequestSettings(api="responses", model="test", parameters={})
+    summary = circulars.llm.Meta(success=True, elapsed_seconds=1.0, response_id="response", url=client.url, settings=settings, usage=None)
     summaries = []
     result = []
     captured = {}
@@ -407,7 +408,7 @@ def test_claim_extraction_forwards_header_inputs_and_call_configuration(monkeypa
     circular = Circular(**circular_data(subject=subject, body="Earlier source: GCN 12345 and GCN 12346."))
     segments = [segmenter.Segment(reference=(0, 0), id=3, value="Text", kind="other")]
     quantities = [event_time(3)]
-    summary = circulars.llm.Meta(True, 1.0, "response", CLIENT.base_url, SETTINGS, None)
+    summary = circulars.llm.Meta(success=True, elapsed_seconds=1.0, response_id="response", url=CLIENT.url, settings=SETTINGS, usage=None)
     summaries = []
     callback = summaries.append
     result = []
@@ -449,7 +450,7 @@ def test_retry_composes_with_circular_operations(monkeypatch, operation):
     """Retries remain explicit and forward both stage summaries."""
     circular = Circular(**circular_data())
     segments = [segmenter.Segment(reference=(0, 0), id=0, value="A body", kind="other")]
-    settings = {"model": "test"}
+    settings = RequestSettings(api="responses", model="test", parameters={})
     summaries = []
     calls = []
     result = []
@@ -459,12 +460,12 @@ def test_retry_composes_with_circular_operations(monkeypatch, operation):
         success = len(calls) == 2
         kwargs["on_call"](
             circulars.llm.Meta(
-                success,
-                1.0,
-                None,
-                "https://example.invalid",
-                kwargs["settings"],
-                None,
+                success=success,
+                elapsed_seconds=1.0,
+                response_id=None,
+                url="https://example.invalid",
+                settings=kwargs["settings"],
+                usage=None,
             )
         )
         if not success:
@@ -484,7 +485,7 @@ def test_retrying_quantities_does_not_repeat_annotation(monkeypatch):
     """Each explicit pipeline stage has its own retry boundary."""
     circular = Circular(**circular_data())
     counts = {"lines": 0, "quantities": 0}
-    settings = {"model": "test"}
+    settings = RequestSettings(api="responses", model="test", parameters={})
 
     def annotate(lines, **kwargs):
         counts["lines"] += 1
@@ -495,12 +496,12 @@ def test_retrying_quantities_does_not_repeat_annotation(monkeypatch):
         success = counts["quantities"] == 2
         kwargs["on_call"](
             circulars.llm.Meta(
-                success,
-                0.0,
-                None,
-                "https://example.invalid",
-                kwargs["settings"],
-                None,
+                success=success,
+                elapsed_seconds=0.0,
+                response_id=None,
+                url="https://example.invalid",
+                settings=kwargs["settings"],
+                usage=None,
             )
         )
         if not success:

@@ -5,8 +5,8 @@
   "quantities": [
     {
       "api": "responses",
-      "settings": {
-        "model": "deepseek/deepseek-v4.1-flash",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "parameters": {
         "max_output_tokens": 8192,
         "reasoning": {
           "effort": "low"

@@ -13,7 +13,7 @@ def config_path(tmp_path, monkeypatch):
 
     path = tmp_path / "config.json"
     path.write_text(
-        json.dumps(configuration_data() | {"claims": [{"api": "responses", "settings": {"model": "claim-model"}}]})
+        json.dumps(configuration_data() | {"claims": [{"api": "responses", "model": "claim-model", "parameters": {}}]})
     )
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     return path
@@ -42,7 +42,7 @@ def circular_json(request):
 
 @pytest.fixture(
     params=(Path(__file__).parent / "fixtures" / "configs.jsonl").read_text().splitlines(),
-    ids=lambda line: json.loads(line)["quantities"][0]["settings"]["model"],
+    ids=lambda line: json.loads(line)["quantities"][0]["model"],
 )
 def configuration_json(request):
     """Return one saved configuration as JSON bytes."""

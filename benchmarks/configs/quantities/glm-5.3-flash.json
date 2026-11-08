@@ -5,8 +5,8 @@
   "quantities": [
     {
       "api": "responses",
-      "settings": {
-        "model": "z-ai/glm-5.3-flash",
+      "model": "z-ai/glm-5.3-flash",
+      "parameters": {
         "max_output_tokens": 8192,
         "reasoning": {
           "effort": "low"

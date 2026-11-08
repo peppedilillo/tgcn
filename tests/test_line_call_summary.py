@@ -1,11 +1,11 @@
 """Execution summaries for line annotation calls."""
-
 from pydantic import ValidationError
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 
+from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser import llm
 from gcn_circular_parser.segmenter import Line
 
@@ -40,8 +40,8 @@ def call(monkeypatch):
     def invoke():
         return llm.annotate_lines_responses(
             [Line(id=0, value="Original text")],
-            client=llm.Client(base_url="https://example.invalid/v1", api_key="test"),
-            settings={"model": "test"},
+            client=llm.Client(url="https://example.invalid/v1", api_key="test"),
+            settings=RequestSettings(api="responses", model="test", parameters={}),
             on_call=summaries.append,
         )
 

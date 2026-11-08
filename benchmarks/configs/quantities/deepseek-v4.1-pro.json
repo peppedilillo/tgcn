@@ -5,8 +5,8 @@
   "quantities": [
     {
       "api": "responses",
-      "settings": {
-        "model": "deepseek/deepseek-v4-pro-0813",
+      "model": "deepseek/deepseek-v4-pro-0813",
+      "parameters": {
         "max_output_tokens": 16384,
         "reasoning": {
           "effort": "low"

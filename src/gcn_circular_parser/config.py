@@ -1,10 +1,11 @@
 """Parser configuration and explicit credential lookup."""
 
 import os
+from importlib.resources import files
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, JsonValue, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, JsonValue, model_validator
 
 type Api = Literal["responses", "decisions"]
 
@@ -15,33 +16,31 @@ class RequestSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     api: Api
-    settings: dict[str, JsonValue]
-
-    @field_validator("settings")
-    @classmethod
-    def validate_model(cls, settings: dict[str, JsonValue]) -> dict[str, JsonValue]:
-        """Require a model name without changing provider parameters."""
-        model = settings.get("model")
-        if not isinstance(model, str) or not model.strip():
-            raise ValueError("A nonempty model string is required")
-        return settings
+    model: str = Field(min_length=1, pattern=r"\S")
+    parameters: dict[str, JsonValue]
 
 
 class Configuration(BaseModel):
     """Connection and ordered attempts for each parsing stage.
 
-    API URLs map API names to their roots. Each attempt contains complete
-    provider parameters and a required `api` selector. Later attempts do not
-    inherit earlier settings. Omitted or null stages are unavailable to the
-    parser.
+    API URLs map Responses to an API root and Decisions to a full endpoint.
+    Each attempt contains complete provider parameters and a required `api`
+    selector. Later attempts do not inherit earlier settings. Omitted or null
+    stages are unavailable to the parser.
     """
 
     model_config = ConfigDict(extra="forbid")
-
-    api_urls: dict[Api, HttpUrl]
+    api_urls:  dict[Api, HttpUrl]
     lines: list[RequestSettings] | None = Field(default=None, min_length=1)
     quantities: list[RequestSettings] | None = Field(default=None, min_length=1)
     claims: list[RequestSettings] | None = Field(default=None, min_length=1)
+
+    @classmethod
+    def default(cls) -> Self:
+        """Load a fresh copy of the bundled configuration."""
+        return cls.model_validate_json(
+            files(__package__).joinpath("config_default.json").read_bytes()
+        )
 
     @classmethod
     def load(cls, path: Path | str) -> Self:
@@ -61,15 +60,14 @@ class Configuration(BaseModel):
         return cls.model_validate_json(Path(path).read_bytes())
 
     @model_validator(mode="after")
-    def validate_api_urls(self) -> Self:
+    def validate_api(self) -> Self:
         """Check API routing before starting any model calls."""
         for stage in ("lines", "quantities", "claims"):
             for attempt in getattr(self, stage) or []:
-                api = attempt.api
-                if api == "decisions" and stage != "lines":
+                if attempt.api == "decisions" and stage != "lines":
                     raise ValueError("Decisions is only supported for lines")
-                if api not in self.api_urls:
-                    raise ValueError(f"No connection configured for {api!r}")
+                if attempt.api not in self.api_urls:
+                    raise ValueError(f"No connection configured for {attempt.api!r}")
         return self
 
 

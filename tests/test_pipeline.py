@@ -8,7 +8,7 @@ import pytest
 from _llm_samples import configuration_data
 from gcn_circular_parser import llm
 from gcn_circular_parser.circulars import Circular
-from gcn_circular_parser.config import Configuration
+from gcn_circular_parser.config import Configuration, RequestSettings
 from gcn_circular_parser.parser import Parser
 from gcn_circular_parser.segmenter import AnnotatedLine, Segment
 from gcn_circular_tools import _pipeline
@@ -63,8 +63,8 @@ def test_saved_annotations_skip_annotation(circular, lines):
 def test_callbacks_identify_each_stage(circular):
     """Model summaries reach the tool callback with the stage that emitted them."""
     parser = Mock(spec=Parser)
-    annotation = llm.Meta(True, 0.1, "lines", "https://example.invalid", {"model": "test"}, None)
-    extraction = llm.Meta(True, 0.2, "quantities", "https://example.invalid", {"model": "test"}, None)
+    annotation = llm.Meta(success=True, elapsed_seconds=0.1, response_id="lines", url="https://example.invalid", settings=RequestSettings(api="responses", model="test", parameters={}), usage=None)
+    extraction = llm.Meta(success=True, elapsed_seconds=0.2, response_id="quantities", url="https://example.invalid", settings=RequestSettings(api="responses", model="test", parameters={}), usage=None)
 
     def annotate(circular, *, on_call):
         on_call(annotation)

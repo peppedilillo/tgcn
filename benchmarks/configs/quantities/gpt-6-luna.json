@@ -5,8 +5,8 @@
   "quantities": [
     {
       "api": "responses",
-      "settings": {
-        "model": "openai/gpt-6-luna",
+      "model": "openai/gpt-6-luna",
+      "parameters": {
         "max_output_tokens": 16384,
         "reasoning": {
           "effort": "high"

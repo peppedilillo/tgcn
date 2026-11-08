@@ -1,11 +1,24 @@
 """Configuration structure and preservation of model request parameters."""
 
 import json
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
 from gcn_circular_parser.config import Configuration
+
+BENCHMARK_CONFIGS = Path(__file__).parents[1] / "benchmarks" / "configs"
+
+
+@pytest.mark.parametrize(
+    "path",
+    sorted(BENCHMARK_CONFIGS.rglob("*.json")),
+    ids=lambda path: str(path.relative_to(BENCHMARK_CONFIGS)),
+)
+def test_loads_benchmark_configuration(path):
+    """Every shipped benchmark configuration is usable by the parser."""
+    Configuration.load(path)
 
 
 def test_loads_configuration_fixture(configuration_json):
@@ -29,25 +42,27 @@ def test_loads_configuration_file(configuration_json, tmp_path):
 def configuration():
     return {
         "api_urls": {"responses": "https://llm.example/v1"},
-        "lines": [{"api": "responses", "settings": {"model": "line-model"}}],
-        "quantities": [{"api": "responses", "settings": {"model": "quantity-model"}}],
-        "claims": [{"api": "responses", "settings": {"model": "claim-model"}}],
+        "lines": [{"api": "responses", "model": "line-model", "parameters": {}}],
+        "quantities": [{"api": "responses", "model": "quantity-model", "parameters": {}}],
+        "claims": [{"api": "responses", "model": "claim-model", "parameters": {}}],
     }
 
 
 @pytest.mark.parametrize(
     "attempts",
     [
-        pytest.param([{"model": "primary"}], id="single-attempt"),
+        pytest.param([{"model": "primary", "parameters": {}}], id="single-attempt"),
         pytest.param(
             [
                 {
                     "model": "primary",
-                    "max_output_tokens": 8192,
-                    "reasoning": {"effort": "low"},
-                    "text": {"verbosity": "low"},
+                    "parameters": {
+                        "max_output_tokens": 8192,
+                        "reasoning": {"effort": "low"},
+                        "text": {"verbosity": "low"},
+                    },
                 },
-                {"model": "fallback", "max_output_tokens": 16384, "reasoning": {"effort": "medium"}},
+                {"model": "fallback", "parameters": {"max_output_tokens": 16384, "reasoning": {"effort": "medium"}}},
             ],
             id="independent-fallback",
         ),
@@ -55,11 +70,13 @@ def configuration():
             [
                 {
                     "model": "primary",
-                    "provider": {"order": ["example"]},
-                    "experimental": {"enabled": True, "weight": 0.5, "optional": None},
+                    "parameters": {
+                        "provider": {"order": ["example"]},
+                        "experimental": {"enabled": True, "weight": 0.5, "optional": None},
+                    },
                 },
-                {"model": "fallback"},
-                {"model": "last-resort"},
+                {"model": "fallback", "parameters": {}},
+                {"model": "last-resort", "parameters": {}},
             ],
             id="extensions-and-multiple-fallbacks",
         ),
@@ -68,7 +85,7 @@ def configuration():
 @pytest.mark.parametrize("stage", ["lines", "quantities", "claims"])
 def test_preserves_complete_ordered_attempts(configuration, stage, attempts):
     """JSON loading preserves order and values without merging or defaults."""
-    configuration[stage] = [{"api": "responses", "settings": settings} for settings in attempts]
+    configuration[stage] = [{"api": "responses", **attempt} for attempt in attempts]
 
     loaded = Configuration.model_validate_json(json.dumps(configuration))
 
@@ -127,21 +144,23 @@ def test_rejects_invalid_api_urls(configuration, api_urls, location, error_type)
         pytest.param([], "too_short", id="empty-list"),
         pytest.param({"model": "primary"}, "list_type", id="object-instead-of-list"),
         pytest.param(["primary"], "model_type", id="string-instead-of-request"),
-        pytest.param([{}], "value_error", id="t-model"),
-        pytest.param([{"model": ""}], "value_error", id="empty-model"),
-        pytest.param([{"model": "  "}], "value_error", id="blank-model"),
-        pytest.param([{"model": None}], "value_error", id="null-model"),
-        pytest.param([{"model": 123}], "value_error", id="numeric-model"),
-        pytest.param([{"model": False}], "value_error", id="boolean-model"),
-        pytest.param([{"model": "primary"}, {}], "value_error", id="invalid-fallback"),
+        pytest.param([{}], "missing", id="missing-model"),
+        pytest.param([{"model": ""}], "string_too_short", id="empty-model"),
+        pytest.param([{"model": "  "}], "string_pattern_mismatch", id="blank-model"),
+        pytest.param([{"model": None}], "string_type", id="null-model"),
+        pytest.param([{"model": 123}], "string_type", id="numeric-model"),
+        pytest.param([{"model": False}], "string_type", id="boolean-model"),
+        pytest.param([{"model": "primary"}, {}], "missing", id="invalid-fallback"),
+        pytest.param([{"model": "primary", "parameters": None}], "dict_type", id="null-parameters"),
+        pytest.param([{"model": "primary", "parameters": []}], "dict_type", id="list-parameters"),
     ],
 )
 @pytest.mark.parametrize("stage", ["lines", "quantities", "claims"])
 def test_rejects_invalid_stage_attempts(configuration, stage, attempts, error_type):
     configuration[stage] = (
         [
-            {"api": "responses", "settings": settings} if isinstance(settings, dict) else settings
-            for settings in attempts
+            {"api": "responses", "parameters": {}, **attempt} if isinstance(attempt, dict) else attempt
+            for attempt in attempts
         ]
         if isinstance(attempts, list)
         else attempts
@@ -182,16 +201,40 @@ def test_rejects_decisions_for_unsupported_stages(configuration, stage):
 
 
 def test_accepts_decisions_with_named_connection(configuration):
-    configuration["api_urls"]["decisions"] = "https://example.invalid/alpha"
+    configuration["api_urls"]["decisions"] = "https://example.invalid/alpha/decisions"
     configuration["lines"][0]["api"] = "decisions"
     loaded = Configuration.model_validate(configuration)
     assert loaded.model_dump(mode="json") == configuration
 
 
-def test_requires_connection_for_selected_api(configuration):
+@pytest.mark.parametrize("stage, api, fallback", [
+    ("lines", "decisions", False),
+    ("lines", "decisions", True),
+    ("lines", "responses", False),
+    ("lines", "responses", True),
+    ("quantities", "responses", False),
+    ("claims", "responses", False),
+])
+def test_requires_connection_for_selected_api(configuration, stage, api, fallback, tmp_path):
+    """Missing routes fail on load, even in later stages or fallbacks."""
+    configuration["api_urls"] = {"decisions": "https://example.invalid/decisions"}
     configuration["lines"][0]["api"] = "decisions"
-    with pytest.raises(ValidationError, match="No connection configured"):
-        Configuration.model_validate(configuration)
+    for other_stage in ("quantities", "claims"):
+        if other_stage != stage:
+            configuration[other_stage] = None
+    if api == "decisions":
+        configuration["api_urls"] = {"responses": "https://example.invalid/v1"}
+        configuration["lines"][0]["api"] = "responses"
+    attempt = {"api": api, "model": "test", "parameters": {}}
+    if fallback:
+        configuration[stage].append(attempt)
+    else:
+        configuration[stage] = [attempt]
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(configuration))
+
+    with pytest.raises(ValidationError, match=f"No connection configured for {api!r}"):
+        Configuration.load(path)
 
 
 def test_rejects_attempt_url_override(configuration):
@@ -200,7 +243,7 @@ def test_rejects_attempt_url_override(configuration):
         Configuration.model_validate(configuration)
 
 
-@pytest.mark.parametrize("field", ["api", "settings"])
+@pytest.mark.parametrize("field", ["api", "model", "parameters"])
 def test_requires_attempt_fields(configuration, field):
     del configuration["lines"][0][field]
 
@@ -209,3 +252,26 @@ def test_requires_attempt_fields(configuration, field):
 
     assert caught.value.errors()[0]["loc"] == ("lines", 0, field)
     assert caught.value.errors()[0]["type"] == "missing"
+
+
+def test_default_configures_all_stages():
+    configuration = Configuration.default()
+
+    assert configuration.lines
+    assert configuration.quantities
+    assert configuration.claims
+
+
+def test_default_parser_configurations_are_independent(monkeypatch):
+    from gcn_circular_parser import Parser
+
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    first = Parser()
+    second = Parser()
+    expected = Configuration.default()
+
+    first.configuration.lines[0].model = "changed"
+
+    assert second.configuration == expected
+    assert first.configuration != expected
+    assert second.api_key == "test-key"

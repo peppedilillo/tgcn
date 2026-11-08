@@ -5,8 +5,8 @@
   "quantities": [
     {
       "api": "responses",
-      "settings": {
-        "model": "openai/gpt-6.1-sol",
+      "model": "openai/gpt-6.1-sol",
+      "parameters": {
         "max_output_tokens": 16384,
         "reasoning": {
           "effort": "medium"

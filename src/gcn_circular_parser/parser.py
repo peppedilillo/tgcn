@@ -29,7 +29,7 @@ def _run[T](
 
     def invoke(*, settings: RequestSettings, on_call):
         client = llm.Client(str(configuration.api_urls[settings.api]), api_key)
-        return operations[settings.api](client=client, settings=settings.settings, on_call=on_call)
+        return operations[settings.api](client=client, settings=settings, on_call=on_call)
 
     return llm.retry(invoke, retry_settings=attempts[1:])(
         settings=attempts[0],
@@ -268,10 +268,11 @@ class Parser:
 
     Attributes:
         configuration: Connection and ordered settings for each stage.
+            Defaults to the bundled configuration.
         api_key: Credential used for all model calls; defaults to LLM_API_KEY.
     """
 
-    configuration: Configuration
+    configuration: Configuration = field(default_factory=Configuration.default)
     api_key: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:

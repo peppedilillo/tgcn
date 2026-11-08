@@ -2,6 +2,7 @@
 
 import traceback
 
+from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser.llm import Meta, retry
 import pytest
 
@@ -16,7 +17,7 @@ def settings():
 
 
 def summary(settings, success):
-    return Meta(success, 0.1, None, "https://example.invalid", settings, None)
+    return Meta(success=success, elapsed_seconds=0.1, response_id=None, url="https://example.invalid", settings=RequestSettings(api="responses", model=settings["model"], parameters={}), usage=None)
 
 
 def test_retry_preserves_arguments_and_replaces_settings(settings):
@@ -195,7 +196,7 @@ def test_retry_resolves_lazy_settings_from_failed_summary(settings):
 
     def repair(meta):
         factories.append(meta)
-        return {**meta.settings, "model": fallback["model"]}
+        return {**meta.settings.parameters, "model": fallback["model"]}
 
     def operation(*, settings, on_call):
         calls.append(settings)

@@ -1,8 +1,6 @@
 """Display CLI summaries of performed model calls."""
-
 from _llm_samples import command_args
 
-from dataclasses import replace
 import json
 import re
 
@@ -11,6 +9,7 @@ import click
 from click.testing import CliRunner
 import pytest
 
+from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser import circulars, llm
 from gcn_circular_parser.segmenter import AnnotatedLine
 from gcn_circular_tools import _display
@@ -24,8 +23,8 @@ def meta():
         success=True,
         elapsed_seconds=1.25,
         response_id="response",
-        base_url="https://example.invalid/responses",
-        settings={"model": "line-model"},
+        url="https://example.invalid/responses",
+        settings=RequestSettings(api="responses", model="line-model", parameters={}),
         usage=llm.TokenUsage(input=1234, output=20, cached_input=0, reasoning=30),
     )
 
@@ -53,14 +52,14 @@ def test_summary_formats_time_and_token_counts(meta):
 @pytest.mark.parametrize("usage", [None, llm.TokenUsage(input=0)])
 def test_summary_preserves_unknown_usage(meta, usage):
     """Unknown counts remain unknown, including partial provider usage."""
-    output = click.unstyle(_display.format_call_summary([("lines", replace(meta, usage=usage))]))
+    output = click.unstyle(_display.format_call_summary([("lines", meta.model_copy(update={'usage': usage}))]))
     expected = ["—"] * 4 if usage is None else ["0", "—", "—", "—"]
     assert output.splitlines()[2].split()[-4:] == expected
 
 
 def test_summary_aligns_columns_for_different_model_lengths(meta):
     """Wider values expand columns without disrupting either row."""
-    other = replace(meta, settings={**meta.settings, "model": "longer-quantity-model"})
+    other = meta.model_copy(update={'settings': meta.settings.model_copy(update={"model": "longer-quantity-model"})})
     rows = click.unstyle(_display.format_call_summary([("lines", meta), ("quantities", other)])).splitlines()[1:]
     positions = [[match.start() for match in re.finditer(r"\S+", row)] for row in rows]
     assert len(positions[0]) == 8
@@ -71,7 +70,7 @@ def test_summary_aligns_columns_for_different_model_lengths(meta):
 
 def test_summary_styles_heading_and_status(meta):
     """Color distinguishes successful and failed calls."""
-    output = _display.format_call_summary([("lines", meta), ("quantities", replace(meta, success=False))])
+    output = _display.format_call_summary([("lines", meta), ("quantities", meta.model_copy(update={'success': False}))])
     assert click.style("LLM CALLS:", bold=True) in output
     assert click.style("OK    ", fg="green") in output
     assert click.style("FAILED", fg="red") in output
@@ -85,7 +84,7 @@ def test_summary_is_empty_without_calls():
 @pytest.mark.parametrize("command", [segment, report, normalize])
 def test_cli_appends_summary_after_existing_output(config_path, monkeypatch, meta, payload, command):
     """Each CLI prints its original content before the ordered call table."""
-    quantity_meta = replace(meta, settings={**meta.settings, "model": "qty-model"})
+    quantity_meta = meta.model_copy(update={'settings': meta.settings.model_copy(update={"model": "qty-model"})})
 
     def annotate(circular, *, on_call, **kwargs):
         on_call(meta)
@@ -125,7 +124,7 @@ def test_failed_extraction_shows_collected_calls(config_path, monkeypatch, meta,
         return [AnnotatedLine(id=0, value=circular.body, kind="other")]
 
     def extract(circular, segments, *, on_call, **kwargs):
-        on_call(replace(meta, success=False))
+        on_call(meta.model_copy(update={'success': False}))
         raise error
 
     monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
@@ -144,7 +143,7 @@ def test_failed_annotation_shows_its_call(config_path, monkeypatch, meta, payloa
     error = RuntimeError("Annotation failed")
 
     def annotate(circular, *, on_call, **kwargs):
-        on_call(replace(meta, success=False))
+        on_call(meta.model_copy(update={'success': False}))
         raise error
 
     monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
@@ -158,14 +157,14 @@ def test_cli_reports_annotation_repair(config_path, monkeypatch, meta, payload, 
     """Every display tool uses the shared fallback and shows both attempts."""
     configuration = json.loads(config_path.read_text())
     for stage in ("lines", "quantities"):
-        configuration[stage].append({"api": "responses", "settings": {"model": "repair-model"}})
+        configuration[stage].append({"api": "responses", "model": "repair-model", "parameters": {}})
     config_path.write_text(json.dumps(configuration))
     attempts = []
 
     def annotate(circular, *, settings=None, on_call, **kwargs):
         attempts.append(settings)
         success = len(attempts) == 2
-        on_call(replace(meta, success=success, settings=settings or meta.settings))
+        on_call(meta.model_copy(update={'success': success, 'settings': settings or meta.settings}))
         if not success:
             raise llm.ModelOutputError("Bad annotation")
         return [AnnotatedLine(id=0, value=circular.body, kind="other")]
@@ -192,7 +191,7 @@ def test_cli_repairs_quantities_without_repeating_annotation(config_path, monkey
     """Quantity repairs keep completed annotations and appear after them."""
     configuration = json.loads(config_path.read_text())
     for stage in ("lines", "quantities"):
-        configuration[stage].append({"api": "responses", "settings": {"model": "repair-model"}})
+        configuration[stage].append({"api": "responses", "model": "repair-model", "parameters": {}})
     config_path.write_text(json.dumps(configuration))
     annotations = []
     attempts = []
@@ -205,7 +204,7 @@ def test_cli_repairs_quantities_without_repeating_annotation(config_path, monkey
     def extract(circular, segments, *, settings=None, on_call, **kwargs):
         attempts.append(segments)
         success = len(attempts) == 2
-        on_call(replace(meta, success=success, settings=settings or meta.settings))
+        on_call(meta.model_copy(update={'success': success, 'settings': settings or meta.settings}))
         if not success:
             raise llm.ModelOutputError("Bad quantity")
         return [redshift(0, "0.5")]

@@ -1,14 +1,13 @@
 {
   "api_urls": {
-    "decisions": "https://openrouter.ai/api/alpha",
+    "decisions": "https://openrouter.ai/api/alpha/decisions",
     "responses": "https://openrouter.ai/api/v1"
   },
   "lines": [
     {
       "api": "decisions",
-      "settings": {
-        "model": "typesafe/jev-1.13"
-      }
+      "model": "typesafe/jev-1.13",
+      "parameters": {}
     }
   ]
 }

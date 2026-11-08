@@ -73,7 +73,7 @@ manifest = pd.DataFrame(read_jsonl(manifest_path))
 manifest_ids = set(manifest["circularId"])
 label_records = pd.DataFrame(read_jsonl(label_path))
 prediction_envelopes = read_jsonl(predictions_path)
-prediction_records = pd.DataFrame([record.get("data", record) for record in prediction_envelopes])
+prediction_records = pd.DataFrame([record["data"] for record in prediction_envelopes])
 label = lines_frame(label_records)
 prediction = lines_frame(prediction_records)
 
@@ -84,24 +84,24 @@ prediction_envelopes
 # ## Meta summary
 
 # %%
-tokens = ["input", "output", "cached_input", "cached_output", "reasoning"]
+tokens = ["input", "output", "cached_input", "cache_writes", "reasoning"]
 calls = pd.DataFrame(
     [
         {
-            "circularId": record.get("data", record)["circularId"],
+            "circularId": record["data"]["circularId"],
             "model": call["settings"]["model"],
             "calls": 1,
             "failures": int(not call["success"]),
             "elapsed_seconds": call["elapsed_seconds"],
-            **{token: (call.get("usage") or {}).get(token) for token in tokens},
+            **{token: (call["usage"] or {}).get(token) for token in tokens},
         }
         for record in prediction_envelopes
-        if record.get("data", record)["circularId"] in manifest_ids
-        for call in record.get("meta") or []
+        if record["data"]["circularId"] in manifest_ids
+        for call in record["meta"]
     ],
     columns=["circularId", "model", "calls", "failures", "elapsed_seconds", *tokens],
 )
-# Unknown counts stay missing, including currently unreported cached output.
+# Unknown token counts stay missing in the summary.
 meta_summary = calls.groupby("model")[["calls", "failures", "elapsed_seconds", *tokens]].sum(min_count=1)
 print(f"{sep(_s:='COST SUMMARY')}{_s}")
 print(
@@ -113,7 +113,7 @@ print(
             "input": "In",
             "output": "Out",
             "cached_input": "C.In",
-            "cached_output": "C.Out",
+            "cache_writes": "C.Write",
             "reasoning": "Reason",
         }
     ).to_string(formatters={"Sec": "{:.2f}".format}, na_rep="—", line_width=80)

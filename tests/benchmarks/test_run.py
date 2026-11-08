@@ -1,7 +1,5 @@
 """Tests for the benchmark annotation runner CLI."""
-
 import asyncio
-from dataclasses import replace
 import json
 import time
 from types import SimpleNamespace
@@ -10,6 +8,7 @@ from _reported_samples import event_time, flux, redshift
 from click.testing import CliRunner
 import pytest
 
+from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser import circulars, claims, normalized
 from gcn_circular_parser import llm
 from gcn_circular_parser import reported
@@ -781,8 +780,8 @@ def call_summary(*, success=True, response_id="response", error=None):
         success=success,
         elapsed_seconds=1.25,
         response_id=response_id,
-        base_url="https://example.invalid/v1/responses",
-        settings={"model": "test"},
+        url="https://example.invalid/v1/responses",
+        settings=RequestSettings(api="responses", model="test", parameters={}),
         usage=llm.TokenUsage(input=100, output=20, cached_input=10),
         error=error,
     )
@@ -790,7 +789,6 @@ def call_summary(*, success=True, response_id="response", error=None):
 
 def test_lines_serializes_complete_call_summaries(config_path, tmp_path, monkeypatch):
     """Each callback retains settings, usage, and unknown values in the envelope."""
-    from dataclasses import asdict
 
     paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
     error = llm.ErrorInfo(
@@ -811,7 +809,7 @@ def test_lines_serializes_complete_call_summaries(config_path, tmp_path, monkeyp
     assert result.exit_code == 0
     record = json.loads(result.stdout)
     assert set(record) == {"meta", "data"}
-    assert record["meta"] == [{"stage": "lines", **asdict(summary)} for summary in summaries]
+    assert record["meta"] == [{"stage": "lines", **summary.model_dump(mode="json")} for summary in summaries]
     assert record["meta"][0]["error"] == {
         "phase": "processing",
         "type": "ModelOutputError",
@@ -926,7 +924,7 @@ def test_runner_keeps_both_annotation_attempts(config_path, tmp_path, monkeypatc
     """Both benchmark commands repair annotation and retain its call history."""
     configuration = json.loads(config_path.read_text())
     for stage in ("lines", "quantities"):
-        configuration[stage].append({"api": "responses", "settings": {"model": "repair-model"}})
+        configuration[stage].append({"api": "responses", "model": "repair-model", "parameters": {}})
     config_path.write_text(json.dumps(configuration))
     paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
     attempts = []
@@ -935,7 +933,7 @@ def test_runner_keeps_both_annotation_attempts(config_path, tmp_path, monkeypatc
         attempts.append(settings)
         success = len(attempts) == 2
         meta = call_summary(success=success)
-        on_call(replace(meta, settings=settings or meta.settings))
+        on_call(meta.model_copy(update={'settings': settings or meta.settings}))
         if not success:
             raise llm.ModelOutputError("Bad annotation")
         return annotated(circular)
@@ -956,7 +954,7 @@ def test_runner_repairs_quantities_from_saved_lines(config_path, tmp_path, monke
     """Saved annotations skip the model while both extraction attempts persist."""
     configuration = json.loads(config_path.read_text())
     for stage in ("lines", "quantities"):
-        configuration[stage].append({"api": "responses", "settings": {"model": "repair-model"}})
+        configuration[stage].append({"api": "responses", "model": "repair-model", "parameters": {}})
     config_path.write_text(json.dumps(configuration))
     paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
     lines_path = tmp_path / "lines.jsonl"
@@ -967,7 +965,7 @@ def test_runner_repairs_quantities_from_saved_lines(config_path, tmp_path, monke
         attempts.append(segments)
         success = len(attempts) == 2 and repair_succeeds
         meta = call_summary(success=success)
-        on_call(replace(meta, settings=settings or meta.settings))
+        on_call(meta.model_copy(update={'settings': settings or meta.settings}))
         if not success:
             raise llm.ModelOutputError("Bad quantity")
         return []

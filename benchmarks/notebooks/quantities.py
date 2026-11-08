@@ -30,7 +30,7 @@ def repository_root() -> Path:
 ROOT = repository_root()
 manifest_path = ROOT / "benchmarks/dataset/manifest.jsonl"
 label_path = ROOT / "benchmarks/dataset/labels/quantities.jsonl"
-predictions_path = ROOT / "benchmarks/dataset/predictions/quantities.gpt-6.1-sol.jsonl"
+predictions_path = ROOT / "benchmarks/dataset/predictions/quantities.gpt-6-luna.jsonl"
 
 
 sep = lambda s: "\n" + "-" * (80 - len(s))
@@ -63,33 +63,33 @@ labels = [record for record in read_jsonl(label_path) if record["circularId"] in
 assert not any([l["quantities"] is None for l in labels])
 prediction_envelopes = read_jsonl(predictions_path)
 predictions = [
-    record.get("data", record)
+    record["data"]
     for record in prediction_envelopes
-    if record.get("data", record)["circularId"] in manifest_ids
+    if record["data"]["circularId"] in manifest_ids
 ]
 
 # %% [markdown]
 # ## Meta summary
 
 # %%
-tokens = ["input", "output", "cached_input", "cached_output", "reasoning"]
+tokens = ["input", "output", "cached_input", "cache_writes", "reasoning"]
 calls = pd.DataFrame(
     [
         {
-            "circularId": record.get("data", record)["circularId"],
+            "circularId": record["data"]["circularId"],
             "model": call["settings"]["model"],
             "calls": 1,
             "failures": int(not call["success"]),
             "elapsed_seconds": call["elapsed_seconds"],
-            **{token: (call.get("usage") or {}).get(token) for token in tokens},
+            **{token: (call["usage"] or {}).get(token) for token in tokens},
         }
         for record in prediction_envelopes
-        if record.get("data", record)["circularId"] in manifest_ids
-        for call in record.get("meta") or []
+        if record["data"]["circularId"] in manifest_ids
+        for call in record["meta"]
     ],
     columns=["circularId", "model", "calls", "failures", "elapsed_seconds", *tokens],
 )
-# Unknown counts stay missing, including currently unreported cached output.
+# Unknown token counts stay missing in the summary.
 meta_summary = calls.groupby("model")[["calls", "failures", "elapsed_seconds", *tokens]].sum(min_count=1)
 print(f"{sep(_s:='COST SUMMARY')}{_s}")
 print(
@@ -101,7 +101,7 @@ print(
             "input": "In",
             "output": "Out",
             "cached_input": "C.In",
-            "cached_output": "C.Out",
+            "cache_writes": "C.Write",
             "reasoning": "Reason",
         }
     ).to_string(formatters={"Sec": "{:.2f}".format}, na_rep="—", line_width=80)

@@ -32,7 +32,7 @@ def test_callback_error_stops_attempts(configuration_json, monkeypatch, success)
     """Reporting errors propagate even when a failed model call could retry."""
     configuration = Configuration.model_validate_json(configuration_json)
     configuration.lines = [
-        RequestSettings(api="responses", settings={"model": name}) for name in ("primary", "fallback")
+        RequestSettings(api="responses", model=name, parameters={}) for name in ("primary", "fallback")
     ]
     parser = Parser(configuration, "made-up-api-key")
     circular = circulars.Circular(
@@ -44,7 +44,7 @@ def test_callback_error_stops_attempts(configuration_json, monkeypatch, success)
     )
 
     def annotate(circular, *, client, settings, on_call):
-        on_call(llm.Meta(success, 0.1, None, client.base_url, settings, None))
+        on_call(llm.Meta(success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None))
         if not success:
             raise llm.ModelOutputError("Invalid annotation")
         return [AnnotatedLine(id=0, value=circular.body, kind="other")]
@@ -91,7 +91,7 @@ def test_model_output_error_uses_configured_fallback(configuration_json, monkeyp
                 success=success,
                 elapsed_seconds=0.1,
                 response_id=None,
-                base_url=client.base_url,
+                url=client.url,
                 settings=settings,
                 usage=None,
             )
@@ -109,8 +109,8 @@ def test_model_output_error_uses_configured_fallback(configuration_json, monkeyp
 
     assert operation.call_count == 2
     first, repair = operation.call_args_list
-    assert first.kwargs["settings"] is attempts[0].settings
-    assert repair.kwargs["settings"] is attempts[1].settings
+    assert first.kwargs["settings"] is attempts[0]
+    assert repair.kwargs["settings"] is attempts[1]
     assert first.args[0] is repair.args[0] is circular
     assert (
         first.kwargs["client"]
@@ -132,7 +132,7 @@ def test_exhausted_attempts_preserve_every_error_in_traceback(configuration_json
     configuration = Configuration.model_validate_json(configuration_json)
     # Three failures exercise chaining through an intermediate fallback too.
     attempts = [
-        RequestSettings(api="responses", settings={"model": name}) for name in ("primary", "fallback", "last-resort")
+        RequestSettings(api="responses", model=name, parameters={}) for name in ("primary", "fallback", "last-resort")
     ]
     setattr(configuration, stage, attempts)
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
@@ -160,7 +160,7 @@ def test_exhausted_attempts_preserve_every_error_in_traceback(configuration_json
                 success=False,
                 elapsed_seconds=0.1,
                 response_id=None,
-                base_url=client.base_url,
+                url=client.url,
                 settings=settings,
                 usage=None,
             )
@@ -191,7 +191,7 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
     """Success returns immediately, leaving later configured attempts unused."""
     configuration = Configuration.model_validate_json(configuration_json)
     attempts = [
-        RequestSettings(api="responses", settings={"model": name}) for name in ("primary", "fallback", "last-resort")
+        RequestSettings(api="responses", model=name, parameters={}) for name in ("primary", "fallback", "last-resort")
     ]
     setattr(configuration, stage, attempts)
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
@@ -216,7 +216,7 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
                 success=success,
                 elapsed_seconds=0.1,
                 response_id=None,
-                base_url=client.base_url,
+                url=client.url,
                 settings=settings,
                 usage=None,
             )
@@ -234,7 +234,7 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
 
     assert operation.call_count == successful_attempt
     assert [call.kwargs["settings"] for call in operation.call_args_list] == [
-        attempt.settings for attempt in attempts[:successful_attempt]
+        attempt for attempt in attempts[:successful_attempt]
     ]
     assert [summary.success for summary in summaries] == [False] * (successful_attempt - 1) + [True]
 
@@ -243,7 +243,7 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
 def test_error_before_call_does_not_attempt_repair(configuration_json, monkeypatch, stage):
     """An error without a call summary propagates without using a fallback."""
     configuration = Configuration.model_validate_json(configuration_json)
-    attempts = [RequestSettings(api="responses", settings={"model": name}) for name in ("primary", "repair")]
+    attempts = [RequestSettings(api="responses", model=name, parameters={}) for name in ("primary", "repair")]
     setattr(configuration, stage, attempts)
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
     circular = circulars.Circular(
@@ -274,14 +274,14 @@ def test_error_before_call_does_not_attempt_repair(configuration_json, monkeypat
 
     assert caught.value is error
     operation.assert_called_once()
-    assert operation.call_args.kwargs["settings"] == attempts[0].settings
+    assert operation.call_args.kwargs["settings"] == attempts[0]
     on_call.assert_not_called()
 
 
 def test_failed_annotation_prevents_quantity_extraction(configuration_json, monkeypatch):
     """Exhausted line attempts stop parsing before quantity extraction."""
     configuration = Configuration.model_validate_json(configuration_json)
-    configuration.lines = [RequestSettings(api="responses", settings={"model": name}) for name in ("primary", "repair")]
+    configuration.lines = [RequestSettings(api="responses", model=name, parameters={}) for name in ("primary", "repair")]
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
     circular = circulars.Circular(
         circularId=1,
@@ -297,7 +297,7 @@ def test_failed_annotation_prevents_quantity_extraction(configuration_json, monk
                 success=False,
                 elapsed_seconds=0.1,
                 response_id=None,
-                base_url=client.base_url,
+                url=client.url,
                 settings=settings,
                 usage=None,
             )
@@ -430,7 +430,7 @@ def test_missing_stage_fails_before_any_calls(
 ):
     """Unsupported operations fail before model work or callbacks begin."""
     data = Configuration.model_validate_json(configuration_json).model_dump(mode="json")
-    data["claims"] = [{"api": "responses", "settings": {"model": "claim-model"}}]
+    data["claims"] = [{"api": "responses", "model": "claim-model", "parameters": {}}]
     del data[missing_stage]
     parser = Parser(configuration=Configuration.model_validate(data), api_key="made-up-api-key")
     circular = circulars.Circular(
@@ -465,8 +465,8 @@ def claims_pipeline(monkeypatch):
     """Provide independent stage mocks and representative intermediate inputs."""
     data = configuration_data() | {
         "claims": [
-            {"api": "responses", "settings": {"model": "claim-model"}},
-            {"api": "responses", "settings": {"model": "fallback"}},
+            {"api": "responses", "model": "claim-model", "parameters": {}},
+            {"api": "responses", "model": "fallback", "parameters": {}},
         ]
     }
     parser = Parser(Configuration.model_validate(data), "made-up-api-key")
@@ -560,7 +560,7 @@ def test_claim_retries_reuse_inputs_computed_once(claims_pipeline, supply_segmen
 
     def attempt(*args, client, settings, on_call):
         success = stages.claims.call_count == 2
-        on_call(llm.Meta(success, 0.1, None, client.base_url, settings, None))
+        on_call(llm.Meta(success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None))
         if not success:
             raise llm.ModelOutputError("Invalid claims output")
         return stages.claims.return_value
@@ -593,7 +593,7 @@ def test_claim_callbacks_cover_executed_stages_and_retries(claims_pipeline, supp
     def report(operation):
         def invoke(*args, client, settings, on_call):
             success = operation is not stages.claims or operation.call_count == 2
-            summary = llm.Meta(success, 0.1, None, client.base_url, settings, None)
+            summary = llm.Meta(success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None)
             expected.append(summary)
             on_call(summary)
             if not success:
@@ -652,7 +652,7 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     for operation in (stages.annotate, stages.quantities, stages.claims):
 
         def invoke(*args, client, settings, on_call, operation=operation):
-            on_call(llm.Meta(True, 0.1, None, client.base_url, settings, None))
+            on_call(llm.Meta(success=True, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None))
             return operation.return_value
 
         operation.side_effect = invoke
@@ -687,7 +687,7 @@ def test_parse_rejects_quantity_provenance_missing_from_segments(claims_pipeline
 def test_parse_omits_tables_and_prunes_claims(monkeypatch):
     """The full pipeline filters extraction input and output, preserving summaries."""
     configuration = Configuration.model_validate(
-        configuration_data() | {"claims": [{"api": "responses", "settings": {"model": "claims"}}]}
+        configuration_data() | {"claims": [{"api": "responses", "model": "claims", "parameters": {}}]}
     )
     parser = Parser(configuration, "made-up-api-key")
     circular = circulars.Circular(
@@ -707,12 +707,12 @@ def test_parse_omits_tables_and_prunes_claims(monkeypatch):
 
     def extract_quantities(segments, *, settings, on_call, **kwargs):
         assert segments == [prose]
-        on_call(llm.Meta(True, 0.1, None, "https://example.invalid", settings, None))
+        on_call(llm.Meta(success=True, elapsed_seconds=0.1, response_id=None, url="https://example.invalid", settings=settings, usage=None))
         return []
 
     def call_responses(*, process_output, settings, on_call, **kwargs):
         result = process_output(llm._Claims(claims=[pruned, root]))
-        on_call(llm.Meta(True, 0.1, None, "https://example.invalid", settings, None))
+        on_call(llm.Meta(success=True, elapsed_seconds=0.1, response_id=None, url="https://example.invalid", settings=settings, usage=None))
         return result
 
     monkeypatch.setattr(llm, "extract_quantities", extract_quantities)

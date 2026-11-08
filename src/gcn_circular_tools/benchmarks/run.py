@@ -3,7 +3,6 @@
 import asyncio
 from collections.abc import Callable
 from copy import deepcopy
-from dataclasses import asdict
 from functools import partial
 import json
 import logging
@@ -199,7 +198,7 @@ def indexed_claims(
 
 def collect_call(calls: list[dict[str, Any]], stage: str, summary: llm.Meta) -> None:
     """Append a complete call summary tagged with its pipeline stage."""
-    calls.append({"stage": stage, **asdict(summary)})
+    calls.append({"stage": stage, **summary.model_dump(mode="json")})
 
 
 def validate_stage_data(data: dict[str, Any], circular: Circular) -> None:

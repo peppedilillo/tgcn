@@ -1,13 +1,13 @@
 {
   "api_urls": {
-    "decisions": "https://openrouter.ai/api/alpha",
+    "decisions": "https://openrouter.ai/api/alpha/decisions",
     "responses": "https://openrouter.ai/api/v1"
   },
   "lines": [
     {
       "api": "responses",
-      "settings": {
-        "model": "openai/gpt-6-luna",
+      "model": "openai/gpt-6-luna",
+      "parameters": {
         "max_output_tokens": 8192,
         "reasoning": {
           "effort": "medium"

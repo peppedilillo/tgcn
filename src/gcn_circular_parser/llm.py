@@ -9,7 +9,7 @@ from time import perf_counter
 from typing import Annotated, Any, Callable, Literal, Self
 
 from openai import OpenAI
-from pydantic import AwareDatetime, model_validator
+from pydantic import AwareDatetime, ConfigDict, model_validator
 from pydantic import BaseModel
 from pydantic import Field
 from pydantic import StrictInt
@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from . import prompts
 from . import claims
 from . import reported
+from .config import RequestSettings
 from .segmenter import AnnotatedLine
 from .segmenter import Line
 from .segmenter import LineKind
@@ -30,9 +31,10 @@ class ModelOutputError(ValueError):
     """The model response cannot be used as the operation's result."""
 
 
-@dataclass(frozen=True)
-class TokenUsage:
+class TokenUsage(BaseModel):
     """Provider-neutral token usage for one API call."""
+
+    model_config = ConfigDict(frozen=True)
 
     input: int | None = None
     output: int | None = None
@@ -47,26 +49,28 @@ class CallPhase(StrEnum):
     PROCESSING = "processing"
 
 
-@dataclass(frozen=True)
-class ErrorInfo:
+class ErrorInfo(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     phase: CallPhase
     type: str
     message: str
 
 
-@dataclass(frozen=True)
-class Meta:
+class Meta(BaseModel):
     """Metadata for one logical model invocation.
 
     SDK retries share one record. Elapsed time includes retries, waits, parsing, and validation;
     response ID and token usage come from the final response, when available.
     """
 
+    model_config = ConfigDict(frozen=True)
+
     success: bool
     elapsed_seconds: float
     response_id: str | None
-    base_url: str
-    settings: dict
+    url: str
+    settings: RequestSettings
     usage: TokenUsage | None
     error: ErrorInfo | None = None
 
@@ -75,7 +79,7 @@ class Meta:
 class Client:
     """Client URL and API key credentials."""
 
-    base_url: str
+    url: str
     api_key: str
 
 
@@ -244,7 +248,7 @@ def _error_message(error: BaseException) -> str:
 def _call_model[Raw, Parsed, Result](
     *,
     client: Client,
-    settings: dict,
+    settings: RequestSettings,
     request: Callable[[OpenAI], Raw],
     read_metadata: Callable[[Raw], dict],
     parse_output: Callable[[Raw, dict], Parsed],
@@ -254,7 +258,7 @@ def _call_model[Raw, Parsed, Result](
     """Run one model invocation and report its complete lifecycle.
 
     Args:
-        client: API root and credentials.
+        client: Connection URL and credentials.
         settings: Provider parameters recorded in the call summary.
         request: Send the API-specific request using the SDK client.
         read_metadata: Read response metadata before output validation.
@@ -270,7 +274,7 @@ def _call_model[Raw, Parsed, Result](
     success = False
     error_info = None
     phase = CallPhase.REQUEST
-    with OpenAI(api_key=client.api_key, base_url=client.base_url) as sdk:
+    with OpenAI(api_key=client.api_key, base_url=client.url) as sdk:
         started = perf_counter()
         try:
             raw = request(sdk)
@@ -303,7 +307,7 @@ def _call_model[Raw, Parsed, Result](
                         success=success,
                         elapsed_seconds=elapsed,
                         response_id=response_id,
-                        base_url=client.base_url,
+                        url=client.url,
                         settings=settings,
                         usage=usage,
                         error=error_info,
@@ -317,7 +321,7 @@ def _call_responses[Parsed: BaseModel, Result](
     input_json: str,
     output_type: type[Parsed],
     client: Client,
-    settings: dict,
+    settings: RequestSettings,
     process_output: Callable[[Parsed], Result],
     on_call: Callable[[Meta], None] | None,
 ) -> Result:
@@ -340,7 +344,8 @@ def _call_responses[Parsed: BaseModel, Result](
             belongs to a response that did not complete.
     """
     request = {
-        **settings,
+        **settings.parameters,
+        "model": settings.model,
         "instructions": instructions,
         "input": input_json,
         "text_format": output_type,
@@ -362,7 +367,7 @@ def _call_decisions[Parsed: BaseModel, Result](
     questions: dict,
     output_type: type[Parsed],
     client: Client,
-    settings: dict,
+    settings: RequestSettings,
     process_output: Callable[[Parsed], Result],
     on_call: Callable[[Meta], None] | None,
 ) -> Result:
@@ -372,7 +377,7 @@ def _call_decisions[Parsed: BaseModel, Result](
         state: Shared prompt and input data.
         questions: Named questions for the model.
         output_type: Schema for the decision response.
-        client: API root and credentials.
+        client: Connection URL and credentials.
         settings: Provider request parameters.
         process_output: Validate and convert the parsed output.
         on_call: Optional summary callback. Callback exceptions propagate.
@@ -383,8 +388,14 @@ def _call_decisions[Parsed: BaseModel, Result](
     Raises:
         ModelOutputError: The output is absent or violates the schema.
     """
-    request = {**settings, "state": state, "questions": questions}
+    request = {
+        **settings.parameters,
+        "model": settings.model,
+        "state": state,
+        "questions": questions,
+    }
 
+    # `metadata` is unused yet still needed as `_call_model` expects it
     def parse_output(raw: dict, metadata: dict) -> Parsed:
         try:
             return output_type.model_validate(raw)
@@ -394,7 +405,7 @@ def _call_decisions[Parsed: BaseModel, Result](
     return _call_model(
         client=client,
         settings=settings,
-        request=lambda sdk: sdk.post("/decisions", cast_to=dict[str, Any], body=request),
+        request=lambda sdk: sdk.post(client.url, cast_to=dict[str, Any], body=request),
         read_metadata=lambda raw: raw,
         parse_output=parse_output,
         process_output=process_output,
@@ -487,14 +498,14 @@ def annotate_lines_decisions(
     lines: list[Line],
     *,
     client: Client,
-    settings: dict,
+    settings: RequestSettings,
     on_call: Callable[[Meta], None] | None = None,
 ) -> list[AnnotatedLine]:
     """Annotate each original line with a model-selected decision.
 
     Args:
         lines: Numbered lines from the circular body.
-        client: Decisions API root and credentials.
+        client: Decisions endpoint and credentials.
         settings: Provider request parameters.
         on_call: Optional summary callback. Callback exceptions propagate.
 
@@ -519,7 +530,7 @@ def annotate_lines_responses(
     lines: list[Line],
     *,
     client: Client,
-    settings: dict,
+    settings: RequestSettings,
     on_call: Callable[[Meta], None] | None = None,
 ) -> list[AnnotatedLine]:
     """Ask the configured model to annotate circular body lines.
@@ -680,7 +691,7 @@ def extract_quantities(
     date: datetime,
     submitter: str,
     client: Client,
-    settings: dict,
+    settings: RequestSettings,
     on_call: Callable[[Meta], None] | None = None,
 ) -> list[reported.Quantity]:
     """Extract quantities in one model invocation.
@@ -788,7 +799,7 @@ def extract_claims(
     date: datetime,
     submitter: str,
     client: Client,
-    settings: dict,
+    settings: RequestSettings,
     on_call: Callable[[Meta], None] | None = None,
 ) -> list[claims.Claim[reported.Quantity]]:
     """Extract claims in one model invocation.

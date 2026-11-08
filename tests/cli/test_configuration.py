@@ -54,7 +54,7 @@ def test_model_commands_require_a_configuration_file(command, subcommand, inputs
 
 
 @pytest.mark.parametrize("command, subcommand", COMMANDS)
-@pytest.mark.parametrize("failure", ["missing-file", "json", "schema", "credential", "stage"])
+@pytest.mark.parametrize("failure", ["missing-file", "json", "schema", "credential", "stage", "connection"])
 def test_invalid_setup_fails_before_model_calls(command, subcommand, inputs, config_path, monkeypatch, failure):
     if failure == "missing-file":
         config_path.unlink()
@@ -68,6 +68,11 @@ def test_invalid_setup_fails_before_model_calls(command, subcommand, inputs, con
     elif failure == "credential":
         monkeypatch.delenv("LLM_API_KEY")
         expected = "LLM_API_KEY"
+    elif failure == "connection":
+        configuration = json.loads(config_path.read_text())
+        configuration["lines"].append({"api": "decisions", "model": "fallback", "parameters": {}})
+        config_path.write_text(json.dumps(configuration))
+        expected = "No connection configured for 'decisions'"
     else:
         configuration = json.loads(config_path.read_text())
         stage = "lines" if command is segment.main or subcommand == "lines" else "quantities"
@@ -98,7 +103,7 @@ def test_commands_use_configured_connection_and_attempts(command, subcommand, in
 
     def record(stage, client, settings):
         assert client == llm.Client(configuration["api_urls"]["responses"], "test-key")
-        assert settings == configuration[stage][0]["settings"]
+        assert settings.model_dump(mode="json") == configuration[stage][0]
         calls.append(stage)
 
     def annotate(circular, *, client, settings, on_call):

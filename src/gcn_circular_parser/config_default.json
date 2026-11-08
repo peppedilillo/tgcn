@@ -1,0 +1,60 @@
+{
+  "api_urls": {
+    "responses": "https://openrouter.ai/api/v1",
+    "decisions": "https://openrouter.ai/api/alpha/decisions"
+  },
+  "lines": [
+    {
+      "api": "decisions",
+      "model": "typesafe/jev-1.13",
+      "parameters": {}
+    },
+    {
+      "api": "responses",
+      "model": "openai/gpt-6-luna",
+      "parameters": {
+        "max_output_tokens": 8192,
+        "reasoning": {
+          "effort": "medium"
+        },
+        "text": {
+          "verbosity": "low"
+        }
+      }
+    }
+  ],
+  "quantities": [
+    {
+      "api": "responses",
+      "model": "openai/gpt-6.1-sol",
+      "parameters": {
+        "max_output_tokens": 16384,
+        "reasoning": {
+          "effort": "medium"
+        }
+      }
+    },
+    {
+      "api": "responses",
+      "model": "openai/gpt-6.1-sol",
+      "parameters": {
+        "max_output_tokens": 16384,
+        "reasoning": {
+          "effort": "high"
+        }
+      }
+    }
+  ],
+  "claims": [
+    {
+      "api": "responses",
+      "model": "openai/gpt-6.1-sol",
+      "parameters": {
+        "max_output_tokens": 16384,
+        "reasoning": {
+          "effort": "medium"
+        }
+      }
+    }
+  ]
+}

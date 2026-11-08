@@ -9,7 +9,7 @@ from openai import APIConnectionError, OpenAI
 
 from gcn_circular_parser import llm
 from gcn_circular_parser.circulars import Circular
-from gcn_circular_parser.config import Configuration
+from gcn_circular_parser.config import Configuration, RequestSettings
 from gcn_circular_parser.parser import Parser
 from gcn_circular_parser.segmenter import Line
 
@@ -39,26 +39,30 @@ def service(monkeypatch):
     return state
 
 
-def invoke(service, lines=None, callback=None):
+def invoke(service, lines=None, callback=None, *, url="https://example.invalid/api/alpha/decisions"):
     return llm.annotate_lines_decisions(
         [Line(id=7, value="Original text")] if lines is None else lines,
-        client=llm.Client("https://example.invalid/api/alpha", "test"),
-        settings={"model": "test"},
+        client=llm.Client(url=url, api_key="test"),
+        settings=RequestSettings(api="decisions", model="test", parameters={}),
         on_call=callback,
     )
 
 
-def test_decisions_uses_explicit_endpoint_and_reports_usage(service):
+@pytest.mark.parametrize("url", [
+    "https://example.invalid/api/alpha/decisions",
+    "https://example.invalid/api/alpha/decisions/",
+])
+def test_decisions_uses_explicit_endpoint_and_reports_usage(service, url):
     summaries = []
-    result = invoke(service, callback=summaries.append)
+    result = invoke(service, callback=summaries.append, url=url)
     (request,) = service["requests"]
-    assert str(request.url) == "https://example.invalid/api/alpha/decisions"
+    assert str(request.url) == url
     assert "api" not in json.loads(request.content)
     assert result[0].value == "Original text"
     (summary,) = summaries
     assert summary.success
     assert summary.response_id == "decision-1"
-    assert summary.base_url == "https://example.invalid/api/alpha"
+    assert summary.url == url
     assert summary.usage == llm.TokenUsage(input=12, output=4)
 
 
@@ -132,10 +136,10 @@ def test_callback_failure_does_not_retry(service):
         raise RuntimeError("Reporting failed")
 
     with pytest.raises(RuntimeError, match="Reporting failed"):
-        llm.retry(llm.annotate_lines_decisions, retry_settings=[{"model": "fallback"}])(
+        llm.retry(llm.annotate_lines_decisions, retry_settings=[RequestSettings(api="decisions", model="fallback", parameters={})])(
             [Line(id=7, value="Original text")],
-            client=llm.Client("https://example.invalid/api/alpha", "test"),
-            settings={"model": "test"},
+            client=llm.Client("https://example.invalid/api/alpha/decisions", "test"),
+            settings=RequestSettings(api="decisions", model="test", parameters={}),
             on_call=callback,
         )
     assert len(service["requests"]) == 1
@@ -167,11 +171,11 @@ def test_parser_falls_back_from_decisions_to_responses(service):
         {
             "api_urls": {
                 "responses": "https://example.invalid/api/v1",
-                "decisions": "https://example.invalid/api/alpha",
+                "decisions": "https://example.invalid/api/alpha/decisions",
             },
             "lines": [
-                {"api": "decisions", "settings": {"model": "first"}},
-                {"api": "responses", "settings": {"model": "second"}},
+                {"api": "decisions", "model": "first", "parameters": {}},
+                {"api": "responses", "model": "second", "parameters": {}},
             ],
         }
     )
@@ -183,9 +187,10 @@ def test_parser_falls_back_from_decisions_to_responses(service):
         result = Parser(config, "test").annotate_lines(circular, summaries.append)
     assert result[0].kind == "authors"
     assert [x.success for x in summaries] == [False, True]
-    assert [x.base_url for x in summaries] == ["https://example.invalid/api/alpha", "https://example.invalid/api/v1"]
-    assert all("api" not in x.settings for x in summaries)
+    assert [x.url for x in summaries] == ["https://example.invalid/api/alpha/decisions", "https://example.invalid/api/v1"]
+    assert all("api" not in x.settings.parameters for x in summaries)
     assert len(service["requests"]) == 1
+    assert str(service["requests"][0].url) == "https://example.invalid/api/alpha/decisions"
 
 
 def test_responses_uses_connection_and_provider_query(service):
@@ -219,11 +224,11 @@ def test_responses_uses_connection_and_provider_query(service):
     result = llm.annotate_lines_responses(
         [Line(id=7, value="Contributor")],
         client=llm.Client(url, "test"),
-        settings={"model": "test", "extra_query": {"version": "test"}},
+        settings=RequestSettings(api="responses", model="test", parameters={"extra_query": {"version": "test"}}),
         on_call=summaries.append,
     )
     (request,) = service["requests"]
     assert str(request.url) == url + "/responses?version=test"
     assert "url" not in json.loads(request.content)
     assert result[0].kind == "authors"
-    assert summaries[0].base_url == url
+    assert summaries[0].url == url

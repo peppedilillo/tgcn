@@ -15,6 +15,7 @@ from . import claims
 from . import link
 from . import reported
 from . import llm
+from .config import RequestSettings
 from .segmenter import AnnotatedLine
 from .segmenter import Line
 from .segmenter import Segment
@@ -79,7 +80,7 @@ def annotate_lines_responses(
     circular: Circular,
     *,
     client: llm.Client,
-    settings: dict,
+    settings: RequestSettings,
     on_call: Callable[[llm.Meta], None] | None = None,
 ) -> list[AnnotatedLine]:
     """Annotate the original body lines of a circular.
@@ -101,7 +102,7 @@ def annotate_lines_decisions(
     circular: Circular,
     *,
     client: llm.Client,
-    settings: dict,
+    settings: RequestSettings,
     on_call: Callable[[llm.Meta], None] | None = None,
 ) -> list[AnnotatedLine]:
     """Annotate the original body lines through the Decisions API.
@@ -124,7 +125,7 @@ def extract_quantities(
     segments: list[Segment],
     *,
     client: llm.Client,
-    settings: dict,
+    settings: RequestSettings,
     on_call: Callable[[llm.Meta], None] | None = None,
 ) -> list[reported.Quantity]:
     """Extract quantities using the circular header and supplied segments.
@@ -173,7 +174,7 @@ def extract_claims(
     quantities: list[reported.Quantity],
     *,
     client: llm.Client,
-    settings: dict,
+    settings: RequestSettings,
     on_call: Callable[[llm.Meta], None] | None = None,
 ) -> list[claims.Claim[reported.Quantity]]:
     """Extract claims using the circular header, segments, and quantities.

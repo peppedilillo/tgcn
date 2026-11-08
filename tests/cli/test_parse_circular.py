@@ -45,7 +45,7 @@ def pipeline(circular, monkeypatch):
 
     def emit_call(operation):
         def invoke(*args, client, settings, on_call):
-            on_call(llm.Meta(True, 0.1, None, client.base_url, settings, llm.TokenUsage(input=10, output=5)))
+            on_call(llm.Meta(success=True, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=llm.TokenUsage(input=10, output=5)))
             return operation.return_value
 
         return invoke
@@ -273,7 +273,7 @@ def test_failed_model_stage_preserves_metadata_and_exception(config_path, circul
     error = RuntimeError("Model call failed")
 
     def fail(*args, client, settings, on_call):
-        on_call(llm.Meta(False, 0.1, None, client.base_url, settings, None))
+        on_call(llm.Meta(success=False, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None))
         raise error
 
     getattr(pipeline, stage).side_effect = fail
@@ -295,12 +295,12 @@ def test_failed_model_stage_preserves_metadata_and_exception(config_path, circul
 
 def test_claim_retries_are_reported_without_repeating_earlier_stages(config_path, circular, pipeline):
     configuration = json.loads(config_path.read_text())
-    configuration["claims"].append({"api": "responses", "settings": {"model": "fallback-model"}})
+    configuration["claims"].append({"api": "responses", "model": "fallback-model", "parameters": {}})
     config_path.write_text(json.dumps(configuration))
 
     def attempt(*args, client, settings, on_call):
         success = pipeline.claims.call_count == 2
-        on_call(llm.Meta(success, 0.1, None, client.base_url, settings, None))
+        on_call(llm.Meta(success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None))
         if not success:
             raise llm.ModelOutputError("Invalid claims")
         return pipeline.claims.return_value
