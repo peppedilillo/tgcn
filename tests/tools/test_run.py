@@ -14,9 +14,7 @@ from gcn_circular_parser import llm
 from gcn_circular_parser import reported
 from gcn_circular_parser import units
 from gcn_circular_parser.segmenter import AnnotatedLine
-from gcn_circular_parser.segmenter import Segment
-from gcn_circular_tools import _configuration
-from gcn_circular_tools.benchmarks import _progress, run
+from gcn_circular_tools import _progress, run
 
 
 @pytest.fixture(autouse=True)
@@ -1050,7 +1048,7 @@ def test_parse_runs_each_stage_once_and_matches_parser(config_path, tmp_path, pa
         "quantities": [0],
     }
     assert [call["stage"] for call in record["meta"]] == ["lines", "quantities", "claims"]
-    parser = _configuration.load_parser(config_path, lines=True, quantities=True, claims=True)
+    parser = run.load_parser(config_path, lines=True, quantities=True, claims=True)
     expected = parser.parse(circulars.Circular.model_validate(circular_record(1, "z = 0.1.")))
     assert data["parsed"] == json.loads(expected.to_json())
     assert data["parsed"]["claims"][0]["quantities"][0]["reference"] == [[0, 8]]

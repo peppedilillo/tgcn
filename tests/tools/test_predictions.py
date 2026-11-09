@@ -13,7 +13,9 @@ PREDICTIONS = Path(__file__).resolve().parents[2] / "benchmarks/dataset/predicti
 @pytest.mark.parametrize("path", sorted(PREDICTIONS.glob("*.jsonl")), ids=lambda path: path.name)
 def test_saved_prediction_metadata_matches_current_format(path):
     """Each saved call has complete, JSON-ready metadata."""
-    for line in path.read_text().splitlines():
+    for line in path.read_text().split("\n"):
+        if not line.strip():
+            continue
         record = json.loads(line)
         assert set(record) == {"meta", "data"}
         for call in record["meta"]:

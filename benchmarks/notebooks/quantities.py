@@ -14,7 +14,9 @@
 
 # %%
 import json
+from collections import defaultdict
 from pathlib import Path
+from typing import NamedTuple
 
 import pandas as pd
 
@@ -53,7 +55,7 @@ print()
 
 # %%
 def read_jsonl(path: Path) -> list[dict[str, object]]:
-    return [json.loads(line) for line in path.read_text().splitlines() if line]
+    return [json.loads(line) for line in path.read_text().split("\n") if line]
 
 
 manifest = read_jsonl(manifest_path)
@@ -128,15 +130,20 @@ predictions = [*filter(lambda l: l["circularId"] not in predictions_missing_ids,
 # %%
 from pydantic import TypeAdapter
 
-from gcn_circular_tools.benchmarks import match_quantities
-from gcn_circular_tools.benchmarks import Quantity
 from gcn_circular_parser import normalized
 from gcn_circular_parser import reported
 
 
+class Quantity(NamedTuple):
+    id: int
+    source: str
+    circular_id: int
+    type: str
+    normalized: normalized.Quantity | None
+
+
 def normalize(qr: reported.Quantity):
-    """Normalizes a reported quantities with reference year fixed to 2026.
-    Returns None for still unsupported reported quantities."""
+    """Normalize with reference year 2026, returning None for unsupported types."""
     try:
         return normalized.normalize(qr, reference_year=2026)
     except NotImplementedError:
@@ -172,23 +179,38 @@ quantity_df
 
 
 # %%
-matches = match_quantities(quantities).pairs
+def match_quantities(quantities: list[Quantity]) -> list[tuple[int, int]]:
+    """Pair equal normalized quantities once within each circular and type."""
+    groups = defaultdict(lambda: {"label": [], "prediction": []})
+    for quantity in quantities:
+        groups[quantity.circular_id, quantity.type][quantity.source].append(quantity)
+    matches = []
+    for group in groups.values():
+        remaining = list(group["prediction"])
+        for label in group["label"]:
+            for i, prediction in enumerate(remaining):
+                if label.normalized == prediction.normalized:
+                    matches.append((label.id, prediction.id))
+                    remaining.pop(i)
+                    break
+    return matches
+
+
+matches = match_quantities(quantities)
 
 # %%
 quantities_by_id = {q.id: q for q in quantities}
 matches_df = pd.DataFrame(
     [
         {
-            "circular_id": quantities_by_id[pair.label_id].circular_id,
-            "type": quantities_by_id[pair.label_id].type,
-            "label_id": pair.label_id,
-            "prediction_id": pair.prediction_id,
-            "label": quantities_by_id[pair.label_id].normalized,
-            "prediction": quantities_by_id[pair.prediction_id].normalized,
-            "match_rule": pair.match_rule,
-            "ambiguous": pair.ambiguous,
+            "circular_id": quantities_by_id[label_id].circular_id,
+            "type": quantities_by_id[label_id].type,
+            "label_id": label_id,
+            "prediction_id": prediction_id,
+            "label": quantities_by_id[label_id].normalized,
+            "prediction": quantities_by_id[prediction_id].normalized,
         }
-        for pair in matches
+        for label_id, prediction_id in matches
     ],
     columns=[
         "circular_id",
@@ -197,22 +219,13 @@ matches_df = pd.DataFrame(
         "prediction_id",
         "label",
         "prediction",
-        "match_rule",
-        "ambiguous",
     ],
 )
-matches_df["ambiguous"] = matches_df.ambiguous.astype(bool)
 matches_df
 
-# %%
-matches_df[matches_df["ambiguous"] == True]
-
 # %% [markdown]
-# Equality between normalized values takes priority over central-value equality.
-# Identical duplicates are interchangeable for attribute comparisons.
-# After removing full matches, a fallback pair is ambiguous if its central
-# value repeats on either remaining side within the circular and quantity type.
-# These pairs count toward central recovery but not attribute statistics.
+# Matches require equality of the full normalized quantity, including attributes.
+# Each prediction can match at most one label in the same circular and quantity type.
 
 # %% [markdown]
 # ## Matches stats
@@ -237,70 +250,12 @@ def match_statistics(quantity_df, pairs):
     return stats
 
 
-exact_stats = match_statistics(quantity_df, matches_df.loc[matches_df.match_rule == "full"])
-match_stats = match_statistics(quantity_df, matches_df)
-
-for title, stats in (("EXACT MATCHES", exact_stats), ("CV MATCHES", match_stats)):
-    print(f"{sep(title)}{title}:")
-    print(stats.to_string(formatters={column: "{:.1%}".format for column in ("precision", "recall", "F1")}, na_rep="—"))
-
-# %% [markdown]
-# ## Non-central attribute agreement
-#
-# Compare attributes only within central-value matches. Both-absent attributes
-# are omitted; one-sided omissions count as disagreements. Instruments are
-# unordered sets, and other attributes use exact equality. Geometry comparison
-# excludes the position, vertices, or annulus radii already used for matching.
-# Ambiguous fallback pairs are excluded here, but still count toward
-# central-value recovery above. Full matches participate in these statistics;
-# their attributes also determined their pairing.
-
-
-# %%
-def noncentral_values(quantity):
-    """Return non-central attributes for comparison within matched pairs."""
-    upper_limit = isinstance(quantity, normalized.UpperLimit)
-    base = quantity.quantity if upper_limit else quantity
-    values = {name: getattr(base, name) for name in type(base).model_fields if name not in {"value", "unit", "type"}}
-    values["instruments"] = frozenset(base.instruments) or None
-    if isinstance(base, (normalized.Magnitude, normalized.HEFlux, normalized.RadioFlux)):
-        values["upper_limit"] = upper_limit
-    if isinstance(base, normalized.Localization):
-        geometry = base.geometry
-        central = {"position", "vertices", "inner_radius", "outer_radius", "type"}
-        if isinstance(geometry, normalized.Annulus):
-            central.add("center")
-        values["geometry"] = type(geometry), tuple(
-            (name, getattr(geometry, name)) for name in type(geometry).model_fields if name not in central
-        )
-    return values
-
-
-attribute_rows = []
-for pair in matches_df.loc[~matches_df.ambiguous].itertuples(index=False):
-    label, prediction = noncentral_values(pair.label), noncentral_values(pair.prediction)
-    for attribute in sorted(label.keys() | prediction.keys()):
-        lv, pv = label.get(attribute), prediction.get(attribute)
-        if lv is not None or pv is not None:
-            attribute_rows.append((pair.label_id, pair.prediction_id, pair.type, attribute, lv, pv, lv == pv))
-attribute_matches = pd.DataFrame(
-    attribute_rows,
-    columns=[
-        "label_id",
-        "prediction_id",
-        "type",
-        "attribute",
-        "label",
-        "prediction",
-        "matched",
-    ],
+exact_stats = match_statistics(quantity_df, matches_df)
+print(f"{sep(_s:='EXACT MATCHES')}{_s}:")
+print(
+    exact_stats.to_string(
+        formatters={column: "{:.1%}".format for column in ("precision", "recall", "F1")}, na_rep="—"
+    )
 )
-attribute_stats = attribute_matches.groupby(["type", "attribute"]).matched.agg(compared="size", matched="sum")
-attribute_stats["different"] = attribute_stats.compared - attribute_stats.matched
-attribute_stats["agreement"] = attribute_stats.matched / attribute_stats.compared
-
-print(f"{sep(_s:='SEMANTIC MATCHES')}{_s}:")
-print(f"Ambiguous pairs excluded: {matches_df.ambiguous.sum()}")
-print(attribute_stats.to_string(formatters={"agreement": "{:.1%}".format}))
 
 # %%

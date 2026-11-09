@@ -7,49 +7,69 @@ from functools import partial
 import json
 import logging
 import os
-from pathlib import Path
 import sys
 import tempfile
 from threading import Event
 import time
-from typing import Any
+from typing import Any, NamedTuple, TextIO
+from pathlib import Path
 
 import click
 from pydantic import StrictInt, TypeAdapter, ValidationError
 
 from gcn_circular_parser.circulars import Circular
-from gcn_circular_parser import claims, circulars as circular_module, llm, normalized, reported, segmenter
+from gcn_circular_parser import claims, circulars as circular_module, normalized
 from gcn_circular_parser.segmenter import Segment
 from gcn_circular_parser.parser import Parsed, Parser
 from gcn_circular_parser.segmenter import AnnotatedLine
+from gcn_circular_parser.config import Configuration, get_api_key
+from gcn_circular_parser import llm, reported, segmenter
 
-from .. import _configuration, _pipeline
-from ._results import read_results
-from ._manifest import circular_id
-from ._manifest import JsonlRecord
-from ._manifest import ManifestRecord
-from ._manifest import read_jsonl
-from ._manifest import read_manifest
+from ._jsonl import circular_id
+from ._jsonl import JsonlRecord
+from ._jsonl import read_jsonl
 from ._progress import Progress, configure_logging
+
 
 BATCH_SIZE_DEFAULT = 16
 CHECKPOINT_INTERVAL_SECONDS = 30.0
 logger = logging.getLogger(__name__)
 
-type Worker = Callable[[Circular, dict[str, Any], _pipeline.OnCall], None]
+type Worker = Callable[[Circular, dict[str, Any], OnCall], None]
+type OnCall = Callable[[str, llm.Meta], None]
 
-output_option = click.option(
-    "--output",
-    "output_path",
-    type=click.Path(dir_okay=False, path_type=Path),
-    help=(
-        "Save JSONL checkpoints every 30 seconds and on exit; resume from this file. "
-        "Recovery covers only finished jobs, whether successful or failed. "
-        "Active jobs lose their new stages and call metadata, even on Ctrl+C. "
-        "A crash or forced stop can also lose finished jobs since the last save. "
-        "Use a new output file if inputs change to avoid reusing old results."
-    ),
-)
+
+def load_parser(
+        path: Path, *,
+        lines: bool = False,
+        quantities: bool = False,
+        claims: bool = False,
+) -> Parser:
+    """Load configuration and check required stages before command work.
+
+    Args:
+        path: JSON configuration file.
+        lines: Whether the command needs line annotation.
+        quantities: Whether the command needs quantity extraction.
+        claims: Whether the command needs claims extraction.
+
+    Returns:
+        A parser with validated configuration and explicit credentials.
+
+    Raises:
+        click.ClickException: Configuration or credentials are unavailable.
+    """
+    try:
+        configuration = Configuration.load(path)
+        if lines and configuration.lines is None:
+            raise ValueError("Line annotation is not configured.")
+        if quantities and configuration.quantities is None:
+            raise ValueError("Quantity extraction is not configured.")
+        if claims and configuration.claims is None:
+            raise ValueError("Claims extraction is not configured.")
+        return Parser(configuration=configuration, api_key=get_api_key())
+    except (OSError, ValueError) as error:
+        raise click.ClickException(f"Could not load parser configuration from {path}: {error}") from error
 
 
 def load_circulars(paths: tuple[Path, ...]) -> dict[int, Circular]:
@@ -62,15 +82,21 @@ def load_circulars(paths: tuple[Path, ...]) -> dict[int, Circular]:
             if not isinstance(body, str):
                 raise click.ClickException(f"Could not read {path}:{record.line_number}: body must be a string")
             if identifier in circulars:
-                raise click.ClickException(
-                    f"Could not read {path}:{record.line_number}: duplicate circularId {identifier}"
-                )
+                raise click.ClickException( f"Could not read {path}:{record.line_number}: duplicate circularId {identifier}")
             try:
                 circular = Circular.from_json(json.dumps(record.content).encode("utf-8"))
             except (KeyError, OverflowError, TypeError, ValueError) as error:
                 raise click.ClickException(f"Could not read {path}:{record.line_number}: {error}") from error
             circulars[identifier] = circular
     return circulars
+
+
+class ManifestRecord(NamedTuple):
+    """One circular ID and its source location."""
+
+    circular_id: int
+    path: Path
+    line_number: int
 
 
 def manifest_circulars(records: list[ManifestRecord], circulars: dict[int, Circular]) -> list[tuple[int, Circular]]:
@@ -91,7 +117,15 @@ def manifest_circulars(records: list[ManifestRecord], circulars: dict[int, Circu
 def read_run_manifest(manifest: Path, allow_duplicates: bool) -> list[ManifestRecord]:
     """Read MANIFEST from a file or standard input."""
     source = sys.stdin if manifest == Path("-") else None
-    return read_manifest(manifest, source, allow_duplicates)
+    records = []
+    identifiers = set()
+    for record in read_jsonl(manifest, source):
+        identifier = circular_id(record, manifest)
+        if identifier in identifiers and not allow_duplicates:
+            raise click.ClickException(f"Could not read {manifest}:{record.line_number}: duplicate circularId {identifier}")
+        identifiers.add(identifier)
+        records.append(ManifestRecord(circular_id=identifier, path=manifest, line_number=record.line_number))
+    return records
 
 
 def error_message(error: BaseException) -> str:
@@ -266,7 +300,7 @@ def write_checkpoint(path: Path, order: list[int], saved: dict[int, dict[str, An
             temporary = Path(handle.name)
             for identifier in order:
                 if identifier in saved:
-                    handle.write(json.dumps(saved[identifier], separators=(",", ":"), allow_nan=False) + "\n")
+                    handle.write(json.dumps(saved[identifier], ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n")
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path)
@@ -280,6 +314,19 @@ def write_checkpoint(path: Path, order: list[int], saved: dict[int, dict[str, An
 def stage_complete(data: dict[str, Any], fields: tuple[str, ...]) -> bool:
     """Check presence after the stage values have been validated."""
     return all(data.get(field) is not None for field in fields)
+
+
+def read_results(path: Path, source: TextIO | None = None) -> list[JsonlRecord]:
+    """Read result data, preserving source line numbers for validation errors."""
+    results = []
+    for record in read_jsonl(path, source):
+        content = record.content
+        if "meta" in content or "data" in content:
+            content = content.get("data")
+            if not isinstance(content, dict):
+                raise click.ClickException(f"Could not read {path}:{record.line_number}: data must be a JSON object")
+        results.append(JsonlRecord(content, record.line_number))
+    return results
 
 
 def supplement_stages(
@@ -466,7 +513,7 @@ async def run_jobs(
                 schedule_next()
 
             while next_output in completed:
-                click.echo(json.dumps(completed.pop(next_output), separators=(",", ":")))
+                click.echo(json.dumps(completed.pop(next_output), ensure_ascii=False, separators=(",", ":")))
                 next_output += 1
             progress.update(successes=successes, failures=failures, active=len(in_flight), saved=saved_count)
     except asyncio.CancelledError:
@@ -574,7 +621,7 @@ def run_pipeline(
                 needed.add("quantities")
         if command == "parse" and data.get("claims") is None and (segments is None or segments):
             needed.add("claims")
-    parser = _configuration.load_parser(config_path, **{stage: True for stage in needed}) if needed else None
+    parser = load_parser(config_path, **{stage: True for stage in needed}) if needed else None
     stop = Event()
 
     def get_parser() -> Parser:
@@ -582,7 +629,7 @@ def run_pipeline(
         assert parser is not None
         return parser
 
-    def worker(circular: Circular, data: dict[str, Any], on_call: _pipeline.OnCall) -> None:
+    def worker(circular: Circular, data: dict[str, Any], on_call: OnCall) -> None:
         stage = "lines"
         try:
             check_running(stop)
@@ -594,7 +641,7 @@ def run_pipeline(
                 elif not circular.body.splitlines():
                     lines = []
                 else:
-                    lines = _pipeline.annotate_lines(circular, parser=get_parser(), on_call=on_call)
+                    lines = get_parser().annotate_lines(circular, on_call=partial(on_call, "lines"))
                 if command == "lines":
                     data["lines"] = [line.model_dump(mode="json") for line in lines]
                     return
@@ -667,8 +714,29 @@ def main(ctx: click.Context, verbose: bool) -> None:
     ctx.with_resource(configure_logging(verbose=verbose))
 
 
+config_option = click.option(
+    "--config",
+    "config_path",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
+    help="JSON configuration containing API connections and stage attempts.",
+)
+
+output_option = click.option(
+    "--output",
+    "output_path",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help=(
+        "Save JSONL checkpoints every 30 seconds and on exit; resume from this file. "
+        "Recovery covers only finished jobs, whether successful or failed. "
+        "Active jobs lose their new stages and call metadata, even on Ctrl+C. "
+        "A crash or forced stop can also lose finished jobs since the last save. "
+        "Use a new output file if inputs change to avoid reusing old results."
+    ),
+)
+
 @main.command()
-@_configuration.config_option
+@config_option
 @output_option
 @click.argument(
     "manifest",
@@ -713,7 +781,7 @@ def lines(
 
 
 @main.command()
-@_configuration.config_option
+@config_option
 @output_option
 @click.argument(
     "manifest",
@@ -766,7 +834,7 @@ def quantities(
 
 
 @main.command()
-@_configuration.config_option
+@config_option
 @output_option
 @click.argument(
     "manifest",

@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "astropy>=8.0.1",
-    "click>=8.4.2",
+    "click>=8.5.0",
     "linkify-it-py>=2.1.0",
     "openai>=2.53.0",
     "pydantic>=2.13.4",
@@ -27,9 +27,6 @@ tools = [
     "matplotlib>=3.11.1",
     "pandas>=3.0.5",
     "scikit-learn>=1.9.0",
-    "fastapi>=0.141.1",
-    "uvicorn>=0.53.0",
-    "playwright>=1.62.0",
     "httpx>=0.28.1",
     "tqdm>=4.70.1",
 ]
@@ -48,25 +45,16 @@ packages = [
 ]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["/benchmarks", "/minutes"]
+exclude = ["/benchmarks"]
 
 [project.scripts]
-collect = "gcn_circular_tools.benchmarks.collect:main"
-manifest = "gcn_circular_tools.benchmarks.manifest:main"
-run = "gcn_circular_tools.benchmarks.run:main"
-review = "gcn_circular_tools.benchmarks.review:main"
-print = "gcn_circular_tools.cli.print:main"
-report = "gcn_circular_tools.cli.report:main"
-normalize = "gcn_circular_tools.cli.normalize:main"
-parse = "gcn_circular_tools.cli.parse:main"
-segment = "gcn_circular_tools.cli.segment:main"
+collect = "gcn_circular_tools.collect:main"
+filter = "gcn_circular_tools.filter:main"
+manifest = "gcn_circular_tools.manifest:main"
+run = "gcn_circular_tools.run:main"
 
 [tool.pytest.ini_options]
 pythonpath = ["tests"]
-markers = [
-    "browser: requires --run-browser and an installed Chromium browser",
-    "live: makes paid LLM API requests and is skipped unless explicitly enabled",
-]
 
 [tool.isort]
 profile = "black"

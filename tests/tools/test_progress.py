@@ -8,7 +8,7 @@ import re
 from pydantic import BaseModel, ValidationError
 
 from gcn_circular_parser import circulars, llm
-from gcn_circular_tools.benchmarks import _progress, run
+from gcn_circular_tools import _progress, run
 
 
 class Terminal(StringIO):

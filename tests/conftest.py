@@ -1,4 +1,4 @@
-"""Shared circular samples and explicit opt-in for browser tests."""
+"""Shared circular samples and parser configuration."""
 
 import json
 from pathlib import Path
@@ -17,18 +17,6 @@ def config_path(tmp_path, monkeypatch):
     )
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     return path
-
-
-def pytest_addoption(parser):
-    parser.addoption("--run-browser", action="store_true", help="Run Playwright tests using installed Chromium.")
-
-
-def pytest_collection_modifyitems(config, items):
-    if not config.getoption("--run-browser"):
-        skip = pytest.mark.skip(reason="Use --run-browser to run the browser smoke test.")
-        for item in items:
-            if "browser" in item.keywords:
-                item.add_marker(skip)
 
 
 @pytest.fixture(

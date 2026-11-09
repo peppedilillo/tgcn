@@ -1,4 +1,4 @@
-"""Shared JSONL and benchmark manifest validation."""
+"""Shared JSONL reading and circular ID validation."""
 
 import json
 from pathlib import Path
@@ -18,7 +18,7 @@ def read_jsonl(path: Path, source: TextIO | None = None) -> list[JsonlRecord]:
     """Read JSON objects from PATH or SOURCE, ignoring blank lines."""
     records = []
     try:
-        lines = (source.read() if source is not None else path.read_text()).splitlines()
+        lines = (source.read() if source is not None else path.read_text()).split("\n")
     except (OSError, UnicodeDecodeError) as error:
         raise click.ClickException(f"Could not read {path}: {error}") from error
 
@@ -43,30 +43,3 @@ def circular_id(record: JsonlRecord, path: Path) -> int:
     return value
 
 
-class ManifestRecord(NamedTuple):
-    """One circular ID, its metadata, and its source location."""
-
-    circular_id: int
-    content: dict[str, Any]
-    path: Path
-    line_number: int
-
-
-def read_manifest(path: Path, source: TextIO | None = None, allow_duplicates: bool = False) -> list[ManifestRecord]:
-    """Read a manifest with optional duplicate IDs."""
-    records = []
-    identifiers = set()
-    for record in read_jsonl(path, source):
-        identifier = circular_id(record, path)
-        if identifier in identifiers and not allow_duplicates:
-            raise click.ClickException(f"Could not read {path}:{record.line_number}: duplicate circularId {identifier}")
-        identifiers.add(identifier)
-        records.append(
-            ManifestRecord(
-                circular_id=identifier,
-                content=record.content,
-                path=path,
-                line_number=record.line_number,
-            )
-        )
-    return records

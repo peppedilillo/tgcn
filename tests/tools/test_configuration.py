@@ -1,4 +1,4 @@
-"""Explicit parser setup at model command boundaries."""
+"""Explicit parser setup at benchmark command boundaries."""
 
 import json
 from unittest.mock import Mock
@@ -8,18 +8,9 @@ from click.testing import CliRunner
 
 from gcn_circular_parser import circulars, llm
 from gcn_circular_parser.segmenter import AnnotatedLine
-from gcn_circular_tools import _circular
-from gcn_circular_tools.benchmarks import run
-from gcn_circular_tools.cli import normalize, parse, report, segment
+from gcn_circular_tools import run
 
-COMMANDS = [
-    pytest.param(segment.main, None, id="segment"),
-    pytest.param(report.main, None, id="report"),
-    pytest.param(normalize.main, None, id="normalize"),
-    pytest.param(parse.main, None, id="parse"),
-    pytest.param(run.main, "lines", id="run-lines"),
-    pytest.param(run.main, "quantities", id="run-quantities"),
-]
+COMMANDS = ["lines", "quantities"]
 
 
 @pytest.fixture
@@ -35,27 +26,25 @@ def inputs(tmp_path):
     source = tmp_path / "circulars.jsonl"
     manifest.write_text('{"circularId":1}\n')
     source.write_text(json.dumps(payload) + "\n")
-    return manifest, source, json.dumps(payload)
+    return manifest, source
 
 
 def arguments(subcommand, inputs, config_path=None):
     options = ["--config", str(config_path)] if config_path is not None else []
-    if subcommand is None:
-        return [*options, "-"]
     return [subcommand, *options, str(inputs[0]), str(inputs[1])]
 
 
-@pytest.mark.parametrize("command, subcommand", COMMANDS)
-def test_model_commands_require_a_configuration_file(command, subcommand, inputs):
-    result = CliRunner().invoke(command, arguments(subcommand, inputs), input=inputs[2])
+@pytest.mark.parametrize("subcommand", COMMANDS)
+def test_model_commands_require_a_configuration_file(subcommand, inputs):
+    result = CliRunner().invoke(run.main, arguments(subcommand, inputs))
 
     assert result.exit_code != 0
     assert "Missing option '--config'" in result.output
 
 
-@pytest.mark.parametrize("command, subcommand", COMMANDS)
+@pytest.mark.parametrize("subcommand", COMMANDS)
 @pytest.mark.parametrize("failure", ["missing-file", "json", "schema", "credential", "stage", "connection"])
-def test_invalid_setup_fails_before_model_calls(command, subcommand, inputs, config_path, monkeypatch, failure):
+def test_invalid_setup_fails_before_model_calls(subcommand, inputs, config_path, monkeypatch, failure):
     if failure == "missing-file":
         config_path.unlink()
         expected = "does not exist"
@@ -75,28 +64,25 @@ def test_invalid_setup_fails_before_model_calls(command, subcommand, inputs, con
         expected = "No connection configured for 'decisions'"
     else:
         configuration = json.loads(config_path.read_text())
-        stage = "lines" if command is segment.main or subcommand == "lines" else "quantities"
+        stage = subcommand
         del configuration[stage]
         config_path.write_text(json.dumps(configuration))
         expected = "is not configured"
-    read_source = Mock(side_effect=AssertionError("Inputs must not be read"))
     sdk = Mock(side_effect=AssertionError("No model work should start"))
-    monkeypatch.setattr(_circular, "read_circular", read_source)
     monkeypatch.setattr(llm, "OpenAI", sdk)
 
-    result = CliRunner().invoke(command, arguments(subcommand, inputs, config_path), input=inputs[2])
+    result = CliRunner().invoke(run.main, arguments(subcommand, inputs, config_path))
 
     assert result.exit_code != 0
     assert expected in result.output
     assert result.stdout == ""
-    read_source.assert_not_called()
     sdk.assert_not_called()
 
 
-@pytest.mark.parametrize("command, subcommand", COMMANDS)
-def test_commands_use_configured_connection_and_attempts(command, subcommand, inputs, config_path, monkeypatch):
+@pytest.mark.parametrize("subcommand", COMMANDS)
+def test_commands_use_configured_connection_and_attempts(subcommand, inputs, config_path, monkeypatch):
     configuration = json.loads(config_path.read_text())
-    if command is segment.main or subcommand == "lines":
+    if subcommand == "lines":
         del configuration["quantities"]
         config_path.write_text(json.dumps(configuration))
     calls = []
@@ -114,18 +100,11 @@ def test_commands_use_configured_connection_and_attempts(command, subcommand, in
         record("quantities", client, settings)
         return []
 
-    def extract_claims(circular, segments, quantities, *, client, settings, on_call):
-        record("claims", client, settings)
-        return []
-
     monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
-    monkeypatch.setattr(circulars, "extract_claims", extract_claims)
 
-    result = CliRunner().invoke(command, arguments(subcommand, inputs, config_path), input=inputs[2])
+    result = CliRunner().invoke(run.main, arguments(subcommand, inputs, config_path))
 
     assert result.exit_code == 0, result.exception
-    expected = ["lines"] if command is segment.main or subcommand == "lines" else ["lines", "quantities"]
-    if command is parse.main:
-        expected.append("claims")
+    expected = ["lines"] if subcommand == "lines" else ["lines", "quantities"]
     assert calls == expected

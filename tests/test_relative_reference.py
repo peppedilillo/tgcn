@@ -9,7 +9,6 @@ from pydantic import ValidationError
 from _reported_samples import flux, magnitude
 from gcn_circular_parser import normalized, reported
 from gcn_circular_parser.units import UnitTime
-from gcn_circular_tools._display import display_value
 
 
 def token(text, segment_id=0):
@@ -169,12 +168,6 @@ def test_calendar_reference_resolves_through_quantity_normalization():
         minute=0,
         second=Decimal("1.123456789"),
     )
-
-
-def test_nested_reference_is_included_in_cli_output():
-    displayed = display_value(normalize(relative("2", clock())))
-    assert displayed["t0"]["second"] == "59.123456789"
-    assert displayed["offset_seconds"] == "2"
 
 
 def test_calendar_overflow_retains_reference():

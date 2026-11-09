@@ -5,7 +5,7 @@ import json
 from click.testing import CliRunner
 import pytest
 
-from gcn_circular_tools.benchmarks import manifest
+from gcn_circular_tools import manifest
 
 
 def write_jsonl(path, records):
@@ -33,7 +33,7 @@ def test_appends_curated_circulars_in_source_order(tmp_path):
     write_jsonl(randomized, [{"circularId": 3, "eventId": "shared"}])
     write_jsonl(curated, [{"circularId": 2, "eventId": "shared"}, {"circularId": 1}])
 
-    result = CliRunner().invoke(manifest.main, [str(randomized), "--curated-benchmark", str(curated)])
+    result = CliRunner().invoke(manifest.main, [str(randomized), "--curated", str(curated)])
 
     assert result.exit_code == 0
     records = [json.loads(line) for line in result.stdout.splitlines()]
@@ -47,7 +47,7 @@ def test_rejects_duplicate_ids_before_emitting_output(tmp_path, randomized_ids, 
     write_jsonl(randomized, [{"circularId": i} for i in randomized_ids])
     write_jsonl(curated, [{"circularId": i} for i in curated_ids])
 
-    result = CliRunner().invoke(manifest.main, [str(randomized), "--curated-benchmark", str(curated)])
+    result = CliRunner().invoke(manifest.main, [str(randomized), "--curated", str(curated)])
 
     assert result.exit_code != 0
     assert not result.stdout

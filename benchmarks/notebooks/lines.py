@@ -55,7 +55,7 @@ print()
 
 # %%
 def read_jsonl(path: Path) -> list[dict[str, object]]:
-    return [json.loads(line) for line in path.read_text().splitlines() if line]
+    return [json.loads(line) for line in path.read_text().split("\n") if line]
 
 
 def lines_frame(records: pd.DataFrame) -> pd.DataFrame:

@@ -23,8 +23,6 @@ uv sync --all-extras
 ```sh
 uv run pytest
 uv run --extra tools pytest
-uv run --extra tools playwright install chromium
-uv run --extra tools pytest --run-browser
 ```
 
 ## Quick start
@@ -130,22 +128,10 @@ Settings in the `lines`, `quantities` and `claims` lists defines request attempt
 Routing towards System One models (through `"api": "decisions"`) is only possible for the `lines` stage. 
 The `parameters` map defines extra request parameters, check the provider model page for more info on setting `parameters`.
 
-## CLI
-
-```sh
-uv run print 44430
-
-uv run segment --config benchmarks/configs/expensive.json 44430
-uv run report --config benchmarks/configs/expensive.json 44430
-uv run normalize --config benchmarks/configs/expensive.json 44430
-uv run parse --config benchmarks/configs/expensive.json 44430
-
-jq -c 'select(.circularId == 44430)' benchmarks/dataset/data/curated.jsonl | \
-  uv run parse --config benchmarks/configs/expensive.json -
-```
 
 ## Benchmarks
 
+*These examples are stale and will be reworked in next iteration:*
 ```sh
 # Collect a sample, or every circular in a range (end excluded)
 uv run collect > sample.jsonl
@@ -169,13 +155,4 @@ uv run --extra tools review 44430 \
   --predictions benchmarks/dataset/predictions/quantities.gpt-6.1-sol.jsonl
 
 uv run --extra tools jupyter lab benchmarks/notebooks
-```
-
-## Tests
-
-```sh
-uv run pytest
-uv run --extra tools pytest
-uv run --extra tools playwright install chromium
-uv run --extra tools pytest --run-browser
 ```

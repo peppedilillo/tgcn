@@ -1,1 +1,1 @@
-"""Command-line tools for circulars and benchmarks."""
+"""Command-line tools for collecting and running benchmarks."""

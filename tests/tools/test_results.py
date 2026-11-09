@@ -5,7 +5,7 @@ import json
 import click
 import pytest
 
-from gcn_circular_tools.benchmarks._results import read_results
+from gcn_circular_tools.run import read_results
 
 
 @pytest.mark.parametrize("enveloped", [False, True])

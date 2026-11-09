@@ -7,15 +7,15 @@ from importlib.util import resolve_name
 
 def test_tools_only_import_other_private_command_modules():
     """Command modules depend only on private modules under tools."""
-    tools_path = Path(__file__).parents[2] / "src/gcn_circular_tools"
+    tools_path = Path(__file__).parents[1] / "src/gcn_circular_tools"
     tool_files = list(tools_path.rglob("*.py"))
     public_modules = {
         "gcn_circular_tools." + ".".join(path.relative_to(tools_path).with_suffix("").parts)
-        for directory in ("cli", "benchmarks")
-        for path in (tools_path / directory).glob("*.py")
+        for path in tools_path.glob("*.py")
         if not path.stem.startswith("_")
     }
     assert tool_files, f"No Python files found under {tools_path}"
+    assert public_modules, f"No command modules found under {tools_path}"
     violations = []
 
     for path in tool_files:
@@ -40,7 +40,7 @@ def test_tools_only_import_other_private_command_modules():
 
 def test_parser_does_not_depend_on_tools():
     """The parser remains independent of the tools package."""
-    root = Path(__file__).parents[2] / "src"
+    root = Path(__file__).parents[1] / "src"
     forbidden = {
         root / "gcn_circular_parser": {"gcn_circular_tools"},
     }
