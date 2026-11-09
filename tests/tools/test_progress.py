@@ -5,10 +5,13 @@ from io import StringIO
 import logging
 import re
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
+from pydantic import ValidationError
 
-from gcn_circular_parser import circulars, llm
-from gcn_circular_tools import _progress, run
+from gcn_circular_parser import circulars
+from gcn_circular_parser import llm
+from gcn_circular_tools import _progress
+from gcn_circular_tools import run
 
 
 class Terminal(StringIO):

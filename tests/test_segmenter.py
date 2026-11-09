@@ -1,10 +1,11 @@
 """Tests for sentence segmentation and original-body offsets."""
 
-import pytest
 from pysbd.utils import TextSpan
+import pytest
 
 from gcn_circular_parser import segmenter
-from gcn_circular_parser.segmenter import AnnotatedLine, segment_lines
+from gcn_circular_parser.segmenter import AnnotatedLine
+from gcn_circular_parser.segmenter import segment_lines
 
 
 def split_sentences(text):

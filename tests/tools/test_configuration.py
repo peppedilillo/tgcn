@@ -3,10 +3,11 @@
 import json
 from unittest.mock import Mock
 
-import pytest
 from click.testing import CliRunner
+import pytest
 
-from gcn_circular_parser import circulars, llm
+from gcn_circular_parser import circulars
+from gcn_circular_parser import llm
 from gcn_circular_parser.segmenter import AnnotatedLine
 from gcn_circular_tools import run
 

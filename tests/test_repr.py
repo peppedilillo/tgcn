@@ -2,10 +2,13 @@
 
 from decimal import Decimal
 
+from _reported_samples import event_time
+from _reported_samples import flux
+from _reported_samples import magnitude
 import pytest
-from _reported_samples import event_time, flux, magnitude
 
-from gcn_circular_parser import claims, normalized
+from gcn_circular_parser import claims
+from gcn_circular_parser import normalized
 from gcn_circular_parser._repr import decimal_repr
 from gcn_circular_parser.instruments import Instrument
 from gcn_circular_parser.parser import Parsed

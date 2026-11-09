@@ -1,8 +1,8 @@
 from . import instruments
-from .classifications import SciClass
 from .circulars import Circular
-from .parser import Parser
+from .classifications import SciClass
 from .config import Configuration
+from .parser import Parser
 
 __all__ = [
     "Circular",

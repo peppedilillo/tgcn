@@ -1,8 +1,10 @@
 """A script for downloading a contiguous range of NASA GCN circulars."""
 
+from concurrent.futures import as_completed
+from concurrent.futures import ThreadPoolExecutor
 import sys
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
+from urllib.error import URLError
 
 import click
 

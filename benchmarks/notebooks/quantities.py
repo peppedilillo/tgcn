@@ -12,9 +12,10 @@
 #     name: python3
 # ---
 
+from collections import defaultdict
+
 # %%
 import json
-from collections import defaultdict
 from pathlib import Path
 from typing import NamedTuple
 
@@ -64,11 +65,7 @@ manifest_ids = {record["circularId"] for record in manifest}
 labels = [record for record in read_jsonl(label_path) if record["circularId"] in manifest_ids]
 assert not any([l["quantities"] is None for l in labels])
 prediction_envelopes = read_jsonl(predictions_path)
-predictions = [
-    record["data"]
-    for record in prediction_envelopes
-    if record["data"]["circularId"] in manifest_ids
-]
+predictions = [record["data"] for record in prediction_envelopes if record["data"]["circularId"] in manifest_ids]
 
 # %% [markdown]
 # ## Meta summary
@@ -253,9 +250,7 @@ def match_statistics(quantity_df, pairs):
 exact_stats = match_statistics(quantity_df, matches_df)
 print(f"{sep(_s:='EXACT MATCHES')}{_s}:")
 print(
-    exact_stats.to_string(
-        formatters={column: "{:.1%}".format for column in ("precision", "recall", "F1")}, na_rep="—"
-    )
+    exact_stats.to_string(formatters={column: "{:.1%}".format for column in ("precision", "recall", "F1")}, na_rep="—")
 )
 
 # %%

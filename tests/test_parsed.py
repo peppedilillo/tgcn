@@ -1,12 +1,20 @@
 """Subject selection through the claim graph."""
 
-from dataclasses import FrozenInstanceError, replace
+from dataclasses import FrozenInstanceError
+from dataclasses import replace
 
-import pytest
-from _reported_samples import event_duration, event_time, fluence, flux, localization, magnitude, redshift
+from _reported_samples import event_duration
+from _reported_samples import event_time
+from _reported_samples import fluence
+from _reported_samples import flux
+from _reported_samples import localization
+from _reported_samples import magnitude
 from _reported_samples import radio_flux
+from _reported_samples import redshift
+import pytest
 
-from gcn_circular_parser import claims, normalized
+from gcn_circular_parser import claims
+from gcn_circular_parser import normalized
 from gcn_circular_parser.instruments import Instrument
 from gcn_circular_parser.parser import Parsed
 from gcn_circular_parser.segmenter import Segment

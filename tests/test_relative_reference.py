@@ -3,11 +3,13 @@
 from datetime import timezone
 from decimal import Decimal
 
-import pytest
+from _reported_samples import flux
+from _reported_samples import magnitude
 from pydantic import ValidationError
+import pytest
 
-from _reported_samples import flux, magnitude
-from gcn_circular_parser import normalized, reported
+from gcn_circular_parser import normalized
+from gcn_circular_parser import reported
 from gcn_circular_parser.units import UnitTime
 
 

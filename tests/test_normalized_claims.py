@@ -2,10 +2,14 @@
 
 from decimal import Decimal
 
-from _reported_samples import event_time, magnitude, redshift
+from _reported_samples import event_time
+from _reported_samples import magnitude
+from _reported_samples import redshift
 import pytest
 
-from gcn_circular_parser import claims, normalized, reported
+from gcn_circular_parser import claims
+from gcn_circular_parser import normalized
+from gcn_circular_parser import reported
 from gcn_circular_parser.segmenter import Segment
 
 

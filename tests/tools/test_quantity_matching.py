@@ -3,10 +3,12 @@
 from pathlib import Path
 import runpy
 
+from _reported_samples import magnitude
+from _reported_samples import radio_flux
 import pytest
 
-from _reported_samples import magnitude, radio_flux
-from gcn_circular_parser import normalized, reported
+from gcn_circular_parser import normalized
+from gcn_circular_parser import reported
 
 
 @pytest.fixture(scope="module")

@@ -2,11 +2,14 @@
 
 import json
 
+from _collect_samples import circular_from_record
+from _collect_samples import circular_record
+from _collect_samples import sample_records
 from click.testing import CliRunner
 import pytest
 
-from gcn_circular_tools import collect, filter
-from _collect_samples import circular_record, circular_from_record, sample_records
+from gcn_circular_tools import collect
+from gcn_circular_tools import filter
 
 
 @pytest.fixture
@@ -26,7 +29,6 @@ def test_dedups_keeps_first_record(corpus):
     assert "Removed 1 circulars with duplicate body." in result.stderr
 
 
-
 def test_selection_is_repeatable(corpus):
     """Identical downloads and seeds produce identical JSONL in the same order."""
     runner = CliRunner()
@@ -35,7 +37,6 @@ def test_selection_is_repeatable(corpus):
 
     assert first.exit_code == second.exit_code == 0
     assert first.stdout == second.stdout
-
 
 
 def test_lower_diversity_benchmark_is_a_subset(corpus):
@@ -50,7 +51,6 @@ def test_lower_diversity_benchmark_is_a_subset(corpus):
     assert lower_ids < higher_ids
 
 
-
 def test_selection_skips_missing_event_ids():
     """Circulars without an event ID do not count toward event diversity."""
     missing = circular_record(1)
@@ -58,7 +58,6 @@ def test_selection_skips_missing_event_ids():
     circulars = [circular_from_record(missing), circular_from_record(circular_record(2))]
 
     assert filter.select_diverse(circulars, "eventId", 2) == circulars[1:]
-
 
 
 @pytest.mark.parametrize("payload", ["bad json", "[]", '{"circularId":1}'])

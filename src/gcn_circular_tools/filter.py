@@ -2,9 +2,9 @@
 of GCN circulars."""
 
 import hashlib
+from pathlib import Path
 import random
 import sys
-from pathlib import Path
 from typing import TextIO
 
 import click
@@ -70,9 +70,7 @@ def read_circulars(source: TextIO) -> list[Circular]:
         try:
             circular = Circular.model_validate(record.content)
         except ValueError as error:
-            raise click.ClickException(
-                f"Could not read {path}:{record.line_number}: {error}"
-            ) from error
+            raise click.ClickException(f"Could not read {path}:{record.line_number}: {error}") from error
         circulars.append(circular)
     if not circulars:
         raise click.ClickException("No circulars found in stdin.")

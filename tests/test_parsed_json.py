@@ -1,14 +1,25 @@
 """JSON persistence for normalized scientific results and selected views."""
 
-from datetime import UTC, timedelta, timezone, tzinfo
+from datetime import timedelta
+from datetime import timezone
+from datetime import tzinfo
+from datetime import UTC
 from decimal import Decimal
 import json
 
-from _reported_samples import event_duration, event_time, fluence, flux, localization, magnitude, radio_flux, redshift
+from _reported_samples import event_duration
+from _reported_samples import event_time
+from _reported_samples import fluence
+from _reported_samples import flux
+from _reported_samples import localization
+from _reported_samples import magnitude
+from _reported_samples import radio_flux
+from _reported_samples import redshift
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser import claims, normalized
+from gcn_circular_parser import claims
+from gcn_circular_parser import normalized
 from gcn_circular_parser.instruments import Instrument
 from gcn_circular_parser.parser import Parsed
 from gcn_circular_parser.segmenter import Segment

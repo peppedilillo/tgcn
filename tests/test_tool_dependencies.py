@@ -1,8 +1,8 @@
 """Tests for dependencies between command tools."""
 
 import ast
-from pathlib import Path
 from importlib.util import resolve_name
+from pathlib import Path
 
 
 def test_tools_only_import_other_private_command_modules():

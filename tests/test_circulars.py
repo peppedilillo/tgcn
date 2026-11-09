@@ -1,8 +1,5 @@
 """Tests for circular models."""
 
-from _llm_samples import CLIENT, SETTINGS
-from gcn_circular_parser.config import RequestSettings
-
 from datetime import datetime
 from datetime import timedelta
 from datetime import timezone
@@ -11,6 +8,8 @@ import json
 import logging
 from unittest.mock import Mock
 
+from _llm_samples import CLIENT
+from _llm_samples import SETTINGS
 from _reported_samples import event_time
 from pydantic import ValidationError
 import pytest
@@ -19,6 +18,7 @@ from gcn_circular_parser import circulars
 from gcn_circular_parser import claims
 from gcn_circular_parser import segmenter
 from gcn_circular_parser.circulars import Circular
+from gcn_circular_parser.config import RequestSettings
 
 
 def circular_data(**overrides):
@@ -255,14 +255,20 @@ def test_omission_warnings_repeat_on_retry(monkeypatch, caplog):
     def extract(values, *, settings, on_call, **kwargs):
         attempts.append(settings)
         success = len(attempts) == 2
-        on_call(circulars.llm.Meta(success=success, elapsed_seconds=0.1, response_id=None, url=CLIENT.url, settings=settings, usage=None))
+        on_call(
+            circulars.llm.Meta(
+                success=success, elapsed_seconds=0.1, response_id=None, url=CLIENT.url, settings=settings, usage=None
+            )
+        )
         if not success:
             assert len([record for record in caplog.records if record.name == circulars.__name__]) == 1
             raise circulars.llm.ModelOutputError("Bad quantities")
         return []
 
     monkeypatch.setattr(circulars.llm, "extract_quantities", extract)
-    wrapped = circulars.llm.retry(circulars.extract_quantities, retry_settings=[RequestSettings(api="responses", model="fallback", parameters={})])
+    wrapped = circulars.llm.retry(
+        circulars.extract_quantities, retry_settings=[RequestSettings(api="responses", model="fallback", parameters={})]
+    )
 
     assert (
         wrapped(
@@ -366,7 +372,9 @@ def test_forwards_call_configuration_results_and_summaries(monkeypatch, operatio
     segments = [segmenter.Segment(reference=(0, 0), id=3, value="Text", kind="other")]
     client = circulars.llm.Client("https://example.invalid/responses", "test")
     settings = RequestSettings(api="responses", model="test", parameters={})
-    summary = circulars.llm.Meta(success=True, elapsed_seconds=1.0, response_id="response", url=client.url, settings=settings, usage=None)
+    summary = circulars.llm.Meta(
+        success=True, elapsed_seconds=1.0, response_id="response", url=client.url, settings=settings, usage=None
+    )
     summaries = []
     result = []
     captured = {}
@@ -408,7 +416,9 @@ def test_claim_extraction_forwards_header_inputs_and_call_configuration(monkeypa
     circular = Circular(**circular_data(subject=subject, body="Earlier source: GCN 12345 and GCN 12346."))
     segments = [segmenter.Segment(reference=(0, 0), id=3, value="Text", kind="other")]
     quantities = [event_time(3)]
-    summary = circulars.llm.Meta(success=True, elapsed_seconds=1.0, response_id="response", url=CLIENT.url, settings=SETTINGS, usage=None)
+    summary = circulars.llm.Meta(
+        success=True, elapsed_seconds=1.0, response_id="response", url=CLIENT.url, settings=SETTINGS, usage=None
+    )
     summaries = []
     callback = summaries.append
     result = []

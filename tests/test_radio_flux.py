@@ -2,12 +2,16 @@
 
 from decimal import Decimal
 
+from _reported_samples import event_time
+from _reported_samples import radio_flux
+from pydantic import TypeAdapter
+from pydantic import ValidationError
 import pytest
-from pydantic import TypeAdapter, ValidationError
-from _reported_samples import event_time, radio_flux
 
-from gcn_circular_parser import normalized, reported
-from gcn_circular_parser.units import UnitFrequency, UnitRadioFlux
+from gcn_circular_parser import normalized
+from gcn_circular_parser import reported
+from gcn_circular_parser.units import UnitFrequency
+from gcn_circular_parser.units import UnitRadioFlux
 
 
 def token(text, segment_id=0):

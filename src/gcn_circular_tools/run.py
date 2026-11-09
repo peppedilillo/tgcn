@@ -7,29 +7,37 @@ from functools import partial
 import json
 import logging
 import os
+from pathlib import Path
 import sys
 import tempfile
 from threading import Event
 import time
 from typing import Any, NamedTuple, TextIO
-from pathlib import Path
 
 import click
-from pydantic import StrictInt, TypeAdapter, ValidationError
+from pydantic import StrictInt
+from pydantic import TypeAdapter
+from pydantic import ValidationError
 
+from gcn_circular_parser import circulars as circular_module
+from gcn_circular_parser import claims
+from gcn_circular_parser import llm
+from gcn_circular_parser import normalized
+from gcn_circular_parser import reported
+from gcn_circular_parser import segmenter
 from gcn_circular_parser.circulars import Circular
-from gcn_circular_parser import claims, circulars as circular_module, normalized
-from gcn_circular_parser.segmenter import Segment
-from gcn_circular_parser.parser import Parsed, Parser
+from gcn_circular_parser.config import Configuration
+from gcn_circular_parser.config import get_api_key
+from gcn_circular_parser.parser import Parsed
+from gcn_circular_parser.parser import Parser
 from gcn_circular_parser.segmenter import AnnotatedLine
-from gcn_circular_parser.config import Configuration, get_api_key
-from gcn_circular_parser import llm, reported, segmenter
+from gcn_circular_parser.segmenter import Segment
 
 from ._jsonl import circular_id
 from ._jsonl import JsonlRecord
 from ._jsonl import read_jsonl
-from ._progress import Progress, configure_logging
-
+from ._progress import configure_logging
+from ._progress import Progress
 
 BATCH_SIZE_DEFAULT = 16
 CHECKPOINT_INTERVAL_SECONDS = 30.0
@@ -40,10 +48,11 @@ type OnCall = Callable[[str, llm.Meta], None]
 
 
 def load_parser(
-        path: Path, *,
-        lines: bool = False,
-        quantities: bool = False,
-        claims: bool = False,
+    path: Path,
+    *,
+    lines: bool = False,
+    quantities: bool = False,
+    claims: bool = False,
 ) -> Parser:
     """Load configuration and check required stages before command work.
 
@@ -82,7 +91,9 @@ def load_circulars(paths: tuple[Path, ...]) -> dict[int, Circular]:
             if not isinstance(body, str):
                 raise click.ClickException(f"Could not read {path}:{record.line_number}: body must be a string")
             if identifier in circulars:
-                raise click.ClickException( f"Could not read {path}:{record.line_number}: duplicate circularId {identifier}")
+                raise click.ClickException(
+                    f"Could not read {path}:{record.line_number}: duplicate circularId {identifier}"
+                )
             try:
                 circular = Circular.from_json(json.dumps(record.content).encode("utf-8"))
             except (KeyError, OverflowError, TypeError, ValueError) as error:
@@ -122,7 +133,9 @@ def read_run_manifest(manifest: Path, allow_duplicates: bool) -> list[ManifestRe
     for record in read_jsonl(manifest, source):
         identifier = circular_id(record, manifest)
         if identifier in identifiers and not allow_duplicates:
-            raise click.ClickException(f"Could not read {manifest}:{record.line_number}: duplicate circularId {identifier}")
+            raise click.ClickException(
+                f"Could not read {manifest}:{record.line_number}: duplicate circularId {identifier}"
+            )
         identifiers.add(identifier)
         records.append(ManifestRecord(circular_id=identifier, path=manifest, line_number=record.line_number))
     return records
@@ -300,7 +313,9 @@ def write_checkpoint(path: Path, order: list[int], saved: dict[int, dict[str, An
             temporary = Path(handle.name)
             for identifier in order:
                 if identifier in saved:
-                    handle.write(json.dumps(saved[identifier], ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n")
+                    handle.write(
+                        json.dumps(saved[identifier], ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
+                    )
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path)
@@ -734,6 +749,7 @@ output_option = click.option(
         "Use a new output file if inputs change to avoid reusing old results."
     ),
 )
+
 
 @main.command()
 @config_option

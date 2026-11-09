@@ -1,11 +1,16 @@
 """Parser configuration and explicit credential lookup."""
 
-import os
 from importlib.resources import files
+import os
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, JsonValue, model_validator
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
+from pydantic import HttpUrl
+from pydantic import JsonValue
+from pydantic import model_validator
 
 type Api = Literal["responses", "decisions"]
 
@@ -30,7 +35,7 @@ class Configuration(BaseModel):
     """
 
     model_config = ConfigDict(extra="forbid")
-    api_urls:  dict[Api, HttpUrl]
+    api_urls: dict[Api, HttpUrl]
     lines: list[RequestSettings] | None = Field(default=None, min_length=1)
     quantities: list[RequestSettings] | None = Field(default=None, min_length=1)
     claims: list[RequestSettings] | None = Field(default=None, min_length=1)
@@ -38,9 +43,7 @@ class Configuration(BaseModel):
     @classmethod
     def default(cls) -> Self:
         """Load a fresh copy of the bundled configuration."""
-        return cls.model_validate_json(
-            files(__package__).joinpath("config_default.json").read_bytes()
-        )
+        return cls.model_validate_json(files(__package__).joinpath("config_default.json").read_bytes())
 
     @classmethod
     def load(cls, path: Path | str) -> Self:

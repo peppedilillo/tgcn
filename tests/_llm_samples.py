@@ -1,4 +1,5 @@
 """Synthetic model configuration for offline tests."""
+
 from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser.llm import Client
 

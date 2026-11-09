@@ -1,25 +1,27 @@
 """Tests for LLM requests."""
-from _llm_samples import CLIENT, SETTINGS
 
 from datetime import datetime
 from datetime import UTC
 import json
 import logging
 from types import SimpleNamespace
-from unittest.mock import Mock, MagicMock
+from unittest.mock import MagicMock
+from unittest.mock import Mock
 
-from _reported_samples import event_time
+from _llm_samples import CLIENT
+from _llm_samples import SETTINGS
 from _reported_samples import event_duration
+from _reported_samples import event_time
 from _reported_samples import fluence
 from _reported_samples import magnitude
 from _reported_samples import redshift
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser.config import RequestSettings
-from gcn_circular_parser import llm
 from gcn_circular_parser import claims
+from gcn_circular_parser import llm
 from gcn_circular_parser import reported
+from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser.llm import _LineAnnotation
 from gcn_circular_parser.llm import _LineAnnotations
 from gcn_circular_parser.llm import _Quantities
@@ -130,6 +132,7 @@ def install_openai(monkeypatch, *parsed):
 def radio_observation():
     """A radio measurement whose supporting metadata spans four segments."""
     from _reported_samples import radio_flux
+
     from gcn_circular_parser.instruments import Instrument
 
     def token(text, segment_id):
@@ -168,8 +171,14 @@ def radio_observation():
 def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch, radio_observation, kind):
     """SDK responses pass through validation, association, and normalization."""
     from decimal import Decimal
+
     from _llm_samples import configuration_data
-    from gcn_circular_parser import Circular, Configuration, Parser, normalized, segmenter
+
+    from gcn_circular_parser import Circular
+    from gcn_circular_parser import Configuration
+    from gcn_circular_parser import normalized
+    from gcn_circular_parser import Parser
+    from gcn_circular_parser import segmenter
     from gcn_circular_parser.instruments import Instrument
 
     segments, quantity = radio_observation

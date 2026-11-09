@@ -35,7 +35,9 @@ def main(randomized: Path, curated: Path | None) -> None:
         for record in read_jsonl(path):
             identifier = circular_id(record, path)
             if identifier in identifiers:
-                raise click.ClickException(f"Could not read {path}:{record.line_number}: duplicate circularId {identifier}")
+                raise click.ClickException(
+                    f"Could not read {path}:{record.line_number}: duplicate circularId {identifier}"
+                )
             identifiers.add(identifier)
             records.append(
                 {
@@ -43,10 +45,8 @@ def main(randomized: Path, curated: Path | None) -> None:
                     key: value
                     for key, value in record.content.items()
                     if key in {"circularId", "subject", "createdOn", "submitter"}
-                } | {
-                    "eventId": record.content.get("eventId"),
-                    "is_curated": is_curated
                 }
+                | {"eventId": record.content.get("eventId"), "is_curated": is_curated}
             )
 
     for record in records:

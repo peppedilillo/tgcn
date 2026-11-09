@@ -4,12 +4,14 @@ import json
 from unittest.mock import Mock
 
 import httpx
+from openai import APIConnectionError
+from openai import OpenAI
 import pytest
-from openai import APIConnectionError, OpenAI
 
 from gcn_circular_parser import llm
 from gcn_circular_parser.circulars import Circular
-from gcn_circular_parser.config import Configuration, RequestSettings
+from gcn_circular_parser.config import Configuration
+from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser.parser import Parser
 from gcn_circular_parser.segmenter import Line
 
@@ -48,10 +50,13 @@ def invoke(service, lines=None, callback=None, *, url="https://example.invalid/a
     )
 
 
-@pytest.mark.parametrize("url", [
-    "https://example.invalid/api/alpha/decisions",
-    "https://example.invalid/api/alpha/decisions/",
-])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.invalid/api/alpha/decisions",
+        "https://example.invalid/api/alpha/decisions/",
+    ],
+)
 def test_decisions_uses_explicit_endpoint_and_reports_usage(service, url):
     summaries = []
     result = invoke(service, callback=summaries.append, url=url)
@@ -136,7 +141,10 @@ def test_callback_failure_does_not_retry(service):
         raise RuntimeError("Reporting failed")
 
     with pytest.raises(RuntimeError, match="Reporting failed"):
-        llm.retry(llm.annotate_lines_decisions, retry_settings=[RequestSettings(api="decisions", model="fallback", parameters={})])(
+        llm.retry(
+            llm.annotate_lines_decisions,
+            retry_settings=[RequestSettings(api="decisions", model="fallback", parameters={})],
+        )(
             [Line(id=7, value="Original text")],
             client=llm.Client("https://example.invalid/api/alpha/decisions", "test"),
             settings=RequestSettings(api="decisions", model="test", parameters={}),
@@ -187,7 +195,10 @@ def test_parser_falls_back_from_decisions_to_responses(service):
         result = Parser(config, "test").annotate_lines(circular, summaries.append)
     assert result[0].kind == "authors"
     assert [x.success for x in summaries] == [False, True]
-    assert [x.url for x in summaries] == ["https://example.invalid/api/alpha/decisions", "https://example.invalid/api/v1"]
+    assert [x.url for x in summaries] == [
+        "https://example.invalid/api/alpha/decisions",
+        "https://example.invalid/api/v1",
+    ]
     assert all("api" not in x.settings.parameters for x in summaries)
     assert len(service["requests"]) == 1
     assert str(service["requests"][0].url) == "https://example.invalid/api/alpha/decisions"

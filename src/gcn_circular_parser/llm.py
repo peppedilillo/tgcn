@@ -1,22 +1,24 @@
-import logging
-from dataclasses import dataclass
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from functools import wraps
+import logging
 import re
 from time import perf_counter
 from typing import Annotated, Any, Callable, Literal, Self
 
 from openai import OpenAI
-from pydantic import AwareDatetime, ConfigDict, model_validator
+from pydantic import AwareDatetime
 from pydantic import BaseModel
+from pydantic import ConfigDict
 from pydantic import Field
+from pydantic import model_validator
 from pydantic import StrictInt
 from pydantic import ValidationError
 
-from . import prompts
 from . import claims
+from . import prompts
 from . import reported
 from .config import RequestSettings
 from .segmenter import AnnotatedLine

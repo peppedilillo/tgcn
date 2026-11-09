@@ -6,13 +6,15 @@ from threading import Event
 from urllib.error import HTTPError
 from urllib.error import URLError
 
+from _collect_samples import circular_from_record
+from _collect_samples import circular_record
+from _collect_samples import sample_records
 from click.testing import CliRunner
 import pytest
 
 from gcn_circular_parser import circulars
 from gcn_circular_parser.circulars import Circular
 from gcn_circular_tools import collect
-from _collect_samples import circular_record, circular_from_record, sample_records
 
 
 @pytest.fixture
@@ -167,10 +169,15 @@ def test_rejects_malformed_circulars(monkeypatch, payload):
 
 
 @pytest.mark.parametrize(
-    "arguments", [
-        ["--", "-1", "2"], ["2", "2"], ["3", "2"],
-        ["--batch-size", "0"], ["--batch-size", "-1"], ["--batch-size", "bad"],
-    ]
+    "arguments",
+    [
+        ["--", "-1", "2"],
+        ["2", "2"],
+        ["3", "2"],
+        ["--batch-size", "0"],
+        ["--batch-size", "-1"],
+        ["--batch-size", "bad"],
+    ],
 )
 def test_rejects_invalid_options_before_downloading(monkeypatch, arguments):
     """Invalid ranges and sampling options fail without network requests."""

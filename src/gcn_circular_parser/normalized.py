@@ -10,24 +10,33 @@ from datetime import date as calendar_date
 from datetime import timedelta
 from datetime import timezone
 from datetime import tzinfo
-from decimal import Decimal, ROUND_FLOOR
+from decimal import Decimal
+from decimal import ROUND_FLOOR
 from functools import partial
 from typing import Annotated, Callable, Literal, Self
 
 from astropy.time import Time
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer, model_validator
+from pydantic import BaseModel
+from pydantic import BeforeValidator
+from pydantic import ConfigDict
+from pydantic import Field
+from pydantic import model_validator
+from pydantic import PlainSerializer
 
-from . import claims, reported
-from ._repr import model_repr, model_str, model_rich_repr
+from . import claims
+from . import reported
+from ._repr import model_repr
+from ._repr import model_rich_repr
+from ._repr import model_str
 from .instruments import Instrument
 from .segmenter import Segment
 from .units import angle_to_degree
 from .units import energy_to_kev
+from .units import frequency_to_ghz
+from .units import radio_flux_to_jy
 from .units import time_to_second
 from .units import UnitFlux
 from .units import UnitRadioFlux
-from .units import frequency_to_ghz
-from .units import radio_flux_to_jy
 
 
 def _read_timezone(value: object) -> tzinfo:

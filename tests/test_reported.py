@@ -6,8 +6,8 @@ from _reported_samples import fluence
 from _reported_samples import flux
 from _reported_samples import localization
 from _reported_samples import magnitude
-from _reported_samples import redshift
 from _reported_samples import radio_flux
+from _reported_samples import redshift
 from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest

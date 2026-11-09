@@ -3,8 +3,8 @@
 import json
 from pathlib import Path
 
-import pytest
 from pydantic import ValidationError
+import pytest
 
 from gcn_circular_parser.config import Configuration
 
@@ -207,14 +207,17 @@ def test_accepts_decisions_with_named_connection(configuration):
     assert loaded.model_dump(mode="json") == configuration
 
 
-@pytest.mark.parametrize("stage, api, fallback", [
-    ("lines", "decisions", False),
-    ("lines", "decisions", True),
-    ("lines", "responses", False),
-    ("lines", "responses", True),
-    ("quantities", "responses", False),
-    ("claims", "responses", False),
-])
+@pytest.mark.parametrize(
+    "stage, api, fallback",
+    [
+        ("lines", "decisions", False),
+        ("lines", "decisions", True),
+        ("lines", "responses", False),
+        ("lines", "responses", True),
+        ("quantities", "responses", False),
+        ("claims", "responses", False),
+    ],
+)
 def test_requires_connection_for_selected_api(configuration, stage, api, fallback, tmp_path):
     """Missing routes fail on load, even in later stages or fallbacks."""
     configuration["api_urls"] = {"decisions": "https://example.invalid/decisions"}

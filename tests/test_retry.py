@@ -2,9 +2,11 @@
 
 import traceback
 
-from gcn_circular_parser.config import RequestSettings
-from gcn_circular_parser.llm import Meta, retry
 import pytest
+
+from gcn_circular_parser.config import RequestSettings
+from gcn_circular_parser.llm import Meta
+from gcn_circular_parser.llm import retry
 
 
 @pytest.fixture
@@ -17,7 +19,14 @@ def settings():
 
 
 def summary(settings, success):
-    return Meta(success=success, elapsed_seconds=0.1, response_id=None, url="https://example.invalid", settings=RequestSettings(api="responses", model=settings["model"], parameters={}), usage=None)
+    return Meta(
+        success=success,
+        elapsed_seconds=0.1,
+        response_id=None,
+        url="https://example.invalid",
+        settings=RequestSettings(api="responses", model=settings["model"], parameters={}),
+        usage=None,
+    )
 
 
 def test_retry_preserves_arguments_and_replaces_settings(settings):

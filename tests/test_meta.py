@@ -2,11 +2,14 @@
 
 import json
 
-import pytest
 from pydantic import ValidationError
+import pytest
 
 from gcn_circular_parser.config import RequestSettings
-from gcn_circular_parser.llm import CallPhase, ErrorInfo, Meta, TokenUsage
+from gcn_circular_parser.llm import CallPhase
+from gcn_circular_parser.llm import ErrorInfo
+from gcn_circular_parser.llm import Meta
+from gcn_circular_parser.llm import TokenUsage
 
 
 @pytest.fixture
@@ -58,20 +61,18 @@ def test_serializes_unknown_token_counts_as_null(meta):
 
 def test_failed_call_serializes_error_and_missing_response(meta):
     """A request failure retains its error without inventing response data."""
-    failed = meta.model_copy(update={
-        "success": False,
-        "response_id": None,
-        "usage": None,
-        "error": ErrorInfo(
-            phase=CallPhase.REQUEST, type="RuntimeError", message="Request failed"
-        ),
-    })
+    failed = meta.model_copy(
+        update={
+            "success": False,
+            "response_id": None,
+            "usage": None,
+            "error": ErrorInfo(phase=CallPhase.REQUEST, type="RuntimeError", message="Request failed"),
+        }
+    )
 
     record = failed.model_dump(mode="json")
 
-    assert record["error"] == {
-        "phase": "request", "type": "RuntimeError", "message": "Request failed"
-    }
+    assert record["error"] == {"phase": "request", "type": "RuntimeError", "message": "Request failed"}
     assert record["usage"] is None
     assert record["response_id"] is None
 

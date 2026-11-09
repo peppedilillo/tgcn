@@ -10,8 +10,8 @@ from _reported_samples import flux
 from _reported_samples import localization
 from _reported_samples import magnitude
 from _reported_samples import redshift
-import pytest
 from pydantic import ValidationError
+import pytest
 
 from gcn_circular_parser import instruments
 from gcn_circular_parser import normalized

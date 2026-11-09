@@ -1,20 +1,30 @@
 """Parser construction and fallback attempts."""
 
-from datetime import UTC, datetime
+from datetime import datetime
+from datetime import UTC
 from decimal import Decimal
 import traceback
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-import pytest
 from _llm_samples import configuration_data
-from _reported_samples import event_time, magnitude
+from _reported_samples import event_time
+from _reported_samples import magnitude
+import pytest
 
-from gcn_circular_parser import circulars, claims, llm, normalized, reported, segmenter
-from gcn_circular_parser.config import Configuration, RequestSettings
+from gcn_circular_parser import circulars
+from gcn_circular_parser import claims
+from gcn_circular_parser import llm
+from gcn_circular_parser import normalized
+from gcn_circular_parser import reported
+from gcn_circular_parser import segmenter
+from gcn_circular_parser.config import Configuration
+from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser.instruments import Instrument
-from gcn_circular_parser.parser import Parsed, Parser
-from gcn_circular_parser.segmenter import AnnotatedLine, Segment
+from gcn_circular_parser.parser import Parsed
+from gcn_circular_parser.parser import Parser
+from gcn_circular_parser.segmenter import AnnotatedLine
+from gcn_circular_parser.segmenter import Segment
 
 
 def test_creates_parser_from_configuration_fixture(configuration_json):
@@ -44,7 +54,11 @@ def test_callback_error_stops_attempts(configuration_json, monkeypatch, success)
     )
 
     def annotate(circular, *, client, settings, on_call):
-        on_call(llm.Meta(success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None))
+        on_call(
+            llm.Meta(
+                success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None
+            )
+        )
         if not success:
             raise llm.ModelOutputError("Invalid annotation")
         return [AnnotatedLine(id=0, value=circular.body, kind="other")]
@@ -281,7 +295,9 @@ def test_error_before_call_does_not_attempt_repair(configuration_json, monkeypat
 def test_failed_annotation_prevents_quantity_extraction(configuration_json, monkeypatch):
     """Exhausted line attempts stop parsing before quantity extraction."""
     configuration = Configuration.model_validate_json(configuration_json)
-    configuration.lines = [RequestSettings(api="responses", model=name, parameters={}) for name in ("primary", "repair")]
+    configuration.lines = [
+        RequestSettings(api="responses", model=name, parameters={}) for name in ("primary", "repair")
+    ]
     parser = Parser(configuration=configuration, api_key="made-up-api-key")
     circular = circulars.Circular(
         circularId=1,
@@ -560,7 +576,11 @@ def test_claim_retries_reuse_inputs_computed_once(claims_pipeline, supply_segmen
 
     def attempt(*args, client, settings, on_call):
         success = stages.claims.call_count == 2
-        on_call(llm.Meta(success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None))
+        on_call(
+            llm.Meta(
+                success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None
+            )
+        )
         if not success:
             raise llm.ModelOutputError("Invalid claims output")
         return stages.claims.return_value
@@ -593,7 +613,9 @@ def test_claim_callbacks_cover_executed_stages_and_retries(claims_pipeline, supp
     def report(operation):
         def invoke(*args, client, settings, on_call):
             success = operation is not stages.claims or operation.call_count == 2
-            summary = llm.Meta(success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None)
+            summary = llm.Meta(
+                success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None
+            )
             expected.append(summary)
             on_call(summary)
             if not success:
@@ -652,7 +674,11 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     for operation in (stages.annotate, stages.quantities, stages.claims):
 
         def invoke(*args, client, settings, on_call, operation=operation):
-            on_call(llm.Meta(success=True, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None))
+            on_call(
+                llm.Meta(
+                    success=True, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None
+                )
+            )
             return operation.return_value
 
         operation.side_effect = invoke
@@ -707,12 +733,30 @@ def test_parse_omits_tables_and_prunes_claims(monkeypatch):
 
     def extract_quantities(segments, *, settings, on_call, **kwargs):
         assert segments == [prose]
-        on_call(llm.Meta(success=True, elapsed_seconds=0.1, response_id=None, url="https://example.invalid", settings=settings, usage=None))
+        on_call(
+            llm.Meta(
+                success=True,
+                elapsed_seconds=0.1,
+                response_id=None,
+                url="https://example.invalid",
+                settings=settings,
+                usage=None,
+            )
+        )
         return []
 
     def call_responses(*, process_output, settings, on_call, **kwargs):
         result = process_output(llm._Claims(claims=[pruned, root]))
-        on_call(llm.Meta(success=True, elapsed_seconds=0.1, response_id=None, url="https://example.invalid", settings=settings, usage=None))
+        on_call(
+            llm.Meta(
+                success=True,
+                elapsed_seconds=0.1,
+                response_id=None,
+                url="https://example.invalid",
+                settings=settings,
+                usage=None,
+            )
+        )
         return result
 
     monkeypatch.setattr(llm, "extract_quantities", extract_quantities)

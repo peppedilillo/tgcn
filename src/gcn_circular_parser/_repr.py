@@ -35,7 +35,8 @@ def _value_repr(value: object) -> str:
 @cache
 def _policies():
     # Resolve types only when rendering, after the model modules have loaded.
-    from . import claims, normalized as n
+    from . import claims
+    from . import normalized as n
 
     expanded = {
         n.DetectionTime: {"value"},

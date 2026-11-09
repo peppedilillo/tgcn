@@ -1,7 +1,7 @@
-import logging
 from datetime import datetime
-from datetime import UTC
 from datetime import timedelta
+from datetime import UTC
+import logging
 from typing import Annotated, Callable, Self
 from urllib.request import urlopen
 
@@ -10,11 +10,11 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import StrictInt
 
-from .citations import extract_citations
 from . import claims
 from . import link
-from . import reported
 from . import llm
+from . import reported
+from .citations import extract_citations
 from .config import RequestSettings
 from .segmenter import AnnotatedLine
 from .segmenter import Line

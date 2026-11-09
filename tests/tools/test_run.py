@@ -1,20 +1,26 @@
 """Tests for the benchmark annotation runner CLI."""
+
 import asyncio
 import json
 import time
 from types import SimpleNamespace
 
-from _reported_samples import event_time, flux, redshift
+from _reported_samples import event_time
+from _reported_samples import flux
+from _reported_samples import redshift
 from click.testing import CliRunner
 import pytest
 
-from gcn_circular_parser.config import RequestSettings
-from gcn_circular_parser import circulars, claims, normalized
+from gcn_circular_parser import circulars
+from gcn_circular_parser import claims
 from gcn_circular_parser import llm
+from gcn_circular_parser import normalized
 from gcn_circular_parser import reported
 from gcn_circular_parser import units
+from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser.segmenter import AnnotatedLine
-from gcn_circular_tools import _progress, run
+from gcn_circular_tools import _progress
+from gcn_circular_tools import run
 
 
 @pytest.fixture(autouse=True)
@@ -931,7 +937,7 @@ def test_runner_keeps_both_annotation_attempts(config_path, tmp_path, monkeypatc
         attempts.append(settings)
         success = len(attempts) == 2
         meta = call_summary(success=success)
-        on_call(meta.model_copy(update={'settings': settings or meta.settings}))
+        on_call(meta.model_copy(update={"settings": settings or meta.settings}))
         if not success:
             raise llm.ModelOutputError("Bad annotation")
         return annotated(circular)
@@ -963,7 +969,7 @@ def test_runner_repairs_quantities_from_saved_lines(config_path, tmp_path, monke
         attempts.append(segments)
         success = len(attempts) == 2 and repair_succeeds
         meta = call_summary(success=success)
-        on_call(meta.model_copy(update={'settings': settings or meta.settings}))
+        on_call(meta.model_copy(update={"settings": settings or meta.settings}))
         if not success:
             raise llm.ModelOutputError("Bad quantity")
         return []

@@ -1,12 +1,13 @@
 """Execution summaries for line annotation calls."""
-from pydantic import ValidationError
+
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser import llm
+from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser.segmenter import Line
 
 

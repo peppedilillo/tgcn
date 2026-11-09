@@ -4,9 +4,16 @@ from collections.abc import Iterable, Iterator, Sequence
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import Field
+from pydantic import field_validator
+from pydantic import StrictInt
 
-from ._repr import enum_repr, model_repr, model_str, model_rich_repr
+from ._repr import enum_repr
+from ._repr import model_repr
+from ._repr import model_rich_repr
+from ._repr import model_str
 from .classifications import SciClass
 
 

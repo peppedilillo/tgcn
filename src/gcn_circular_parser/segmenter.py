@@ -9,7 +9,6 @@ from pydantic import StrictInt
 
 from . import link
 
-
 # pysbd 0.3.4 uses invalid escapes and eagerly imports all languages.
 # There is no way to disable this from the public API.
 # TODO: replace this dep with a small in-house segmenter we can maintain.

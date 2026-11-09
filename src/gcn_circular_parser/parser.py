@@ -1,18 +1,29 @@
 """Configured parsing with independent attempts for each stage."""
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass
+from dataclasses import field
+from dataclasses import replace
 from functools import partial
 from typing import Callable, Self
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
+from pydantic import ConfigDict
 
-from . import circulars, llm, reported, segmenter, claims, normalized
+from . import circulars
+from . import claims
+from . import llm
+from . import normalized
+from . import reported
+from . import segmenter
+from ._repr import parsed_repr
+from ._repr import parsed_rich_repr
 from .classifications import SciClass
-from .config import Configuration, RequestSettings, get_api_key
+from .config import Configuration
+from .config import get_api_key
+from .config import RequestSettings
 from .instruments import Instrument
 from .normalized import UpperLimit
-from ._repr import parsed_repr, parsed_rich_repr
 
 
 def _run[T](

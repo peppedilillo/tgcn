@@ -41,5 +41,3 @@ def circular_id(record: JsonlRecord, path: Path) -> int:
     if type(value) is not int:
         raise click.ClickException(f"Could not read {path}:{record.line_number}: circularId must be an integer")
     return value
-
-
