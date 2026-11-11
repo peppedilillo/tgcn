@@ -59,6 +59,9 @@ class ErrorInfo(BaseModel):
     message: str
 
 
+type Stage = Literal["lines", "quantities", "claims"]
+
+
 class Meta(BaseModel):
     """Metadata for one logical model invocation.
 
@@ -68,6 +71,7 @@ class Meta(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
+    stage: Stage
     success: bool
     elapsed_seconds: float
     response_id: str | None
@@ -249,6 +253,7 @@ def _error_message(error: BaseException) -> str:
 
 def _call_model[Raw, Parsed, Result](
     *,
+    stage: Stage,
     client: Client,
     settings: RequestSettings,
     request: Callable[[OpenAI], Raw],
@@ -260,6 +265,7 @@ def _call_model[Raw, Parsed, Result](
     """Run one model invocation and report its complete lifecycle.
 
     Args:
+        stage: Pipeline operation reported in the call summary.
         client: Connection URL and credentials.
         settings: Provider parameters recorded in the call summary.
         request: Send the API-specific request using the SDK client.
@@ -306,6 +312,7 @@ def _call_model[Raw, Parsed, Result](
             if on_call is not None:
                 on_call(
                     Meta(
+                        stage=stage,
                         success=success,
                         elapsed_seconds=elapsed,
                         response_id=response_id,
@@ -319,6 +326,7 @@ def _call_model[Raw, Parsed, Result](
 
 def _call_responses[Parsed: BaseModel, Result](
     *,
+    stage: Stage,
     instructions: str,
     input_json: str,
     output_type: type[Parsed],
@@ -330,6 +338,7 @@ def _call_responses[Parsed: BaseModel, Result](
     """Run a structured-output call and report its validated outcome.
 
     Args:
+        stage: Pipeline operation reported in the call summary.
         instructions: Prompt for this operation.
         input_json: Serialized input for the model.
         output_type: Schema for the structured response.
@@ -353,6 +362,7 @@ def _call_responses[Parsed: BaseModel, Result](
         "text_format": output_type,
     }
     return _call_model(
+        stage=stage,
         client=client,
         settings=settings,
         request=lambda sdk: sdk.responses.with_raw_response.parse(**request),
@@ -365,6 +375,7 @@ def _call_responses[Parsed: BaseModel, Result](
 
 def _call_decisions[Parsed: BaseModel, Result](
     *,
+    stage: Stage,
     state: dict,
     questions: dict,
     output_type: type[Parsed],
@@ -376,6 +387,7 @@ def _call_decisions[Parsed: BaseModel, Result](
     """Call Decisions and report its validated outcome.
 
     Args:
+        stage: Pipeline operation reported in the call summary.
         state: Shared prompt and input data.
         questions: Named questions for the model.
         output_type: Schema for the decision response.
@@ -405,6 +417,7 @@ def _call_decisions[Parsed: BaseModel, Result](
             raise ModelOutputError("The model returned invalid decisions") from error
 
     return _call_model(
+        stage=stage,
         client=client,
         settings=settings,
         request=lambda sdk: sdk.post(client.url, cast_to=dict[str, Any], body=request),
@@ -519,6 +532,7 @@ def annotate_lines_decisions(
     validated = _Lines(body=lines)
     request = _line_decision_request(validated.body)
     return _call_decisions(
+        stage="lines",
         **request,
         output_type=_LineDecisions,
         client=client,
@@ -556,6 +570,7 @@ def annotate_lines_responses(
 
     _lines = _Lines(body=lines)
     return _call_responses(
+        stage="lines",
         instructions=prompts.ANNOTATE_LINES_PROMPT,
         input_json=_lines.model_dump_json(),
         output_type=_LineAnnotations,
@@ -728,6 +743,7 @@ def extract_quantities(
         segments=[_Segment(id=segment.id, value=segment.value) for segment in segments],
     )
     return _call_responses(
+        stage="quantities",
         instructions=prompts.QUANTITIES_PROMPT,
         input_json=source.model_dump_json(),
         output_type=_Quantities,
@@ -839,6 +855,7 @@ def extract_claims(
         quantities={f"{{q.{quantity.type}_{index}}}": quantity for index, quantity in enumerate(quantities)},
     )
     resolved, pruned = _call_responses(
+        stage="claims",
         instructions=prompts.CLAIMS_PROMPT,
         input_json=source.model_dump_json(),
         output_type=_Claims,

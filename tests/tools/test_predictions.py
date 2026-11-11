@@ -20,6 +20,5 @@ def test_saved_prediction_metadata_matches_current_format(path):
         assert set(record) == {"meta", "data"}
         for call in record["meta"]:
             assert "stage" in call
-            payload = {key: value for key, value in call.items() if key != "stage"}
 
-            assert Meta.model_validate(payload).model_dump(mode="json") == payload
+            assert Meta.model_validate(call).model_dump(mode="json") == call

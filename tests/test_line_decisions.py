@@ -66,6 +66,7 @@ def test_decisions_uses_explicit_endpoint_and_reports_usage(service, url):
     assert result[0].value == "Original text"
     (summary,) = summaries
     assert summary.success
+    assert summary.stage == "lines"
     assert summary.response_id == "decision-1"
     assert summary.url == url
     assert summary.usage == llm.TokenUsage(input=12, output=4)

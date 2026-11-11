@@ -59,6 +59,7 @@ def test_success_records_usage_and_elapsed_time(call, monkeypatch):
     assert result[0].value == "Original text"
     (summary,) = call.summaries
     assert summary.success
+    assert summary.stage == "lines"
     assert summary.response_id == "response-1"
     assert summary.elapsed_seconds == 2.5
     assert summary.usage == llm.TokenUsage(input=10, output=5, cached_input=2, reasoning=3)
@@ -76,6 +77,7 @@ def test_parse_failure_preserves_usage_and_original_error(call):
     assert caught.value is error
     (summary,) = call.summaries
     assert not summary.success
+    assert summary.stage == "lines"
     assert summary.usage.input == 10
 
 
@@ -88,6 +90,7 @@ def test_request_failure_reports_unknown_usage(call):
 
     (summary,) = call.summaries
     assert not summary.success
+    assert summary.stage == "lines"
     assert summary.response_id is None
     assert summary.usage is None
     assert summary.error == llm.ErrorInfo(
@@ -114,6 +117,7 @@ def test_invalid_annotations_report_failure(call, body):
 
     (summary,) = call.summaries
     assert not summary.success
+    assert summary.stage == "lines"
 
 
 def test_processing_failure_records_error_info(call):
@@ -141,6 +145,7 @@ def test_incomplete_response_reports_failure(call):
     call.raw.parse.assert_not_called()
     (summary,) = call.summaries
     assert not summary.success
+    assert summary.stage == "lines"
 
 
 @pytest.mark.parametrize(

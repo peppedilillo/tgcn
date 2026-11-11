@@ -20,6 +20,7 @@ def settings():
 
 def summary(settings, success):
     return Meta(
+        stage="lines",
         success=success,
         elapsed_seconds=0.1,
         response_id=None,

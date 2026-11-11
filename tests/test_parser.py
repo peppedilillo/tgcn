@@ -56,6 +56,7 @@ def test_callback_error_stops_attempts(configuration_json, monkeypatch, success)
     def annotate(circular, *, client, settings, on_call):
         on_call(
             llm.Meta(
+                stage="lines",
                 success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None
             )
         )
@@ -102,6 +103,7 @@ def test_model_output_error_uses_configured_fallback(configuration_json, monkeyp
         success = operation.call_count > 1
         on_call(
             llm.Meta(
+                stage=stage,
                 success=success,
                 elapsed_seconds=0.1,
                 response_id=None,
@@ -171,6 +173,7 @@ def test_exhausted_attempts_preserve_every_error_in_traceback(configuration_json
     def fail(*args, client, settings, on_call):
         on_call(
             llm.Meta(
+                stage=stage,
                 success=False,
                 elapsed_seconds=0.1,
                 response_id=None,
@@ -227,6 +230,7 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
         success = operation.call_count == successful_attempt
         on_call(
             llm.Meta(
+                stage=stage,
                 success=success,
                 elapsed_seconds=0.1,
                 response_id=None,
@@ -310,6 +314,7 @@ def test_failed_annotation_prevents_quantity_extraction(configuration_json, monk
     def fail_annotation(source, *, client, settings, on_call):
         on_call(
             llm.Meta(
+                stage="lines",
                 success=False,
                 elapsed_seconds=0.1,
                 response_id=None,
@@ -578,6 +583,7 @@ def test_claim_retries_reuse_inputs_computed_once(claims_pipeline, supply_segmen
         success = stages.claims.call_count == 2
         on_call(
             llm.Meta(
+                stage="claims",
                 success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None
             )
         )
@@ -614,6 +620,7 @@ def test_claim_callbacks_cover_executed_stages_and_retries(claims_pipeline, supp
         def invoke(*args, client, settings, on_call):
             success = operation is not stages.claims or operation.call_count == 2
             summary = llm.Meta(
+                stage="lines" if operation is stages.annotate else "quantities" if operation is stages.quantities else "claims",
                 success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None
             )
             expected.append(summary)
@@ -676,6 +683,7 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
         def invoke(*args, client, settings, on_call, operation=operation):
             on_call(
                 llm.Meta(
+                    stage="lines" if operation is stages.annotate else "quantities" if operation is stages.quantities else "claims",
                     success=True, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None
                 )
             )
@@ -735,6 +743,7 @@ def test_parse_omits_tables_and_prunes_claims(monkeypatch):
         assert segments == [prose]
         on_call(
             llm.Meta(
+                stage="quantities",
                 success=True,
                 elapsed_seconds=0.1,
                 response_id=None,
@@ -749,6 +758,7 @@ def test_parse_omits_tables_and_prunes_claims(monkeypatch):
         result = process_output(llm._Claims(claims=[pruned, root]))
         on_call(
             llm.Meta(
+                stage="claims",
                 success=True,
                 elapsed_seconds=0.1,
                 response_id=None,

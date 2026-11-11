@@ -776,11 +776,12 @@ def test_quantity_records_retain_tables_excluded_from_requests(config_path, tmp_
     ]
 
 
-def call_summary(*, success=True, response_id="response", error=None):
+def call_summary(*, stage="lines", success=True, response_id="response", error=None):
     """Return synthetic metadata independent of production model defaults."""
     from gcn_circular_parser import llm
 
     return llm.Meta(
+        stage=stage,
         success=success,
         elapsed_seconds=1.25,
         response_id=response_id,
@@ -828,7 +829,7 @@ def test_quantities_retains_call_history_on_success_or_failure(config_path, tmp_
     paths = benchmark_paths(tmp_path, [1], [circular_record(1)])
 
     def record_call(stage, callback):
-        callback(call_summary(success=stage != failed_stage))
+        callback(call_summary(stage=stage, success=stage != failed_stage))
         if stage == failed_stage:
             raise RuntimeError("failed request")
 
@@ -881,7 +882,7 @@ def test_saved_lines_record_only_new_calls(config_path, tmp_path, monkeypatch, e
     write_jsonl(path, [{"meta": [{"stage": "lines"}], "data": data} if enveloped else data])
 
     def extract(circular, segments, *, on_call, **kwargs):
-        on_call(call_summary())
+        on_call(call_summary(stage="quantities"))
         return []
 
     monkeypatch.setattr(circulars, "extract_quantities", extract)
@@ -968,7 +969,7 @@ def test_runner_repairs_quantities_from_saved_lines(config_path, tmp_path, monke
     def extract(circular, segments, *, settings=None, on_call, **kwargs):
         attempts.append(segments)
         success = len(attempts) == 2 and repair_succeeds
-        meta = call_summary(success=success)
+        meta = call_summary(stage="quantities", success=success)
         on_call(meta.model_copy(update={"settings": settings or meta.settings}))
         if not success:
             raise llm.ModelOutputError("Bad quantity")
@@ -1003,7 +1004,7 @@ def parse_stages(monkeypatch):
 
     def record(stage, on_call):
         stages.calls.append(stage)
-        on_call(call_summary(success=stage != stages.fail_at, response_id=stage))
+        on_call(call_summary(stage=stage, success=stage != stages.fail_at, response_id=stage))
         if stage == stages.fail_at:
             raise RuntimeError(f"{stage} failed")
 
@@ -1434,7 +1435,7 @@ def test_parse_retries_claims_without_repeating_earlier_stages(config_path, tmp_
 
     def extract(circular, segments, quantities, *, on_call, **kwargs):
         attempts.append((segments, quantities))
-        on_call(call_summary(success=len(attempts) == 2))
+        on_call(call_summary(stage="claims", success=len(attempts) == 2))
         if len(attempts) == 1:
             raise llm.ModelOutputError("Bad claims")
         return parse_stages.extracted
@@ -1757,7 +1758,7 @@ def test_output_does_not_publish_active_worker_mutations(config_path, tmp_path, 
     async def to_thread(function, circular, *, data, on_call):
         if circular.circularId == 1:
             data["active_mutation"] = True
-            on_call("claims", call_summary(response_id="active"))
+            on_call("claims", call_summary(stage="claims", response_id="active"))
             while len(snapshots) < 2:
                 await asyncio.sleep(0)
         function(circular, data=data, on_call=on_call)

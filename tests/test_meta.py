@@ -16,6 +16,7 @@ from gcn_circular_parser.llm import TokenUsage
 def meta():
     """Return a call with nested provider parameters and partial usage."""
     return Meta(
+        stage="lines",
         success=True,
         elapsed_seconds=0.5,
         response_id="response-1",
