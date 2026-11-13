@@ -52,6 +52,7 @@ collect = "gcn_circular_tools.collect:main"
 filter = "gcn_circular_tools.filter:main"
 manifest = "gcn_circular_tools.manifest:main"
 run = "gcn_circular_tools.run:main"
+brun = "gcn_circular_tools.brun:main"
 
 [tool.pytest.ini_options]
 pythonpath = ["tests"]

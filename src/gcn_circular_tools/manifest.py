@@ -1,12 +1,27 @@
 """Write benchmark metadata from randomized and optionally curated circulars."""
 
-import json
 from pathlib import Path
 
 import click
+from pydantic import BaseModel
+from pydantic import ConfigDict
+from pydantic import ValidationError
 
 from ._jsonl import circular_id
 from ._jsonl import read_jsonl
+
+
+class ManifestRecord(BaseModel):
+    """Circular metadata and dataset provenance stored on one JSONL line."""
+
+    model_config = ConfigDict(strict=True)
+
+    circularId: int
+    subject: str | None = None
+    createdOn: int | None = None
+    submitter: str | None = None
+    eventId: str | None = None
+    is_curated: bool
 
 
 @click.command()
@@ -39,18 +54,17 @@ def main(randomized: Path, curated: Path | None) -> None:
                     f"Could not read {path}:{record.line_number}: duplicate circularId {identifier}"
                 )
             identifiers.add(identifier)
-            records.append(
-                {
-                    # respects input order
-                    key: value
-                    for key, value in record.content.items()
-                    if key in {"circularId", "subject", "createdOn", "submitter"}
-                }
-                | {"eventId": record.content.get("eventId"), "is_curated": is_curated}
-            )
+            try:
+                records.append(
+                    ManifestRecord.model_validate(
+                        record.content | {"eventId": record.content.get("eventId"), "is_curated": is_curated}
+                    )
+                )
+            except ValidationError as error:
+                raise click.ClickException(f"Could not read {path}:{record.line_number}: {error}") from error
 
     for record in records:
-        click.echo(json.dumps(record, separators=(",", ":")))
+        click.echo(record.model_dump_json(exclude_unset=True))
 
 
 if __name__ == "__main__":
