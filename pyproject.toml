@@ -28,7 +28,6 @@ tools = [
     "pandas>=3.0.5",
     "scikit-learn>=1.9.0",
     "httpx>=0.28.1",
-    "tqdm>=4.70.1",
 ]
 
 [dependency-groups]
@@ -51,7 +50,6 @@ exclude = ["/benchmarks"]
 collect = "gcn_circular_tools.collect:main"
 filter = "gcn_circular_tools.filter:main"
 manifest = "gcn_circular_tools.manifest:main"
-run = "gcn_circular_tools.run:main"
 brun = "gcn_circular_tools.brun.cli:main"
 
 [tool.pytest.ini_options]

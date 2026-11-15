@@ -127,32 +127,3 @@ In a future release we will likely unify these under an unique `base_url` defini
 Settings in the `lines`, `quantities` and `claims` lists defines request attempts and retry strategies. Request attempts are executed in order until a request succeed.
 Routing towards System One models (through `"api": "decisions"`) is only possible for the `lines` stage. 
 The `parameters` map defines extra request parameters, check the provider model page for more info on setting `parameters`.
-
-
-## Benchmarks
-
-*These examples are stale and will be reworked in next iterations:*
-```sh
-# Collect a sample, or every circular in a range (end excluded)
-uv run collect > sample.jsonl
-uv run collect 45950 45960 --dumb > circulars.jsonl
-uv run manifest circulars.jsonl > manifest.jsonl
-
-# Run a stage: lines, quantities, or parse; rerun to resume
-uv run run parse --config benchmarks/configs/cheap.json manifest.jsonl circulars.jsonl \
-  --batch-size 4 --output parsed.jsonl
-
-# Reuse saved annotations or extractions with --lines / --quantities
-uv run run quantities --config benchmarks/configs/cheap.json benchmarks/dataset/manifest.jsonl \
-  benchmarks/dataset/data/benchmark.jsonl \
-  benchmarks/dataset/data/curated.jsonl \
-  --lines benchmarks/dataset/labels/lines.jsonl --output quantities.jsonl
-
-# Review saved results
-uv run --extra tools review 44430 \
-  --manifest benchmarks/dataset/manifest.jsonl \
-  --labels benchmarks/dataset/labels/quantities.jsonl \
-  --predictions benchmarks/dataset/predictions/quantities.gpt-6.1-sol.jsonl
-
-uv run --extra tools jupyter lab benchmarks/notebooks
-```
