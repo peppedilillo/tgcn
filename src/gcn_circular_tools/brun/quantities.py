@@ -3,13 +3,20 @@ from pathlib import Path
 from openai import APIError
 from pydantic import BaseModel
 
-from gcn_circular_parser import Circular, Parser, reported, segmenter
+from gcn_circular_parser import Circular
+from gcn_circular_parser import Parser
+from gcn_circular_parser import reported
+from gcn_circular_parser import segmenter
 from gcn_circular_parser.llm import ModelOutputError
-from gcn_circular_parser.segmenter import Segment, SegmenterError
+from gcn_circular_parser.segmenter import Segment
+from gcn_circular_parser.segmenter import SegmenterError
 
-from . import Output, logger, sleep_exp
-from .lines import _annotate_lines, LinesOutput
+from . import logger
+from . import Output
+from . import sleep_exp
 from .._jsonl import read_jsonl
+from .lines import _annotate_lines
+from .lines import LinesOutput
 
 
 class QuantitiesData(BaseModel):

@@ -83,7 +83,6 @@ def get_api_key() -> str:
     value = os.getenv("LLM_API_KEY", "").strip()
     if not value:
         raise MissingAPIKeyError(
-            "No API key provided. Pass api_key to Parser or set it with "
-            "export LLM_API_KEY='your-key'."
+            "No API key provided. Pass api_key to Parser or set it with " "export LLM_API_KEY='your-key'."
         )
     return value

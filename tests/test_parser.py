@@ -57,7 +57,12 @@ def test_callback_error_stops_attempts(configuration_json, monkeypatch, success)
         on_call(
             llm.Meta(
                 stage="lines",
-                success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None
+                success=success,
+                elapsed_seconds=0.1,
+                response_id=None,
+                url=client.url,
+                settings=settings,
+                usage=None,
             )
         )
         if not success:
@@ -584,7 +589,12 @@ def test_claim_retries_reuse_inputs_computed_once(claims_pipeline, supply_segmen
         on_call(
             llm.Meta(
                 stage="claims",
-                success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None
+                success=success,
+                elapsed_seconds=0.1,
+                response_id=None,
+                url=client.url,
+                settings=settings,
+                usage=None,
             )
         )
         if not success:
@@ -620,8 +630,17 @@ def test_claim_callbacks_cover_executed_stages_and_retries(claims_pipeline, supp
         def invoke(*args, client, settings, on_call):
             success = operation is not stages.claims or operation.call_count == 2
             summary = llm.Meta(
-                stage="lines" if operation is stages.annotate else "quantities" if operation is stages.quantities else "claims",
-                success=success, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None
+                stage=(
+                    "lines"
+                    if operation is stages.annotate
+                    else "quantities" if operation is stages.quantities else "claims"
+                ),
+                success=success,
+                elapsed_seconds=0.1,
+                response_id=None,
+                url=client.url,
+                settings=settings,
+                usage=None,
             )
             expected.append(summary)
             on_call(summary)
@@ -683,8 +702,17 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
         def invoke(*args, client, settings, on_call, operation=operation):
             on_call(
                 llm.Meta(
-                    stage="lines" if operation is stages.annotate else "quantities" if operation is stages.quantities else "claims",
-                    success=True, elapsed_seconds=0.1, response_id=None, url=client.url, settings=settings, usage=None
+                    stage=(
+                        "lines"
+                        if operation is stages.annotate
+                        else "quantities" if operation is stages.quantities else "claims"
+                    ),
+                    success=True,
+                    elapsed_seconds=0.1,
+                    response_id=None,
+                    url=client.url,
+                    settings=settings,
+                    usage=None,
                 )
             )
             return operation.return_value

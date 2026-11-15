@@ -4,11 +4,14 @@ import click
 from openai import APIError
 from pydantic import BaseModel
 
-from gcn_circular_parser import Circular, Parser
+from gcn_circular_parser import Circular
+from gcn_circular_parser import Parser
 from gcn_circular_parser.llm import ModelOutputError
-
 from gcn_circular_parser.segmenter import AnnotatedLine
-from . import Output, logger, sleep_exp
+
+from . import logger
+from . import Output
+from . import sleep_exp
 from .._jsonl import read_jsonl
 
 
@@ -60,7 +63,7 @@ def _annotate_lines(
         data=LinesData(
             circularId=circular.circularId,
             lines=lines,
-        )
+        ),
     )
 
 
@@ -68,5 +71,3 @@ def _dry_lines(circular: Circular) -> DryLinesOutput:
     """Record a circular without calling a model."""
     sleep_exp()
     return DryLinesOutput(data=LinesData(circularId=circular.circularId, lines=None))
-
-

@@ -65,9 +65,7 @@ def test_omits_missing_source_metadata(tmp_path):
     assert json.loads(result.stdout) == {"circularId": 1, "eventId": None, "is_curated": False}
 
 
-@pytest.mark.parametrize(
-    "metadata", [{"subject": 123}, {"createdOn": "123"}, {"submitter": []}, {"eventId": False}]
-)
+@pytest.mark.parametrize("metadata", [{"subject": 123}, {"createdOn": "123"}, {"submitter": []}, {"eventId": False}])
 def test_rejects_invalid_metadata_before_emitting_output(tmp_path, metadata):
     """Metadata validation errors identify the source record."""
     source = tmp_path / "source.jsonl"

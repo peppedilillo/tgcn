@@ -1,12 +1,17 @@
 from openai import APIError
 from pydantic import StrictInt
 
-from gcn_circular_parser import Circular, Parser
+from gcn_circular_parser import Circular
+from gcn_circular_parser import Parser
 from gcn_circular_parser.claims import Claim
 from gcn_circular_parser.llm import ModelOutputError
 
-from . import Output, logger, sleep_exp
-from .quantities import _extract_quantities, QuantitiesData, QuantitiesOutput
+from . import logger
+from . import Output
+from . import sleep_exp
+from .quantities import _extract_quantities
+from .quantities import QuantitiesData
+from .quantities import QuantitiesOutput
 
 
 class ClaimsData(QuantitiesData):
@@ -23,11 +28,7 @@ class ClaimsOutput(Output):
     @property
     def success(self) -> bool:
         """Whether all extraction stages completed."""
-        return (
-            self.data.segments is not None
-            and self.data.quantities is not None
-            and self.data.claims is not None
-        )
+        return self.data.segments is not None and self.data.quantities is not None and self.data.claims is not None
 
 
 class DryClaimsOutput(ClaimsOutput):

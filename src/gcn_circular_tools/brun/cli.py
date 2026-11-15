@@ -1,6 +1,6 @@
 from contextlib import nullcontext
-import sys
 from pathlib import Path
+import sys
 
 import click
 from pydantic import ValidationError
@@ -8,27 +8,33 @@ from pydantic import ValidationError
 from gcn_circular_parser import Parser
 from gcn_circular_parser.config import MissingAPIKeyError
 
-from . import DEFAULT_BATCH_SIZE, Output, read_circulars, read_config
-from . import read_manifest, run_concurrent, select_circulars, write_output
 from . import claims as claims_module
+from . import DEFAULT_BATCH_SIZE
 from . import lines as lines_module
+from . import Output
 from . import quantities as quantities_module
+from . import read_circulars
+from . import read_config
+from . import read_manifest
+from . import run_concurrent
+from . import select_circulars
+from . import write_output
 
 
 @click.group()
 def main() -> None:
     """Run model calls concurrently on GCN circulars and write JSONL results.
-    
+
     Read circulars from one or more JSONL files, optionally selecting them
     with a manifest. Each subcommand runs a stage of the extraction pipeline:
     line annotation, quantity extraction, or claim extraction. Later stages
     run the earlier stages as needed and can reuse saved results.
-    
+
     Each output record contains `meta` and `data`. The `meta` field records
     execution times, token usage, and error details for model calls made
     during this run (see `gcn_circular_parser.llm.Meta`). The `data` field
     contains the circular ID and results specific to the subcommand.
-    
+
     Results are written to standard output unless --output is provided.
     Output follows source order, or manifest order when a manifest is used.
     """
@@ -36,36 +42,45 @@ def main() -> None:
 
 @main.command()
 @click.option(
-    "--config", "config_path", required=True,
+    "--config",
+    "config_path",
+    required=True,
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
-    help="Read parser configuration from a JSON file. Required even for dry "
-         "runs.",
+    help="Read parser configuration from a JSON file. Required even for dry " "runs.",
 )
 @click.argument(
-    "circulars", nargs=-1, required=True,
+    "circulars",
+    nargs=-1,
+    required=True,
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
 )
 @click.option(
-    "--manifest", "manifest_path", required=False, default=None,
+    "--manifest",
+    "manifest_path",
+    required=False,
+    default=None,
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
     help="Select circulars from a JSONL manifest, preserving order and "
-         "repeats. When not provided, process all source circulars.",
+    "repeats. When not provided, process all source circulars.",
 )
 @click.option(
-    "--output", "output_path",
+    "--output",
+    "output_path",
     type=click.Path(dir_okay=False, path_type=Path),
     help="Write JSONL results to a file instead of standard output. "
-         "Overwrites existing contents; must differ from input files.",
+    "Overwrites existing contents; must differ from input files.",
 )
 @click.option(
-    "--batch-size", type=click.IntRange(min=1), default=DEFAULT_BATCH_SIZE, show_default=True,
+    "--batch-size",
+    type=click.IntRange(min=1),
+    default=DEFAULT_BATCH_SIZE,
+    show_default=True,
     help="Process up to this many circulars concurrently.",
 )
 @click.option(
     "--dry",
     is_flag=True,
-    help="Write circular IDs with null results, without model calls. "
-         "Configuration is still validated."
+    help="Write circular IDs with null results, without model calls. " "Configuration is still validated.",
 )
 def lines(
     circulars: tuple[Path, ...],
@@ -130,12 +145,9 @@ def lines(
             raise click.ClickException(str(error)) from error
         callback = lambda circular: lines_module._annotate_lines(circular, parser)
     try:
-        destination = (
-            output_path.open("w", encoding="utf-8")
-            if output_path is not None
-            else nullcontext(sys.stdout)
-        )
+        destination = output_path.open("w", encoding="utf-8") if output_path is not None else nullcontext(sys.stdout)
         with destination as stream:
+
             def emit(output: Output) -> None:
                 write_output(stream, [output])
                 stream.flush()
@@ -156,42 +168,53 @@ def lines(
 
 @main.command()
 @click.option(
-    "--config", "config_path", required=True,
+    "--config",
+    "config_path",
+    required=True,
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
-    help="Read parser configuration from a JSON file. Required even for dry "
-         "runs.",
+    help="Read parser configuration from a JSON file. Required even for dry " "runs.",
 )
 @click.argument(
-    "circulars", nargs=-1, required=True,
+    "circulars",
+    nargs=-1,
+    required=True,
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
 )
 @click.option(
-    "--manifest", "manifest_path", required=False, default=None,
+    "--manifest",
+    "manifest_path",
+    required=False,
+    default=None,
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
     help="Select circulars from a JSONL manifest, preserving order and "
-         "repeats. When not provided, process all source circulars.",
+    "repeats. When not provided, process all source circulars.",
 )
 @click.option(
-    "--lines-cache", "lines_path",
+    "--lines-cache",
+    "lines_path",
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
     help="Reuse line annotations from a JSONL file, annotating missing "
-         "circulars. For each ID, use the last cached result. Cached "
-         "failures skip quantity extraction.",
+    "circulars. For each ID, use the last cached result. Cached "
+    "failures skip quantity extraction.",
 )
 @click.option(
-    "--output", "output_path",
+    "--output",
+    "output_path",
     type=click.Path(dir_okay=False, path_type=Path),
     help="Write JSONL results to a file instead of standard output. "
-         "Overwrites existing contents; must differ from input files.",
+    "Overwrites existing contents; must differ from input files.",
 )
 @click.option(
-    "--batch-size", type=click.IntRange(min=1), default=DEFAULT_BATCH_SIZE, show_default=True,
+    "--batch-size",
+    type=click.IntRange(min=1),
+    default=DEFAULT_BATCH_SIZE,
+    show_default=True,
     help="Process up to this many circulars concurrently.",
 )
 @click.option(
-    "--dry", is_flag=True,
-    help="Write circular IDs with null results, without model calls. "
-         "Configuration is still validated.",
+    "--dry",
+    is_flag=True,
+    help="Write circular IDs with null results, without model calls. " "Configuration is still validated.",
 )
 def quantities(
     circulars: tuple[Path, ...],
@@ -273,15 +296,14 @@ def quantities(
         except MissingAPIKeyError as error:
             raise click.ClickException(str(error)) from error
         callback = lambda circular: quantities_module._extract_quantities(
-            circular, parser, line_output=lines_by_id.get(circular.circularId),
+            circular,
+            parser,
+            line_output=lines_by_id.get(circular.circularId),
         )
     try:
-        destination = (
-            output_path.open("w", encoding="utf-8")
-            if output_path is not None
-            else nullcontext(sys.stdout)
-        )
+        destination = output_path.open("w", encoding="utf-8") if output_path is not None else nullcontext(sys.stdout)
         with destination as stream:
+
             def emit(output: Output) -> None:
                 write_output(stream, [output])
                 stream.flush()
@@ -302,42 +324,53 @@ def quantities(
 
 @main.command()
 @click.option(
-    "--config", "config_path", required=True,
+    "--config",
+    "config_path",
+    required=True,
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
-    help="Read parser configuration from a JSON file. Required even for dry "
-         "runs.",
+    help="Read parser configuration from a JSON file. Required even for dry " "runs.",
 )
 @click.argument(
-    "circulars", nargs=-1, required=True,
+    "circulars",
+    nargs=-1,
+    required=True,
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
 )
 @click.option(
-    "--manifest", "manifest_path", required=False, default=None,
+    "--manifest",
+    "manifest_path",
+    required=False,
+    default=None,
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
     help="Select circulars from a JSONL manifest, preserving order and "
-         "repeats. When not provided, process all source circulars.",
+    "repeats. When not provided, process all source circulars.",
 )
 @click.option(
-    "--quantities-cache", "quantities_path",
+    "--quantities-cache",
+    "quantities_path",
     type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
     help="Reuse quantity extractions from a JSONL file, running earlier "
-         "stages for missing circulars. For each ID, use the last cached "
-         "result. Cached failures skip claim extraction.",
+    "stages for missing circulars. For each ID, use the last cached "
+    "result. Cached failures skip claim extraction.",
 )
 @click.option(
-    "--output", "output_path",
+    "--output",
+    "output_path",
     type=click.Path(dir_okay=False, path_type=Path),
     help="Write JSONL results to a file instead of standard output. "
-         "Overwrites existing contents; must differ from input files.",
+    "Overwrites existing contents; must differ from input files.",
 )
 @click.option(
-    "--batch-size", type=click.IntRange(min=1), default=DEFAULT_BATCH_SIZE, show_default=True,
+    "--batch-size",
+    type=click.IntRange(min=1),
+    default=DEFAULT_BATCH_SIZE,
+    show_default=True,
     help="Process up to this many circulars concurrently.",
 )
 @click.option(
-    "--dry", is_flag=True,
-    help="Write circular IDs with null results, without model calls. "
-         "Configuration is still validated.",
+    "--dry",
+    is_flag=True,
+    help="Write circular IDs with null results, without model calls. " "Configuration is still validated.",
 )
 def claims(
     circulars: tuple[Path, ...],
@@ -415,9 +448,7 @@ def claims(
             f"Quantity extraction is not configured for circulars {sorted(missing_quantity_ids)}."
         )
     if missing_quantity_ids and not config.lines:
-        raise click.ClickException(
-            f"Line annotation is not configured for circulars {sorted(missing_quantity_ids)}."
-        )
+        raise click.ClickException(f"Line annotation is not configured for circulars {sorted(missing_quantity_ids)}.")
 
     if dry:
         callback = claims_module._dry_claims
@@ -427,15 +458,14 @@ def claims(
         except MissingAPIKeyError as error:
             raise click.ClickException(str(error)) from error
         callback = lambda circular: claims_module._extract_claims(
-            circular, parser, quantity_output=quantities_by_id.get(circular.circularId),
+            circular,
+            parser,
+            quantity_output=quantities_by_id.get(circular.circularId),
         )
     try:
-        destination = (
-            output_path.open("w", encoding="utf-8")
-            if output_path is not None
-            else nullcontext(sys.stdout)
-        )
+        destination = output_path.open("w", encoding="utf-8") if output_path is not None else nullcontext(sys.stdout)
         with destination as stream:
+
             def emit(output: Output) -> None:
                 write_output(stream, [output])
                 stream.flush()
@@ -454,5 +484,5 @@ def claims(
         raise click.exceptions.Exit(1)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
