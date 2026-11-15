@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from openai import APIError
 from pydantic import BaseModel
 
@@ -7,6 +9,7 @@ from gcn_circular_parser.segmenter import Segment, SegmenterError
 
 from . import Output, logger, sleep_exp
 from .lines import _annotate_lines, LinesOutput
+from .._jsonl import read_jsonl
 
 
 class QuantitiesData(BaseModel):
@@ -35,6 +38,11 @@ class DryQuantitiesOutput(QuantitiesOutput):
     def success(self) -> bool:
         """The dry run completed without needing extracted quantities."""
         return True
+
+
+def read_quantities(path: Path) -> list[QuantitiesOutput]:
+    """Read quantity extraction outputs."""
+    return [QuantitiesOutput(**r.content) for r in read_jsonl(path)]
 
 
 def _dry_quantities(circular: Circular) -> DryQuantitiesOutput:

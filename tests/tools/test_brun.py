@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import ANY, Mock
 
 from click import ClickException
 from click.testing import CliRunner
@@ -10,11 +10,14 @@ import httpx
 from openai import APIError
 import pytest
 
-from gcn_circular_parser import Circular, Parser
+from _reported_samples import redshift
+
+from gcn_circular_parser import Circular, Parser, claims, reported
 from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser.llm import ErrorInfo, Meta, ModelOutputError
-from gcn_circular_parser.segmenter import AnnotatedLine
+from gcn_circular_parser.segmenter import AnnotatedLine, Segment
 from gcn_circular_tools import brun
+from gcn_circular_tools.brun import claims as claims_module
 from gcn_circular_tools.brun import lines as lines_module
 from gcn_circular_tools.brun import quantities as quantities_module
 from gcn_circular_tools.brun.cli import main
@@ -46,6 +49,15 @@ def saved_lines(circular: Circular) -> lines_module.LinesOutput:
             AnnotatedLine(id=index, value=value, kind="other")
             for index, value in enumerate(circular.body.splitlines())
         ],
+    ))
+
+
+def saved_quantities(circular: Circular) -> quantities_module.QuantitiesOutput:
+    """Return a reusable quantity result for a short redshift circular."""
+    return quantities_module.QuantitiesOutput(data=quantities_module.QuantitiesData(
+        circularId=circular.circularId,
+        segments=[Segment(id=0, value=circular.body, kind="other", reference=(0, len(circular.body)))],
+        quantities=[redshift(0)],
     ))
 
 
@@ -452,6 +464,267 @@ def test_missing_quantities_count_as_failure():
     assert output.success is False
 
 
+def test_extract_claims_computes_missing_quantities(minibench1):
+    """Without saved quantities, claims extraction runs the earlier stages."""
+    circular = minibench1[0].model_copy(update={"body": "z = 0.1."})
+    saved = saved_quantities(circular)
+    parser = Mock(spec=Parser)
+    parser.annotate_lines.return_value = saved_lines(circular).data.lines
+    parser.extract_quantities.return_value = saved.data.quantities
+    parser.extract_claims.return_value = []
+
+    output = claims_module._extract_claims(circular, parser)
+
+    parser.annotate_lines.assert_called_once()
+    parser.extract_quantities.assert_called_once()
+    parser.extract_claims.assert_called_once_with(
+        circular, segments=output.data.segments, quantities=saved.data.quantities, on_call=ANY,
+    )
+    assert output.data.circularId == circular.circularId
+    assert output.data.segments == saved.data.segments
+    assert output.data.quantities == saved.data.quantities
+    assert output.data.claims == []
+    assert output.success is True
+
+
+def test_extract_claims_reuses_successful_quantity_output(minibench1):
+    """Saved quantities avoid annotation and quantity extraction calls."""
+    circular = minibench1[0].model_copy(update={"body": "z = 0.1."})
+    saved = saved_quantities(circular)
+    parser = Mock(spec=Parser)
+    parser.extract_claims.return_value = []
+
+    output = claims_module._extract_claims(circular, parser, quantity_output=saved)
+
+    parser.annotate_lines.assert_not_called()
+    parser.extract_quantities.assert_not_called()
+    parser.extract_claims.assert_called_once_with(
+        circular, segments=saved.data.segments, quantities=saved.data.quantities, on_call=ANY,
+    )
+    assert output.data.segments == saved.data.segments
+    assert output.data.quantities == saved.data.quantities
+    assert output.data.claims == []
+    assert output.success is True
+
+
+@pytest.mark.parametrize("supplied", [True, False], ids=["supplied", "computed"])
+@pytest.mark.parametrize("failed_stage", ["lines", "quantities"])
+def test_extract_claims_propagates_upstream_failure(minibench1, supplied, failed_stage):
+    """Upstream failures skip claims and retain completed data and new calls."""
+    circular = minibench1[0].model_copy(update={"body": "z = 0.1."})
+    saved = saved_quantities(circular)
+    error = ModelOutputError("Invalid upstream output")
+    summaries = [
+        Meta(
+            stage=stage, success=stage != failed_stage, elapsed_seconds=0.1,
+            response_id=stage, url="https://example.invalid",
+            settings=RequestSettings(api="responses", model="test", parameters={}),
+            usage=None,
+            error=ErrorInfo(phase="processing", type=type(error).__name__, message=str(error))
+            if stage == failed_stage else None,
+        )
+        for stage in (["lines"] if failed_stage == "lines" else ["lines", "quantities"])
+    ]
+    segments = saved.data.segments if failed_stage == "quantities" else None
+    failed_output = quantities_module.QuantitiesOutput(
+        meta=summaries,
+        data=quantities_module.QuantitiesData(circularId=circular.circularId, segments=segments),
+    )
+
+    def annotate(circular, *, on_call):
+        on_call(summaries[0])
+        if failed_stage == "lines":
+            raise error
+        return saved_lines(circular).data.lines
+
+    def extract(circular, *, segments, on_call):
+        on_call(summaries[1])
+        raise error
+
+    parser = Mock(spec=Parser)
+    parser.annotate_lines.side_effect = annotate
+    parser.extract_quantities.side_effect = extract
+
+    output = claims_module._extract_claims(
+        circular, parser, quantity_output=failed_output if supplied else None,
+    )
+
+    parser.extract_claims.assert_not_called()
+    if supplied:
+        parser.annotate_lines.assert_not_called()
+        parser.extract_quantities.assert_not_called()
+    else:
+        parser.annotate_lines.assert_called_once()
+        if failed_stage == "lines":
+            parser.extract_quantities.assert_not_called()
+        else:
+            parser.extract_quantities.assert_called_once()
+    assert output.data.circularId == circular.circularId
+    assert output.data.segments == segments
+    assert output.data.quantities is None
+    assert output.data.claims is None
+    assert output.meta == ([] if supplied else summaries)
+    assert output.success is False
+
+
+def test_extract_claims_excludes_saved_quantity_metadata(minibench1):
+    """A claims run records its calls without copying earlier calls."""
+    circular = minibench1[0].model_copy(update={"body": "z = 0.1."})
+    earlier_call = Meta(
+        stage="quantities", success=True, elapsed_seconds=0.1, response_id=None,
+        url="https://example.invalid",
+        settings=RequestSettings(api="responses", model="test", parameters={}), usage=None,
+    )
+    claim_call = earlier_call.model_copy(update={"stage": "claims"})
+    saved = saved_quantities(circular)
+    saved.meta = [earlier_call]
+
+    def extract(circular, *, segments, quantities, on_call):
+        on_call(claim_call)
+        return []
+
+    parser = Mock(spec=Parser)
+    parser.extract_claims.side_effect = extract
+
+    output = claims_module._extract_claims(circular, parser, quantity_output=saved)
+
+    assert output.meta == [claim_call]
+
+
+def test_extract_claims_includes_upstream_metadata_from_current_run(minibench1):
+    """A full claims run retains call summaries from all three stages in order."""
+    circular = minibench1[0].model_copy(update={"body": "z = 0.1."})
+    line_call = Meta(
+        stage="lines", success=True, elapsed_seconds=0.1, response_id=None,
+        url="https://example.invalid",
+        settings=RequestSettings(api="responses", model="test", parameters={}), usage=None,
+    )
+    quantity_call = line_call.model_copy(update={"stage": "quantities"})
+    claim_call = line_call.model_copy(update={"stage": "claims"})
+
+    def annotate(circular, *, on_call):
+        on_call(line_call)
+        return saved_lines(circular).data.lines
+
+    def extract_quantities(circular, *, segments, on_call):
+        on_call(quantity_call)
+        return [redshift(0)]
+
+    def extract_claims(circular, *, segments, quantities, on_call):
+        on_call(claim_call)
+        return []
+
+    parser = Mock(spec=Parser)
+    parser.annotate_lines.side_effect = annotate
+    parser.extract_quantities.side_effect = extract_quantities
+    parser.extract_claims.side_effect = extract_claims
+
+    output = claims_module._extract_claims(circular, parser)
+
+    assert output.meta == [line_call, quantity_call, claim_call]
+
+
+@pytest.mark.parametrize("error", [
+    APIError("Request failed", request=httpx.Request("POST", "https://example.invalid"), body=None),
+    ModelOutputError("Invalid claims"),
+], ids=["api-error", "model-output-error"])
+def test_extract_claims_preserves_metadata_on_expected_failure(minibench1, error, caplog):
+    """Failed claims retain upstream data and every claims attempt summary."""
+    circular = minibench1[0].model_copy(update={"body": "z = 0.1."})
+    saved = saved_quantities(circular)
+    summaries = [
+        Meta(
+            stage="claims", success=False, elapsed_seconds=0.1,
+            response_id=f"attempt-{attempt}", url="https://example.invalid",
+            settings=RequestSettings(api="responses", model="test", parameters={}),
+            usage=None,
+            error=ErrorInfo(
+                phase="request" if isinstance(error, APIError) else "processing",
+                type=type(error).__name__, message=str(error),
+            ),
+        )
+        for attempt in range(2)
+    ]
+
+    def extract(circular, *, segments, quantities, on_call):
+        for summary in summaries:
+            on_call(summary)
+        raise error
+
+    parser = Mock(spec=Parser)
+    parser.extract_claims.side_effect = extract
+
+    output = claims_module._extract_claims(circular, parser, quantity_output=saved)
+
+    assert output.data.circularId == circular.circularId
+    assert output.data.segments == saved.data.segments
+    assert output.data.quantities == saved.data.quantities
+    assert output.data.claims is None
+    assert output.meta == summaries
+    assert output.success is False
+    assert f"Failed circular {circular.circularId} [claims]: {error}" in caplog.text
+
+
+@pytest.mark.parametrize("error", [AttributeError("Programming error"), ValueError("Invalid configuration")])
+def test_extract_claims_propagates_unexpected_errors(minibench1, error):
+    """Unexpected extraction errors propagate instead of becoming failed outputs."""
+    circular = minibench1[0].model_copy(update={"body": "z = 0.1."})
+    parser = Mock(spec=Parser)
+    parser.extract_claims.side_effect = error
+
+    with pytest.raises(type(error)) as raised:
+        claims_module._extract_claims(circular, parser, quantity_output=saved_quantities(circular))
+
+    assert raised.value is error
+
+
+def test_extract_claims_preserves_quantity_associations_as_indices(minibench1):
+    """Indexing preserves shared and repeated associations and unassigned data."""
+    circular = minibench1[0].model_copy(update={"body": "Redshifts: 0.1, 0.2, 0.3."})
+    saved = saved_quantities(circular)
+    quantities = [redshift(0, text) for text in ("0.1", "0.2", "0.3")]
+    saved.data.quantities = quantities
+    extracted = [
+        claims.Claim[reported.Quantity](
+            subject=claims.Subject(id="burst", aliases=["Example"]),
+            propositions=[claims.Proposition(statement=claims.Class(name=claims.SciClass.GRB))],
+            quantities=[quantities[1], quantities[0], quantities[1]],
+        ),
+        claims.Claim[reported.Quantity](
+            subject=claims.Subject(id="host"), propositions=[], quantities=[quantities[0]],
+        ),
+    ]
+    parser = Mock(spec=Parser)
+    parser.extract_claims.return_value = extracted
+
+    output = claims_module._extract_claims(circular, parser, quantity_output=saved)
+
+    assert [claim.quantities for claim in output.data.claims] == [(1, 0, 1), (0,)]
+    assert [claim.subject for claim in output.data.claims] == [claim.subject for claim in extracted]
+    assert [claim.propositions for claim in output.data.claims] == [claim.propositions for claim in extracted]
+    assert output.data.quantities == quantities
+    assert output.success is True
+
+
+def test_empty_claims_count_as_success():
+    """Empty completed stages represent a successful extraction."""
+    output = claims_module.ClaimsOutput(data=claims_module.ClaimsData(
+        circularId=1, segments=[], quantities=[], claims=[],
+    ))
+
+    assert output.success is True
+
+
+@pytest.mark.parametrize("missing_stage", ["segments", "quantities", "claims"])
+def test_missing_claim_stages_count_as_failure(missing_stage):
+    """Each stage must be present for claims extraction to count as complete."""
+    data = {"circularId": 1, "segments": [], "quantities": [], "claims": []}
+    data[missing_stage] = None
+    output = claims_module.ClaimsOutput(data=claims_module.ClaimsData(**data))
+
+    assert output.success is False
+
+
 def test_lines_with_manifest_selects_in_manifest_order(tmp_path, config_path, minimanifest, monkeypatch):
     """Dry output contains only manifest circulars in manifest order."""
     monkeypatch.delenv("LLM_API_KEY", raising=False)
@@ -546,7 +819,7 @@ def test_quantities_without_stage_configuration_does_not_start_jobs(tmp_path, co
     assert not output.exists()
 
 
-@pytest.mark.parametrize("command", ["lines", "quantities"])
+@pytest.mark.parametrize("command", ["lines", "quantities", "claims"])
 def test_missing_api_key_is_a_cli_error(command, tmp_path, config_path, monkeypatch):
     """A paid run reports missing credentials before creating an output file."""
     monkeypatch.delenv("LLM_API_KEY", raising=False)
@@ -715,6 +988,257 @@ def test_quantities_does_not_overwrite_saved_lines(tmp_path, config_path, minibe
     assert result.exit_code != 0
     assert "--output must differ from input files" in result.output
     assert lines_path.read_text() == original
+
+
+def test_claims_without_manifest_uses_source_order(config_path, minibench1, minibench2, monkeypatch):
+    """Dry claims output contains all source circulars in source order."""
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.setattr(claims_module, "sleep_exp", lambda: None)
+
+    result = CliRunner().invoke(main, [
+        "claims", "--dry", "--config", str(config_path),
+        str(FIXTURES / "minibench2.jsonl"), str(FIXTURES / "minibench1.jsonl"),
+    ])
+
+    assert result.exit_code == 0, result.output
+    rows = [json.loads(row) for row in result.stdout.splitlines()]
+    assert [row["data"]["circularId"] for row in rows] == [
+        circular.circularId for circular in minibench2 + minibench1
+    ]
+    assert all(row["meta"] == [] for row in rows)
+    assert all(row["data"][stage] is None for row in rows for stage in ("segments", "quantities", "claims"))
+
+
+def test_claims_without_stage_configuration_does_not_start_jobs(tmp_path, config_path, monkeypatch):
+    """A missing claims stage fails before any circular callback runs."""
+    config = tmp_path / "config.json"
+    settings = json.loads(config_path.read_text())
+    settings["claims"] = None
+    config.write_text(json.dumps(settings))
+    output = tmp_path / "output.jsonl"
+    callback = Mock(side_effect=AssertionError("A circular was processed"))
+    monkeypatch.setattr(claims_module, "_dry_claims", callback)
+
+    result = CliRunner().invoke(main, [
+        "claims", "--dry", "--config", str(config), "--output", str(output),
+        str(FIXTURES / "minibench1.jsonl"),
+    ])
+
+    assert result.exit_code != 0
+    assert "Claims extraction is not configured" in result.output
+    callback.assert_not_called()
+    assert not output.exists()
+
+
+def test_claims_reuses_available_quantities_and_extracts_missing_ones(
+    tmp_path, config_path, minibench1, monkeypatch,
+):
+    """The CLI passes saved quantities by ID and leaves gaps for fresh extraction."""
+    chosen = [minibench1[1], minibench1[0]]
+    manifest = tmp_path / "manifest.jsonl"
+    manifest.write_text("".join(json.dumps({"circularId": c.circularId, "is_curated": False}) + "\n" for c in chosen))
+    quantities_path = tmp_path / "quantities.jsonl"
+    quantities_path.write_text(saved_quantities(chosen[0]).model_dump_json() + "\n")
+    calls = []
+
+    def extract(circular, parser, *, quantity_output):
+        calls.append((circular.circularId, quantity_output))
+        return claims_module.ClaimsOutput(data=claims_module.ClaimsData(
+            circularId=circular.circularId, segments=[], quantities=[], claims=[],
+        ))
+
+    monkeypatch.setattr(claims_module, "_extract_claims", extract)
+    result = CliRunner().invoke(main, [
+        "claims", "--config", str(config_path), "--manifest", str(manifest),
+        "--quantities-cache", str(quantities_path), "--batch-size", "1", str(FIXTURES / "minibench1.jsonl"),
+    ])
+
+    assert result.exit_code == 0, result.output
+    assert [json.loads(row)["data"]["circularId"] for row in result.stdout.splitlines()] == [
+        c.circularId for c in chosen
+    ]
+    assert calls[0][0] == chosen[0].circularId
+    assert calls[0][1].data == saved_quantities(chosen[0]).data
+    assert calls[1] == (chosen[1].circularId, None)
+
+
+def test_claims_uses_last_quantity_output(tmp_path, config_path, minibench1, monkeypatch):
+    """The last cached quantity output for an ID replaces earlier results."""
+    circular = minibench1[0]
+    source = tmp_path / "circulars.jsonl"
+    source.write_text(circular.model_dump_json() + "\n")
+    quantities_path = tmp_path / "quantities.jsonl"
+    failed = quantities_module.QuantitiesOutput(data=quantities_module.QuantitiesData(circularId=circular.circularId))
+    latest = saved_quantities(circular)
+    quantities_path.write_text(failed.model_dump_json() + "\n" + latest.model_dump_json() + "\n")
+    used = []
+
+    def extract(circular, parser, *, quantity_output):
+        used.append(quantity_output)
+        return claims_module.ClaimsOutput(data=claims_module.ClaimsData(
+            circularId=circular.circularId, segments=[], quantities=[], claims=[],
+        ))
+
+    monkeypatch.setattr(claims_module, "_extract_claims", extract)
+    result = CliRunner().invoke(main, [
+        "claims", "--config", str(config_path), "--quantities-cache", str(quantities_path), str(source),
+    ])
+
+    assert result.exit_code == 0, result.output
+    assert len(used) == 1
+    assert used[0].data == latest.data
+
+
+def test_claims_use_same_quantity_output_for_duplicated_circular_input(
+    tmp_path, config_path, minibench1, monkeypatch,
+):
+    """Repeated manifest entries reuse the same cached quantity output."""
+    circular = minibench1[0]
+    source = tmp_path / "circulars.jsonl"
+    source.write_text(circular.model_dump_json() + "\n")
+    manifest = tmp_path / "manifest.jsonl"
+    record = json.dumps({"circularId": circular.circularId, "is_curated": False}) + "\n"
+    manifest.write_text(record * 2)
+    quantities_path = tmp_path / "quantities.jsonl"
+    quantities_path.write_text(saved_quantities(circular).model_dump_json() + "\n")
+    used = []
+
+    def extract(circular, parser, *, quantity_output):
+        used.append(quantity_output)
+        return claims_module.ClaimsOutput(data=claims_module.ClaimsData(
+            circularId=circular.circularId, segments=[], quantities=[], claims=[],
+        ))
+
+    monkeypatch.setattr(claims_module, "_extract_claims", extract)
+    result = CliRunner().invoke(main, [
+        "claims", "--config", str(config_path), "--manifest", str(manifest),
+        "--quantities-cache", str(quantities_path), "--batch-size", "1", str(source),
+    ])
+
+    assert result.exit_code == 0, result.output
+    assert len(result.stdout.splitlines()) == 2
+    assert len(used) == 2
+    assert used[0] is used[1]
+
+
+def test_claims_does_not_overwrite_saved_quantities(tmp_path, config_path, minibench1):
+    """An output path cannot replace the quantity results used as input."""
+    quantities_path = tmp_path / "quantities.jsonl"
+    original = saved_quantities(minibench1[0]).model_dump_json() + "\n"
+    quantities_path.write_text(original)
+
+    result = CliRunner().invoke(main, [
+        "claims", "--dry", "--config", str(config_path), "--quantities-cache", str(quantities_path),
+        "--output", str(quantities_path), str(FIXTURES / "minibench1.jsonl"),
+    ])
+
+    assert result.exit_code != 0
+    assert "--output must differ from input files" in result.output
+    assert quantities_path.read_text() == original
+
+
+def test_claims_accepts_complete_saved_quantities_without_upstream_configuration(
+    tmp_path, config_path, minibench1, monkeypatch,
+):
+    """Complete selected coverage makes both upstream stages optional."""
+    circular = minibench1[0]
+    config = tmp_path / "config.json"
+    settings = json.loads(config_path.read_text())
+    settings["lines"] = None
+    settings["quantities"] = None
+    config.write_text(json.dumps(settings))
+    manifest = tmp_path / "manifest.jsonl"
+    manifest.write_text(json.dumps({"circularId": circular.circularId, "is_curated": False}) + "\n")
+    quantities_path = tmp_path / "quantities.jsonl"
+    quantities_path.write_text(saved_quantities(circular).model_dump_json() + "\n")
+    callback = Mock(side_effect=lambda c, parser, *, quantity_output: claims_module.ClaimsOutput(
+        data=claims_module.ClaimsData(circularId=c.circularId, segments=[], quantities=[], claims=[]),
+    ))
+    monkeypatch.setattr(claims_module, "_extract_claims", callback)
+
+    result = CliRunner().invoke(main, [
+        "claims", "--config", str(config), "--manifest", str(manifest),
+        "--quantities-cache", str(quantities_path), str(FIXTURES / "minibench1.jsonl"),
+    ])
+
+    assert result.exit_code == 0, result.output
+    callback.assert_called_once()
+    assert callback.call_args.args[0].circularId == circular.circularId
+    assert callback.call_args.kwargs["quantity_output"].data == saved_quantities(circular).data
+    assert [json.loads(row)["data"]["circularId"] for row in result.stdout.splitlines()] == [circular.circularId]
+
+
+@pytest.mark.parametrize("stage, message", [
+    ("lines", "Line annotation is not configured"),
+    ("quantities", "Quantity extraction is not configured"),
+])
+def test_claims_requires_upstream_configuration_for_missing_saved_quantities(
+    tmp_path, config_path, minibench1, monkeypatch, stage, message,
+):
+    """Missing cached quantities require both upstream stages before jobs start."""
+    config = tmp_path / "config.json"
+    settings = json.loads(config_path.read_text())
+    settings[stage] = None
+    config.write_text(json.dumps(settings))
+    quantities_path = tmp_path / "quantities.jsonl"
+    quantities_path.write_text(saved_quantities(minibench1[0]).model_dump_json() + "\n")
+    output = tmp_path / "output.jsonl"
+    callback = Mock(side_effect=AssertionError("A circular was processed"))
+    monkeypatch.setattr(claims_module, "_dry_claims", callback)
+
+    result = CliRunner().invoke(main, [
+        "claims", "--dry", "--config", str(config), "--quantities-cache", str(quantities_path),
+        "--output", str(output), str(FIXTURES / "minibench1.jsonl"),
+    ])
+
+    missing = sorted(c.circularId for c in minibench1[1:])
+    assert result.exit_code != 0
+    assert f"{message} for circulars {missing}." in result.output
+    callback.assert_not_called()
+    assert not output.exists()
+
+
+def test_claims_propagates_failed_cached_quantities_and_continues(
+    tmp_path, config_path, minibench1, monkeypatch,
+):
+    """A cached failure is passed through, emitted, and reflected in exit status."""
+    chosen = minibench1[:2]
+    source = tmp_path / "circulars.jsonl"
+    source.write_text("".join(c.model_dump_json() + "\n" for c in chosen))
+    config = tmp_path / "config.json"
+    settings = json.loads(config_path.read_text())
+    settings["lines"] = None
+    settings["quantities"] = None
+    config.write_text(json.dumps(settings))
+    failed = quantities_module.QuantitiesOutput(data=quantities_module.QuantitiesData(
+        circularId=chosen[0].circularId,
+    ))
+    saved = saved_quantities(chosen[1])
+    quantities_path = tmp_path / "quantities.jsonl"
+    quantities_path.write_text(failed.model_dump_json() + "\n" + saved.model_dump_json() + "\n")
+    used = []
+
+    def extract(circular, parser, *, quantity_output):
+        used.append(quantity_output)
+        return claims_module.ClaimsOutput(data=claims_module.ClaimsData(
+            circularId=circular.circularId,
+            segments=quantity_output.data.segments,
+            quantities=quantity_output.data.quantities,
+            claims=[] if quantity_output.success else None,
+        ))
+
+    monkeypatch.setattr(claims_module, "_extract_claims", extract)
+    result = CliRunner().invoke(main, [
+        "claims", "--config", str(config), "--quantities-cache", str(quantities_path),
+        "--batch-size", "1", str(source),
+    ])
+
+    assert result.exit_code == 1, result.output
+    assert [entry.data for entry in used] == [failed.data, saved.data]
+    rows = [json.loads(row) for row in result.stdout.splitlines()]
+    assert [row["data"]["circularId"] for row in rows] == [c.circularId for c in chosen]
+    assert rows[0]["data"]["claims"] is None
+    assert rows[1]["data"]["claims"] == []
 
 
 def test_emits_contiguous_prefix_before_next_completion(minibench1, minibench2, monkeypatch):

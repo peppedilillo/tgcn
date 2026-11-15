@@ -1,0 +1,86 @@
+from openai import APIError
+from pydantic import StrictInt
+
+from gcn_circular_parser import Circular, Parser
+from gcn_circular_parser.claims import Claim
+from gcn_circular_parser.llm import ModelOutputError
+
+from . import Output, logger, sleep_exp
+from .quantities import _extract_quantities, QuantitiesData, QuantitiesOutput
+
+
+class ClaimsData(QuantitiesData):
+    """Segments, reported quantities, and indexed claims for one circular."""
+
+    claims: list[Claim[StrictInt]] | None = None
+
+
+class ClaimsOutput(Output):
+    """One JSONL output record from the claims command."""
+
+    data: ClaimsData
+
+    @property
+    def success(self) -> bool:
+        """Whether all extraction stages completed."""
+        return (
+            self.data.segments is not None
+            and self.data.quantities is not None
+            and self.data.claims is not None
+        )
+
+
+class DryClaimsOutput(ClaimsOutput):
+    """A completed dry run without model calls or extracted claims."""
+
+    @property
+    def success(self) -> bool:
+        """The dry run completed without needing extracted claims."""
+        return True
+
+
+def _dry_claims(circular: Circular) -> DryClaimsOutput:
+    """Record a circular without calling a model."""
+    sleep_exp()
+    return DryClaimsOutput(data=ClaimsData(circularId=circular.circularId))
+
+
+def _extract_claims(
+    circular: Circular,
+    parser: Parser,
+    *,
+    quantity_output: QuantitiesOutput | None = None,
+) -> ClaimsOutput:
+    """Extract indexed claims from supplied or newly extracted quantities.
+
+    Failed quantity output is retained without making a claims call. Metadata
+    includes only calls performed during this run.
+    """
+    meta = []
+    if quantity_output is None:
+        quantity_output = _extract_quantities(circular, parser)
+        meta = quantity_output.meta
+
+    segments = quantity_output.data.segments
+    quantities = quantity_output.data.quantities
+    data = ClaimsData(circularId=circular.circularId, segments=segments, quantities=quantities)
+    if segments is None or quantities is None:
+        return ClaimsOutput(meta=meta, data=data)
+
+    try:
+        extracted = parser.extract_claims(circular, segments=segments, quantities=quantities, on_call=meta.append)
+        data.claims = [
+            Claim[StrictInt](
+                subject=claim.subject,
+                propositions=claim.propositions,
+                # if we have multiple, equal quantities, claims will index only the
+                # first this shouldn't be a problem since reported quantities are
+                # deduped.
+                quantities=[quantities.index(quantity) for quantity in claim.quantities],
+            )
+            for claim in extracted
+        ]
+    except (APIError, ModelOutputError) as error:
+        logger.error("Failed circular %s [claims]: %s", circular.circularId, error)
+
+    return ClaimsOutput(meta=meta, data=data)
