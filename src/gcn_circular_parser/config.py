@@ -15,6 +15,10 @@ from pydantic import model_validator
 type Api = Literal["responses", "decisions"]
 
 
+class MissingAPIKeyError(ValueError):
+    """No API key was supplied to the parser or set in the environment."""
+
+
 class RequestSettings(BaseModel):
     """API selection and complete provider parameters for one attempt."""
 
@@ -78,5 +82,8 @@ def get_api_key() -> str:
     """Read the API key from LLM_API_KEY, with a setup hint if missing."""
     value = os.getenv("LLM_API_KEY", "").strip()
     if not value:
-        raise ValueError("No API key provided. Pass api_key to Parser or set it with " "export LLM_API_KEY='your-key'.")
+        raise MissingAPIKeyError(
+            "No API key provided. Pass api_key to Parser or set it with "
+            "export LLM_API_KEY='your-key'."
+        )
     return value

@@ -4,7 +4,7 @@ from pysbd.utils import TextSpan
 import pytest
 
 from gcn_circular_parser import segmenter
-from gcn_circular_parser.segmenter import AnnotatedLine
+from gcn_circular_parser.segmenter import AnnotatedLine, SegmenterError
 from gcn_circular_parser.segmenter import segment_lines
 
 
@@ -17,6 +17,14 @@ def source_segments(body, kinds=None):
     kinds = kinds or ["other"] * len(values)
     lines = [AnnotatedLine(id=index, value=value, kind=kinds[index]) for index, value in enumerate(values)]
     return segment_lines(body, lines)
+
+
+def test_rejects_annotations_for_an_old_body():
+    """A changed source line is identified separately from segmentation errors."""
+    lines = [AnnotatedLine(id=0, value="Old text", kind="other")]
+
+    with pytest.raises(SegmenterError, match="original circular body"):
+        segment_lines("New text", lines)
 
 
 def test_uses_astronomy_abbreviations():
@@ -173,5 +181,5 @@ def test_author_and_table_groups_keep_original_line_boundaries():
 def test_rejects_sentence_spans_that_omit_non_whitespace(monkeypatch):
     monkeypatch.setattr(segmenter.pysbd.Segmenter, "segment", lambda self, text: [TextSpan("First.", 0, 6)])
 
-    with pytest.raises(ValueError, match="omit non-whitespace"):
+    with pytest.raises(SegmenterError, match="omit non-whitespace"):
         source_segments("First. Lost.")

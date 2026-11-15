@@ -131,7 +131,7 @@ The `parameters` map defines extra request parameters, check the provider model 
 
 ## Benchmarks
 
-*These examples are stale and will be reworked in next iteration:*
+*These examples are stale and will be reworked in next iterations:*
 ```sh
 # Collect a sample, or every circular in a range (end excluded)
 uv run collect > sample.jsonl

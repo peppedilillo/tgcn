@@ -34,6 +34,10 @@ class AnnotatedLine(Line):
     kind: LineKind
 
 
+class SegmenterError(ValueError):
+    """Line annotations or sentence spans cannot form valid segments."""
+
+
 class Segment(BaseModel):
     id: Annotated[StrictInt, Field(ge=0)]
     value: str
@@ -91,7 +95,7 @@ class _Segmenter(pysbd.Segmenter):
         for sentence in super().segment("".join(characters)):
             start, end = sentence.start, sentence.end
             if not cursor <= start <= end <= len(text) or text[cursor:start].strip():
-                raise ValueError("Sentence spans overlap, are out of order, or omit non-whitespace text")
+                raise SegmenterError("Sentence spans overlap, are out of order, or omit non-whitespace text")
             while start < end and text[start].isspace():
                 start += 1
             while end > start and text[end - 1].isspace():
@@ -100,7 +104,7 @@ class _Segmenter(pysbd.Segmenter):
                 spans.append((start, end))
             cursor = sentence.end
         if text[cursor:].strip():
-            raise ValueError("Sentence spans omit non-whitespace text at the end of a paragraph")
+            raise SegmenterError("Sentence spans omit non-whitespace text at the end of a paragraph")
         return spans
 
 
@@ -118,10 +122,11 @@ def segment_lines(body: str, lines: list[AnnotatedLine]) -> list[Segment]:
         Ordered segments with original-body character spans.
 
     Raises:
-        ValueError: Annotations differ from the body or sentence spans lose text.
+        SegmenterError: Annotations differ from the body, or sentence spans
+            overlap, are out of order, or omit non-whitespace text.
     """
     if [(line.id, line.value) for line in lines] != list(enumerate(body.splitlines())):
-        raise ValueError("Annotated lines must match the original circular body")
+        raise SegmenterError("Annotated lines must match the original circular body")
 
     positions = []
     offset = 0

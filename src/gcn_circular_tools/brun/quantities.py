@@ -1,0 +1,83 @@
+from openai import APIError
+from pydantic import BaseModel
+
+from gcn_circular_parser import Circular, Parser, reported, segmenter
+from gcn_circular_parser.llm import ModelOutputError
+from gcn_circular_parser.segmenter import Segment, SegmenterError
+
+from . import Output, logger, sleep_exp
+from .lines import _annotate_lines, LinesOutput
+
+
+class QuantitiesData(BaseModel):
+    """Segments and reported quantities for one circular."""
+
+    circularId: int
+    segments: list[Segment] | None = None
+    quantities: list[reported.Quantity] | None = None
+
+
+class QuantitiesOutput(Output):
+    """One JSONL output record from the quantities command."""
+
+    data: QuantitiesData
+
+    @property
+    def success(self) -> bool:
+        """Whether segmentation and quantity extraction completed."""
+        return self.data.segments is not None and self.data.quantities is not None
+
+
+class DryQuantitiesOutput(QuantitiesOutput):
+    """A completed dry run without model calls or extracted quantities."""
+
+    @property
+    def success(self) -> bool:
+        """The dry run completed without needing extracted quantities."""
+        return True
+
+
+def _dry_quantities(circular: Circular) -> DryQuantitiesOutput:
+    """Record a circular without calling a model."""
+    sleep_exp()
+    return DryQuantitiesOutput(data=QuantitiesData(circularId=circular.circularId))
+
+
+def _extract_quantities(
+    circular: Circular,
+    parser: Parser,
+    *,
+    line_output: LinesOutput | None = None,
+) -> QuantitiesOutput:
+    """Extract quantities from supplied line output or newly annotated lines.
+
+    If a failed line output is passed in, no LLM call is performed, and a failed
+    quantity output is passed out."""
+    meta = []
+    if line_output is None:
+        # the user is not passing in precomputed annotated lines
+        line_output = _annotate_lines(circular, parser)
+        meta = line_output.meta
+    if line_output.data.lines is None:
+        # the user has passed a failed precomputed lines or we just failed annotations
+        return QuantitiesOutput(meta=meta, data=QuantitiesData(circularId=circular.circularId))
+
+    try:
+        segments = segmenter.segment_lines(circular.body, line_output.data.lines)
+    except SegmenterError as error:
+        logger.error("Failed circular %s [segmentation]: %s", circular.circularId, error)
+        return QuantitiesOutput(meta=meta, data=QuantitiesData(circularId=circular.circularId))
+    try:
+        quantities = parser.extract_quantities(circular, segments=segments, on_call=meta.append)
+    except (APIError, ModelOutputError) as error:
+        logger.error("Failed circular %s [quantities]: %s", circular.circularId, error)
+        quantities = None
+
+    return QuantitiesOutput(
+        meta=meta,
+        data=QuantitiesData(
+            circularId=circular.circularId,
+            segments=segments,
+            quantities=quantities,
+        ),
+    )
