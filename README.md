@@ -12,11 +12,11 @@ uv sync
 
 # install notebooks and tool dependencies
 uv sync --extra tools
-# install rich for pretty reprs
+# install rich for pretty reprs in shell
 uv sync --extra pretty
 # alternatively install all extra deps
 uv sync --all-extras
-# pip equivalent to the above:
+# pip-equivalent to the above:
 # python -m pip install -e ".[tools,display]" --group dev
 ```
 
@@ -32,13 +32,16 @@ uv run --extra tools pytest
 Running the parser requires you define an environment variable `LLM_API_KEY` and set it to your provider API key.
 
 ### One-line test
-Fill in your open router API key and run the following command to check everything it's working:
+
+The following command should be enough to check everything is working:
 
 ```sh
 LLM_API_KEY=your-openrouter-api-key-here \
     uv run python -c "from gcn_circular_parser import *; print(Parser().parse(Circular.from_web(44430)).to_json())" | \
     jq '.' -
 ```
+
+For real use, avoid typing the key directly into a command saved in shell history.
 
 ### Workflow
 

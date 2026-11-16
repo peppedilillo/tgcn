@@ -17,10 +17,12 @@ def decimal_repr(value: Decimal) -> str:
 
 
 def enum_repr(value: Enum) -> str:
+    """Display an enum's class and member name."""
     return f"{type(value).__name__}.{value.name}"
 
 
 def _value_repr(value: object) -> str:
+    """Format a value using compact decimal, enum, and timezone previews."""
     if value is Ellipsis:
         return "..."
     if isinstance(value, Decimal):
@@ -34,6 +36,7 @@ def _value_repr(value: object) -> str:
 
 @cache
 def _policies():
+    """Return the expanded fields and display units for each model type."""
     # Resolve types only when rendering, after the model modules have loaded.
     from . import claims
     from . import normalized as n
@@ -71,6 +74,7 @@ def _policies():
 
 
 def _display_fields(items, model_type: type):
+    """Yield nonempty fields, abbreviating details and adding display units."""
     expanded, units = _policies()
     visible = expanded.get(model_type)
     for name, item in items:
@@ -85,6 +89,7 @@ def _display_fields(items, model_type: type):
 
 
 def _compact(value: object, items, model_type: type | None = None) -> str:
+    """Build a compact model repr from its display fields."""
     model_type = model_type or type(value)
     parts = [f"{name}={_value_repr(item)}" for name, item in _display_fields(items, model_type)]
     return f"{model_type.__name__}({', '.join(parts)})"
@@ -94,13 +99,16 @@ class _ReprText:
     """Keep scalar formatting intact while Rich lays out surrounding objects."""
 
     def __init__(self, value: object):
+        """Store a value for custom scalar formatting in Rich."""
         self.value = value
 
     def __repr__(self) -> str:
+        """Return the wrapped value's compact preview."""
         return _value_repr(self.value)
 
 
 def _rich_value(value: object):
+    """Wrap custom scalars for Rich, including those inside sequences."""
     if value is Ellipsis or isinstance(value, (Decimal, Enum, tzinfo)):
         return _ReprText(value)
     if isinstance(value, list):
@@ -111,11 +119,13 @@ def _rich_value(value: object):
 
 
 def _rich_fields(items, model_type: type):
+    """Yield display fields with values prepared for Rich."""
     for name, value in _display_fields(items, model_type):
         yield name, _rich_value(value)
 
 
 def model_repr(value: BaseModel) -> str:
+    """Return a compact model repr, keeping Pydantic's repr for subjects."""
     from . import claims
 
     if isinstance(value, claims.Subject):
@@ -125,6 +135,7 @@ def model_repr(value: BaseModel) -> str:
 
 
 def model_str(value: BaseModel) -> str:
+    """Return a compact model string, keeping Pydantic's str for subjects."""
     from . import claims
 
     if isinstance(value, claims.Subject):
@@ -133,10 +144,12 @@ def model_str(value: BaseModel) -> str:
 
 
 def parsed_repr(value) -> str:
+    """Display a parsed result with its claims."""
     return f"Parsed(claims={value.claims!r})"
 
 
 def model_rich_repr(value: BaseModel):
+    """Yield model fields for Rich to wrap and indent."""
     from . import claims
 
     if isinstance(value, claims.Subject):
@@ -147,4 +160,5 @@ def model_rich_repr(value: BaseModel):
 
 
 def parsed_rich_repr(value):
+    """Expose a parsed result's claims for Rich to wrap and indent."""
     yield "claims", value.claims
