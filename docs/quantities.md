@@ -7,6 +7,10 @@ information is represented by `None`. A non-detection is represented by an
 [`UpperLimit`](#gcn_circular_parser.normalized.UpperLimit), which wraps the
 measurement describing the limit.
 
+Uncertainty bounds use the associated measurement's unit. An `Uncertainty`
+stores only its upper and lower bounds; inspect the measurement's `.unit`
+to interpret them.
+
 
 ## Core types
 
@@ -148,6 +152,12 @@ measurement describing the limit.
       heading_level: 3
       show_source: true
 
+::: gcn_circular_parser.normalized.TimeDuration
+    options:
+      show_root_heading: true
+      heading_level: 3
+      show_source: true
+
 ::: gcn_circular_parser.normalized.TimeInterval
     options:
       show_root_heading: true
@@ -159,6 +169,12 @@ measurement describing the limit.
 ## Energy and frequency
 
 ::: gcn_circular_parser.normalized.EnergyBand
+    options:
+      show_root_heading: true
+      heading_level: 3
+      show_source: true
+
+::: gcn_circular_parser.normalized.Frequency
     options:
       show_root_heading: true
       heading_level: 3

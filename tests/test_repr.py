@@ -54,7 +54,7 @@ def test_nested_coordinates_are_abbreviated_without_mutation():
 def test_populated_details_are_named_but_absent_fields_are_omitted():
     """Collapsed details stay discoverable and do not resemble absent data."""
     value = normalized.normalize(magnitude(0, band="r"))
-    assert repr(value) == "Magnitude(value=20.1, band='r')"
+    assert repr(value) == "Magnitude(value=20.1, band='r', unit=UnitDimensionless.MAGNITUDE)"
     value = normalized.Magnitude(
         value=value.value,
         uncertainty=None,
@@ -79,7 +79,7 @@ def test_upper_limit_remains_explicit_in_list_repr():
     """A limit never looks like an ordinary detection or an inverted magnitude."""
     limit = normalized.normalize(magnitude(0, is_upper_limit=True))
 
-    assert repr([limit]) == "[UpperLimit(quantity=Magnitude(value=20.1))]"
+    assert repr([limit]) == "[UpperLimit(quantity=Magnitude(value=20.1, unit=UnitDimensionless.MAGNITUDE))]"
 
 
 def test_false_and_zero_fields_remain_visible():

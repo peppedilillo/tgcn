@@ -49,7 +49,7 @@ def test_integrated_flux_keeps_uncertainty_and_image_rms_distinct():
     result = normalized.normalize(quantity)
 
     assert result.value == Decimal("0.000157")
-    assert result.uncertainty == normalized.Uncertainty(upper=Decimal("0.000009"), lower=Decimal("0.000009"))
+    assert result.uncertainty == normalized.Uncertainty( upper=Decimal("0.000009"), lower=Decimal("0.000009"))
     assert result.rms == normalized.ImageRMS(value=Decimal("0.0000053"), unit=UnitRadioFlux.JANSKY_PER_BEAM)
     assert result.measurement == "integrated"
     assert result.unit == UnitRadioFlux.JANSKY
@@ -67,7 +67,7 @@ def test_shared_exponent_scales_errors_but_not_independent_rms():
     result = normalized.normalize(quantity)
 
     assert result.value == Decimal("0.000015")
-    assert result.uncertainty == normalized.Uncertainty(upper=Decimal("0.000003"), lower=Decimal("0.000002"))
+    assert result.uncertainty == normalized.Uncertainty( upper=Decimal("0.000003"), lower=Decimal("0.000002"))
     assert result.rms.value == Decimal("0.000004")
 
 
@@ -88,7 +88,7 @@ def test_inline_exponent_cannot_also_receive_shared_scale():
 def test_observing_frequency_normalizes_to_ghz(unit, value):
     quantity = radio_flux(frequency=reported.Frequency(value=token(value), unit=unit))
 
-    assert normalized.normalize(quantity).frequency == Decimal("97.5")
+    assert normalized.normalize(quantity).frequency.value == Decimal("97.5")
 
 
 def test_frequency_range_round_trips_without_inventing_center():
@@ -146,7 +146,7 @@ def test_benchmark_limit_preserves_sigma_and_midpoint(frequency, value):
 
     assert isinstance(result, normalized.UpperLimit)
     assert result.quantity.value == Decimal(value) * Decimal("1e-6")
-    assert result.quantity.frequency == Decimal(frequency)
+    assert result.quantity.frequency.value == Decimal(frequency)
     assert result.quantity.confidence == normalized.Confidence(kind="sigma", value=Decimal("3"))
     assert result.quantity.time == normalized.normalize(event_time(0)).value
     assert result.quantity.time_role == "midpoint"
@@ -173,6 +173,6 @@ def test_radio_preview_exposes_frequency_unit_and_measurement():
         )
     )
 
-    assert "frequency=6" in repr(result)
+    assert "frequency=Frequency(value=6, unit=UnitFrequency.GIGAHERTZ)" in repr(result)
     assert "JANSKY_PER_BEAM" in repr(result)
     assert "measurement='peak'" in repr(result)

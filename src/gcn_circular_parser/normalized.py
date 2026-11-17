@@ -30,8 +30,25 @@ from .units import energy_to_kev
 from .units import frequency_to_ghz
 from .units import radio_flux_to_jy
 from .units import time_to_second
+from .units import UnitTime, UnitAngle, UnitEnergy, UnitFrequency, UnitFluence, UnitDimensionless
 from .units import UnitFlux
 from .units import UnitRadioFlux
+
+
+class _Model(BaseModel):
+    """An immutable normalized value with standard Pydantic interfaces."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    __repr__ = model_repr
+    __str__ = model_str
+    __rich_repr__ = model_rich_repr
+
+
+
+def _require_finite(value: Decimal, name: str) -> None:
+    if not value.is_finite():
+        raise ValueError(f"{name} must be finite.")
 
 
 def _read_timezone(value: object) -> tzinfo:
@@ -53,50 +70,175 @@ def _write_timezone(value: tzinfo) -> int:
     return offset // timedelta(seconds=1)
 
 
+class SkyPosition(_Model):
+    """Equatorial coordinates in decimal degrees and an unspecified frame."""
+
+    ra: Decimal
+    dec: Decimal
+    unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
+
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
+        _require_finite(self.ra, "Right ascension")
+        _require_finite(self.dec, "Declination")
+        if not 0 <= self.ra < 360:
+            raise ValueError("Right ascension must be between 0 inclusive and 360 exclusive.")
+        if not -90 <= self.dec <= 90:
+            raise ValueError("Declination must be between -90 and 90.")
+        return self
+
+
+class Point(_Model):
+    """A point-like sky region."""
+
+    type: Literal["Point"] = "Point"
+
+    position: SkyPosition
+
+
+class Circle(_Model):
+    """A circular sky region around a center position with a radius expressed in
+    degrees."""
+
+    type: Literal["Circle"] = "Circle"
+
+    position: SkyPosition
+    radius: Decimal
+    unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
+
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
+        _require_finite(self.radius, "Circle radius")
+        if not 0 < self.radius <= 180:
+            raise ValueError("Circle radius must be greater than 0 and at most 180 degrees.")
+        return self
+
+
+class Rectangle(_Model):
+    """An equatorial, coordinate-aligned, rectangular region.
+
+    Offsets are non-negative magnitudes in degrees of RA or declination,
+    not sky-projected distances. Minus offsets subtract from the corresponding
+    coordinate; plus offsets add to it. RA offsets are retained without wrapping."""
+
+    type: Literal["Rectangle"] = "Rectangle"
+
+    position: SkyPosition
+    ra_minus: Decimal
+    ra_plus: Decimal
+    dec_minus: Decimal
+    dec_plus: Decimal
+    unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
+
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
+        for name, value in (
+            ("RA minus offset", self.ra_minus),
+            ("RA plus offset", self.ra_plus),
+            ("declination minus offset", self.dec_minus),
+            ("declination plus offset", self.dec_plus),
+        ):
+            _require_finite(value, name)
+            if value < 0:
+                raise ValueError(f"{name} must be non-negative.")
+        return self
+
+
+class Ellipse(_Model):
+    """An elliptical region with semi-axis lengths expressed in degrees and optional
+    orientation.
+
+    Orientation is the semi-major axis angle from north through east in
+    [0, 180) degrees. None means the orientation was not reported.
+    """
+
+    type: Literal["Ellipse"] = "Ellipse"
+
+    position: SkyPosition
+    semi_major: Decimal
+    semi_minor: Decimal
+    orientation: Decimal | None
+    unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
+
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
+        _require_finite(self.semi_major, "Ellipse semi-major axis")
+        _require_finite(self.semi_minor, "Ellipse semi-minor axis")
+        if self.semi_major <= 0 or self.semi_minor <= 0:
+            raise ValueError("Ellipse axes must be greater than 0.")
+        if self.semi_major < self.semi_minor:
+            raise ValueError("Ellipse semi-major axis must not be smaller than its semi-minor axis.")
+        if self.orientation is not None:
+            _require_finite(self.orientation, "Ellipse orientation")
+            if not 0 <= self.orientation < 180:
+                raise ValueError("Ellipse orientation must be between 0 inclusive and 180 exclusive.")
+        return self
+
+
+class Polygon(_Model):
+    """A closed, polygonal sky region expressed as a sequence of vertices. The center
+    is retained only when reported in the circular body; it is not a computed centroid.
+    """
+
+    type: Literal["Polygon"] = "Polygon"
+
+    vertices: tuple[SkyPosition, ...]
+    center: SkyPosition | None
+
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
+        if len(self.vertices) < 3:
+            raise ValueError("Polygon requires at least three vertices.")
+        return self
+
+
+class Annulus(_Model):
+    """A donut-shaped region between inner and outer angular radii, expressed in
+    degrees around a center position."""
+
+    type: Literal["Annulus"] = "Annulus"
+
+    center: SkyPosition
+    inner_radius: Decimal
+    outer_radius: Decimal
+    unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
+
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
+        _require_finite(self.inner_radius, "Annulus inner radius")
+        _require_finite(self.outer_radius, "Annulus outer radius")
+        if self.inner_radius < 0:
+            raise ValueError("Annulus inner radius must be non-negative.")
+        if self.inner_radius >= self.outer_radius:
+            raise ValueError("Annulus outer radius must be greater than its inner radius.")
+        if self.outer_radius > 180:
+            raise ValueError("Annulus outer radius must be at most 180 degrees.")
+        return self
+
+
+type Geometry = Annotated[
+    Point |
+    Circle |
+    Rectangle |
+    Ellipse |
+    Polygon |
+    Annulus,
+    Field(discriminator="type")
+]
+"""A one-of type representing the supported sky region geometries."""
+
+
+# fmt: off
+type Time = Annotated[TimePoint | TimeRelative, Field(discriminator="type")]
+"""A one-of type representing a point in time or the time elapsed from a reference."""
+# fmt: on
+
+
 _TimeZone = Annotated[
     tzinfo,
     BeforeValidator(_read_timezone, json_schema_input_type=int),
     PlainSerializer(_write_timezone, return_type=int, when_used="json"),
 ]
-
-
-class _Model(BaseModel):
-    """An immutable normalized value with standard Pydantic interfaces."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    __repr__ = model_repr
-    __str__ = model_str
-    __rich_repr__ = model_rich_repr
-
-
-class Uncertainty(_Model):
-    """An asymmetric uncertainty associated with a value."""
-
-    upper: Decimal
-    lower: Decimal
-
-
-class Confidence(_Model):
-    """A confidence level associated to an uncertainty. Expressed either as a
-    percentage (90% C.L.) or as sigma level."""
-
-    kind: Literal["percent", "sigma"]
-    value: Decimal
-
-
-class EnergyBand(_Model):
-    """An energy band in keV."""
-
-    start: Decimal | None = None
-    end: Decimal | None = None
-
-    @model_validator(mode="after")
-    def check_fields(self) -> Self:
-        if self.start is None and self.end is None:
-            raise ValueError("Energy band requires at least one boundary.")
-        return self
-
 
 class TimePoint(_Model):
     """A date, a clock time or a complete timestamp, with optional timezone and
@@ -141,6 +283,182 @@ class TimePoint(_Model):
         return self
 
 
+class TimeDuration(_Model):
+    """An elapsed length of time in seconds."""
+
+    value: Decimal
+    unit: Literal[UnitTime.SECOND] = UnitTime.SECOND
+
+
+class TimeInterval(_Model):
+    """A time interval with a known start, end, or both."""
+
+    start: Time | None = None
+    end: Time | None = None
+
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
+        if self.start is None and self.end is None:
+            raise ValueError("Time bounds require at least one boundary.")
+        return self
+
+
+class TimeRelative(_Model):
+    """A signed offset in seconds from an optional reference.
+
+    Positive offsets are after the reference; negative offsets are before it.
+    Months and years use the following fixed Julian conversion: one month is assumed to
+    last `2.6298e6` seconds, one year is assumed to last `3.15576e7` seconds.
+    """
+
+    type: Literal["TimeRelative"] = "TimeRelative"
+
+    offset: Decimal
+    t0: TimePoint | None = None
+    unit: Literal[UnitTime.SECOND] = UnitTime.SECOND
+
+
+class EnergyBand(_Model):
+    """An energy band, in keV."""
+
+    start: Decimal | None = None
+    end: Decimal | None = None
+    unit: Literal[UnitEnergy.KILOELECTRONVOLT] = UnitEnergy.KILOELECTRONVOLT
+
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
+        if self.start is None and self.end is None:
+            raise ValueError("Energy band requires at least one boundary.")
+        return self
+
+
+class Frequency(_Model):
+    """An observing frequency in GHz."""
+
+    value: Decimal
+    unit: Literal[UnitFrequency.GIGAHERTZ] = UnitFrequency.GIGAHERTZ
+
+
+class FrequencyRange(_Model):
+    """Observing frequency boundaries in GHz."""
+
+    start: Decimal
+    end: Decimal
+    unit: Literal[UnitFrequency.GIGAHERTZ] = UnitFrequency.GIGAHERTZ
+
+
+class Uncertainty(_Model):
+    """Asymmetric uncertainty bounds in the associated quantity's unit."""
+
+    upper: Decimal
+    lower: Decimal
+
+
+class Confidence(_Model):
+    """A confidence level associated to an uncertainty. Expressed either as a
+    percentage (90% C.L.) or as sigma level."""
+
+    kind: Literal["percent", "sigma"]
+    value: Decimal
+
+
+def _validate_systematic_error(error: Decimal) -> None:
+    _require_finite(error, "Systematic error")
+    if error < 0:
+        raise ValueError("Systematic error must be non-negative.")
+
+
+class RadialSystematic(_Model):
+    """A separate radial systematic error in degrees and its confidence."""
+
+    type: Literal["RadialSystematic"] = "RadialSystematic"
+
+    error: Decimal
+    confidence: Confidence | None = None
+    unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
+
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
+        _validate_systematic_error(self.error)
+        return self
+
+
+class SystematicMixtureComponent(_Model):
+    """A Gaussian systematic component. The unit applies to error; weight is a
+    dimensionless fraction in (0, 1]."""
+
+    error: Decimal
+    weight: Decimal
+    unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
+
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
+        _validate_systematic_error(self.error)
+        _require_finite(self.weight, "Systematic component weight")
+        if not 0 < self.weight <= 1:
+            raise ValueError("Systematic component weight must be greater than 0 and at most 1.")
+        return self
+
+
+class SystematicMixture(_Model):
+    """Gaussian systematic components with their reported weights."""
+
+    type: Literal["SystematicMixture"] = "SystematicMixture"
+
+    components: tuple[SystematicMixtureComponent, ...]
+
+    @model_validator(mode="after")
+    def check_fields(self) -> Self:
+        if len(self.components) < 2:
+            raise ValueError("Systematic mixture requires at least two components.")
+        return self
+
+
+# fmt: on
+type Systematics = Annotated[
+    RadialSystematic |
+    SystematicMixture,
+    Field(discriminator="type")
+]
+"""A one-of type representing a systematic uncertainty associated with a quantity."""
+# fmt: off
+
+
+class ImageRMS(_Model):
+    """Radio image noise in Jy or Jy/beam, independent of source uncertainty."""
+
+    value: Decimal
+    unit: Literal[UnitRadioFlux.JANSKY, UnitRadioFlux.JANSKY_PER_BEAM]
+
+
+class Localization(_Model):
+    """A sky region with uncertainties."""
+
+    type: Literal["Localization"] = "Localization"
+
+    geometry: Geometry
+    """The sky region geometry."""
+
+    confidence: Confidence | None
+    """A confidence level."""
+
+    error_role: Literal["statistical", "systematic", "combined"] | None
+    """Qualifies the sky region uncertainty."""
+
+    systematics: Systematics | None = None
+    """Optional systematic associated to the measure."""
+
+    instruments: tuple[Instrument, ...]
+    """The instruments responsible for the measurement."""
+
+    reference: tuple[tuple[int, int], ...] = ()
+    """Spans of supporting text in the circular body.
+
+    Each pair contains a start and an exclusive end offset, counted in Python
+    characters. Spans are sorted and contain no duplicates.
+    """
+
+
 class DetectionTime(_Model):
     """Time for an event detection."""
 
@@ -160,7 +478,6 @@ class DetectionTime(_Model):
     """
 
 
-
 class _Duration(_Model):
     """Value and uncertainties in seconds, energies in keV."""
 
@@ -178,6 +495,9 @@ class _Duration(_Model):
     confidence: Confidence | None
     """A confidence level associated to the duration uncertainty."""
 
+    unit: Literal[UnitTime.SECOND] = UnitTime.SECOND
+    """Unit of measurement for the value."""
+
     instruments: tuple[Instrument, ...]
     """The instruments responsible for the measurement."""
 
@@ -187,7 +507,6 @@ class _Duration(_Model):
     Each pair contains a start and an exclusive end offset, counted in Python
     characters. Spans are sorted and contain no duplicates.
     """
-
 
 
 class T90(_Duration):
@@ -200,30 +519,6 @@ class T50(_Duration):
     """A transient T50 duration."""
 
     type: Literal["T50"] = "T50"
-
-
-class TimeRelative(_Model):
-    """A signed offset in seconds from an optional reference.
-
-    Positive offsets are after the reference; negative offsets are before it.
-    Months and years use the following fixed Julian conversion: one month is assumed to
-    last `2.6298e6` seconds, one year is assumed to last `3.15576e7` seconds.
-    """
-
-    type: Literal["TimeRelative"] = "TimeRelative"
-
-    offset: Decimal
-    t0: TimePoint | None = None
-
-
-# fmt: off
-type Time = Annotated[
-    TimePoint |
-    TimeRelative,
-    Field(discriminator="type")
-]
-"""A one-of type representing a point in time or the time elapsed from a reference."""
-# fmt: on
 
 
 class Magnitude(_Model):
@@ -254,6 +549,9 @@ class Magnitude(_Model):
     confidence: Confidence | None
     """The statistical confidence level associated with the detection."""
 
+    unit: Literal[UnitDimensionless.MAGNITUDE] = UnitDimensionless.MAGNITUDE
+    """Unit of measurement for the value."""
+
     instruments: tuple[Instrument, ...]
     """The instruments responsible for the measurement."""
 
@@ -271,7 +569,7 @@ class Redshift(_Model):
     type: Literal["Redshift"] = "Redshift"
 
     value: Decimal
-    """Dimensionless cosmological redshift."""
+    """A dimensionless cosmological redshift."""
 
     uncertainty: Uncertainty | None
     """Measurement uncertainty associated with the redshift value, if reported."""
@@ -279,6 +577,9 @@ class Redshift(_Model):
     method: Literal["spectroscopic", "photometric"] | None
     """Technique used to determine the redshift (e.g., spectral line fitting vs. 
     broadband SED modeling)."""
+
+    unit: Literal[UnitDimensionless.DIMENSIONLESS] = UnitDimensionless.DIMENSIONLESS
+    """Unit of measurement for the value."""
 
     instruments: tuple[Instrument, ...]
     """The instruments responsible for the measurement."""
@@ -303,33 +604,6 @@ class Redshift(_Model):
         return self.uncertainty.lower
 
 
-class TimeInterval(_Model):
-    """A time interval with a known start, end, or both."""
-
-    start: Time | None = None
-    end: Time | None = None
-
-    @model_validator(mode="after")
-    def check_fields(self) -> Self:
-        if self.start is None and self.end is None:
-            raise ValueError("Time bounds require at least one boundary.")
-        return self
-
-
-class FrequencyRange(_Model):
-    """Observing frequency boundaries in GHz."""
-
-    start: Decimal
-    end: Decimal
-
-
-class ImageRMS(_Model):
-    """Radio image noise in Jy or Jy/beam, independent of source uncertainty."""
-
-    value: Decimal
-    unit: Literal[UnitRadioFlux.JANSKY, UnitRadioFlux.JANSKY_PER_BEAM]
-
-
 class RadioFlux(_Model):
     """Radio flux density measurement of an astronomical source."""
 
@@ -338,9 +612,6 @@ class RadioFlux(_Model):
     value: Decimal
     """Measured radio flux density."""
 
-    unit: Literal[UnitRadioFlux.JANSKY, UnitRadioFlux.JANSKY_PER_BEAM]
-    """Physical unit of the flux density (Jansky or Jansky per beam)."""
-
     uncertainty: Uncertainty | None
     """Measurement uncertainty associated with the flux density, if reported."""
 
@@ -348,7 +619,7 @@ class RadioFlux(_Model):
     """Method used to extract the flux from the radio image (peak pixel brightness or 
     spatially integrated flux)."""
 
-    frequency: Decimal | FrequencyRange | None
+    frequency: Frequency | FrequencyRange | None
     """Observing frequency or frequency range, in GHz, if reported."""
 
     rms: ImageRMS | None
@@ -365,6 +636,9 @@ class RadioFlux(_Model):
     confidence: Confidence | None
     """Statistical confidence level or upper-limit significance of the measurement, 
     if reported."""
+
+    unit: Literal[UnitRadioFlux.JANSKY, UnitRadioFlux.JANSKY_PER_BEAM]
+    """Unit of measurement for the value."""
 
     instruments: tuple[Instrument, ...]
     """The instruments responsible for the measurement."""
@@ -386,10 +660,6 @@ class HEFlux(_Model):
     value: Decimal
     """Measured energy or photon flux."""
 
-    unit: UnitFlux
-    """Physical unit of the flux measurement (e.g., erg cm⁻² s⁻¹, photons cm⁻² s⁻¹ or 
-    mCrab)."""
-
     uncertainty: Uncertainty | None
     """Measurement uncertainty associated with the flux, if reported."""
 
@@ -404,7 +674,7 @@ class HEFlux(_Model):
     energy_band: EnergyBand | None
     """Spectral energy range over which the flux was integrated, if specified."""
 
-    integration_duration: Decimal | None
+    integration_duration: TimeDuration | None
     """Length of the time window over which the flux was integrated, in seconds."""
 
     integration_bounds: TimeInterval | None
@@ -412,6 +682,9 @@ class HEFlux(_Model):
 
     confidence: Confidence | None
     """Statistical confidence level of the measurement, if reported."""
+
+    unit: UnitFlux
+    """Unit of measurement for the value."""
 
     instruments: tuple[Instrument, ...]
     """The instruments responsible for the measurement."""
@@ -439,7 +712,7 @@ class HEFluence(_Model):
     energy_band: EnergyBand | None
     """Spectral energy range over which the fluence was integrated, if specified."""
 
-    integration_duration: Decimal | None
+    integration_duration: TimeDuration | None
     """Length of the time window over which the fluence was accumulated, in seconds."""
 
     integration_bounds: TimeInterval | None
@@ -447,6 +720,9 @@ class HEFluence(_Model):
 
     confidence: Confidence | None
     """Statistical confidence level of the measurement, if reported."""
+
+    unit: Literal[UnitFluence.ERG_CM2] = UnitFluence.ERG_CM2
+    """Unit of measurement for the value."""
 
     instruments: tuple[Instrument, ...]
     """The instruments responsible for the measurement."""
@@ -483,251 +759,6 @@ class UpperLimit[T = _LimitedQuantity](_Model):
     @property
     def reference(self) -> tuple[tuple[int, int], ...]:
         return self.quantity.reference
-
-
-def _require_finite(value: Decimal, name: str) -> None:
-    if not value.is_finite():
-        raise ValueError(f"{name} must be finite.")
-
-
-class SkyPosition(_Model):
-    """Equatorial coordinates in decimal degrees and an unspecified frame."""
-
-    ra: Decimal
-    dec: Decimal
-
-    @model_validator(mode="after")
-    def check_fields(self) -> Self:
-        _require_finite(self.ra, "Right ascension")
-        _require_finite(self.dec, "Declination")
-        if not 0 <= self.ra < 360:
-            raise ValueError("Right ascension must be between 0 inclusive and 360 exclusive.")
-        if not -90 <= self.dec <= 90:
-            raise ValueError("Declination must be between -90 and 90.")
-        return self
-
-
-class Point(_Model):
-    """A point-like sky region."""
-
-    type: Literal["Point"] = "Point"
-
-    position: SkyPosition
-
-
-class Circle(_Model):
-    """A circular sky region around a center position with a radius expressed in
-    degrees."""
-
-    type: Literal["Circle"] = "Circle"
-
-    position: SkyPosition
-    radius: Decimal
-
-    @model_validator(mode="after")
-    def check_fields(self) -> Self:
-        _require_finite(self.radius, "Circle radius")
-        if not 0 < self.radius <= 180:
-            raise ValueError("Circle radius must be greater than 0 and at most 180 degrees.")
-        return self
-
-
-class Rectangle(_Model):
-    """An equatorial, coordinate-aligned, rectangular region.
-
-    Offsets are non-negative magnitudes in degrees of RA or declination,
-    not sky-projected distances. Minus offsets subtract from the corresponding
-    coordinate; plus offsets add to it. RA offsets are retained without wrapping."""
-
-    type: Literal["Rectangle"] = "Rectangle"
-
-    position: SkyPosition
-    ra_minus: Decimal
-    ra_plus: Decimal
-    dec_minus: Decimal
-    dec_plus: Decimal
-
-    @model_validator(mode="after")
-    def check_fields(self) -> Self:
-        for name, value in (
-            ("RA minus offset", self.ra_minus),
-            ("RA plus offset", self.ra_plus),
-            ("declination minus offset", self.dec_minus),
-            ("declination plus offset", self.dec_plus),
-        ):
-            _require_finite(value, name)
-            if value < 0:
-                raise ValueError(f"{name} must be non-negative.")
-        return self
-
-
-class Ellipse(_Model):
-    """An elliptical region with semi-axis lengths expressed in degrees and optional
-    orientation.
-
-    Orientation is the semi-major axis angle from north through east in
-    [0, 180) degrees. None means the orientation was not reported.
-    """
-
-    type: Literal["Ellipse"] = "Ellipse"
-
-    position: SkyPosition
-    semi_major: Decimal
-    semi_minor: Decimal
-    orientation: Decimal | None
-
-    @model_validator(mode="after")
-    def check_fields(self) -> Self:
-        _require_finite(self.semi_major, "Ellipse semi-major axis")
-        _require_finite(self.semi_minor, "Ellipse semi-minor axis")
-        if self.semi_major <= 0 or self.semi_minor <= 0:
-            raise ValueError("Ellipse axes must be greater than 0.")
-        if self.semi_major < self.semi_minor:
-            raise ValueError("Ellipse semi-major axis must not be smaller than its semi-minor axis.")
-        if self.orientation is not None:
-            _require_finite(self.orientation, "Ellipse orientation")
-            if not 0 <= self.orientation < 180:
-                raise ValueError("Ellipse orientation must be between 0 inclusive and 180 exclusive.")
-        return self
-
-
-class Polygon(_Model):
-    """A closed, polygonal sky region expressed as a sequence of vertices. The center
-    is retained only when reported in the circular body; it is not a computed centroid.
-    """
-
-    type: Literal["Polygon"] = "Polygon"
-
-    vertices: tuple[SkyPosition, ...]
-    center: SkyPosition | None
-
-    @model_validator(mode="after")
-    def check_fields(self) -> Self:
-        if len(self.vertices) < 3:
-            raise ValueError("Polygon requires at least three vertices.")
-        return self
-
-
-class Annulus(_Model):
-    """A donut-shaped region between inner and outer angular radii, expressed in
-    degrees around a center position."""
-
-    type: Literal["Annulus"] = "Annulus"
-
-    center: SkyPosition
-    inner_radius: Decimal
-    outer_radius: Decimal
-
-    @model_validator(mode="after")
-    def check_fields(self) -> Self:
-        _require_finite(self.inner_radius, "Annulus inner radius")
-        _require_finite(self.outer_radius, "Annulus outer radius")
-        if self.inner_radius < 0:
-            raise ValueError("Annulus inner radius must be non-negative.")
-        if self.inner_radius >= self.outer_radius:
-            raise ValueError("Annulus outer radius must be greater than its inner radius.")
-        if self.outer_radius > 180:
-            raise ValueError("Annulus outer radius must be at most 180 degrees.")
-        return self
-
-
-type Geometry = Annotated[
-    Point |
-    Circle |
-    Rectangle |
-    Ellipse |
-    Polygon |
-    Annulus,
-    Field(discriminator="type")
-]
-"""A one-of type representing the supported sky region geometries."""
-
-
-def _validate_systematic_error(error: Decimal) -> None:
-    _require_finite(error, "Systematic error")
-    if error < 0:
-        raise ValueError("Systematic error must be non-negative.")
-
-
-class RadialSystematic(_Model):
-    """A separate radial systematic error in degrees and its confidence."""
-
-    type: Literal["RadialSystematic"] = "RadialSystematic"
-
-    error: Decimal
-    confidence: Confidence | None = None
-
-    @model_validator(mode="after")
-    def check_fields(self) -> Self:
-        _validate_systematic_error(self.error)
-        return self
-
-
-class SystematicMixtureComponent(_Model):
-    """A Gaussian systematic component with error in degrees and weight in percent."""
-
-    error: Decimal
-    weight: Decimal
-
-    @model_validator(mode="after")
-    def check_fields(self) -> Self:
-        _validate_systematic_error(self.error)
-        _require_finite(self.weight, "Systematic component weight")
-        if not 0 < self.weight <= 100:
-            raise ValueError("Systematic component weight must be greater than 0 and at most 100.")
-        return self
-
-
-class SystematicMixture(_Model):
-    """Gaussian systematic components with their reported percentage weights."""
-
-    type: Literal["SystematicMixture"] = "SystematicMixture"
-
-    components: tuple[SystematicMixtureComponent, ...]
-
-    @model_validator(mode="after")
-    def check_fields(self) -> Self:
-        if len(self.components) < 2:
-            raise ValueError("Systematic mixture requires at least two components.")
-        return self
-
-
-# fmt: on
-type Systematics = Annotated[
-    RadialSystematic |
-    SystematicMixture,
-    Field(discriminator="type")
-]
-"""A one-of type representing a systematic uncertainty associated with a quantity."""
-# fmt: off
-
-
-class Localization(_Model):
-    """A sky region with uncertainties."""
-
-    type: Literal["Localization"] = "Localization"
-
-    geometry: Geometry
-    """The sky region geometry."""
-
-    confidence: Confidence | None
-    """A confidence level."""
-
-    error_role: Literal["statistical", "systematic", "combined"] | None
-    """Qualifies the sky region uncertainty."""
-
-    systematics: Systematics | None = None
-    """Optional systematic associated to the measure."""
-
-    instruments: tuple[Instrument, ...]
-    """The instruments responsible for the measurement."""
-
-    reference: tuple[tuple[int, int], ...] = ()
-    """Spans of supporting text in the circular body.
-
-    Each pair contains a start and an exclusive end offset, counted in Python
-    characters. Spans are sorted and contain no duplicates.
-    """
 
 
 def _mopt[T, U](value: T | None, transform: Callable[[T], U]) -> U | None:
@@ -1047,12 +1078,17 @@ def _scale_uncertainty(uncertainty: Uncertainty, factor: Decimal) -> Uncertainty
 def _normalize_integration(
     window: reported.TimeInterval,
     reference_year: int | None,
-) -> tuple[Decimal | None, TimeInterval | None]:
+) -> tuple[TimeDuration | None, TimeInterval | None]:
     """Build the supplied integration duration and bounds without deriving either."""
     duration = None
     if window.duration is not None:
         assert window.duration_unit is not None
-        duration = time_to_second(Decimal(window.duration.text), window.duration_unit)
+        duration = TimeDuration(
+            value=time_to_second(
+                Decimal(window.duration.text),
+                window.duration_unit,
+            )
+        )
 
     bounds = None
     if window.start is not None or window.end is not None:
@@ -1118,8 +1154,8 @@ def _normalize_redshift(quantity: reported.Redshift) -> Redshift:
     )
 
 
-def _normalize_frequency(frequency: reported.Frequency) -> Decimal:
-    return frequency_to_ghz(Decimal(frequency.value.text), frequency.unit)
+def _normalize_frequency(frequency: reported.Frequency) -> Frequency:
+    return Frequency(value=frequency_to_ghz(Decimal(frequency.value.text), frequency.unit))
 
 
 def _normalize_radio_flux(quantity: reported.RadioFlux, reference_year: int | None) -> RadioFlux:
@@ -1129,7 +1165,10 @@ def _normalize_radio_flux(quantity: reported.RadioFlux, reference_year: int | No
     uncertainty = _mopt(quantity.uncertainty, _normalize_uncertainty)
     frequency = quantity.frequency
     if isinstance(frequency, reported.FrequencyRange):
-        frequency = FrequencyRange(start=_normalize_frequency(frequency.start), end=_normalize_frequency(frequency.end))
+        frequency = FrequencyRange(
+            start=_normalize_frequency(frequency.start).value,
+            end=_normalize_frequency(frequency.end).value,
+        )
     else:
         frequency = _mopt(frequency, _normalize_frequency)
     rms = quantity.rms
@@ -1216,7 +1255,7 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
                 components=tuple(
                     SystematicMixtureComponent(
                         error=angle_to_degree(Decimal(component.systematic_error.text), component.systematic_unit),
-                        weight=Decimal(component.weight.value.text),
+                        weight=Decimal(component.weight.value.text) / Decimal("100"),
                     )
                     for component in value.systematics
                 )

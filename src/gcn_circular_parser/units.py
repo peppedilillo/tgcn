@@ -52,6 +52,15 @@ class UnitFrequency(StrEnum):
     GIGAHERTZ = "gigahertz"
 
 
+class UnitFluence(StrEnum):
+    ERG_CM2 = "erg/cm2"
+
+
+class UnitDimensionless(StrEnum):
+    DIMENSIONLESS = "dimensionless"
+    MAGNITUDE = "magnitude"
+
+
 # fmt: off
 type UnitAngularDistance = (
     Literal[UnitAngle.DEGREE]
@@ -60,13 +69,15 @@ type UnitAngularDistance = (
 )
 
 type Unit = (
-    UnitTime
+    UnitFluence
+    | UnitTime
     | UnitAngle
     | UnitAngularDistance
     | UnitEnergy
     | UnitFlux
     | UnitRadioFlux
     | UnitFrequency
+    | UnitDimensionless
 )
 # fmt: on
 

@@ -140,7 +140,7 @@ def test_default_upper_limit_rejects_missing_or_unsupported_quantity_tags(quanti
 @pytest.mark.parametrize(
     "value",
     [
-        normalized.Uncertainty(upper=Decimal("0.02"), lower=Decimal("0.01")),
+        normalized.Uncertainty( upper=Decimal("0.02"), lower=Decimal("0.01")),
         normalized.Confidence(kind="percent", value=Decimal("90")),
         normalized.EnergyBand(start=Decimal("15"), end=Decimal("150")),
         normalized.TimePoint(month=2, day=29),
@@ -148,10 +148,12 @@ def test_default_upper_limit_rejects_missing_or_unsupported_quantity_tags(quanti
         normalized.TimeRelative(offset=Decimal("12.30"), t0=normalized.TimePoint(hour=3, minute=4)),
         normalized.TimeInterval(start=normalized.TimeRelative(offset=Decimal("-2"))),
         normalized.TimeInterval(end=normalized.TimePoint(year=2026, month=1, day=2)),
+        normalized.Frequency(value=Decimal("4.82")),
+        normalized.TimeDuration(value=Decimal("0.064")),
         normalized.FrequencyRange(start=Decimal("4.82"), end=Decimal("5.33")),
         normalized.ImageRMS(value=Decimal("0.0000053"), unit=UnitRadioFlux.JANSKY_PER_BEAM),
         normalized.SkyPosition(ra=Decimal("1.20"), dec=Decimal("-2.30")),
-        normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("50")),
+        normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("0.5")),
     ],
     ids=lambda value: type(value).__name__,
 )
@@ -198,8 +200,8 @@ POSITION = normalized.SkyPosition(ra=Decimal("12.30"), dec=Decimal("-4.50"))
         normalized.RadialSystematic(error=Decimal("0.1")),
         normalized.SystematicMixture(
             components=(
-                normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("50")),
-                normalized.SystematicMixtureComponent(error=Decimal("0.2"), weight=Decimal("50")),
+                normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("0.5")),
+                normalized.SystematicMixtureComponent(error=Decimal("0.2"), weight=Decimal("0.5")),
             )
         ),
     ],

@@ -255,11 +255,11 @@ def test_normalize_magnitude_preserves_missing_attributes():
     [
         (
             reported.SymmetricUncertainty(kind="symmetric", magnitude=token("0.02")),
-            normalized.Uncertainty(upper=Decimal("0.02"), lower=Decimal("0.02")),
+            normalized.Uncertainty( upper=Decimal("0.02"), lower=Decimal("0.02")),
         ),
         (
             reported.AsymmetricUncertainty(kind="asymmetric", upper=token("0.03"), lower=token("0.01")),
-            normalized.Uncertainty(upper=Decimal("0.03"), lower=Decimal("0.01")),
+            normalized.Uncertainty( upper=Decimal("0.03"), lower=Decimal("0.01")),
         ),
     ],
 )
@@ -427,11 +427,11 @@ def test_normalize_he_fluence_returns_erg_per_square_centimeter_measurement():
     [
         (
             reported.SymmetricUncertainty(kind="symmetric", magnitude=token("0.2")),
-            normalized.Uncertainty(upper=Decimal("0.0002"), lower=Decimal("0.0002")),
+            normalized.Uncertainty( upper=Decimal("0.0002"), lower=Decimal("0.0002")),
         ),
         (
             reported.AsymmetricUncertainty(kind="asymmetric", upper=token("0.3"), lower=token("0.1")),
-            normalized.Uncertainty(upper=Decimal("0.0003"), lower=Decimal("0.0001")),
+            normalized.Uncertainty( upper=Decimal("0.0003"), lower=Decimal("0.0001")),
         ),
     ],
 )
@@ -538,7 +538,7 @@ def test_normalize_duration_only_flux_window():
 
     result = normalized.normalize(make_flux(integration_window=window))
 
-    assert result.integration_duration == Decimal("0.064")
+    assert result.integration_duration.value == Decimal("0.064")
     assert result.integration_bounds is None
 
 
@@ -555,7 +555,7 @@ def test_normalize_integration_duration_uses_julian_convention(make_quantity, un
 
     result = normalized.normalize(make_quantity(integration_window=window))
 
-    assert result.integration_duration == expected
+    assert result.integration_duration.value == expected
     assert result.integration_bounds is None
 
 
@@ -570,7 +570,7 @@ def test_normalize_he_flux_start_and_duration_do_not_invent_end():
 
     result = normalized.normalize(make_flux(integration_window=window))
 
-    assert result.integration_duration == Decimal("4")
+    assert result.integration_duration.value == Decimal("4")
     assert result.integration_bounds == normalized.TimeInterval(
         start=normalized.TimeRelative(offset=Decimal("-2.5")),
     )
@@ -593,7 +593,7 @@ def test_normalize_he_fluence_end_and_duration_forward_reference_year():
 
     result = normalized.normalize(make_fluence(integration_window=window), reference_year=2001)
 
-    assert result.integration_duration == Decimal("180")
+    assert result.integration_duration.value == Decimal("180")
     assert result.integration_bounds == normalized.TimeInterval(
         end=normalized.TimePoint(year=1999, month=1, day=2),
     )
@@ -1461,8 +1461,8 @@ def test_normalized_systematic_mixture_detaches_components():
     source.systematics.clear()
 
     assert result.systematics.components == (
-        normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("50")),
-        normalized.SystematicMixtureComponent(error=Decimal("0.2"), weight=Decimal("50")),
+        normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("0.5")),
+        normalized.SystematicMixtureComponent(error=Decimal("0.2"), weight=Decimal("0.5")),
     )
     with pytest.raises(TypeError):
         result.systematics.components[0] = result.systematics.components[0]
@@ -1501,8 +1501,8 @@ def test_normalize_preserves_separate_systematics(value):
     if isinstance(value, reported.CircleWithSystematicMixture):
         assert result.systematics == normalized.SystematicMixture(
             components=(
-                normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("50")),
-                normalized.SystematicMixtureComponent(error=Decimal("0.2"), weight=Decimal("50")),
+                normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("0.5")),
+                normalized.SystematicMixtureComponent(error=Decimal("0.2"), weight=Decimal("0.5")),
             )
         )
     else:
@@ -1531,7 +1531,7 @@ def test_systematic_confidence_is_separate_from_region_confidence():
     assert result.systematics.confidence == normalized.Confidence(kind="percent", value=Decimal("68"))
 
 
-def test_mixture_converts_angles_without_rescaling_weights():
+def test_mixture_converts_angles_and_percentage_weights_without_renormalizing():
     value = systematic_localizations()[1]
     for component, error, weight in zip(value.systematics, ["6", "12"], ["52", "47"]):
         component.systematic_error = token(error)
@@ -1539,8 +1539,8 @@ def test_mixture_converts_angles_without_rescaling_weights():
         component.weight = reported.Percent(kind="percent", value=token(weight))
     assert normalized_localization(value).systematics == normalized.SystematicMixture(
         components=(
-            normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("52")),
-            normalized.SystematicMixtureComponent(error=Decimal("0.2"), weight=Decimal("47")),
+            normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("0.52")),
+            normalized.SystematicMixtureComponent(error=Decimal("0.2"), weight=Decimal("0.47")),
         )
     )
 
@@ -1550,19 +1550,19 @@ def test_mixture_converts_angles_without_rescaling_weights():
 def test_systematic_rejects_invalid_angular_error(error, mixture):
     with pytest.raises(ValueError):
         if mixture:
-            normalized.SystematicMixtureComponent(error=Decimal(error), weight=Decimal("50"))
+            normalized.SystematicMixtureComponent(error=Decimal(error), weight=Decimal("0.5"))
         else:
             normalized.RadialSystematic(error=Decimal(error))
 
 
 @pytest.mark.parametrize("weight", ["0", "-1", "101", "NaN", "Infinity"])
-def test_mixture_rejects_invalid_percentage_weight(weight):
+def test_mixture_rejects_invalid_fractional_weight(weight):
     with pytest.raises(ValueError):
         normalized.SystematicMixtureComponent(error=Decimal("1"), weight=Decimal(weight))
 
 
 @pytest.mark.parametrize("count", [0, 1])
 def test_mixture_requires_multiple_components(count):
-    component = normalized.SystematicMixtureComponent(error=Decimal("1"), weight=Decimal("50"))
+    component = normalized.SystematicMixtureComponent(error=Decimal("1"), weight=Decimal("0.5"))
     with pytest.raises(ValueError):
         normalized.SystematicMixture(components=(component,) * count)

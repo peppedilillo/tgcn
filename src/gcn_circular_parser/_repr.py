@@ -36,46 +36,31 @@ def _value_repr(value: object) -> str:
 
 @cache
 def _policies():
-    """Return the expanded fields and display units for each model type."""
+    """Return the expanded fields for each model type."""
     # Resolve types only when rendering, after the model modules have loaded.
     from . import claims
     from . import normalized as n
 
     expanded = {
         n.DetectionTime: {"value"},
-        n.T90: {"value", "uncertainty"},
-        n.T50: {"value", "uncertainty"},
-        n.Magnitude: {"value", "uncertainty", "band", "system"},
-        n.Redshift: {"value", "uncertainty", "method"},
+        n.T90: {"value", "unit", "uncertainty"},
+        n.T50: {"value", "unit", "uncertainty"},
+        n.Magnitude: {"value", "unit", "uncertainty", "band", "system"},
+        n.Redshift: {"value", "unit", "uncertainty", "method"},
         n.HEFlux: {"value", "unit", "uncertainty", "is_peak"},
-        n.HEFluence: {"value", "uncertainty"},
+        n.HEFluence: {"value", "unit", "uncertainty"},
         n.RadioFlux: {"value", "unit", "uncertainty", "measurement", "frequency"},
         n.Localization: {"geometry"},
         n.Polygon: {"center"},
         n.SystematicMixture: set(),
         claims.Claim: {"subject"},
     }
-    units = {
-        n.T90: "s",
-        n.T50: "s",
-        n.TimeRelative: "s",
-        n.HEFluence: "erg/cm²",
-        n.EnergyBand: "keV",
-        n.FrequencyRange: "GHz",
-        n.SkyPosition: "deg",
-        n.Circle: "deg",
-        n.Rectangle: "deg",
-        n.Ellipse: "deg",
-        n.Annulus: "deg",
-        n.RadialSystematic: "deg",
-        n.SystematicMixtureComponent: "deg",
-    }
-    return expanded, units
+    return expanded
 
 
 def _display_fields(items, model_type: type):
-    """Yield nonempty fields, abbreviating details and adding display units."""
-    expanded, units = _policies()
+    """Yield nonempty fields, abbreviating details while keeping units visible."""
+    expanded = _policies()
     visible = expanded.get(model_type)
     for name, item in items:
         if name == "type":
@@ -84,8 +69,6 @@ def _display_fields(items, model_type: type):
             continue
         show = isinstance(item, (list, tuple)) or visible is None or name in visible
         yield name, item if show else Ellipsis
-    if model_type in units:
-        yield "unit", units[model_type]
 
 
 def _compact(value: object, items, model_type: type | None = None) -> str:
