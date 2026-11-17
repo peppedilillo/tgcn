@@ -1,9 +1,4 @@
-"""Normalized quantities.
-
-Top-level ``reference`` values contain sorted, distinct (start, end) spans of
-supporting segments in the original circular body. Offsets count Python
-characters, and each end is exclusive.
-"""
+"""Quantities extracted from a circular and then normalized to a standard scheme."""
 
 from collections.abc import Iterable
 from datetime import date as calendar_date
@@ -15,7 +10,7 @@ from decimal import ROUND_FLOOR
 from functools import partial
 from typing import Annotated, Callable, Literal, Self
 
-from astropy.time import Time
+from astropy.time import Time as AstroTime
 from pydantic import BaseModel
 from pydantic import BeforeValidator
 from pydantic import ConfigDict
@@ -76,17 +71,22 @@ class _Model(BaseModel):
 
 
 class Uncertainty(_Model):
+    """An asymmetric uncertainty associated with a value."""
+
     upper: Decimal
     lower: Decimal
 
 
 class Confidence(_Model):
+    """A confidence level associated to an uncertainty. Expressed either as a
+    percentage (90% C.L.) or as sigma level."""
+
     kind: Literal["percent", "sigma"]
     value: Decimal
 
 
 class EnergyBand(_Model):
-    """Energy boundaries in keV."""
+    """An energy band in keV."""
 
     start: Decimal | None = None
     end: Decimal | None = None
@@ -98,16 +98,14 @@ class EnergyBand(_Model):
         return self
 
 
-class CalendarTime(_Model):
-    """A date, clock time, or both, preserving unstated components as None.
-
-    A date may omit its year, and a clock may omit its seconds. A date alone
-    does not imply midnight.
-    """
+class TimePoint(_Model):
+    """A date, a clock time or a complete timestamp, with optional timezone and
+    preserving unstated components as `None`. A date may omit its year, and a clock
+    time may omit its seconds."""
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
-    type: Literal["CalendarTime"] = "CalendarTime"
+    type: Literal["TimePoint"] = "TimePoint"
 
     year: int | None = None
     month: int | None = None
@@ -144,72 +142,153 @@ class CalendarTime(_Model):
 
 
 class DetectionTime(_Model):
+    """Time for an event detection."""
+
     type: Literal["DetectionTime"] = "DetectionTime"
 
-    value: CalendarTime
+    value: TimePoint
+    """The detection time."""
+
     instruments: tuple[Instrument, ...]
+    """The instrument responsible for the measurement."""
+
     reference: tuple[tuple[int, int], ...] = ()
+    """Spans of supporting text in the circular body.
+
+    Each pair contains a start and an exclusive end offset, counted in Python
+    characters. Spans are sorted and contain no duplicates.
+    """
+
 
 
 class _Duration(_Model):
     """Value and uncertainties in seconds, energies in keV."""
 
     value: Decimal
+    """The duration value, in seconds."""
+
     energy_band: EnergyBand | None
+    """An energy band over which the duration was computed."""
+
     uncertainty: Uncertainty | None
+    """An uncertainty associated to the duration value."""
+
     # decide whether to convert to C.L. integrating the normal probability distribution
     # or to report as values as stated
     confidence: Confidence | None
+    """A confidence level associated to the duration uncertainty."""
+
     instruments: tuple[Instrument, ...]
+    """The instruments responsible for the measurement."""
+
     reference: tuple[tuple[int, int], ...] = ()
+    """Spans of supporting text in the circular body.
+
+    Each pair contains a start and an exclusive end offset, counted in Python
+    characters. Spans are sorted and contain no duplicates.
+    """
+
 
 
 class T90(_Duration):
+    """A transient T90 duration."""
+
     type: Literal["T90"] = "T90"
 
 
 class T50(_Duration):
+    """A transient T50 duration."""
+
     type: Literal["T50"] = "T50"
 
 
-class RelativeTime(_Model):
-    """A signed offset in seconds from an optional unresolved reference.
+class TimeRelative(_Model):
+    """A signed offset in seconds from an optional reference.
 
     Positive offsets are after the reference; negative offsets are before it.
-    Months and years use the fixed Julian conversions defined in units.
+    Months and years use the following fixed Julian conversion: one month is assumed to
+    last `2.6298e6` seconds, one year is assumed to last `3.15576e7` seconds.
     """
 
-    type: Literal["RelativeTime"] = "RelativeTime"
+    type: Literal["TimeRelative"] = "TimeRelative"
 
     offset: Decimal
-    t0: CalendarTime | None = None
+    t0: TimePoint | None = None
 
 
-type _Time = Annotated[CalendarTime | RelativeTime, Field(discriminator="type")]
+# fmt: off
+type Time = Annotated[
+    TimePoint |
+    TimeRelative,
+    Field(discriminator="type")
+]
+"""A one-of type representing a point in time or the time elapsed from a reference."""
+# fmt: on
 
 
 class Magnitude(_Model):
+    """Apparent magnitude measurement of an astronomical source."""
+
     type: Literal["Magnitude"] = "Magnitude"
 
     value: Decimal
+    """Measured apparent brightness on a logarithmic magnitude scale."""
+
     uncertainty: Uncertainty | None
+    """Measurement uncertainty associated with the magnitude, if reported."""
+
     band: str | None
+    """Photometric filter or passband used for the observation (e.g., ``"g"``, 
+    ``"r"``, ``"J"``, ``"UVW1"``)."""
+
     system: Literal["ab", "vega"] | None
-    time: _Time | None
+    """Photometric calibration system defining the zero-point (AB or Vega)."""
+
+    time: Time | None
+    """Observation timestamp or epoch associated with the measurement, if known."""
+
     time_role: Literal["start", "midpoint"] | None
+    """Point within the exposure interval that ``time`` refers to (exposure start or 
+    midpoint)."""
+
     confidence: Confidence | None
+    """The statistical confidence level associated with the detection."""
+
     instruments: tuple[Instrument, ...]
+    """The instruments responsible for the measurement."""
+
     reference: tuple[tuple[int, int], ...] = ()
+    """Spans of supporting text in the circular body.
+
+    Each pair contains a start and an exclusive end offset, counted in Python
+    characters. Spans are sorted and contain no duplicates.
+    """
 
 
 class Redshift(_Model):
+    """Spectroscopic or photometric redshift measurement of an astronomical source."""
+
     type: Literal["Redshift"] = "Redshift"
 
     value: Decimal
+    """Dimensionless cosmological redshift."""
+
     uncertainty: Uncertainty | None
+    """Measurement uncertainty associated with the redshift value, if reported."""
+
     method: Literal["spectroscopic", "photometric"] | None
+    """Technique used to determine the redshift (e.g., spectral line fitting vs. 
+    broadband SED modeling)."""
+
     instruments: tuple[Instrument, ...]
+    """The instruments responsible for the measurement."""
+
     reference: tuple[tuple[int, int], ...] = ()
+    """Spans of supporting text in the circular body.
+
+    Each pair contains a start and an exclusive end offset, counted in Python
+    characters. Spans are sorted and contain no duplicates.
+    """
 
     @property
     def err_upper(self) -> Decimal | None:
@@ -224,9 +303,11 @@ class Redshift(_Model):
         return self.uncertainty.lower
 
 
-class TimeBounds(_Model):
-    start: _Time | None = None
-    end: _Time | None = None
+class TimeInterval(_Model):
+    """A time interval with a known start, end, or both."""
+
+    start: Time | None = None
+    end: Time | None = None
 
     @model_validator(mode="after")
     def check_fields(self) -> Self:
@@ -243,73 +324,156 @@ class FrequencyRange(_Model):
 
 
 class ImageRMS(_Model):
-    """Image noise in Jy or Jy/beam, independent of source uncertainty."""
+    """Radio image noise in Jy or Jy/beam, independent of source uncertainty."""
 
     value: Decimal
     unit: Literal[UnitRadioFlux.JANSKY, UnitRadioFlux.JANSKY_PER_BEAM]
 
 
 class RadioFlux(_Model):
-    """Radio flux density in Jy or Jy/beam, with observing frequency in GHz."""
+    """Radio flux density measurement of an astronomical source."""
 
     type: Literal["RadioFlux"] = "RadioFlux"
 
     value: Decimal
+    """Measured radio flux density."""
+
     unit: Literal[UnitRadioFlux.JANSKY, UnitRadioFlux.JANSKY_PER_BEAM]
+    """Physical unit of the flux density (Jansky or Jansky per beam)."""
+
     uncertainty: Uncertainty | None
+    """Measurement uncertainty associated with the flux density, if reported."""
+
     measurement: Literal["peak", "integrated"] | None
+    """Method used to extract the flux from the radio image (peak pixel brightness or 
+    spatially integrated flux)."""
+
     frequency: Decimal | FrequencyRange | None
+    """Observing frequency or frequency range, in GHz, if reported."""
+
     rms: ImageRMS | None
-    time: _Time | None
+    """Local background root-mean-square (RMS) noise level of the radio image, 
+    if reported."""
+
+    time: Time | None
+    """Observation timestamp or epoch associated with the measurement, if known."""
+
     time_role: Literal["start", "midpoint"] | None
+    """Point within the observation interval that ``time`` refers to (observation 
+    start or midpoint)."""
+
     confidence: Confidence | None
+    """Statistical confidence level or upper-limit significance of the measurement, 
+    if reported."""
+
     instruments: tuple[Instrument, ...]
+    """The instruments responsible for the measurement."""
+
     reference: tuple[tuple[int, int], ...] = ()
+    """Spans of supporting text in the circular body.
+
+    Each pair contains a start and an exclusive end offset, counted in Python
+    characters. Spans are sorted and contain no duplicates.
+    """
 
 
 class HEFlux(_Model):
+    """High-energy (X-ray or gamma-ray) flux measurement of a astrophysical source or
+    transient."""
+
     type: Literal["HEFlux"] = "HEFlux"
 
     value: Decimal
+    """Measured energy or photon flux."""
+
     unit: UnitFlux
+    """Physical unit of the flux measurement (e.g., erg cm⁻² s⁻¹, photons cm⁻² s⁻¹ or 
+    mCrab)."""
+
     uncertainty: Uncertainty | None
+    """Measurement uncertainty associated with the flux, if reported."""
+
     is_peak: bool
+    """True if the measurement is explicitly reported as a peak flux rather than a 
+    time-averaged value."""
+
     absorption: Literal["absorbed", "unabsorbed"] | None
+    """Indicates whether the flux is corrected for interstellar or intrinsic 
+    absorption."""
+
     energy_band: EnergyBand | None
+    """Spectral energy range over which the flux was integrated, if specified."""
+
     integration_duration: Decimal | None
-    integration_bounds: TimeBounds | None
+    """Length of the time window over which the flux was integrated, in seconds."""
+
+    integration_bounds: TimeInterval | None
+    """Start and end timestamps defining the integration window, if known."""
+
     confidence: Confidence | None
+    """Statistical confidence level of the measurement, if reported."""
+
     instruments: tuple[Instrument, ...]
+    """The instruments responsible for the measurement."""
+
     reference: tuple[tuple[int, int], ...] = ()
+    """Spans of supporting text in the circular body.
+
+    Each pair contains a start and an exclusive end offset, counted in Python
+    characters. Spans are sorted and contain no duplicates.
+    """
 
 
 class HEFluence(_Model):
+    """High-energy (X-ray or gamma-ray) time-integrated fluence measurement of an
+    astronomical source."""
+
     type: Literal["HEFluence"] = "HEFluence"
 
     value: Decimal
+    """Measured time-integrated energy fluence, in erg cm⁻²."""
+
     uncertainty: Uncertainty | None
+    """Measurement uncertainty associated with the fluence, if reported."""
+
     energy_band: EnergyBand | None
+    """Spectral energy range over which the fluence was integrated, if specified."""
+
     integration_duration: Decimal | None
-    integration_bounds: TimeBounds | None
+    """Length of the time window over which the fluence was accumulated, in seconds."""
+
+    integration_bounds: TimeInterval | None
+    """Start and end timestamps defining the integration window, if known."""
+
     confidence: Confidence | None
+    """Statistical confidence level of the measurement, if reported."""
+
     instruments: tuple[Instrument, ...]
+    """The instruments responsible for the measurement."""
+
     reference: tuple[tuple[int, int], ...] = ()
+    """Spans of supporting text in the circular body.
+
+    Each pair contains a start and an exclusive end offset, counted in Python
+    characters. Spans are sorted and contain no duplicates.
+    """
 
 
 type _LimitedQuantity = Annotated[Magnitude | HEFlux | RadioFlux, Field(discriminator="type")]
 
 
 class UpperLimit[T = _LimitedQuantity](_Model):
-    """An upper limit on the underlying physical signal.
+    """A limiting value reported for a non-detection.
 
-    For magnitudes this bounds brightness, not the numerical magnitude value.
-    Without a type parameter, accept magnitudes, high-energy fluxes, and
-    radio fluxes.
+    The wrapped quantity gives the detection threshold, such as a flux limit
+    or limiting magnitude. For magnitudes, the limit bounds brightness:
+    a fainter source has a larger numerical magnitude.
     """
 
     type: Literal["UpperLimit"] = "UpperLimit"
 
     quantity: T
+    """The measurement carrying the limiting value."""
 
     @classmethod
     def model_parametrized_name(cls, params: tuple[type, ...]) -> str:
@@ -327,7 +491,7 @@ def _require_finite(value: Decimal, name: str) -> None:
 
 
 class SkyPosition(_Model):
-    """Equatorial coordinates in decimal degrees in an unspecified frame."""
+    """Equatorial coordinates in decimal degrees and an unspecified frame."""
 
     ra: Decimal
     dec: Decimal
@@ -344,7 +508,7 @@ class SkyPosition(_Model):
 
 
 class Point(_Model):
-    """A single equatorial position, without an extent."""
+    """A point-like sky region."""
 
     type: Literal["Point"] = "Point"
 
@@ -352,7 +516,8 @@ class Point(_Model):
 
 
 class Circle(_Model):
-    """A region within an angular radius of its position, in degrees."""
+    """A circular sky region around a center position with a radius expressed in
+    degrees."""
 
     type: Literal["Circle"] = "Circle"
 
@@ -368,12 +533,11 @@ class Circle(_Model):
 
 
 class Rectangle(_Model):
-    """A coordinate-aligned region around a position.
+    """An equatorial, coordinate-aligned, rectangular region.
 
     Offsets are non-negative magnitudes in degrees of RA or declination,
     not sky-projected distances. Minus offsets subtract from the corresponding
-    coordinate; plus offsets add to it. RA offsets are retained without wrapping.
-    """
+    coordinate; plus offsets add to it. RA offsets are retained without wrapping."""
 
     type: Literal["Rectangle"] = "Rectangle"
 
@@ -398,7 +562,8 @@ class Rectangle(_Model):
 
 
 class Ellipse(_Model):
-    """An elliptical region with semi-axis lengths in degrees.
+    """An elliptical region with semi-axis lengths expressed in degrees and optional
+    orientation.
 
     Orientation is the semi-major axis angle from north through east in
     [0, 180) degrees. None means the orientation was not reported.
@@ -427,9 +592,8 @@ class Ellipse(_Model):
 
 
 class Polygon(_Model):
-    """An ordered sequence of sky vertices with implicit closure.
-
-    The center is retained only when reported; it is not a computed centroid.
+    """A closed, polygonal sky region expressed as a sequence of vertices. The center
+    is retained only when reported in the circular body; it is not a computed centroid.
     """
 
     type: Literal["Polygon"] = "Polygon"
@@ -445,10 +609,8 @@ class Polygon(_Model):
 
 
 class Annulus(_Model):
-    """A region between inner and outer angular radii in degrees.
-
-    The center defines the ring, not an estimated source position.
-    """
+    """A donut-shaped region between inner and outer angular radii, expressed in
+    degrees around a center position."""
 
     type: Literal["Annulus"] = "Annulus"
 
@@ -469,7 +631,16 @@ class Annulus(_Model):
         return self
 
 
-type Geometry = Annotated[Point | Circle | Rectangle | Ellipse | Polygon | Annulus, Field(discriminator="type")]
+type Geometry = Annotated[
+    Point |
+    Circle |
+    Rectangle |
+    Ellipse |
+    Polygon |
+    Annulus,
+    Field(discriminator="type")
+]
+"""A one-of type representing the supported sky region geometries."""
 
 
 def _validate_systematic_error(error: Decimal) -> None:
@@ -521,20 +692,42 @@ class SystematicMixture(_Model):
         return self
 
 
-type _Systematics = Annotated[RadialSystematic | SystematicMixture, Field(discriminator="type")]
+# fmt: on
+type Systematics = Annotated[
+    RadialSystematic |
+    SystematicMixture,
+    Field(discriminator="type")
+]
+"""A one-of type representing a systematic uncertainty associated with a quantity."""
+# fmt: off
 
 
 class Localization(_Model):
-    """A sky geometry with its reported statistical interpretation and instruments."""
+    """A sky region with uncertainties."""
 
     type: Literal["Localization"] = "Localization"
 
     geometry: Geometry
+    """The sky region geometry."""
+
     confidence: Confidence | None
+    """A confidence level."""
+
     error_role: Literal["statistical", "systematic", "combined"] | None
+    """Qualifies the sky region uncertainty."""
+
+    systematics: Systematics | None = None
+    """Optional systematic associated to the measure."""
+
     instruments: tuple[Instrument, ...]
-    systematics: _Systematics | None = None
+    """The instruments responsible for the measurement."""
+
     reference: tuple[tuple[int, int], ...] = ()
+    """Spans of supporting text in the circular body.
+
+    Each pair contains a start and an exclusive end offset, counted in Python
+    characters. Spans are sorted and contain no duplicates.
+    """
 
 
 def _mopt[T, U](value: T | None, transform: Callable[[T], U]) -> U | None:
@@ -697,11 +890,11 @@ def _normalize_clock_time(
     clock: reported.ClockTime,
     date: reported.CalendarDate | None,
     reference_year: int | None,
-) -> CalendarTime:
+) -> TimePoint:
     year = month = day = None
     if date is not None:
         year, month, day = _normalize_calendar_date(date, reference_year)
-    return CalendarTime(
+    return TimePoint(
         year=year,
         month=month,
         day=day,
@@ -712,10 +905,10 @@ def _normalize_clock_time(
     )
 
 
-def _normalize_mjd(mjd: reported.MJD) -> CalendarTime:
+def _normalize_mjd(mjd: reported.MJD) -> TimePoint:
     # An MJD without an explicit time zone is interpreted in the UTC scale.
-    ymdhms = Time(Decimal(mjd.value.text), format="mjd", scale="utc").ymdhms
-    return CalendarTime(
+    ymdhms = AstroTime(Decimal(mjd.value.text), format="mjd", scale="utc").ymdhms
+    return TimePoint(
         year=int(ymdhms.year),
         month=int(ymdhms.month),
         day=int(ymdhms.day),
@@ -729,14 +922,14 @@ def _normalize_mjd(mjd: reported.MJD) -> CalendarTime:
 def _normalize_seconds_of_day(
     seconds_of_day: reported.SecondsOfDay,
     reference_year: int | None,
-) -> CalendarTime:
+) -> TimePoint:
     total = Decimal(seconds_of_day.value.text)
     hours, remainder = divmod(total, Decimal(3600))
     minutes, seconds = divmod(remainder, Decimal(60))
     year = month = day = None
     if seconds_of_day.date is not None:
         year, month, day = _normalize_calendar_date(seconds_of_day.date, reference_year)
-    return CalendarTime(
+    return TimePoint(
         year=year,
         month=month,
         day=day,
@@ -758,7 +951,7 @@ def _normalize_time(
         # fmt: on
     ),
     reference_year: int | None,
-) -> CalendarTime:
+) -> TimePoint:
     match value:
         case reported.CalendarDatetime():
             return _normalize_clock_time(value.clock, value.date, reference_year)
@@ -766,7 +959,7 @@ def _normalize_time(
             return _normalize_seconds_of_day(value, reference_year)
         case reported.CalendarDate():
             year, month, day = _normalize_calendar_date(value, reference_year)
-            return CalendarTime(year=year, month=month, day=day)
+            return TimePoint(year=year, month=month, day=day)
         case reported.ClockTime():
             return _normalize_clock_time(value, None, reference_year)
         case reported.MJD():
@@ -775,9 +968,9 @@ def _normalize_time(
             raise ValueError("Unsupported time representation.")
 
 
-def _resolve_relative_time(offset: Decimal, t0: CalendarTime | None) -> CalendarTime | RelativeTime:
+def _resolve_relative_time(offset: Decimal, t0: TimePoint | None) -> TimePoint | TimeRelative:
     """Resolve an offset without supplying missing calendar components."""
-    unresolved = RelativeTime(offset=offset, t0=t0)
+    unresolved = TimeRelative(offset=offset, t0=t0)
     if t0 is None:
         return unresolved
     if offset == 0:
@@ -801,7 +994,7 @@ def _resolve_relative_time(offset: Decimal, t0: CalendarTime | None) -> Calendar
         # this avoids wrapping around midnight when a date is not provided
         return unresolved
 
-    return CalendarTime(
+    return TimePoint(
         year=year,
         month=month,
         day=day,
@@ -815,7 +1008,7 @@ def _resolve_relative_time(offset: Decimal, t0: CalendarTime | None) -> Calendar
 def _normalize_observation_time(
     value: reported.TimeRepresentation,
     reference_year: int | None,
-) -> CalendarTime | RelativeTime:
+) -> TimePoint | TimeRelative:
     if isinstance(value, reported.RelativeTimeOffset):
         offset = Decimal(0)
         if value.offset is not None:
@@ -854,7 +1047,7 @@ def _scale_uncertainty(uncertainty: Uncertainty, factor: Decimal) -> Uncertainty
 def _normalize_integration(
     window: reported.TimeInterval,
     reference_year: int | None,
-) -> tuple[Decimal | None, TimeBounds | None]:
+) -> tuple[Decimal | None, TimeInterval | None]:
     """Build the supplied integration duration and bounds without deriving either."""
     duration = None
     if window.duration is not None:
@@ -864,7 +1057,7 @@ def _normalize_integration(
     bounds = None
     if window.start is not None or window.end is not None:
         normalize_endpoint = partial(_normalize_observation_time, reference_year=reference_year)
-        bounds = TimeBounds(
+        bounds = TimeInterval(
             start=_mopt(window.start, normalize_endpoint),
             end=_mopt(window.end, normalize_endpoint),
         )
@@ -1102,10 +1295,22 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
     )
 
 
+# fmt: off
 type Quantity = Annotated[
-    Localization | DetectionTime | T90 | T50 | Magnitude | Redshift | HEFlux | HEFluence | RadioFlux | UpperLimit,
+    Localization |
+    DetectionTime |
+    T90 | T50 |
+    Magnitude |
+    Redshift |
+    HEFlux |
+    HEFluence |
+    RadioFlux |
+    UpperLimit,
     Field(discriminator="type"),
 ]
+"""A one-of type representing a quantity extracted from a circular and normalized to 
+a standard schema."""
+# fmt: on
 
 
 def normalize(

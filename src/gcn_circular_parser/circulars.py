@@ -2,7 +2,7 @@ from datetime import datetime
 from datetime import timedelta
 from datetime import UTC
 import logging
-from typing import Annotated, Callable, Self
+from typing import Annotated, Any, Callable, Self
 from urllib.request import urlopen
 
 from pydantic import BaseModel
@@ -29,22 +29,53 @@ GCN_DOWNLOAD_TIMEOUT = 10
 
 
 class Circular(BaseModel):
+    """Data from a NASA GCN circular and methods to access it."""
     model_config = ConfigDict(extra="allow")
 
     circularId: Annotated[StrictInt, Field(ge=0)]
+    """The circular's GCN number."""
+
     subject: str
+    """The circular's subject line."""
+
     createdOn: StrictInt
+    """Publication time in milliseconds since the Unix epoch."""
+
     submitter: str
+    """The person or team who submitted the circular."""
+
     body: str
+    """The full text of the circular."""
 
     @property
     def date(self) -> datetime:
         """Return the publication time as a UTC datetime."""
         return datetime(1970, 1, 1, tzinfo=UTC) + timedelta(milliseconds=self.createdOn)
 
+    @property
+    def extras(self) -> dict[str, Any]:
+        """A dictionary of the circular's optional metadata."""
+        return dict(self.model_extra or {})
+
+    @property
+    def eventId(self) -> str | None:
+        """Return the circular's event ID, if present."""
+        return self.extras.get("eventId", None)
+
     @classmethod
     def from_json(cls, payload: bytes) -> Self:
-        """Parse GCN JSON, preserving additional source fields."""
+        """Parse GCN JSON, preserving additional source fields.
+
+        Examples:
+            Load a circular from a JSON file:
+
+            ```python
+            from pathlib import Path
+            from gcn_circular_parser import Circular
+
+            circular = Circular.from_json(Path("circular.json").read_bytes())
+            ```
+        """
         return cls.model_validate_json(payload)
 
     def to_json(self) -> str:
@@ -62,17 +93,11 @@ class Circular(BaseModel):
         return list(dict.fromkeys(extract_citations(self.subject) + extract_citations(self.body)))
 
     def urls(self) -> list[str]:
-        """Return unique normalized URLs from subject then body, in mention order.
-
-        Email addresses and mailto links are excluded.
-        """
+        """Return unique normalized URLs from subject then body, in mention order."""
         return list(dict.fromkeys(match.value for text in (self.subject, self.body) for match in link.urls(text)))
 
     def emails(self) -> list[str]:
-        """Return unique email addresses from subject then body, in mention order.
-
-        Recognize bare addresses and mailto links, omitting the mailto prefix.
-        """
+        """Return unique email addresses from subject then body, in mention order."""
         return list(dict.fromkeys(match.value for text in (self.subject, self.body) for match in link.emails(text)))
 
 

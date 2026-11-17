@@ -42,6 +42,28 @@ def test_accepts_a_valid_circular():
     assert circular.date == datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
+def test_extra_contains_only_additional_source_fields():
+    circular = Circular(**circular_data(author={"name": "Observer"}, tags=["GRB"], withdrawn=False))
+
+    assert circular.extras == {"author": {"name": "Observer"}, "tags": ["GRB"], "withdrawn": False}
+
+
+def test_extra_is_empty_without_additional_source_fields():
+    circular = Circular(**circular_data())
+
+    assert circular.extras == {}
+
+
+def test_changing_extra_dictionary_does_not_change_source_fields():
+    circular = Circular(**circular_data(author="Observer"))
+
+    extra = circular.extras
+    extra["author"] = "Another observer"
+    extra["withdrawn"] = True
+
+    assert circular.extras == {"author": "Observer"}
+
+
 def test_citations_preserve_first_mention_order_across_subject_and_body():
     circular = Circular(
         **circular_data(

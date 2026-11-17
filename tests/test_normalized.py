@@ -338,7 +338,7 @@ def test_normalize_magnitude_relative_time(value, unit, direction, expected):
     relative = reported.RelativeTimeOffset(kind="relative", offset=token(value), offset_unit=unit, direction=direction)
     result = normalized.normalize(make_magnitude(time=relative))
 
-    assert result.time == normalized.RelativeTime(offset=Decimal(expected))
+    assert result.time == normalized.TimeRelative(offset=Decimal(expected))
 
 
 @pytest.mark.parametrize("kind", ["datetime", "date", "time", "seconds_of_day", "mjd"])
@@ -353,13 +353,13 @@ def test_normalize_magnitude_calendar_representations(kind):
         "mjd": reported.MJD(kind="mjd", value=token("51544.5")),
     }
     expected = {
-        "datetime": normalized.CalendarTime(
+        "datetime": normalized.TimePoint(
             year=2026, month=1, day=2, hour=3, minute=4, second=Decimal("5"), timezone=timezone.utc
         ),
-        "date": normalized.CalendarTime(year=2026, month=1, day=2),
-        "time": normalized.CalendarTime(hour=3, minute=4, second=Decimal("5"), timezone=timezone.utc),
-        "seconds_of_day": normalized.CalendarTime(hour=3, minute=4, second=Decimal("5")),
-        "mjd": normalized.CalendarTime(
+        "date": normalized.TimePoint(year=2026, month=1, day=2),
+        "time": normalized.TimePoint(hour=3, minute=4, second=Decimal("5"), timezone=timezone.utc),
+        "seconds_of_day": normalized.TimePoint(hour=3, minute=4, second=Decimal("5")),
+        "mjd": normalized.TimePoint(
             year=2000, month=1, day=1, hour=12, minute=0, second=Decimal("0"), timezone=timezone.utc
         ),
     }
@@ -380,7 +380,7 @@ def test_normalize_magnitude_date_year(year, expected):
     )
     result = normalized.normalize(make_magnitude(time=date), reference_year=2026)
 
-    assert result.time == normalized.CalendarTime(year=expected, month=2, day=3)
+    assert result.time == normalized.TimePoint(year=expected, month=2, day=3)
 
 
 @pytest.mark.parametrize(
@@ -571,8 +571,8 @@ def test_normalize_he_flux_start_and_duration_do_not_invent_end():
     result = normalized.normalize(make_flux(integration_window=window))
 
     assert result.integration_duration == Decimal("4")
-    assert result.integration_bounds == normalized.TimeBounds(
-        start=normalized.RelativeTime(offset=Decimal("-2.5")),
+    assert result.integration_bounds == normalized.TimeInterval(
+        start=normalized.TimeRelative(offset=Decimal("-2.5")),
     )
 
 
@@ -594,8 +594,8 @@ def test_normalize_he_fluence_end_and_duration_forward_reference_year():
     result = normalized.normalize(make_fluence(integration_window=window), reference_year=2001)
 
     assert result.integration_duration == Decimal("180")
-    assert result.integration_bounds == normalized.TimeBounds(
-        end=normalized.CalendarTime(year=1999, month=1, day=2),
+    assert result.integration_bounds == normalized.TimeInterval(
+        end=normalized.TimePoint(year=1999, month=1, day=2),
     )
 
 
@@ -611,29 +611,29 @@ def test_normalize_supplied_flux_bounds_do_not_create_duration_or_ordering():
     result = normalized.normalize(make_flux(integration_window=window))
 
     assert result.integration_duration is None
-    assert result.integration_bounds == normalized.TimeBounds(
-        start=normalized.RelativeTime(offset=Decimal("10")),
-        end=normalized.RelativeTime(offset=Decimal("-5")),
+    assert result.integration_bounds == normalized.TimeInterval(
+        start=normalized.TimeRelative(offset=Decimal("10")),
+        end=normalized.TimeRelative(offset=Decimal("-5")),
     )
 
 
 @pytest.mark.parametrize(
     ("start", "end"),
     [
-        (normalized.RelativeTime(offset=Decimal("1")), None),
-        (None, normalized.RelativeTime(offset=Decimal("2"))),
-        (normalized.RelativeTime(offset=Decimal("1")), normalized.RelativeTime(offset=Decimal("2"))),
+        (normalized.TimeRelative(offset=Decimal("1")), None),
+        (None, normalized.TimeRelative(offset=Decimal("2"))),
+        (normalized.TimeRelative(offset=Decimal("1")), normalized.TimeRelative(offset=Decimal("2"))),
     ],
 )
 def test_time_bounds_accept_supplied_boundaries(start, end):
     """Either boundary alone or both boundaries form valid time bounds."""
-    assert normalized.TimeBounds(start=start, end=end) == normalized.TimeBounds(start=start, end=end)
+    assert normalized.TimeInterval(start=start, end=end) == normalized.TimeInterval(start=start, end=end)
 
 
 def test_time_bounds_reject_empty_construction():
     """Time bounds cannot represent an empty interval."""
     with pytest.raises(ValueError):
-        normalized.TimeBounds()
+        normalized.TimeInterval()
 
 
 @pytest.mark.parametrize(
@@ -871,7 +871,7 @@ def test_normalize_calendar_datetime_preserves_components_and_instruments():
 
     result = normalized.normalize(reported.DetectionTime(**fields))
 
-    assert result.value == normalized.CalendarTime(
+    assert result.value == normalized.TimePoint(
         year=2026,
         month=1,
         day=2,

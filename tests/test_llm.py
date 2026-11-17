@@ -215,7 +215,7 @@ def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch
     assert Instrument.TELESCOPE_VLA in result.instruments
     assert result.frequency == normalized.FrequencyRange(start=Decimal("4.82"), end=Decimal("5.33"))
     assert result.rms.value == Decimal("0.000007")
-    assert result.time == normalized.RelativeTime(offset=Decimal("176256"))
+    assert result.time == normalized.TimeRelative(offset=Decimal("176256"))
     assert parsed.fluxes_he == []
 
 

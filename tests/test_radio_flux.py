@@ -124,7 +124,7 @@ def test_benchmark_peak_keeps_rms_without_inventing_uncertainty(frequency, value
     assert result.rms.value == Decimal(rms) * Decimal("1e-6")
     assert result.uncertainty is None
     assert result.confidence is None
-    assert result.time == normalized.RelativeTime(offset=Decimal("176256"))
+    assert result.time == normalized.TimeRelative(offset=Decimal("176256"))
     assert result.time_role == "midpoint"
 
 

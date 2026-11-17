@@ -20,7 +20,8 @@ class MissingAPIKeyError(ValueError):
 
 
 class RequestSettings(BaseModel):
-    """API selection and complete provider parameters for one attempt."""
+    """Model definition, API selection and extra provider parameters for one LLM call
+    attempt."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -30,12 +31,8 @@ class RequestSettings(BaseModel):
 
 
 class Configuration(BaseModel):
-    """Connection and ordered attempts for each parsing stage.
-
-    API URLs map Responses to an API root and Decisions to a full endpoint.
-    Each attempt contains complete provider parameters and a required `api`
-    selector. Later attempts do not inherit earlier settings. Omitted or null
-    stages are unavailable to the parser.
+    """A `Configuration` defining the parser pipeline settings for each extraction
+    stages, and the LLM provider connection.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -46,7 +43,9 @@ class Configuration(BaseModel):
 
     @classmethod
     def default(cls) -> Self:
-        """Load a fresh copy of the bundled configuration."""
+        """Load a fresh copy of the default configuration. The default configuration
+        was tuned for high precision and recall, and uses strong (and expensive)
+        models."""
         return cls.model_validate_json(files(__package__).joinpath("config_default.json").read_bytes())
 
     @classmethod
@@ -67,7 +66,7 @@ class Configuration(BaseModel):
         return cls.model_validate_json(Path(path).read_bytes())
 
     @model_validator(mode="after")
-    def validate_api(self) -> Self:
+    def _validate_api(self) -> Self:
         """Check API routing before starting any model calls."""
         for stage in ("lines", "quantities", "claims"):
             for attempt in getattr(self, stage) or []:

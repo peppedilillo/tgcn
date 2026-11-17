@@ -5,6 +5,10 @@ docs_dir = "docs"
 site_dir = "site"
 nav = [
     { "Home" = "index.md" },
+    { "Circulars" = "circulars.md" },
+    { "Configuration" = "config.md" },
+    { "Parsed Circulars" = "parsed.md" },
+    { "Quantities" = "quantities.md" },
 ]
 watch = ["README.md", "src/"]
 
@@ -19,5 +23,19 @@ media = "(prefers-color-scheme: dark)"
 scheme = "slate"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to light mode"
+
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["src"]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+docstring_style = "google"
+show_signature_annotations = true
+separate_signature = true
+show_root_full_path = false
+show_bases = false
+show_source = false
+
+[project.markdown_extensions.toc]
+toc_depth = 3
 
 [project.plugins.include-markdown]

@@ -80,18 +80,37 @@ class _ParsedJSON(BaseModel):
 # the curious user can, and should, still compare .claims or .context.
 @dataclass(frozen=True, eq=False, init=False)
 class Parsed:
-    """A view of claims with subject selection and navigation.
+    """An interface to a parsed circular content, with methods for extracting
+    quantities and for navigating between different astrophysical subjects or event.
 
-    Methods select claims or navigate to complete claims from context.
-    Quantity properties return fresh lists from the visible claims, preserving
-    order and duplicates.
+    Examples:
+        Extract all X-ray and gamma fluxes, if any, from a parsed circular:
+        ```python
+        parsed.fluxes_he
+        ```
+
+        Get redshifts reported for host subjects:
+        ```python
+        parsed.hosts().redshifts
+        ```
+
+        Get counterpart locations for subjects classified as long GRBs:
+        ```python
+        from gcn_circular_parser import SciClass
+
+        parsed.classified(SciClass.LONG_GRB).counterparts().localizations
+        ```
     """
 
     __rich_repr__ = parsed_rich_repr
     __repr__ = parsed_repr
 
     claims: tuple[Claim, ...]
+    """Selected quantities, proposition and citations about astrophysical subjects 
+    and event."""
+
     context: tuple[Claim, ...] = field(repr=False, kw_only=True)
+    """The full circular context."""
 
     def __init__(self, claims: Iterable[Claim], *, context: Iterable[Claim] | None = None) -> None:
         visible = tuple(claims)
@@ -109,33 +128,27 @@ class Parsed:
         return bool(self.claims)
 
     def to_json(self) -> str:
-        """Serialize the visible claims, excluding navigation context."""
+        """Serialize the selected claims to JSON.
+
+        Navigation context is not included. After loading the JSON, navigation
+        is limited to the saved claims.
+        """
         return _ParsedJSON(claims=self.claims).model_dump_json()
 
     @classmethod
     def from_json(cls, payload: str | bytes) -> Self:
-        """Load claims from JSON and use them as the navigation context.
-
-        Args:
-            payload: JSON containing a claims array.
-
-        Returns:
-            A view of the imported claims.
-
-        Raises:
-            ValueError: JSON or its claims are invalid.
-        """
+        """Loads a parsed circular from JSON."""
         data = _ParsedJSON.model_validate_json(payload)
         return cls(data.claims)
 
     @property
     def quantities(self) -> list[normalized.Quantity]:
-        """Return all visible quantities in order, including duplicates."""
+        """Return all quantities in claims order."""
         return [quantity for claim in self.claims for quantity in claim.quantities]
 
     @property
     def instruments(self) -> list[Instrument]:
-        """Return unique visible instruments in first-seen order, including limits."""
+        """Return unique instruments in first-seen order, including limits."""
         instruments = []
         for quantity in self.quantities:
             value = quantity.quantity if isinstance(quantity, UpperLimit) else quantity
@@ -144,12 +157,12 @@ class Parsed:
 
     @property
     def localizations(self) -> list[normalized.Localization]:
-        """Return visible localizations."""
+        """Return all claims localizations."""
         return [q for q in self.quantities if isinstance(q, normalized.Localization)]
 
     @property
     def magnitudes(self) -> list[normalized.Magnitude | UpperLimit[normalized.Magnitude]]:
-        """Return visible magnitudes and their upper limits."""
+        """Return claims magnitudes and their upper limits."""
         return [
             q
             for q in self.quantities
@@ -160,17 +173,17 @@ class Parsed:
 
     @property
     def detections(self) -> list[normalized.DetectionTime]:
-        """Return visible detection times."""
+        """Return claims detection times."""
         return [q for q in self.quantities if isinstance(q, normalized.DetectionTime)]
 
     @property
     def redshifts(self) -> list[normalized.Redshift]:
-        """Return visible redshifts."""
+        """Return claims redshifts."""
         return [q for q in self.quantities if isinstance(q, normalized.Redshift)]
 
     @property
     def fluxes_radio(self) -> list[normalized.RadioFlux | UpperLimit[normalized.RadioFlux]]:
-        """Return visible radio flux densities and their upper limits."""
+        """Return claims radio flux densities and their upper limits."""
         return [
             q
             for q in self.quantities
@@ -181,7 +194,7 @@ class Parsed:
 
     @property
     def fluxes_he(self) -> list[normalized.HEFlux | UpperLimit[normalized.HEFlux]]:
-        """Return visible high-energy fluxes and their upper limits."""
+        """Return claims high-energy fluxes and their upper limits."""
         return [
             q
             for q in self.quantities
@@ -192,23 +205,18 @@ class Parsed:
 
     @property
     def fluences_he(self) -> list[normalized.HEFluence]:
-        """Return visible high-energy fluences."""
+        """Return claims high-energy fluences."""
         return [q for q in self.quantities if isinstance(q, normalized.HEFluence)]
 
     @property
     def durations(self) -> list[normalized.T90 | normalized.T50]:
-        """Return visible T90 and T50 durations."""
+        """Return claims T90 and T50 durations."""
         return [q for q in self.quantities if isinstance(q, (normalized.T90, normalized.T50))]
 
     def classified(
         self, classification: SciClass, *, include_uncertain: bool = True, include_negated: bool = False
     ) -> Self:
-        """Keep complete visible claims mentioning this exact class.
-
-        By default, match positive statements at either certainty. Set
-        include_uncertain to False to require an asserted match. Set
-        include_negated to True to also match rejections of this class.
-        """
+        """Select claims mentioning this class of subjects."""
         return replace(
             self,
             claims=[
@@ -224,11 +232,11 @@ class Parsed:
         )
 
     def _select_subjects(self, identifiers: set[str]) -> Self:
-        """Keep claims for a specific subject, identified by its id or alias."""
+        """Select claims for a specific subject, identified by its id or alias."""
         return replace(self, claims=[claim for claim in self.claims if claim.subject.id in identifiers])
 
     def subject(self, identifier: str) -> Self:
-        """Keep visible claims matching an ID or alias in the context."""
+        """Select claims matching an ID or alias."""
         matches = claims.resolve_subject_ids(self.context, identifier)
         return self._select_subjects(matches)
 
@@ -253,21 +261,14 @@ class Parsed:
         return self._navigate(destinations)
 
     def counterparts(self, *, include_uncertain: bool = True, include_negated: bool = False) -> Self:
-        """Retrieve incoming counterparts, optionally including negated relations.
-
-        By default, include uncertain edges and exclude negated ones. A negated
-        counterpart relation expresses rejection, not affirmation.
-        """
+        """Navigates to counterparts, optionally including negated and uncertain
+        relations."""
         return self._neighbours_of_kind(
             claims.RelationKind.COUNTERPART, include_uncertain=include_uncertain, include_negated=include_negated
         )
 
     def hosts(self, *, include_uncertain: bool = True, include_negated: bool = False) -> Self:
-        """Retrieve incoming hosts, optionally including negated relations.
-
-        By default, include uncertain edges and exclude negated ones. A negated
-        host relation expresses rejection, not affirmation.
-        """
+        """Navigates to hosts, optionally including negated and uncertain relations."""
         return self._neighbours_of_kind(
             claims.RelationKind.HOST, include_uncertain=include_uncertain, include_negated=include_negated
         )

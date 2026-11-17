@@ -143,11 +143,11 @@ def test_default_upper_limit_rejects_missing_or_unsupported_quantity_tags(quanti
         normalized.Uncertainty(upper=Decimal("0.02"), lower=Decimal("0.01")),
         normalized.Confidence(kind="percent", value=Decimal("90")),
         normalized.EnergyBand(start=Decimal("15"), end=Decimal("150")),
-        normalized.CalendarTime(month=2, day=29),
-        normalized.CalendarTime(hour=3, minute=4),
-        normalized.RelativeTime(offset=Decimal("12.30"), t0=normalized.CalendarTime(hour=3, minute=4)),
-        normalized.TimeBounds(start=normalized.RelativeTime(offset=Decimal("-2"))),
-        normalized.TimeBounds(end=normalized.CalendarTime(year=2026, month=1, day=2)),
+        normalized.TimePoint(month=2, day=29),
+        normalized.TimePoint(hour=3, minute=4),
+        normalized.TimeRelative(offset=Decimal("12.30"), t0=normalized.TimePoint(hour=3, minute=4)),
+        normalized.TimeInterval(start=normalized.TimeRelative(offset=Decimal("-2"))),
+        normalized.TimeInterval(end=normalized.TimePoint(year=2026, month=1, day=2)),
         normalized.FrequencyRange(start=Decimal("4.82"), end=Decimal("5.33")),
         normalized.ImageRMS(value=Decimal("0.0000053"), unit=UnitRadioFlux.JANSKY_PER_BEAM),
         normalized.SkyPosition(ra=Decimal("1.20"), dec=Decimal("-2.30")),
@@ -355,10 +355,10 @@ def test_normalized_models_validate_python_input():
 def test_timezone_roundtrip_preserves_fixed_offsets_and_unresolved_zones(offset):
     """A zone is stored as UTC-offset seconds, with null remaining unresolved."""
     zone = None if offset is None else timezone(timedelta(seconds=offset))
-    value = normalized.CalendarTime(hour=3, minute=4, second=Decimal("5.123456789"), timezone=zone)
+    value = normalized.TimePoint(hour=3, minute=4, second=Decimal("5.123456789"), timezone=zone)
 
     payload = value.model_dump_json()
-    restored = normalized.CalendarTime.model_validate_json(payload)
+    restored = normalized.TimePoint.model_validate_json(payload)
 
     assert json.loads(payload)["timezone"] == offset
     assert restored == value
@@ -370,7 +370,7 @@ def test_timezone_roundtrip_preserves_fixed_offsets_and_unresolved_zones(offset)
 def test_timezone_import_requires_a_valid_integer_offset(offset):
     """Invalid offsets are rejected rather than rounded or guessed."""
     with pytest.raises(ValidationError):
-        normalized.CalendarTime.model_validate_json(json.dumps({"hour": 3, "minute": 4, "timezone": offset}))
+        normalized.TimePoint.model_validate_json(json.dumps({"hour": 3, "minute": 4, "timezone": offset}))
 
 
 class UnresolvedZone(tzinfo):
@@ -381,7 +381,7 @@ class UnresolvedZone(tzinfo):
 @pytest.mark.parametrize("zone", [timezone(timedelta(microseconds=1)), UnresolvedZone()])
 def test_timezone_export_rejects_offsets_it_cannot_represent(zone):
     """Export fails instead of losing an unresolved or fractional-second offset."""
-    value = normalized.CalendarTime(hour=3, minute=4, timezone=zone)
+    value = normalized.TimePoint(hour=3, minute=4, timezone=zone)
 
     with pytest.raises(ValueError, match="fixed whole-second"):
         value.model_dump_json()

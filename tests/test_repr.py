@@ -60,7 +60,7 @@ def test_populated_details_are_named_but_absent_fields_are_omitted():
         uncertainty=None,
         band="r",
         system=None,
-        time=normalized.RelativeTime(offset=Decimal("60")),
+        time=normalized.TimeRelative(offset=Decimal("60")),
         time_role="start",
         confidence=None,
         instruments=(Instrument.SWIFT_BAT,),
@@ -92,9 +92,9 @@ def test_false_and_zero_fields_remain_visible():
 
 def test_partial_time_does_not_invent_components():
     """Missing years, dates, and timezones remain unspecified."""
-    time = normalized.CalendarTime(hour=0, minute=0)
+    time = normalized.TimePoint(hour=0, minute=0)
 
-    assert repr(time) == "CalendarTime(hour=0, minute=0)"
+    assert repr(time) == "TimePoint(hour=0, minute=0)"
 
 
 def test_claim_preview_preserves_serialization_and_subject_repr():

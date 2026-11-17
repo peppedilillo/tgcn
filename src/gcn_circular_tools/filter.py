@@ -19,7 +19,7 @@ RANDOM_SEED_DEFAULT = 42
 
 def count_diverse(key: str, circulars: list[Circular]) -> int:
     """Return the number of distinct values for KEY in CIRCULARS."""
-    return len({getattr(circular, key) for circular in circulars if hasattr(circular, key)})
+    return len({value for circular in circulars if (value := getattr(circular, key, None)) is not None})
 
 
 def remove_duplicate_bodies(circulars: list[Circular]) -> list[Circular]:
@@ -37,9 +37,9 @@ def select_diverse(circulars: list[Circular], key: str, min_diverse: int) -> lis
     for circular in circulars:
         if len(selected) >= min_diverse:
             break
-        if not hasattr(circular, key):
+        value = getattr(circular, key, None)
+        if value is None:
             continue
-        value = getattr(circular, key)
         if value not in selected:
             selected[value] = circular
     return list(selected.values())

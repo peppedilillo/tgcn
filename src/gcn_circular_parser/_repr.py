@@ -58,7 +58,7 @@ def _policies():
     units = {
         n.T90: "s",
         n.T50: "s",
-        n.RelativeTime: "s",
+        n.TimeRelative: "s",
         n.HEFluence: "erg/cm²",
         n.EnergyBand: "keV",
         n.FrequencyRange: "GHz",

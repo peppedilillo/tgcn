@@ -19,7 +19,7 @@ def test_rich_preserves_compact_values_and_expands_sequences():
         uncertainty=None,
         band="r",
         system="ab",
-        time=normalized.RelativeTime(offset=Decimal("3600")),
+        time=normalized.TimeRelative(offset=Decimal("3600")),
         time_role="start",
         confidence=None,
         instruments=(Instrument.TELESCOPE_NOT, Instrument.TELESCOPE_VLT),
@@ -38,7 +38,7 @@ def test_rich_preserves_compact_values_and_expands_sequences():
     assert "UpperLimit(" in text
     assert "value=≈19.1235" in text
     assert "time=..." in text
-    assert "RelativeTime(" not in text
+    assert "TimeRelative(" not in text
     assert "Instrument.TELESCOPE_NOT" in text
     assert "Instrument.TELESCOPE_VLT" in text
     assert "123" in text and "456" in text

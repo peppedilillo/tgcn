@@ -56,16 +56,16 @@ def test_offset_components_are_all_present_or_absent(missing):
 
 def test_old_relative_records_remain_readable():
     values = relative("1").model_dump(exclude={"t0"})
-    assert normalize(reported.RelativeTimeOffset(**values)) == normalized.RelativeTime(offset=Decimal(1))
+    assert normalize(reported.RelativeTimeOffset(**values)) == normalized.TimeRelative(offset=Decimal(1))
 
 
 def test_bare_reference_without_timestamp_is_unresolved_zero():
-    assert normalize(relative()) == normalized.RelativeTime(offset=Decimal(0))
+    assert normalize(relative()) == normalized.TimeRelative(offset=Decimal(0))
 
 
 @pytest.mark.parametrize("offset", [None, "0"])
 def test_zero_resolves_even_an_incomplete_reference(offset):
-    assert normalize(relative(offset, clock())) == normalized.CalendarTime(
+    assert normalize(relative(offset, clock())) == normalized.TimePoint(
         hour=23,
         minute=59,
         second=Decimal("59.123456789"),
@@ -83,13 +83,13 @@ def test_clock_offset_preserves_submicrosecond_precision():
 def test_clock_rollover_preserves_reference(hour, offset, direction):
     reference = clock().model_copy(update={"hour": integer(hour)})
     result = normalize(relative(offset, reference, direction))
-    assert isinstance(result, normalized.RelativeTime)
+    assert isinstance(result, normalized.TimeRelative)
     assert result.t0.hour == int(hour)
 
 
 def test_missing_seconds_are_not_assumed_zero():
     reference = clock().model_copy(update={"second": None})
-    assert isinstance(normalize(relative("1", reference)), normalized.RelativeTime)
+    assert isinstance(normalize(relative("1", reference)), normalized.TimeRelative)
 
 
 @pytest.mark.parametrize(
@@ -100,7 +100,7 @@ def test_missing_seconds_are_not_assumed_zero():
     ],
 )
 def test_calendar_offsets_cross_date_boundaries(date, offset, expected):
-    reference = normalized.CalendarTime(
+    reference = normalized.TimePoint(
         year=date[0],
         month=date[1],
         day=date[2],
@@ -110,7 +110,7 @@ def test_calendar_offsets_cross_date_boundaries(date, offset, expected):
         timezone=timezone.utc,
     )
     result = normalized._resolve_relative_time(Decimal(offset), reference)
-    assert result == normalized.CalendarTime(
+    assert result == normalized.TimePoint(
         year=expected[0],
         month=expected[1],
         day=expected[2],
@@ -162,7 +162,7 @@ def test_calendar_reference_resolves_through_quantity_normalization():
         ),
         clock=clock(),
     )
-    assert normalize(relative("2", reference)) == normalized.CalendarTime(
+    assert normalize(relative("2", reference)) == normalized.TimePoint(
         year=2027,
         month=1,
         day=1,
@@ -173,8 +173,8 @@ def test_calendar_reference_resolves_through_quantity_normalization():
 
 
 def test_calendar_overflow_retains_reference():
-    reference = normalized.CalendarTime(year=9999, month=12, day=31, hour=23, minute=59, second=Decimal(59))
-    assert normalized._resolve_relative_time(Decimal(2), reference) == normalized.RelativeTime(
+    reference = normalized.TimePoint(year=9999, month=12, day=31, hour=23, minute=59, second=Decimal(59))
+    assert normalized._resolve_relative_time(Decimal(2), reference) == normalized.TimeRelative(
         offset=Decimal(2), t0=reference
     )
 
@@ -182,6 +182,6 @@ def test_calendar_overflow_retains_reference():
 def test_month_offset_uses_existing_julian_duration():
     reference = reported.MJD(kind="mjd", value=token("51544.5"))
     value = relative("1", reference).model_copy(update={"offset_unit": UnitTime.MONTH})
-    assert normalize(value) == normalized.CalendarTime(
+    assert normalize(value) == normalized.TimePoint(
         year=2000, month=1, day=31, hour=22, minute=30, second=Decimal(0), timezone=timezone.utc
     )

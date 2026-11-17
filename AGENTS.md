@@ -2,9 +2,9 @@ Guidelines:
 * We value elegance, mantainability and simplicity greatly.
 * Strive for self-documenting code but when a code block is not 
   self-explainatory, use a short comment to explain it's purpose.
-* Always use a simple and clear language. If you can't explain your solution in 
-  simple  terms, it's likely that it can be improved. Avoid jargon unless truly 
-  needed.
+* Working on documentation and comments, use a simple and clear language. If 
+  you can't explain your solution in simple  terms, it's likely that it can be 
+  improved. Avoid jargon unless truly needed.
 * It's ok to use an informal tone in comments.
 * Format docstrings in google style.
 * Keep tests focused. Each test should ideally stress one system behaviour.

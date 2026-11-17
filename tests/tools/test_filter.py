@@ -51,13 +51,26 @@ def test_lower_diversity_benchmark_is_a_subset(corpus):
     assert lower_ids < higher_ids
 
 
-def test_selection_skips_missing_event_ids():
+@pytest.mark.parametrize("event_id", [{}, {"eventId": None}], ids=["missing", "null"])
+def test_selection_skips_missing_event_ids(event_id):
     """Circulars without an event ID do not count toward event diversity."""
     missing = circular_record(1)
     del missing["eventId"]
+    missing.update(event_id)
     circulars = [circular_from_record(missing), circular_from_record(circular_record(2))]
 
     assert filter.select_diverse(circulars, "eventId", 2) == circulars[1:]
+
+
+@pytest.mark.parametrize("event_id", [{}, {"eventId": None}], ids=["missing", "null"])
+def test_count_diverse_skips_missing_event_ids(event_id):
+    """Absent event IDs do not increase the number of distinct events."""
+    missing = circular_record(1)
+    del missing["eventId"]
+    missing.update(event_id)
+    circulars = [circular_from_record(missing), circular_from_record(circular_record(2))]
+
+    assert filter.count_diverse("eventId", circulars) == 1
 
 
 @pytest.mark.parametrize("payload", ["bad json", "[]", '{"circularId":1}'])
