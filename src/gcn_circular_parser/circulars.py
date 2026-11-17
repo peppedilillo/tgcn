@@ -30,6 +30,7 @@ GCN_DOWNLOAD_TIMEOUT = 10
 
 class Circular(BaseModel):
     """Data from a NASA GCN circular and methods to access it."""
+
     model_config = ConfigDict(extra="allow")
 
     circularId: Annotated[StrictInt, Field(ge=0)]

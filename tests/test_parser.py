@@ -894,7 +894,7 @@ def test_parse_does_not_retain_mutable_reported_values(claims_pipeline, changed_
     result = parsed.quantities[0].quantity
     assert result.instruments == (Instrument.SWIFT_BAT,)
     assert result.value == Decimal("20.1")
-    assert result.uncertainty == normalized.Uncertainty( upper=Decimal("0.2"), lower=Decimal("0.2"))
+    assert result.uncertainty == normalized.Uncertainty(upper=Decimal("0.2"), lower=Decimal("0.2"))
     assert result.time.minute == 4
     assert result.time.timezone is UTC
     assert parsed.claims[0].subject is original.subject

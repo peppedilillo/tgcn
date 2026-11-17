@@ -255,11 +255,11 @@ def test_normalize_magnitude_preserves_missing_attributes():
     [
         (
             reported.SymmetricUncertainty(kind="symmetric", magnitude=token("0.02")),
-            normalized.Uncertainty( upper=Decimal("0.02"), lower=Decimal("0.02")),
+            normalized.Uncertainty(upper=Decimal("0.02"), lower=Decimal("0.02")),
         ),
         (
             reported.AsymmetricUncertainty(kind="asymmetric", upper=token("0.03"), lower=token("0.01")),
-            normalized.Uncertainty( upper=Decimal("0.03"), lower=Decimal("0.01")),
+            normalized.Uncertainty(upper=Decimal("0.03"), lower=Decimal("0.01")),
         ),
     ],
 )
@@ -427,11 +427,11 @@ def test_normalize_he_fluence_returns_erg_per_square_centimeter_measurement():
     [
         (
             reported.SymmetricUncertainty(kind="symmetric", magnitude=token("0.2")),
-            normalized.Uncertainty( upper=Decimal("0.0002"), lower=Decimal("0.0002")),
+            normalized.Uncertainty(upper=Decimal("0.0002"), lower=Decimal("0.0002")),
         ),
         (
             reported.AsymmetricUncertainty(kind="asymmetric", upper=token("0.3"), lower=token("0.1")),
-            normalized.Uncertainty( upper=Decimal("0.0003"), lower=Decimal("0.0001")),
+            normalized.Uncertainty(upper=Decimal("0.0003"), lower=Decimal("0.0001")),
         ),
     ],
 )

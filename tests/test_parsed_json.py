@@ -140,7 +140,7 @@ def test_default_upper_limit_rejects_missing_or_unsupported_quantity_tags(quanti
 @pytest.mark.parametrize(
     "value",
     [
-        normalized.Uncertainty( upper=Decimal("0.02"), lower=Decimal("0.01")),
+        normalized.Uncertainty(upper=Decimal("0.02"), lower=Decimal("0.01")),
         normalized.Confidence(kind="percent", value=Decimal("90")),
         normalized.EnergyBand(start=Decimal("15"), end=Decimal("150")),
         normalized.TimePoint(month=2, day=29),

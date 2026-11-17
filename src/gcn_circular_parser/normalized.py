@@ -30,9 +30,14 @@ from .units import energy_to_kev
 from .units import frequency_to_ghz
 from .units import radio_flux_to_jy
 from .units import time_to_second
-from .units import UnitTime, UnitAngle, UnitEnergy, UnitFrequency, UnitFluence, UnitDimensionless
+from .units import UnitAngle
+from .units import UnitDimensionless
+from .units import UnitEnergy
+from .units import UnitFluence
 from .units import UnitFlux
+from .units import UnitFrequency
 from .units import UnitRadioFlux
+from .units import UnitTime
 
 
 class _Model(BaseModel):
@@ -43,7 +48,6 @@ class _Model(BaseModel):
     __repr__ = model_repr
     __str__ = model_str
     __rich_repr__ = model_rich_repr
-
 
 
 def _require_finite(value: Decimal, name: str) -> None:
@@ -216,15 +220,7 @@ class Annulus(_Model):
         return self
 
 
-type Geometry = Annotated[
-    Point |
-    Circle |
-    Rectangle |
-    Ellipse |
-    Polygon |
-    Annulus,
-    Field(discriminator="type")
-]
+type Geometry = Annotated[Point | Circle | Rectangle | Ellipse | Polygon | Annulus, Field(discriminator="type")]
 """A one-of type representing the supported sky region geometries."""
 
 
@@ -239,6 +235,7 @@ _TimeZone = Annotated[
     BeforeValidator(_read_timezone, json_schema_input_type=int),
     PlainSerializer(_write_timezone, return_type=int, when_used="json"),
 ]
+
 
 class TimePoint(_Model):
     """A date, a clock time or a complete timestamp, with optional timezone and
@@ -415,11 +412,7 @@ class SystematicMixture(_Model):
 
 
 # fmt: on
-type Systematics = Annotated[
-    RadialSystematic |
-    SystematicMixture,
-    Field(discriminator="type")
-]
+type Systematics = Annotated[RadialSystematic | SystematicMixture, Field(discriminator="type")]
 """A one-of type representing a systematic uncertainty associated with a quantity."""
 # fmt: off
 
