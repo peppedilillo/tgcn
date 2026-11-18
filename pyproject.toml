@@ -34,6 +34,7 @@ tools = [
 dev = [
     "black>=26.5.1",
     "isort>=8.0.1",
+    "mypy>=2.4.1",
     "pytest>=9.1.1",
 ]
 docs = [

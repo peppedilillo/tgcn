@@ -152,7 +152,7 @@ def test_default_upper_limit_rejects_missing_or_unsupported_quantity_tags(quanti
         normalized.TimeDuration(value=Decimal("0.064")),
         normalized.FrequencyRange(start=Decimal("4.82"), end=Decimal("5.33")),
         normalized.ImageRMS(value=Decimal("0.0000053"), unit=UnitRadioFlux.JANSKY_PER_BEAM),
-        normalized.SkyPosition(ra=Decimal("1.20"), dec=Decimal("-2.30")),
+        normalized.Point(ra=Decimal("1.20"), dec=Decimal("-2.30")),
         normalized.SystematicMixtureComponent(error=Decimal("0.1"), weight=Decimal("0.5")),
     ],
     ids=lambda value: type(value).__name__,
@@ -165,31 +165,33 @@ def test_nested_values_have_native_pydantic_json_roundtrips(value):
     assert hash(restored) == hash(value)
 
 
-POSITION = normalized.SkyPosition(ra=Decimal("12.30"), dec=Decimal("-4.50"))
+RA = Decimal("12.30")
+DEC = Decimal("-4.50")
 
 
 @pytest.mark.parametrize(
     "geometry",
     [
-        normalized.Point(position=POSITION),
-        normalized.Circle(position=POSITION, radius=Decimal("0.5")),
+        normalized.Point(ra=RA, dec=DEC),
+        normalized.Circle(ra=RA, dec=DEC, radius=Decimal("0.5")),
         normalized.Rectangle(
-            position=POSITION,
+            ra=RA,
+            dec=DEC,
             ra_minus=Decimal("1"),
             ra_plus=Decimal("2"),
             dec_minus=Decimal("3"),
             dec_plus=Decimal("4"),
         ),
-        normalized.Ellipse(position=POSITION, semi_major=Decimal("2"), semi_minor=Decimal("1"), orientation=None),
+        normalized.Ellipse(ra=RA, dec=DEC, semi_major=Decimal("2"), semi_minor=Decimal("1"), orientation=None),
         normalized.Polygon(
             vertices=(
-                POSITION,
-                normalized.SkyPosition(ra=Decimal("13"), dec=Decimal("-4")),
-                normalized.SkyPosition(ra=Decimal("13"), dec=Decimal("-5")),
+                normalized.Point(ra=RA, dec=DEC),
+                normalized.Point(ra=Decimal("13"), dec=Decimal("-4")),
+                normalized.Point(ra=Decimal("13"), dec=Decimal("-5")),
             ),
-            center=None,
+            center=normalized.Point(ra=RA, dec=DEC),
         ),
-        normalized.Annulus(center=POSITION, inner_radius=Decimal("0.5"), outer_radius=Decimal("1")),
+        normalized.Annulus(ra=RA, dec=DEC, inner_radius=Decimal("0.5"), outer_radius=Decimal("1")),
     ],
     ids=lambda value: type(value).__name__,
 )
@@ -315,7 +317,7 @@ def test_import_runs_scientific_validation():
     """A known type tag cannot bypass geometry validation."""
     original = parsed_with(
         normalized.Localization(
-            geometry=normalized.Circle(position=POSITION, radius=Decimal("1")),
+            geometry=normalized.Circle(ra=RA, dec=DEC, radius=Decimal("1")),
             confidence=None,
             error_role=None,
             instruments=(),

@@ -88,12 +88,6 @@ to interpret them.
       heading_level: 3
       show_source: true
 
-::: gcn_circular_parser.normalized.SkyPosition
-    options:
-      show_root_heading: true
-      heading_level: 3
-      show_source: true
-
 ::: gcn_circular_parser.normalized.Point
     options:
       show_root_heading: true

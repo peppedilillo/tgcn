@@ -151,15 +151,16 @@ NO_UNIT = object()
         pytest.param(n.TimeDuration(value=D("1")), u.UnitTime.SECOND, id="TimeDuration-SECOND"),
         pytest.param(n.TimeRelative(offset=D("-1")), u.UnitTime.SECOND, id="TimeRelative-SECOND"),
         pytest.param(n.EnergyBand(start=D("1")), u.UnitEnergy.KILOELECTRONVOLT, id="EnergyBand-KILOELECTRONVOLT"),
-        pytest.param(n.SkyPosition(ra=D("1"), dec=D("2")), u.UnitAngle.DEGREE, id="SkyPosition-DEGREE"),
+        pytest.param(n.Point(ra=D("1"), dec=D("2")), u.UnitAngle.DEGREE, id="Point-DEGREE"),
         pytest.param(
-            n.Circle(position=n.SkyPosition(ra=D("1"), dec=D("2")), radius=D("1")),
+            n.Circle(ra=D("1"), dec=D("2"), radius=D("1")),
             u.UnitAngle.DEGREE,
             id="Circle-DEGREE",
         ),
         pytest.param(
             n.Rectangle(
-                position=n.SkyPosition(ra=D("1"), dec=D("2")),
+                ra=D("1"),
+                dec=D("2"),
                 ra_minus=D("1"),
                 ra_plus=D("1"),
                 dec_minus=D("1"),
@@ -170,13 +171,13 @@ NO_UNIT = object()
         ),
         pytest.param(
             n.Ellipse(
-                position=n.SkyPosition(ra=D("1"), dec=D("2")), semi_major=D("2"), semi_minor=D("1"), orientation=None
+                ra=D("1"), dec=D("2"), semi_major=D("2"), semi_minor=D("1"), orientation=None
             ),
             u.UnitAngle.DEGREE,
             id="Ellipse-DEGREE",
         ),
         pytest.param(
-            n.Annulus(center=n.SkyPosition(ra=D("1"), dec=D("2")), inner_radius=D("1"), outer_radius=D("2")),
+            n.Annulus(ra=D("1"), dec=D("2"), inner_radius=D("1"), outer_radius=D("2")),
             u.UnitAngle.DEGREE,
             id="Annulus-DEGREE",
         ),
@@ -187,13 +188,12 @@ NO_UNIT = object()
             id="SystematicMixtureComponent-DEGREE",
         ),
         pytest.param(n.Uncertainty(upper=D("1"), lower=D("1")), NO_UNIT, id="Uncertainty"),
-        pytest.param(n.Point(position=n.SkyPosition(ra=D("1"), dec=D("2"))), NO_UNIT, id="Point"),
         pytest.param(
             n.Polygon(
                 vertices=(
-                    n.SkyPosition(ra=D("1"), dec=D("2")),
-                    n.SkyPosition(ra=D("2"), dec=D("3")),
-                    n.SkyPosition(ra=D("3"), dec=D("1")),
+                    n.Point(ra=D("1"), dec=D("2")),
+                    n.Point(ra=D("2"), dec=D("3")),
+                    n.Point(ra=D("3"), dec=D("1")),
                 ),
                 center=None,
             ),
@@ -202,7 +202,7 @@ NO_UNIT = object()
         ),
         pytest.param(
             n.Localization(
-                geometry=n.Point(position=n.SkyPosition(ra=D("1"), dec=D("2"))),
+                geometry=n.Point(ra=D("1"), dec=D("2")),
                 confidence=None,
                 error_role=None,
                 instruments=(),
@@ -372,19 +372,20 @@ def test_unit_contract(value, expected):
         n.TimeDuration(value=D("1")),
         n.TimeRelative(offset=D("-1")),
         n.EnergyBand(start=D("1")),
-        n.SkyPosition(ra=D("1"), dec=D("2")),
-        n.Circle(position=n.SkyPosition(ra=D("1"), dec=D("2")), radius=D("1")),
+        n.Point(ra=D("1"), dec=D("2")),
+        n.Circle(ra=D("1"), dec=D("2"), radius=D("1")),
         n.Rectangle(
-            position=n.SkyPosition(ra=D("1"), dec=D("2")),
+            ra=D("1"),
+            dec=D("2"),
             ra_minus=D("1"),
             ra_plus=D("1"),
             dec_minus=D("1"),
             dec_plus=D("1"),
         ),
         n.Ellipse(
-            position=n.SkyPosition(ra=D("1"), dec=D("2")), semi_major=D("2"), semi_minor=D("1"), orientation=None
+            ra=D("1"), dec=D("2"), semi_major=D("2"), semi_minor=D("1"), orientation=None
         ),
-        n.Annulus(center=n.SkyPosition(ra=D("1"), dec=D("2")), inner_radius=D("1"), outer_radius=D("2")),
+        n.Annulus(ra=D("1"), dec=D("2"), inner_radius=D("1"), outer_radius=D("2")),
         n.RadialSystematic(error=D("1")),
         n.SystematicMixtureComponent(error=D("1"), weight=D("0.5")),
     ],

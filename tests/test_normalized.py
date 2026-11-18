@@ -719,7 +719,7 @@ def test_normalize_uncertainty_rejects_unsupported_input():
 def test_normalize_dispatches_localizations():
     """Localization quantities reach the localization normalizer."""
     assert normalized.normalize(localization(0)) == normalized.Localization(
-        geometry=normalized.Point(position=normalized.SkyPosition(ra=Decimal("1"), dec=Decimal("2"))),
+        geometry=normalized.Point(ra=Decimal("1"), dec=Decimal("2")),
         confidence=None,
         error_role=None,
         instruments=(),
@@ -1084,7 +1084,7 @@ def test_position_selector_uses_the_coarser_axis_step_without_mixing_pairs():
 
     result = normalized._normalize_sky_position(sky_position(first, second))
 
-    assert result == normalized.SkyPosition(ra=Decimal("11.00"), dec=Decimal("21.00"))
+    assert result == normalized.Point(ra=Decimal("11.00"), dec=Decimal("21.00"))
 
 
 @pytest.mark.parametrize(
@@ -1136,7 +1136,7 @@ def test_convert_position_supports_fractional_minutes_and_negative_zero_declinat
 
     result = normalized._convert_position(pair)
 
-    assert result == normalized.SkyPosition(
+    assert result == normalized.Point(
         ra=Decimal("188.625"),
         dec=Decimal("-0.1041666666666666666666666667"),
     )
@@ -1149,7 +1149,7 @@ def test_normalize_point_preserves_instruments_without_metadata():
     )
 
     assert result == normalized.Localization(
-        geometry=normalized.Point(position=normalized.SkyPosition(ra=Decimal("12.5"), dec=Decimal("-4.2"))),
+        geometry=normalized.Point(ra=Decimal("12.5"), dec=Decimal("-4.2")),
         confidence=None,
         error_role=None,
         instruments=(instruments.Instrument.TELESCOPE_LIVERPOOL,),
@@ -1171,7 +1171,8 @@ def test_normalize_circle_converts_units_and_preserves_ordinary_error_roles(erro
     )
 
     assert result.geometry == normalized.Circle(
-        position=normalized.SkyPosition(ra=Decimal("12.5"), dec=Decimal("-4.2")),
+        ra=Decimal("12.5"),
+        dec=Decimal("-4.2"),
         radius=Decimal("0.5"),
     )
     assert result.confidence == normalized.Confidence(kind="percent", value=Decimal("90"))
@@ -1196,7 +1197,8 @@ def test_normalize_rectangle_converts_asymmetric_coordinate_offsets():
     )
 
     assert result.geometry == normalized.Rectangle(
-        position=normalized.SkyPosition(ra=Decimal("12.5"), dec=Decimal("-4.2")),
+        ra=Decimal("12.5"),
+        dec=Decimal("-4.2"),
         ra_minus=Decimal(1) / 240,
         ra_plus=Decimal(1) / 120,
         dec_minus=Decimal(1) / 3600,
@@ -1229,7 +1231,8 @@ def test_normalize_ellipse_converts_axes_and_orientation(direction, angle, expec
     )
 
     assert result.geometry == normalized.Ellipse(
-        position=normalized.SkyPosition(ra=Decimal("12.5"), dec=Decimal("-4.2")),
+        ra=Decimal("12.5"),
+        dec=Decimal("-4.2"),
         semi_major=Decimal("1"),
         semi_minor=Decimal("0.5"),
         orientation=expected,
@@ -1282,11 +1285,11 @@ def test_normalize_polygon_removes_normalized_closing_vertex_and_keeps_center():
 
     assert result.geometry == normalized.Polygon(
         vertices=(
-            normalized.SkyPosition(ra=Decimal("10"), dec=Decimal("20")),
-            normalized.SkyPosition(ra=Decimal("11"), dec=Decimal("21")),
-            normalized.SkyPosition(ra=Decimal("12"), dec=Decimal("22")),
+            normalized.Point(ra=Decimal("10"), dec=Decimal("20")),
+            normalized.Point(ra=Decimal("11"), dec=Decimal("21")),
+            normalized.Point(ra=Decimal("12"), dec=Decimal("22")),
         ),
-        center=normalized.SkyPosition(ra=Decimal("11"), dec=Decimal("21")),
+        center=normalized.Point(ra=Decimal("11"), dec=Decimal("21")),
     )
 
 
@@ -1300,9 +1303,9 @@ def test_normalized_polygon_detaches_vertices_and_positions():
     source.vertices.clear()
 
     assert result.geometry.vertices == (
-        normalized.SkyPosition(ra=Decimal("10"), dec=Decimal("20")),
-        normalized.SkyPosition(ra=Decimal("11"), dec=Decimal("21")),
-        normalized.SkyPosition(ra=Decimal("12"), dec=Decimal("22")),
+        normalized.Point(ra=Decimal("10"), dec=Decimal("20")),
+        normalized.Point(ra=Decimal("11"), dec=Decimal("21")),
+        normalized.Point(ra=Decimal("12"), dec=Decimal("22")),
     )
     with pytest.raises(TypeError):
         result.geometry.vertices[0] = result.geometry.vertices[0]
@@ -1328,7 +1331,8 @@ def test_normalize_annulus_derives_asymmetric_boundaries():
     )
 
     assert result.geometry == normalized.Annulus(
-        center=normalized.SkyPosition(ra=Decimal("12.5"), dec=Decimal("-4.2")),
+        ra=Decimal("12.5"),
+        dec=Decimal("-4.2"),
         inner_radius=Decimal("0.9"),
         outer_radius=Decimal("1.2"),
     )
@@ -1349,40 +1353,71 @@ def test_normalize_polygon_rejects_too_few_vertices_after_closing_removal():
         normalized_localization(polygon)
 
 
+@pytest.mark.parametrize(
+    ("geometry", "dimensions"),
+    [
+        (normalized.Point, {}),
+        (normalized.Circle, {"radius": Decimal("1")}),
+        (
+            normalized.Rectangle,
+            dict.fromkeys(("ra_minus", "ra_plus", "dec_minus", "dec_plus"), Decimal("1")),
+        ),
+        (
+            normalized.Ellipse,
+            {"semi_major": Decimal("2"), "semi_minor": Decimal("1"), "orientation": None},
+        ),
+        (normalized.Annulus, {"inner_radius": Decimal("1"), "outer_radius": Decimal("2")}),
+    ],
+    ids=["point", "circle", "rectangle", "ellipse", "annulus"],
+)
+@pytest.mark.parametrize(
+    ("coordinates", "error"),
+    [
+        ({"ra": Decimal("360"), "dec": Decimal("0")}, "Right ascension"),
+        ({"ra": Decimal("0"), "dec": Decimal("-90.001")}, "Declination"),
+    ],
+    ids=["ra", "dec"],
+)
+def test_normalized_geometries_reject_out_of_range_coordinates(geometry, dimensions, coordinates, error):
+    """Each geometry validates its coordinates when constructed directly."""
+    with pytest.raises(ValidationError, match=error):
+        geometry(**coordinates, **dimensions)
+
+
 def test_normalized_geometries_reject_invalid_relationships():
     """Invalid radii and axis ordering fail instead of being repaired."""
-    position = normalized.SkyPosition(ra=Decimal("1"), dec=Decimal("2"))
+    ra, dec = Decimal("1"), Decimal("2")
     with pytest.raises(ValueError, match="Circle radius"):
-        normalized.Circle(position=position, radius=Decimal("0"))
+        normalized.Circle(ra=ra, dec=dec, radius=Decimal("0"))
     with pytest.raises(ValueError, match="semi-major"):
-        normalized.Ellipse(position=position, semi_major=Decimal("1"), semi_minor=Decimal("2"), orientation=None)
+        normalized.Ellipse(ra=ra, dec=dec, semi_major=Decimal("1"), semi_minor=Decimal("2"), orientation=None)
     with pytest.raises(ValueError, match="inner radius"):
-        normalized.Annulus(center=position, inner_radius=Decimal("-0.1"), outer_radius=Decimal("1"))
+        normalized.Annulus(ra=ra, dec=dec, inner_radius=Decimal("-0.1"), outer_radius=Decimal("1"))
     with pytest.raises(ValueError, match="outer radius"):
-        normalized.Annulus(center=position, inner_radius=Decimal("1"), outer_radius=Decimal("1"))
+        normalized.Annulus(ra=ra, dec=dec, inner_radius=Decimal("1"), outer_radius=Decimal("1"))
 
 
 def test_circle_accepts_a_radius_of_180_degrees():
     """The maximum angular radius is a valid boundary value."""
-    position = normalized.SkyPosition(ra=Decimal("1"), dec=Decimal("2"))
+    ra, dec = Decimal("1"), Decimal("2")
 
-    assert normalized.Circle(position=position, radius=Decimal("180")).radius == Decimal("180")
+    assert normalized.Circle(ra=ra, dec=dec, radius=Decimal("180")).radius == Decimal("180")
 
 
 def test_circle_rejects_a_radius_above_180_degrees():
     """A radius cannot exceed the maximum angular separation."""
-    position = normalized.SkyPosition(ra=Decimal("1"), dec=Decimal("2"))
+    ra, dec = Decimal("1"), Decimal("2")
 
     with pytest.raises(ValueError, match="at most 180"):
-        normalized.Circle(position=position, radius=Decimal("180.001"))
+        normalized.Circle(ra=ra, dec=dec, radius=Decimal("180.001"))
 
 
 def test_annulus_accepts_an_outer_radius_of_180_degrees():
     """An annulus may extend to the maximum angular radius."""
-    position = normalized.SkyPosition(ra=Decimal("1"), dec=Decimal("2"))
+    ra, dec = Decimal("1"), Decimal("2")
 
     assert normalized.Annulus(
-        center=position, inner_radius=Decimal("179"), outer_radius=Decimal("180")
+        ra=ra, dec=dec, inner_radius=Decimal("179"), outer_radius=Decimal("180")
     ).outer_radius == Decimal("180")
 
 
@@ -1497,7 +1532,7 @@ def test_normalize_preserves_separate_systematics(value):
     result = normalized_localization(value)
     assert result.error_role == "statistical"
     assert result.confidence is None
-    assert result.geometry.position == normalized.SkyPosition(ra=Decimal("12.5"), dec=Decimal("-4.2"))
+    assert (result.geometry.ra, result.geometry.dec) == (Decimal("12.5"), Decimal("-4.2"))
     if isinstance(value, reported.CircleWithSystematicMixture):
         assert result.systematics == normalized.SystematicMixture(
             components=(

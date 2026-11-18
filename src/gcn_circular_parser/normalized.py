@@ -55,49 +55,31 @@ def _require_finite(value: Decimal, name: str) -> None:
         raise ValueError(f"{name} must be finite.")
 
 
-def _read_timezone(value: object) -> tzinfo:
-    """Read a fixed UTC offset in seconds, or retain a Python time zone."""
-    if isinstance(value, tzinfo):
-        return value
-    if type(value) is not int:
-        raise ValueError("Timezone must be an integer UTC offset in seconds.")
-    if not -86400 < value < 86400:
-        raise ValueError("Timezone offset must be less than 24 hours.")
-    return timezone(timedelta(seconds=value))
+def _check_center(ra: Decimal, dec: Decimal) -> bool:
+    _require_finite(ra, "Right ascension")
+    _require_finite(dec, "Declination")
+    if not 0 <= ra < 360:
+        raise ValueError(
+            "Right ascension must be between 0 inclusive and 360 exclusive.")
+    if not -90 <= dec <= 90:
+        raise ValueError("Declination must be between -90 and 90.")
+    return True
 
 
-def _write_timezone(value: tzinfo) -> int:
-    """Serialize a fixed time zone without rounding its UTC offset."""
-    offset = value.utcoffset(None)
-    if offset is None or offset % timedelta(seconds=1):
-        raise ValueError("Timezone must have a fixed whole-second UTC offset.")
-    return offset // timedelta(seconds=1)
+class Point(_Model):
+    """A point-like sky region, in equatorial coordinates, decimal degrees and an
+    unspecified frame"""
 
-
-class SkyPosition(_Model):
-    """Equatorial coordinates in decimal degrees and an unspecified frame."""
+    type: Literal["Point"] = "Point"
 
     ra: Decimal
     dec: Decimal
     unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
 
     @model_validator(mode="after")
-    def check_fields(self) -> Self:
-        _require_finite(self.ra, "Right ascension")
-        _require_finite(self.dec, "Declination")
-        if not 0 <= self.ra < 360:
-            raise ValueError("Right ascension must be between 0 inclusive and 360 exclusive.")
-        if not -90 <= self.dec <= 90:
-            raise ValueError("Declination must be between -90 and 90.")
+    def check_center(self) -> Self:
+        _check_center(self.ra, self.dec)
         return self
-
-
-class Point(_Model):
-    """A point-like sky region."""
-
-    type: Literal["Point"] = "Point"
-
-    position: SkyPosition
 
 
 class Circle(_Model):
@@ -106,12 +88,18 @@ class Circle(_Model):
 
     type: Literal["Circle"] = "Circle"
 
-    position: SkyPosition
+    ra: Decimal
+    dec: Decimal
     radius: Decimal
     unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
 
     @model_validator(mode="after")
-    def check_fields(self) -> Self:
+    def check_center(self) -> Self:
+        _check_center(self.ra, self.dec)
+        return self
+
+    @model_validator(mode="after")
+    def check_bounds(self) -> Self:
         _require_finite(self.radius, "Circle radius")
         if not 0 < self.radius <= 180:
             raise ValueError("Circle radius must be greater than 0 and at most 180 degrees.")
@@ -127,7 +115,8 @@ class Rectangle(_Model):
 
     type: Literal["Rectangle"] = "Rectangle"
 
-    position: SkyPosition
+    ra: Decimal
+    dec: Decimal
     ra_minus: Decimal
     ra_plus: Decimal
     dec_minus: Decimal
@@ -135,7 +124,12 @@ class Rectangle(_Model):
     unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
 
     @model_validator(mode="after")
-    def check_fields(self) -> Self:
+    def check_center(self) -> Self:
+        _check_center(self.ra, self.dec)
+        return self
+
+    @model_validator(mode="after")
+    def check_bounds(self) -> Self:
         for name, value in (
             ("RA minus offset", self.ra_minus),
             ("RA plus offset", self.ra_plus),
@@ -158,14 +152,20 @@ class Ellipse(_Model):
 
     type: Literal["Ellipse"] = "Ellipse"
 
-    position: SkyPosition
+    ra: Decimal
+    dec: Decimal
     semi_major: Decimal
     semi_minor: Decimal
     orientation: Decimal | None
     unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
 
     @model_validator(mode="after")
-    def check_fields(self) -> Self:
+    def check_center(self) -> Self:
+        _check_center(self.ra, self.dec)
+        return self
+
+    @model_validator(mode="after")
+    def check_bounds(self) -> Self:
         _require_finite(self.semi_major, "Ellipse semi-major axis")
         _require_finite(self.semi_minor, "Ellipse semi-minor axis")
         if self.semi_major <= 0 or self.semi_minor <= 0:
@@ -186,11 +186,11 @@ class Polygon(_Model):
 
     type: Literal["Polygon"] = "Polygon"
 
-    vertices: tuple[SkyPosition, ...]
-    center: SkyPosition | None
+    vertices: tuple[Point, ...]
+    center: Point | None
 
     @model_validator(mode="after")
-    def check_fields(self) -> Self:
+    def check_bounds(self) -> Self:
         if len(self.vertices) < 3:
             raise ValueError("Polygon requires at least three vertices.")
         return self
@@ -202,13 +202,19 @@ class Annulus(_Model):
 
     type: Literal["Annulus"] = "Annulus"
 
-    center: SkyPosition
+    ra: Decimal
+    dec: Decimal
     inner_radius: Decimal
     outer_radius: Decimal
     unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
 
     @model_validator(mode="after")
-    def check_fields(self) -> Self:
+    def check_center(self) -> Self:
+        _check_center(self.ra, self.dec)
+        return self
+
+    @model_validator(mode="after")
+    def check_bounds(self) -> Self:
         _require_finite(self.inner_radius, "Annulus inner radius")
         _require_finite(self.outer_radius, "Annulus outer radius")
         if self.inner_radius < 0:
@@ -219,9 +225,37 @@ class Annulus(_Model):
             raise ValueError("Annulus outer radius must be at most 180 degrees.")
         return self
 
-
-type Geometry = Annotated[Point | Circle | Rectangle | Ellipse | Polygon | Annulus, Field(discriminator="type")]
+# fmt: off
+type Geometry = Annotated[
+    Point
+    | Circle
+    | Rectangle
+    | Ellipse
+    | Polygon
+    | Annulus,
+    Field(discriminator="type")
+]
 """A one-of type representing the supported sky region geometries."""
+# fmt:on
+
+
+def _read_timezone(value: object) -> tzinfo:
+    """Read a fixed UTC offset in seconds, or retain a Python time zone."""
+    if isinstance(value, tzinfo):
+        return value
+    if type(value) is not int:
+        raise ValueError("Timezone must be an integer UTC offset in seconds.")
+    if not -86400 < value < 86400:
+        raise ValueError("Timezone offset must be less than 24 hours.")
+    return timezone(timedelta(seconds=value))
+
+
+def _write_timezone(value: tzinfo) -> int:
+    """Serialize a fixed time zone without rounding its UTC offset."""
+    offset = value.utcoffset(None)
+    if offset is None or offset % timedelta(seconds=1):
+        raise ValueError("Timezone must have a fixed whole-second UTC offset.")
+    return offset // timedelta(seconds=1)
 
 
 # fmt: off
@@ -844,10 +878,10 @@ def _select_position_representation(position: reported.SkyPosition) -> reported.
     )
 
 
-def _convert_position(pair: reported.CoordinatePair) -> SkyPosition:
+def _convert_position(pair: reported.CoordinatePair) -> Point:
     """Convert one coordinate pair without assigning it a coordinate frame."""
     if isinstance(pair, reported.DecimalCoordinatePair):
-        return SkyPosition(ra=Decimal(pair.ra.text), dec=Decimal(pair.dec.text))
+        return Point(ra=Decimal(pair.ra.text), dec=Decimal(pair.dec.text))
 
     ra = Decimal(pair.ra_hour.text) * 15
     ra += angle_to_degree(Decimal(pair.ra_minute.text), reported.UnitAngle.SEXAGESIMAL_MINUTE)
@@ -860,10 +894,10 @@ def _convert_position(pair: reported.CoordinatePair) -> SkyPosition:
         dec += angle_to_degree(Decimal(pair.dec_arcsecond.text), reported.UnitAngle.ARCSECOND)
     if pair.dec_degree.text.startswith("-"):
         dec = -dec
-    return SkyPosition(ra=ra, dec=dec)
+    return Point(ra=ra, dec=dec)
 
 
-def _normalize_sky_position(position: reported.SkyPosition) -> SkyPosition:
+def _normalize_sky_position(position: reported.SkyPosition) -> Point:
     return _convert_position(_select_position_representation(position))
 
 
@@ -1265,19 +1299,23 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
 
     match value:
         case reported.LocalizationPoint():
-            geometry = Point(position=_normalize_sky_position(value.position))
+            geometry = _normalize_sky_position(value.position)
         case reported.LocalizationCircle():
+            center = _normalize_sky_position(value.position)
             geometry = Circle(
-                position=_normalize_sky_position(value.position),
+                ra=center.ra,
+                dec=center.dec,
                 radius=angle_to_degree(Decimal(value.radius.text), value.radius_unit),
             )
             confidence = _mopt(value.level, _normalize_confidence_level)
             error_role = value.error_role
         case reported.LocalizationRectangle():
+            center = _normalize_sky_position(value.position)
             ra_uncertainty = _normalize_uncertainty(value.ra_error.uncertainty)
             dec_uncertainty = _normalize_uncertainty(value.dec_error.uncertainty)
             geometry = Rectangle(
-                position=_normalize_sky_position(value.position),
+                ra=center.ra,
+                dec=center.dec,
                 ra_minus=angle_to_degree(ra_uncertainty.lower, value.ra_error.unit),
                 ra_plus=angle_to_degree(ra_uncertainty.upper, value.ra_error.unit),
                 dec_minus=angle_to_degree(dec_uncertainty.lower, value.dec_error.unit),
@@ -1286,8 +1324,10 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
             confidence = _mopt(value.level, _normalize_confidence_level)
             error_role = value.error_role
         case reported.LocalizationEllipse():
+            center = _normalize_sky_position(value.position)
             geometry = Ellipse(
-                position=_normalize_sky_position(value.position),
+                ra=center.ra,
+                dec=center.dec,
                 semi_major=angle_to_degree(Decimal(value.semi_major.text), value.semi_major_unit),
                 semi_minor=angle_to_degree(Decimal(value.semi_minor.text), value.semi_minor_unit),
                 orientation=_mopt(value.rotation, _normalize_rotation),
@@ -1304,13 +1344,15 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
             )
             confidence = _mopt(value.level, _normalize_confidence_level)
         case reported.LocalizationAnnulus():
+            center = _normalize_sky_position(value.center)
             radius = angle_to_degree(Decimal(value.radius.text), value.radius_unit)
             uncertainty = _convert_uncertainty(
                 _normalize_uncertainty(value.radius_uncertainty),
                 partial(angle_to_degree, unit=value.radius_unit),
             )
             geometry = Annulus(
-                center=_normalize_sky_position(value.center),
+                ra=center.ra,
+                dec=center.dec,
                 inner_radius=radius - uncertainty.lower,
                 outer_radius=radius + uncertainty.upper,
             )

@@ -34,18 +34,17 @@ def test_decimal_preview_marks_only_numeric_rounding(value, expected):
     assert decimal_repr(Decimal(value)) == expected
 
 
-def test_nested_coordinates_are_abbreviated_without_mutation():
+def test_coordinates_are_abbreviated_without_mutation():
     """The original repeating Decimal remains available after rendering."""
     radius = Decimal("0.0001388888888888888888888888889")
-    circle = normalized.Circle(
-        position=normalized.SkyPosition(ra=Decimal("58.30204"), dec=Decimal("-31.65239")), radius=radius
-    )
+    circle = normalized.Circle(ra=Decimal("58.30204"), dec=Decimal("-31.65239"), radius=radius)
     before = circle.model_dump()
 
     displayed = repr(circle)
 
     assert "radius=≈0.000138889" in displayed
     assert "ra=≈58.3020" in displayed
+    assert "dec=≈-31.6524" in displayed
     assert "Decimal(" not in displayed
     assert circle.model_dump() == before
     assert circle.radius is radius
@@ -152,7 +151,7 @@ def test_parsed_displays_claims():
 
 def test_geometry_sequences_show_every_element():
     """Sequence fields expand even when the type's policy hides their details."""
-    vertices = tuple(normalized.SkyPosition(ra=Decimal(ra), dec=Decimal(dec)) for ra, dec in [(1, 2), (3, 4), (5, 6)])
+    vertices = tuple(normalized.Point(ra=Decimal(ra), dec=Decimal(dec)) for ra, dec in [(1, 2), (3, 4), (5, 6)])
     polygon = normalized.Polygon(vertices=vertices, center=None)
 
     assert f"vertices={vertices!r}" in repr(polygon)
