@@ -13,7 +13,6 @@ from pydantic import StrictInt
 from ._repr import enum_repr
 from ._repr import model_repr
 from ._repr import model_rich_repr
-from ._repr import model_str
 from .classifications import SciClass
 
 
@@ -29,7 +28,7 @@ class Qualifier(StrEnum):
 class _Model(BaseModel):
     __rich_repr__ = model_rich_repr
     __repr__ = model_repr
-    __str__ = model_str
+    __str__ = model_repr
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 

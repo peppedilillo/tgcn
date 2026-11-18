@@ -16,7 +16,7 @@ from . import llm
 from . import normalized
 from . import reported
 from . import segmenter
-from ._repr import parsed_repr
+from ._repr import model_repr
 from ._repr import parsed_rich_repr
 from .classifications import SciClass
 from .config import Configuration
@@ -103,7 +103,7 @@ class Parsed:
     """
 
     __rich_repr__ = parsed_rich_repr
-    __repr__ = parsed_repr
+    __repr__ = model_repr
 
     claims: tuple[Claim, ...]
     """Selected quantities, proposition and citations about astrophysical subjects 

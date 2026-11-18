@@ -23,7 +23,7 @@ from . import claims
 from . import reported
 from ._repr import model_repr
 from ._repr import model_rich_repr
-from ._repr import model_str
+from ._repr import quantity_rich_repr
 from .instruments import Instrument
 from .segmenter import Segment
 from .units import angle_to_degree
@@ -47,7 +47,7 @@ class _Model(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     __repr__ = model_repr
-    __str__ = model_str
+    __str__ = model_repr
     __rich_repr__ = model_rich_repr
 
 
@@ -446,6 +446,8 @@ class ImageRMS(_Model):
 
 
 class _WithRefs(_Model):
+    __rich_repr__ = quantity_rich_repr
+
     instruments: tuple[Instrument, ...]
     """The instruments responsible for the measurement."""
 
@@ -687,7 +689,7 @@ class UpperLimit[T: Magnitude | HEFlux | RadioFlux = _LimitedQuantity](_Model):
 
     @classmethod
     def model_parametrized_name(cls, params: tuple[type, ...]) -> str:
-        # Rich uses the runtime class name rather than our compact repr.
+        # Use the same display name for every payload type.
         return "UpperLimit"
 
     @property

@@ -15,6 +15,7 @@ dependencies = [
     "openai>=2.53.0",
     "pydantic>=2.13.4",
     "pysbd>=0.3.4",
+    "rich>=15.0.0",
 ]
 
 [project.optional-dependencies]

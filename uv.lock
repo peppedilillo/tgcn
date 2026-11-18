@@ -710,6 +710,7 @@ dependencies = [
     { name = "openai" },
     { name = "pydantic" },
     { name = "pysbd" },
+    { name = "rich" },
 ]
 
 [package.optional-dependencies]
@@ -750,6 +751,7 @@ requires-dist = [
     { name = "pandas", marker = "extra == 'tools'", specifier = ">=3.0.5" },
     { name = "pydantic", specifier = ">=2.13.4" },
     { name = "pysbd", specifier = ">=0.3.4" },
+    { name = "rich", specifier = ">=15.0.0" },
     { name = "rich", marker = "extra == 'pretty'", specifier = ">=15.0.0" },
     { name = "scikit-learn", marker = "extra == 'tools'", specifier = ">=1.9.0" },
 ]

@@ -2,8 +2,14 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Literal
 
+from ._repr import enum_repr
 
-class UnitTime(StrEnum):
+
+class _Unit(StrEnum):
+    __repr__ = enum_repr
+
+
+class UnitTime(_Unit):
     MILLISECOND = "millisecond"
     SECOND = "second"
     KILOSECOND = "kilosecond"
@@ -14,7 +20,7 @@ class UnitTime(StrEnum):
     YEAR = "year"
 
 
-class UnitAngle(StrEnum):
+class UnitAngle(_Unit):
     DEGREE = "degree"
     ARCMINUTE = "arcminute"
     ARCSECOND = "arcsecond"
@@ -23,20 +29,20 @@ class UnitAngle(StrEnum):
     SEXAGESIMAL_SECOND = "sexagesimal_second"
 
 
-class UnitEnergy(StrEnum):
+class UnitEnergy(_Unit):
     KILOELECTRONVOLT = "kiloelectronvolt"
     MEGAELECTRONVOLT = "megaelectronvolt"
     GIGAELECTRONVOLT = "gigaelectronvolt"
     TERAELECTRONVOLT = "teraelectronvolt"
 
 
-class UnitFlux(StrEnum):
+class UnitFlux(_Unit):
     PH_CM2_S = "ph/cm2/s"
     ERG_CM2_S = "erg/cm2/s"
     MILLICRAB = "millicrab"
 
 
-class UnitRadioFlux(StrEnum):
+class UnitRadioFlux(_Unit):
     JANSKY = "Jy"
     MILLIJANSKY = "mJy"
     MICROJANSKY = "uJy"
@@ -45,18 +51,18 @@ class UnitRadioFlux(StrEnum):
     MICROJANSKY_PER_BEAM = "uJy/beam"
 
 
-class UnitFrequency(StrEnum):
+class UnitFrequency(_Unit):
     HERTZ = "hertz"
     KILOHERTZ = "kilohertz"
     MEGAHERTZ = "megahertz"
     GIGAHERTZ = "gigahertz"
 
 
-class UnitFluence(StrEnum):
+class UnitFluence(_Unit):
     ERG_CM2 = "erg/cm2"
 
 
-class UnitDimensionless(StrEnum):
+class UnitDimensionless(_Unit):
     DIMENSIONLESS = "dimensionless"
     MAGNITUDE = "magnitude"
 

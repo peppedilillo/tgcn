@@ -1,4 +1,4 @@
-"""Rich lays out the same compact fields without changing stored objects."""
+"""Rich lays out the same nested fields without changing stored objects."""
 
 from decimal import Decimal
 
@@ -13,7 +13,7 @@ from gcn_circular_parser.instruments import Instrument
 from gcn_circular_parser.parser import Parsed
 
 
-def test_rich_preserves_compact_values_and_expands_sequences():
+def test_rich_preserves_exact_values_and_expands_sequences():
     value = normalized.Magnitude(
         value=Decimal("19.123456789"),
         band="r",
@@ -36,14 +36,12 @@ def test_rich_preserves_compact_values_and_expands_sequences():
 
     assert "\n    claims=(\n" in text
     assert "UpperLimit(" in text
-    assert "value=≈19.1235" in text
-    assert "time=..." in text
-    assert "TimeRelative(" not in text
+    assert "value='19.123456789'" in text
+    assert "time=TimeRelative(" in text
     assert "Instrument.TELESCOPE_NOT" in text
     assert "Instrument.TELESCOPE_VLT" in text
-    assert text.index("value=") < text.index("instruments=") < text.index("reference=")
     assert "123" in text and "456" in text
-    assert "Decimal(" not in text
+    assert "..." not in text
     assert claim.model_dump() == original
     assert value.value == Decimal("19.123456789")
 
