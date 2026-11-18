@@ -234,13 +234,28 @@ def test_normalize_magnitude_limit_wraps_the_same_scientific_information():
     assert limit.quantity == expected
 
 
+@pytest.mark.parametrize("field", ["err_lower", "err_upper"])
+def test_measurement_requires_both_errors(field):
+    with pytest.raises(ValidationError, match="must be supplied together"):
+        normalized.Redshift(value=Decimal("1"), method=None, instruments=(), **{field: Decimal("0")})
+
+
+@pytest.mark.parametrize("error", ["-0.1", "NaN", "Infinity"])
+@pytest.mark.parametrize("field", ["err_lower", "err_upper"])
+def test_measurement_requires_finite_non_negative_errors(field, error):
+    errors = {"err_lower": Decimal("0"), "err_upper": Decimal("0")}
+    errors[field] = Decimal(error)
+
+    with pytest.raises(ValidationError, match=field):
+        normalized.Redshift(value=Decimal("1"), method=None, instruments=(), **errors)
+
+
 def test_normalize_magnitude_preserves_missing_attributes():
     """Absent observation information stays absent rather than inferred."""
     result = normalized.normalize(magnitude(0))
 
     assert result == normalized.Magnitude(
         value=Decimal("20.1"),
-        uncertainty=None,
         band=None,
         system=None,
         time=None,
@@ -255,11 +270,11 @@ def test_normalize_magnitude_preserves_missing_attributes():
     [
         (
             reported.SymmetricUncertainty(kind="symmetric", magnitude=token("0.02")),
-            normalized.Uncertainty(upper=Decimal("0.02"), lower=Decimal("0.02")),
+            (Decimal("0.02"), Decimal("0.02")),
         ),
         (
             reported.AsymmetricUncertainty(kind="asymmetric", upper=token("0.03"), lower=token("0.01")),
-            normalized.Uncertainty(upper=Decimal("0.03"), lower=Decimal("0.01")),
+            (Decimal("0.01"), Decimal("0.03")),
         ),
     ],
 )
@@ -267,7 +282,7 @@ def test_normalize_magnitude_preserves_uncertainty(uncertainty, expected):
     """Magnitude uncertainty retains its magnitudes without unit scaling."""
     result = normalized.normalize(make_magnitude(uncertainty=uncertainty))
 
-    assert result.uncertainty == expected
+    assert (result.err_lower, result.err_upper) == expected
 
 
 @pytest.mark.parametrize("system", ["ab", "vega"])
@@ -412,7 +427,6 @@ def test_normalize_he_fluence_returns_erg_per_square_centimeter_measurement():
 
     assert result == normalized.HEFluence(
         value=Decimal("0.0000012"),
-        uncertainty=None,
         energy_band=None,
         integration_duration=None,
         integration_bounds=None,
@@ -427,11 +441,11 @@ def test_normalize_he_fluence_returns_erg_per_square_centimeter_measurement():
     [
         (
             reported.SymmetricUncertainty(kind="symmetric", magnitude=token("0.2")),
-            normalized.Uncertainty(upper=Decimal("0.0002"), lower=Decimal("0.0002")),
+            (Decimal("0.0002"), Decimal("0.0002")),
         ),
         (
             reported.AsymmetricUncertainty(kind="asymmetric", upper=token("0.3"), lower=token("0.1")),
-            normalized.Uncertainty(upper=Decimal("0.0003"), lower=Decimal("0.0001")),
+            (Decimal("0.0001"), Decimal("0.0003")),
         ),
     ],
 )
@@ -446,7 +460,7 @@ def test_normalize_he_flux_and_fluence_apply_shared_scale_once(make_quantity, un
     )
 
     assert result.value == Decimal("0.0012")
-    assert result.uncertainty == expected
+    assert (result.err_lower, result.err_upper) == expected
 
 
 @pytest.mark.parametrize("make_quantity", [make_flux, make_fluence])
@@ -520,7 +534,7 @@ def test_normalize_he_flux_and_fluence_keep_optional_attributes_absent(make_quan
     """Missing common attributes remain absent."""
     result = normalized.normalize(make_quantity(scale=None))
 
-    assert result.uncertainty is None
+    assert (result.err_lower, result.err_upper) == (None, None)
     assert result.energy_band is None
     assert result.integration_duration is None
     assert result.integration_bounds is None
@@ -652,9 +666,7 @@ def test_normalize_redshift_keeps_missing_uncertainty_absent():
     """An omitted uncertainty leaves both convenience errors absent."""
     result = normalized.normalize(redshift(0))
 
-    assert result.uncertainty is None
-    assert result.err_upper is None
-    assert result.err_lower is None
+    assert (result.err_lower, result.err_upper) == (None, None)
 
 
 def test_normalize_redshift_expands_symmetric_uncertainty():
@@ -737,7 +749,7 @@ def test_normalize_duration_keeps_missing_uncertainty_absent():
     """An omitted duration uncertainty remains absent after normalization."""
     result = normalized.normalize(event_duration(0))
 
-    assert result.uncertainty is None
+    assert (result.err_lower, result.err_upper) == (None, None)
 
 
 def test_normalize_t90_converts_symmetric_uncertainty_to_seconds():
@@ -752,10 +764,7 @@ def test_normalize_t90_converts_symmetric_uncertainty_to_seconds():
         )
     )
 
-    assert result.uncertainty == normalized.Uncertainty(
-        upper=Decimal("30"),
-        lower=Decimal("30"),
-    )
+    assert (result.err_lower, result.err_upper) == (Decimal("30"), Decimal("30"))
 
 
 def test_normalize_t50_converts_asymmetric_uncertainty_to_seconds():
@@ -772,10 +781,7 @@ def test_normalize_t50_converts_asymmetric_uncertainty_to_seconds():
         )
     )
 
-    assert result.uncertainty == normalized.Uncertainty(
-        upper=Decimal("1800"),
-        lower=Decimal("900"),
-    )
+    assert (result.err_lower, result.err_upper) == (Decimal("900"), Decimal("1800"))
 
 
 @pytest.mark.parametrize(
@@ -1505,7 +1511,7 @@ def test_normalized_systematic_mixture_detaches_components():
         result.systematics.components[0].error = Decimal("99")
 
 
-@pytest.mark.parametrize("target", ["limit", "quantity", "uncertainty", "time"])
+@pytest.mark.parametrize("target", ["limit", "quantity", "err_upper", "time"])
 def test_normalized_upper_limit_nested_values_reject_reassignment(target):
     """An upper limit and its nested scientific values reject changes."""
     source = make_magnitude(
@@ -1517,7 +1523,7 @@ def test_normalized_upper_limit_nested_values_reject_reassignment(target):
     objects = {
         "limit": (result, "quantity"),
         "quantity": (result.quantity, "value"),
-        "uncertainty": (result.quantity.uncertainty, "upper"),
+        "err_upper": (result.quantity, "err_upper"),
         "time": (result.quantity.time, "minute"),
     }
     owner, field = objects[target]

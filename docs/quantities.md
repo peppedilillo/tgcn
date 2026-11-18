@@ -7,10 +7,6 @@ information is represented by `None`. A non-detection is represented by an
 [`UpperLimit`](#gcn_circular_parser.normalized.UpperLimit), which wraps the
 measurement describing the limit.
 
-Uncertainty bounds use the associated measurement's unit. An `Uncertainty`
-stores only its upper and lower bounds; inspect the measurement's `.unit`
-to interpret them.
-
 
 ## Core types
 
@@ -24,11 +20,13 @@ to interpret them.
     options:
       show_root_heading: true
       heading_level: 3
+      inherited_members: true
 
 ::: gcn_circular_parser.normalized.DetectionTime
     options:
       show_root_heading: true
       heading_level: 3
+      inherited_members: true
 
 ::: gcn_circular_parser.normalized.T90
     options:
@@ -92,24 +90,28 @@ to interpret them.
     options:
       show_root_heading: true
       heading_level: 3
+      inherited_members: true
       show_source: true
 
 ::: gcn_circular_parser.normalized.Circle
     options:
       show_root_heading: true
       heading_level: 3
+      inherited_members: true
       show_source: true
 
 ::: gcn_circular_parser.normalized.Rectangle
     options:
       show_root_heading: true
       heading_level: 3
+      inherited_members: true
       show_source: true
 
 ::: gcn_circular_parser.normalized.Ellipse
     options:
       show_root_heading: true
       heading_level: 3
+      inherited_members: true
       show_source: true
 
 ::: gcn_circular_parser.normalized.Polygon
@@ -122,6 +124,7 @@ to interpret them.
     options:
       show_root_heading: true
       heading_level: 3
+      inherited_members: true
       show_source: true
 
 ---
@@ -183,12 +186,6 @@ to interpret them.
 ---
 
 ## Errors and statistics
-
-::: gcn_circular_parser.normalized.Uncertainty
-    options:
-      show_root_heading: true
-      heading_level: 3
-      show_source: true
 
 ::: gcn_circular_parser.normalized.Confidence
     options:

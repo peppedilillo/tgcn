@@ -15,19 +15,18 @@ NO_UNIT = object()
     ("value", "expected"),
     [
         pytest.param(
-            n.T90(value=D("1"), energy_band=None, uncertainty=None, confidence=None, instruments=()),
+            n.T90(value=D("1"), energy_band=None, confidence=None, instruments=()),
             u.UnitTime.SECOND,
             id="T90-SECOND",
         ),
         pytest.param(
-            n.T50(value=D("1"), energy_band=None, uncertainty=None, confidence=None, instruments=()),
+            n.T50(value=D("1"), energy_band=None, confidence=None, instruments=()),
             u.UnitTime.SECOND,
             id="T50-SECOND",
         ),
         pytest.param(
             n.Magnitude(
                 value=D("20"),
-                uncertainty=None,
                 band=None,
                 system=None,
                 time=None,
@@ -39,7 +38,7 @@ NO_UNIT = object()
             id="Magnitude-MAGNITUDE",
         ),
         pytest.param(
-            n.Redshift(value=D("1"), uncertainty=None, method=None, instruments=()),
+            n.Redshift(value=D("1"), method=None, instruments=()),
             u.UnitDimensionless.DIMENSIONLESS,
             id="Redshift-DIMENSIONLESS",
         ),
@@ -47,7 +46,6 @@ NO_UNIT = object()
             n.HEFlux(
                 value=D("1"),
                 unit=u.UnitFlux.PH_CM2_S,
-                uncertainty=None,
                 is_peak=False,
                 absorption=None,
                 energy_band=None,
@@ -63,7 +61,6 @@ NO_UNIT = object()
             n.HEFlux(
                 value=D("1"),
                 unit=u.UnitFlux.ERG_CM2_S,
-                uncertainty=None,
                 is_peak=False,
                 absorption=None,
                 energy_band=None,
@@ -79,7 +76,6 @@ NO_UNIT = object()
             n.HEFlux(
                 value=D("1"),
                 unit=u.UnitFlux.MILLICRAB,
-                uncertainty=None,
                 is_peak=False,
                 absorption=None,
                 energy_band=None,
@@ -94,7 +90,6 @@ NO_UNIT = object()
         pytest.param(
             n.HEFluence(
                 value=D("1"),
-                uncertainty=None,
                 energy_band=None,
                 integration_duration=None,
                 integration_bounds=None,
@@ -108,7 +103,6 @@ NO_UNIT = object()
             n.RadioFlux(
                 value=D("1"),
                 unit=u.UnitRadioFlux.JANSKY,
-                uncertainty=None,
                 measurement=None,
                 frequency=None,
                 rms=None,
@@ -127,7 +121,6 @@ NO_UNIT = object()
             n.RadioFlux(
                 value=D("1"),
                 unit=u.UnitRadioFlux.JANSKY_PER_BEAM,
-                uncertainty=None,
                 measurement=None,
                 frequency=None,
                 rms=None,
@@ -187,7 +180,6 @@ NO_UNIT = object()
             u.UnitAngle.DEGREE,
             id="SystematicMixtureComponent-DEGREE",
         ),
-        pytest.param(n.Uncertainty(upper=D("1"), lower=D("1")), NO_UNIT, id="Uncertainty"),
         pytest.param(
             n.Polygon(
                 vertices=(
@@ -229,7 +221,6 @@ NO_UNIT = object()
             n.UpperLimit(
                 quantity=n.Magnitude(
                     value=D("20"),
-                    uncertainty=None,
                     band=None,
                     system=None,
                     time=None,
@@ -246,7 +237,6 @@ NO_UNIT = object()
                 quantity=n.HEFlux(
                     value=D("1"),
                     unit=u.UnitFlux.PH_CM2_S,
-                    uncertainty=None,
                     is_peak=False,
                     absorption=None,
                     energy_band=None,
@@ -264,7 +254,6 @@ NO_UNIT = object()
                 quantity=n.HEFlux(
                     value=D("1"),
                     unit=u.UnitFlux.ERG_CM2_S,
-                    uncertainty=None,
                     is_peak=False,
                     absorption=None,
                     energy_band=None,
@@ -282,7 +271,6 @@ NO_UNIT = object()
                 quantity=n.HEFlux(
                     value=D("1"),
                     unit=u.UnitFlux.MILLICRAB,
-                    uncertainty=None,
                     is_peak=False,
                     absorption=None,
                     energy_band=None,
@@ -300,7 +288,6 @@ NO_UNIT = object()
                 quantity=n.RadioFlux(
                     value=D("1"),
                     unit=u.UnitRadioFlux.JANSKY,
-                    uncertainty=None,
                     measurement=None,
                     frequency=None,
                     rms=None,
@@ -318,7 +305,6 @@ NO_UNIT = object()
                 quantity=n.RadioFlux(
                     value=D("1"),
                     unit=u.UnitRadioFlux.JANSKY_PER_BEAM,
-                    uncertainty=None,
                     measurement=None,
                     frequency=None,
                     rms=None,
@@ -345,11 +331,10 @@ def test_unit_contract(value, expected):
 @pytest.mark.parametrize(
     "value",
     [
-        n.T90(value=D("1"), energy_band=None, uncertainty=None, confidence=None, instruments=()),
-        n.T50(value=D("1"), energy_band=None, uncertainty=None, confidence=None, instruments=()),
+        n.T90(value=D("1"), energy_band=None, confidence=None, instruments=()),
+        n.T50(value=D("1"), energy_band=None, confidence=None, instruments=()),
         n.Magnitude(
             value=D("20"),
-            uncertainty=None,
             band=None,
             system=None,
             time=None,
@@ -357,10 +342,9 @@ def test_unit_contract(value, expected):
             confidence=None,
             instruments=(),
         ),
-        n.Redshift(value=D("1"), uncertainty=None, method=None, instruments=()),
+        n.Redshift(value=D("1"), method=None, instruments=()),
         n.HEFluence(
             value=D("1"),
-            uncertainty=None,
             energy_band=None,
             integration_duration=None,
             integration_bounds=None,
@@ -399,18 +383,19 @@ def test_fixed_units_reject_other_units(value):
 
 
 def test_measurement_uncertainty_roundtrips_in_the_measurement_unit():
-    """Bounds share the measurement's unit without storing another unit."""
+    """The two error magnitudes share the duration's unit."""
     value = n.T90(
         value=D("1"),
         energy_band=None,
-        uncertainty=n.Uncertainty(upper=D("0.2"), lower=D("0.1")),
+        err_lower=D("0"),
+        err_upper=D("0.2"),
         confidence=None,
         instruments=(),
     )
     restored = n.T90.model_validate_json(value.model_dump_json())
     assert restored == value
     assert restored.unit == u.UnitTime.SECOND
-    assert restored.uncertainty.model_dump() == {"upper": D("0.2"), "lower": D("0.1")}
+    assert (restored.err_lower, restored.err_upper) == (D("0"), D("0.2"))
 
 
 @pytest.mark.parametrize("weight", ["0", "-0.1", "1.01", "NaN", "Infinity"])
@@ -432,7 +417,7 @@ def test_redshift_normalizes_dimensionless_uncertainty():
         method=None,
     )
     result = n.normalize(source)
-    assert result.uncertainty == n.Uncertainty(upper=D("0.02"), lower=D("0.02"))
+    assert (result.err_lower, result.err_upper) == (D("0.02"), D("0.02"))
 
 
 @pytest.mark.parametrize(

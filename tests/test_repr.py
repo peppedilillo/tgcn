@@ -50,19 +50,30 @@ def test_coordinates_are_abbreviated_without_mutation():
     assert circle.radius is radius
 
 
+def test_measurement_repr_displays_error_magnitudes():
+    value = normalized.Redshift(
+        value=Decimal("0.5"), err_lower=Decimal("0.01"), err_upper=Decimal("0.02"), method=None, instruments=()
+    )
+
+    displayed = repr(value)
+
+    assert "err_lower=0.01" in displayed
+    assert "err_upper=0.02" in displayed
+
+
 def test_populated_details_are_named_but_absent_fields_are_omitted():
     """Collapsed details stay discoverable and do not resemble absent data."""
     value = normalized.normalize(magnitude(0, band="r"))
     assert repr(value) == "Magnitude(value=20.1, band='r', unit=UnitDimensionless.MAGNITUDE)"
     value = normalized.Magnitude(
         value=value.value,
-        uncertainty=None,
         band="r",
         system=None,
         time=normalized.TimeRelative(offset=Decimal("60")),
         time_role="start",
         confidence=None,
         instruments=(Instrument.SWIFT_BAT,),
+        reference=((0, 4),),
     )
 
     displayed = repr(value)
@@ -70,7 +81,9 @@ def test_populated_details_are_named_but_absent_fields_are_omitted():
     assert "time=..." in displayed
     assert "time_role=..." in displayed
     assert "instruments=(Instrument.SWIFT_BAT,)" in displayed
-    assert "uncertainty=" not in displayed
+    assert displayed.index("value=") < displayed.index("instruments=") < displayed.index("reference=")
+    assert "err_lower=" not in displayed
+    assert "err_upper=" not in displayed
     assert "system=" not in displayed
 
 

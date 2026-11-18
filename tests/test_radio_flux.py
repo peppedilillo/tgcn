@@ -49,7 +49,7 @@ def test_integrated_flux_keeps_uncertainty_and_image_rms_distinct():
     result = normalized.normalize(quantity)
 
     assert result.value == Decimal("0.000157")
-    assert result.uncertainty == normalized.Uncertainty(upper=Decimal("0.000009"), lower=Decimal("0.000009"))
+    assert (result.err_lower, result.err_upper) == (Decimal("0.000009"), Decimal("0.000009"))
     assert result.rms == normalized.ImageRMS(value=Decimal("0.0000053"), unit=UnitRadioFlux.JANSKY_PER_BEAM)
     assert result.measurement == "integrated"
     assert result.unit == UnitRadioFlux.JANSKY
@@ -67,7 +67,7 @@ def test_shared_exponent_scales_errors_but_not_independent_rms():
     result = normalized.normalize(quantity)
 
     assert result.value == Decimal("0.000015")
-    assert result.uncertainty == normalized.Uncertainty(upper=Decimal("0.000003"), lower=Decimal("0.000002"))
+    assert (result.err_lower, result.err_upper) == (Decimal("0.000002"), Decimal("0.000003"))
     assert result.rms.value == Decimal("0.000004")
 
 
@@ -122,7 +122,7 @@ def test_benchmark_peak_keeps_rms_without_inventing_uncertainty(frequency, value
 
     assert result.value == Decimal(value) * Decimal("1e-6")
     assert result.rms.value == Decimal(rms) * Decimal("1e-6")
-    assert result.uncertainty is None
+    assert (result.err_lower, result.err_upper) == (None, None)
     assert result.confidence is None
     assert result.time == normalized.TimeRelative(offset=Decimal("176256"))
     assert result.time_role == "midpoint"

@@ -140,7 +140,6 @@ def test_default_upper_limit_rejects_missing_or_unsupported_quantity_tags(quanti
 @pytest.mark.parametrize(
     "value",
     [
-        normalized.Uncertainty(upper=Decimal("0.02"), lower=Decimal("0.01")),
         normalized.Confidence(kind="percent", value=Decimal("90")),
         normalized.EnergyBand(start=Decimal("15"), end=Decimal("150")),
         normalized.TimePoint(month=2, day=29),
@@ -344,13 +343,15 @@ def test_normalized_models_validate_python_input():
     value = normalized.Redshift.model_validate(
         {
             "value": "0.50",
-            "uncertainty": None,
+            "err_lower": "0.01",
+            "err_upper": "0.02",
             "method": None,
             "instruments": ["SWIFT_BAT"],
         }
     )
 
     assert value.value == Decimal("0.50")
+    assert (value.err_lower, value.err_upper) == (Decimal("0.01"), Decimal("0.02"))
     assert value.instruments == (Instrument.SWIFT_BAT,)
     assert normalized.Redshift.model_validate_json(value.model_dump_json()) == value
 

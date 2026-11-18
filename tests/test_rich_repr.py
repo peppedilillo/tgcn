@@ -16,13 +16,13 @@ from gcn_circular_parser.parser import Parsed
 def test_rich_preserves_compact_values_and_expands_sequences():
     value = normalized.Magnitude(
         value=Decimal("19.123456789"),
-        uncertainty=None,
         band="r",
         system="ab",
         time=normalized.TimeRelative(offset=Decimal("3600")),
         time_role="start",
         confidence=None,
         instruments=(Instrument.TELESCOPE_NOT, Instrument.TELESCOPE_VLT),
+        reference=((0, 4),),
     )
     claim = claims.Claim[normalized.Quantity](
         subject=claims.Subject(id="s.transient", aliases=["Example transient"], citations=[123, 456]),
@@ -41,6 +41,7 @@ def test_rich_preserves_compact_values_and_expands_sequences():
     assert "TimeRelative(" not in text
     assert "Instrument.TELESCOPE_NOT" in text
     assert "Instrument.TELESCOPE_VLT" in text
+    assert text.index("value=") < text.index("instruments=") < text.index("reference=")
     assert "123" in text and "456" in text
     assert "Decimal(" not in text
     assert claim.model_dump() == original

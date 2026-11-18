@@ -55,48 +55,43 @@ def _require_finite(value: Decimal, name: str) -> None:
         raise ValueError(f"{name} must be finite.")
 
 
-def _check_center(ra: Decimal, dec: Decimal) -> bool:
-    _require_finite(ra, "Right ascension")
-    _require_finite(dec, "Declination")
-    if not 0 <= ra < 360:
-        raise ValueError(
-            "Right ascension must be between 0 inclusive and 360 exclusive.")
-    if not -90 <= dec <= 90:
-        raise ValueError("Declination must be between -90 and 90.")
-    return True
+class _WithCenter(_Model):
+    """Equatorial coordinates in an unspecified frame."""
+
+    ra: Decimal
+    """Right ascension in decimal degrees, in the range [0, 360). The equatorial 
+    reference frame is unspecified."""
+
+    dec: Decimal
+    """Declination in degrees, in the range [-90, 90]."""
+
+    unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
+    """Unit for the coordinates and any angular dimensions."""
+
+    @model_validator(mode="after")
+    def check_center(self) -> Self:
+        _require_finite(self.ra, "Right ascension")
+        _require_finite(self.dec, "Declination")
+        if not 0 <= self.ra < 360:
+            raise ValueError("Right ascension must be between 0 inclusive and 360 exclusive.")
+        if not -90 <= self.dec <= 90:
+            raise ValueError("Declination must be between -90 and 90.")
+        return self
 
 
-class Point(_Model):
-    """A point-like sky region, in equatorial coordinates, decimal degrees and an
-    unspecified frame"""
+class Point(_WithCenter):
+    """A point-like sky region in equatorial coordinates."""
 
     type: Literal["Point"] = "Point"
 
-    ra: Decimal
-    dec: Decimal
-    unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
 
-    @model_validator(mode="after")
-    def check_center(self) -> Self:
-        _check_center(self.ra, self.dec)
-        return self
-
-
-class Circle(_Model):
-    """A circular sky region around a center position with a radius expressed in
-    degrees."""
+class Circle(_WithCenter):
+    """A circular sky region around a center position."""
 
     type: Literal["Circle"] = "Circle"
 
-    ra: Decimal
-    dec: Decimal
     radius: Decimal
-    unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
-
-    @model_validator(mode="after")
-    def check_center(self) -> Self:
-        _check_center(self.ra, self.dec)
-        return self
+    """Angular radius in degrees, greater than zero and at most 180."""
 
     @model_validator(mode="after")
     def check_bounds(self) -> Self:
@@ -106,27 +101,22 @@ class Circle(_Model):
         return self
 
 
-class Rectangle(_Model):
-    """An equatorial, coordinate-aligned, rectangular region.
-
-    Offsets are non-negative magnitudes in degrees of RA or declination,
-    not sky-projected distances. Minus offsets subtract from the corresponding
-    coordinate; plus offsets add to it. RA offsets are retained without wrapping."""
+class Rectangle(_WithCenter):
+    """An equatorial, coordinate-aligned, rectangular region."""
 
     type: Literal["Rectangle"] = "Rectangle"
 
-    ra: Decimal
-    dec: Decimal
     ra_minus: Decimal
-    ra_plus: Decimal
-    dec_minus: Decimal
-    dec_plus: Decimal
-    unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
+    """Non-negative offset subtracted from right ascension."""
 
-    @model_validator(mode="after")
-    def check_center(self) -> Self:
-        _check_center(self.ra, self.dec)
-        return self
+    ra_plus: Decimal
+    """Non-negative offset added to right ascension."""
+
+    dec_minus: Decimal
+    """Non-negative offset subtracted from declination."""
+
+    dec_plus: Decimal
+    """Non-negative offset added to declination."""
 
     @model_validator(mode="after")
     def check_bounds(self) -> Self:
@@ -142,27 +132,20 @@ class Rectangle(_Model):
         return self
 
 
-class Ellipse(_Model):
-    """An elliptical region with semi-axis lengths expressed in degrees and optional
-    orientation.
-
-    Orientation is the semi-major axis angle from north through east in
-    [0, 180) degrees. None means the orientation was not reported.
-    """
+class Ellipse(_WithCenter):
+    """An elliptical sky region with optional orientation."""
 
     type: Literal["Ellipse"] = "Ellipse"
 
-    ra: Decimal
-    dec: Decimal
     semi_major: Decimal
-    semi_minor: Decimal
-    orientation: Decimal | None
-    unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
+    """Length of the semi-major axis in degrees."""
 
-    @model_validator(mode="after")
-    def check_center(self) -> Self:
-        _check_center(self.ra, self.dec)
-        return self
+    semi_minor: Decimal
+    """Length of the semi-minor axis in degrees."""
+
+    orientation: Decimal | None
+    """Semi-major axis angle from north through east in [0, 180) degrees. None if not 
+    reported."""
 
     @model_validator(mode="after")
     def check_bounds(self) -> Self:
@@ -180,14 +163,15 @@ class Ellipse(_Model):
 
 
 class Polygon(_Model):
-    """A closed, polygonal sky region expressed as a sequence of vertices. The center
-    is retained only when reported in the circular body; it is not a computed centroid.
-    """
+    """A closed, polygonal sky region."""
 
     type: Literal["Polygon"] = "Polygon"
 
     vertices: tuple[Point, ...]
+    """Polygon vertices in order. The closing edge joins the last to the first."""
+
     center: Point | None
+    """Center as stated in the circular, or None when absent."""
 
     @model_validator(mode="after")
     def check_bounds(self) -> Self:
@@ -196,22 +180,16 @@ class Polygon(_Model):
         return self
 
 
-class Annulus(_Model):
-    """A donut-shaped region between inner and outer angular radii, expressed in
-    degrees around a center position."""
+class Annulus(_WithCenter):
+    """A sky region between two radii around a common center."""
 
     type: Literal["Annulus"] = "Annulus"
 
-    ra: Decimal
-    dec: Decimal
     inner_radius: Decimal
-    outer_radius: Decimal
-    unit: Literal[UnitAngle.DEGREE] = UnitAngle.DEGREE
+    """Angular radius of the inner edge in degrees, zero or greater."""
 
-    @model_validator(mode="after")
-    def check_center(self) -> Self:
-        _check_center(self.ra, self.dec)
-        return self
+    outer_radius: Decimal
+    """Angular radius of the outer edge in degrees, at most 180."""
 
     @model_validator(mode="after")
     def check_bounds(self) -> Self:
@@ -378,13 +356,6 @@ class FrequencyRange(_Model):
     unit: Literal[UnitFrequency.GIGAHERTZ] = UnitFrequency.GIGAHERTZ
 
 
-class Uncertainty(_Model):
-    """Asymmetric uncertainty bounds in the associated quantity's unit."""
-
-    upper: Decimal
-    lower: Decimal
-
-
 class Confidence(_Model):
     """A confidence level associated to an uncertainty. Expressed either as a
     percentage (90% C.L.) or as sigma level."""
@@ -458,7 +429,16 @@ class ImageRMS(_Model):
     unit: Literal[UnitRadioFlux.JANSKY, UnitRadioFlux.JANSKY_PER_BEAM]
 
 
-class Localization(_Model):
+class _WithRefs(_Model):
+    instruments: tuple[Instrument, ...]
+    """The instruments responsible for the measurement."""
+
+    reference: tuple[tuple[int, int], ...] = ()
+    """Spans of supporting text in the circular body. Each pair contains a start and 
+    an exclusive end offset. Spans are sorted and contain no duplicates."""
+
+
+class Localization(_WithRefs):
     """A sky region with uncertainties."""
 
     type: Literal["Localization"] = "Localization"
@@ -475,18 +455,8 @@ class Localization(_Model):
     systematics: Systematics | None = None
     """Optional systematic associated to the measure."""
 
-    instruments: tuple[Instrument, ...]
-    """The instruments responsible for the measurement."""
 
-    reference: tuple[tuple[int, int], ...] = ()
-    """Spans of supporting text in the circular body.
-
-    Each pair contains a start and an exclusive end offset, counted in Python
-    characters. Spans are sorted and contain no duplicates.
-    """
-
-
-class DetectionTime(_Model):
+class DetectionTime(_WithRefs):
     """Time for an event detection."""
 
     type: Literal["DetectionTime"] = "DetectionTime"
@@ -494,18 +464,22 @@ class DetectionTime(_Model):
     value: TimePoint
     """The detection time."""
 
-    instruments: tuple[Instrument, ...]
-    """The instrument responsible for the measurement."""
 
-    reference: tuple[tuple[int, int], ...] = ()
-    """Spans of supporting text in the circular body.
+class _WithErrors(_WithRefs):
+    err_lower: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)] | None = None
+    """Error magnitude to subtract from the value, in the quantity's unit."""
 
-    Each pair contains a start and an exclusive end offset, counted in Python
-    characters. Spans are sorted and contain no duplicates.
-    """
+    err_upper: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)] | None = None
+    """Error magnitude to add to the value, in the quantity's unit."""
+
+    @model_validator(mode="after")
+    def _check_errors(self) -> Self:
+        if (self.err_lower is None) != (self.err_upper is None):
+            raise ValueError("err_lower and err_upper must be supplied together.")
+        return self
 
 
-class _Duration(_Model):
+class _Duration(_WithErrors):
     """Value and uncertainties in seconds, energies in keV."""
 
     value: Decimal
@@ -514,9 +488,6 @@ class _Duration(_Model):
     energy_band: EnergyBand | None
     """An energy band over which the duration was computed."""
 
-    uncertainty: Uncertainty | None
-    """An uncertainty associated to the duration value."""
-
     # decide whether to convert to C.L. integrating the normal probability distribution
     # or to report as values as stated
     confidence: Confidence | None
@@ -524,16 +495,6 @@ class _Duration(_Model):
 
     unit: Literal[UnitTime.SECOND] = UnitTime.SECOND
     """Unit of measurement for the value."""
-
-    instruments: tuple[Instrument, ...]
-    """The instruments responsible for the measurement."""
-
-    reference: tuple[tuple[int, int], ...] = ()
-    """Spans of supporting text in the circular body.
-
-    Each pair contains a start and an exclusive end offset, counted in Python
-    characters. Spans are sorted and contain no duplicates.
-    """
 
 
 class T90(_Duration):
@@ -548,16 +509,13 @@ class T50(_Duration):
     type: Literal["T50"] = "T50"
 
 
-class Magnitude(_Model):
+class Magnitude(_WithErrors):
     """Apparent magnitude measurement of an astronomical source."""
 
     type: Literal["Magnitude"] = "Magnitude"
 
     value: Decimal
     """Measured apparent brightness on a logarithmic magnitude scale."""
-
-    uncertainty: Uncertainty | None
-    """Measurement uncertainty associated with the magnitude, if reported."""
 
     band: str | None
     """Photometric filter or passband used for the observation (e.g., ``"g"``, 
@@ -579,27 +537,14 @@ class Magnitude(_Model):
     unit: Literal[UnitDimensionless.MAGNITUDE] = UnitDimensionless.MAGNITUDE
     """Unit of measurement for the value."""
 
-    instruments: tuple[Instrument, ...]
-    """The instruments responsible for the measurement."""
 
-    reference: tuple[tuple[int, int], ...] = ()
-    """Spans of supporting text in the circular body.
-
-    Each pair contains a start and an exclusive end offset, counted in Python
-    characters. Spans are sorted and contain no duplicates.
-    """
-
-
-class Redshift(_Model):
+class Redshift(_WithErrors):
     """Spectroscopic or photometric redshift measurement of an astronomical source."""
 
     type: Literal["Redshift"] = "Redshift"
 
     value: Decimal
     """A dimensionless cosmological redshift."""
-
-    uncertainty: Uncertainty | None
-    """Measurement uncertainty associated with the redshift value, if reported."""
 
     method: Literal["spectroscopic", "photometric"] | None
     """Technique used to determine the redshift (e.g., spectral line fitting vs. 
@@ -608,39 +553,14 @@ class Redshift(_Model):
     unit: Literal[UnitDimensionless.DIMENSIONLESS] = UnitDimensionless.DIMENSIONLESS
     """Unit of measurement for the value."""
 
-    instruments: tuple[Instrument, ...]
-    """The instruments responsible for the measurement."""
 
-    reference: tuple[tuple[int, int], ...] = ()
-    """Spans of supporting text in the circular body.
-
-    Each pair contains a start and an exclusive end offset, counted in Python
-    characters. Spans are sorted and contain no duplicates.
-    """
-
-    @property
-    def err_upper(self) -> Decimal | None:
-        if self.uncertainty is None:
-            return None
-        return self.uncertainty.upper
-
-    @property
-    def err_lower(self) -> Decimal | None:
-        if self.uncertainty is None:
-            return None
-        return self.uncertainty.lower
-
-
-class RadioFlux(_Model):
+class RadioFlux(_WithErrors):
     """Radio flux density measurement of an astronomical source."""
 
     type: Literal["RadioFlux"] = "RadioFlux"
 
     value: Decimal
     """Measured radio flux density."""
-
-    uncertainty: Uncertainty | None
-    """Measurement uncertainty associated with the flux density, if reported."""
 
     measurement: Literal["peak", "integrated"] | None
     """Method used to extract the flux from the radio image (peak pixel brightness or 
@@ -667,18 +587,8 @@ class RadioFlux(_Model):
     unit: Literal[UnitRadioFlux.JANSKY, UnitRadioFlux.JANSKY_PER_BEAM]
     """Unit of measurement for the value."""
 
-    instruments: tuple[Instrument, ...]
-    """The instruments responsible for the measurement."""
 
-    reference: tuple[tuple[int, int], ...] = ()
-    """Spans of supporting text in the circular body.
-
-    Each pair contains a start and an exclusive end offset, counted in Python
-    characters. Spans are sorted and contain no duplicates.
-    """
-
-
-class HEFlux(_Model):
+class HEFlux(_WithErrors):
     """High-energy (X-ray or gamma-ray) flux measurement of a astrophysical source or
     transient."""
 
@@ -686,9 +596,6 @@ class HEFlux(_Model):
 
     value: Decimal
     """Measured energy or photon flux."""
-
-    uncertainty: Uncertainty | None
-    """Measurement uncertainty associated with the flux, if reported."""
 
     is_peak: bool
     """True if the measurement is explicitly reported as a peak flux rather than a 
@@ -713,18 +620,8 @@ class HEFlux(_Model):
     unit: UnitFlux
     """Unit of measurement for the value."""
 
-    instruments: tuple[Instrument, ...]
-    """The instruments responsible for the measurement."""
 
-    reference: tuple[tuple[int, int], ...] = ()
-    """Spans of supporting text in the circular body.
-
-    Each pair contains a start and an exclusive end offset, counted in Python
-    characters. Spans are sorted and contain no duplicates.
-    """
-
-
-class HEFluence(_Model):
+class HEFluence(_WithErrors):
     """High-energy (X-ray or gamma-ray) time-integrated fluence measurement of an
     astronomical source."""
 
@@ -732,9 +629,6 @@ class HEFluence(_Model):
 
     value: Decimal
     """Measured time-integrated energy fluence, in erg cm⁻²."""
-
-    uncertainty: Uncertainty | None
-    """Measurement uncertainty associated with the fluence, if reported."""
 
     energy_band: EnergyBand | None
     """Spectral energy range over which the fluence was integrated, if specified."""
@@ -750,16 +644,6 @@ class HEFluence(_Model):
 
     unit: Literal[UnitFluence.ERG_CM2] = UnitFluence.ERG_CM2
     """Unit of measurement for the value."""
-
-    instruments: tuple[Instrument, ...]
-    """The instruments responsible for the measurement."""
-
-    reference: tuple[tuple[int, int], ...] = ()
-    """Spans of supporting text in the circular body.
-
-    Each pair contains a start and an exclusive end offset, counted in Python
-    characters. Spans are sorted and contain no duplicates.
-    """
 
 
 type _LimitedQuantity = Annotated[Magnitude | HEFlux | RadioFlux, Field(discriminator="type")]
@@ -789,22 +673,23 @@ class UpperLimit[T = _LimitedQuantity](_Model):
 
 
 def _mopt[T, U](value: T | None, transform: Callable[[T], U]) -> U | None:
-    """Map Optional. Transform a present value, leaving absence unchanged."""
+    """Map Optional helper."""
     return None if value is None else transform(value)
 
 
-def _normalize_uncertainty(u: reported.Uncertainty) -> Uncertainty:
-    match u:
+def _uzopt[L, R](pair: tuple[L, R] | None) -> tuple[L | None, R | None]:
+    """Unzip Optional helper."""
+    return (None, None) if pair is None else pair
+
+
+def _normalize_uncertainty(uncertainty: reported.Uncertainty) -> tuple[Decimal, Decimal]:
+    """Return the lower and upper error magnitudes as reported."""
+    match uncertainty:
         case reported.SymmetricUncertainty():
-            return Uncertainty(
-                upper=Decimal(u.magnitude.text),
-                lower=Decimal(u.magnitude.text),
-            )
+            magnitude = Decimal(uncertainty.magnitude.text)
+            return magnitude, magnitude
         case reported.AsymmetricUncertainty():
-            return Uncertainty(
-                upper=Decimal(u.upper.text),
-                lower=Decimal(u.lower.text),
-            )
+            return Decimal(uncertainty.lower.text), Decimal(uncertainty.upper.text)
         case _:
             raise ValueError("Value is neither a symmetric or asymmetric uncertainty.")
 
@@ -1085,23 +970,6 @@ def _normalize_photometric_system(
     return system.kind
 
 
-def _convert_uncertainty(
-    uncertainty: Uncertainty,
-    convert: Callable[[Decimal], Decimal],
-) -> Uncertainty:
-    return Uncertainty(
-        lower=convert(uncertainty.lower),
-        upper=convert(uncertainty.upper),
-    )
-
-
-def _scale_uncertainty(uncertainty: Uncertainty, factor: Decimal) -> Uncertainty:
-    return Uncertainty(
-        lower=uncertainty.lower * factor,
-        upper=uncertainty.upper * factor,
-    )
-
-
 def _normalize_integration(
     window: reported.TimeInterval,
     reference_year: int | None,
@@ -1140,14 +1008,13 @@ def _normalize_detection_time(
 def _normalize_duration(quantity: reported.Duration) -> T90 | T50:
     duration_type = T90 if quantity.definition == "t90" else T50
     to_seconds = partial(time_to_second, unit=quantity.unit)
-    uncertainty = _mopt(quantity.uncertainty, _normalize_uncertainty)
-    if uncertainty is not None:
-        uncertainty = _convert_uncertainty(uncertainty, to_seconds)
+    lower, upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
 
     return duration_type(
         value=to_seconds(Decimal(quantity.value.text)),
         energy_band=_mopt(quantity.energy_band, _normalize_energy_band),
-        uncertainty=uncertainty,
+        err_lower=_mopt(lower, to_seconds),
+        err_upper=_mopt(upper, to_seconds),
         confidence=_mopt(quantity.confidence_level, _normalize_confidence_level),
         instruments=tuple(quantity.instruments),
     )
@@ -1157,9 +1024,11 @@ def _normalize_magnitude(
     quantity: reported.ApparentMagnitude,
     reference_year: int | None,
 ) -> Magnitude:
+    err_lower, err_upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
     return Magnitude(
         value=Decimal(quantity.value.text),
-        uncertainty=_mopt(quantity.uncertainty, _normalize_uncertainty),
+        err_lower=err_lower,
+        err_upper=err_upper,
         band=quantity.band,
         system=_mopt(quantity.system, _normalize_photometric_system),
         time=_mopt(
@@ -1173,9 +1042,11 @@ def _normalize_magnitude(
 
 
 def _normalize_redshift(quantity: reported.Redshift) -> Redshift:
+    err_lower, err_upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
     return Redshift(
         value=Decimal(quantity.value.text),
-        uncertainty=_mopt(quantity.uncertainty, _normalize_uncertainty),
+        err_lower=err_lower,
+        err_upper=err_upper,
         method=quantity.method,
         instruments=tuple(quantity.instruments),
     )
@@ -1189,7 +1060,7 @@ def _normalize_radio_flux(quantity: reported.RadioFlux, reference_year: int | No
     factor, unit = radio_flux_to_jy(Decimal(1), quantity.unit)
     if quantity.scale is not None:
         factor *= Decimal(10) ** int(quantity.scale.text)
-    uncertainty = _mopt(quantity.uncertainty, _normalize_uncertainty)
+    lower, upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
     frequency = quantity.frequency
     if isinstance(frequency, reported.FrequencyRange):
         frequency = FrequencyRange(
@@ -1205,7 +1076,8 @@ def _normalize_radio_flux(quantity: reported.RadioFlux, reference_year: int | No
     return RadioFlux(
         value=Decimal(quantity.value.text) * factor,
         unit=unit,
-        uncertainty=_mopt(uncertainty, partial(_scale_uncertainty, factor=factor)),
+        err_lower=_mopt(lower, lambda error: error * factor),
+        err_upper=_mopt(upper, lambda error: error * factor),
         measurement=quantity.measurement,
         frequency=frequency,
         rms=rms,
@@ -1221,8 +1093,7 @@ def _normalize_he_flux(
     reference_year: int | None,
 ) -> HEFlux:
     factor = Decimal(1) if quantity.scale is None else Decimal(10) ** int(quantity.scale.text)
-    uncertainty = _mopt(quantity.uncertainty, _normalize_uncertainty)
-    uncertainty = _mopt(uncertainty, partial(_scale_uncertainty, factor=factor))
+    lower, upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
     duration = bounds = None
     if quantity.integration_window is not None:
         duration, bounds = _normalize_integration(quantity.integration_window, reference_year)
@@ -1231,7 +1102,8 @@ def _normalize_he_flux(
         unit=quantity.unit,
         is_peak=quantity.kind == "peak",
         absorption=quantity.absorption,
-        uncertainty=uncertainty,
+        err_lower=_mopt(lower, lambda error: error * factor),
+        err_upper=_mopt(upper, lambda error: error * factor),
         energy_band=_mopt(quantity.energy_band, _normalize_energy_band),
         integration_duration=duration,
         integration_bounds=bounds,
@@ -1245,14 +1117,14 @@ def _normalize_he_fluence(
     reference_year: int | None,
 ) -> HEFluence:
     factor = Decimal(1) if quantity.scale is None else Decimal(10) ** int(quantity.scale.text)
-    uncertainty = _mopt(quantity.uncertainty, _normalize_uncertainty)
-    uncertainty = _mopt(uncertainty, partial(_scale_uncertainty, factor=factor))
+    lower, upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
     duration = bounds = None
     if quantity.integration_window is not None:
         duration, bounds = _normalize_integration(quantity.integration_window, reference_year)
     return HEFluence(
         value=Decimal(quantity.value.text) * factor,
-        uncertainty=uncertainty,
+        err_lower=_mopt(lower, lambda error: error * factor),
+        err_upper=_mopt(upper, lambda error: error * factor),
         energy_band=_mopt(quantity.energy_band, _normalize_energy_band),
         integration_duration=duration,
         integration_bounds=bounds,
@@ -1311,15 +1183,15 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
             error_role = value.error_role
         case reported.LocalizationRectangle():
             center = _normalize_sky_position(value.position)
-            ra_uncertainty = _normalize_uncertainty(value.ra_error.uncertainty)
-            dec_uncertainty = _normalize_uncertainty(value.dec_error.uncertainty)
+            ra_lower, ra_upper = _normalize_uncertainty(value.ra_error.uncertainty)
+            dec_lower, dec_upper = _normalize_uncertainty(value.dec_error.uncertainty)
             geometry = Rectangle(
                 ra=center.ra,
                 dec=center.dec,
-                ra_minus=angle_to_degree(ra_uncertainty.lower, value.ra_error.unit),
-                ra_plus=angle_to_degree(ra_uncertainty.upper, value.ra_error.unit),
-                dec_minus=angle_to_degree(dec_uncertainty.lower, value.dec_error.unit),
-                dec_plus=angle_to_degree(dec_uncertainty.upper, value.dec_error.unit),
+                ra_minus=angle_to_degree(ra_lower, value.ra_error.unit),
+                ra_plus=angle_to_degree(ra_upper, value.ra_error.unit),
+                dec_minus=angle_to_degree(dec_lower, value.dec_error.unit),
+                dec_plus=angle_to_degree(dec_upper, value.dec_error.unit),
             )
             confidence = _mopt(value.level, _normalize_confidence_level)
             error_role = value.error_role
@@ -1346,15 +1218,12 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
         case reported.LocalizationAnnulus():
             center = _normalize_sky_position(value.center)
             radius = angle_to_degree(Decimal(value.radius.text), value.radius_unit)
-            uncertainty = _convert_uncertainty(
-                _normalize_uncertainty(value.radius_uncertainty),
-                partial(angle_to_degree, unit=value.radius_unit),
-            )
+            lower, upper = _normalize_uncertainty(value.radius_uncertainty)
             geometry = Annulus(
                 ra=center.ra,
                 dec=center.dec,
-                inner_radius=radius - uncertainty.lower,
-                outer_radius=radius + uncertainty.upper,
+                inner_radius=radius - angle_to_degree(lower, value.radius_unit),
+                outer_radius=radius + angle_to_degree(upper, value.radius_unit),
             )
             confidence = _mopt(value.level, _normalize_confidence_level)
         case _:

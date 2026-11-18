@@ -41,15 +41,16 @@ def _policies():
     from . import claims
     from . import normalized as n
 
+    measurement_fields = {"value", "unit", "err_lower", "err_upper"}
     expanded = {
         n.DetectionTime: {"value"},
-        n.T90: {"value", "unit", "uncertainty"},
-        n.T50: {"value", "unit", "uncertainty"},
-        n.Magnitude: {"value", "unit", "uncertainty", "band", "system"},
-        n.Redshift: {"value", "unit", "uncertainty", "method"},
-        n.HEFlux: {"value", "unit", "uncertainty", "is_peak"},
-        n.HEFluence: {"value", "unit", "uncertainty"},
-        n.RadioFlux: {"value", "unit", "uncertainty", "measurement", "frequency"},
+        n.T90: measurement_fields,
+        n.T50: measurement_fields,
+        n.Magnitude: measurement_fields | {"band", "system"},
+        n.Redshift: measurement_fields | {"method"},
+        n.HEFlux: measurement_fields | {"is_peak"},
+        n.HEFluence: measurement_fields,
+        n.RadioFlux: measurement_fields | {"measurement", "frequency"},
         n.Localization: {"geometry"},
         n.Polygon: {"center"},
         n.SystematicMixture: set(),
@@ -62,7 +63,8 @@ def _display_fields(items, model_type: type):
     """Yield nonempty fields, abbreviating details while keeping units visible."""
     expanded = _policies()
     visible = expanded.get(model_type)
-    for name, item in items:
+    # Keep metadata at the end even when inherited fields come first.
+    for name, item in sorted(items, key=lambda field: field[0] in {"instruments", "reference"}):
         if name == "type":
             continue
         if item is None or (isinstance(item, (list, tuple, dict)) and not item):
