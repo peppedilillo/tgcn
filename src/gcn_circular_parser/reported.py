@@ -20,6 +20,8 @@ from pydantic import model_validator
 from pydantic import StrictInt
 
 from .instruments import Instrument
+from .units import energy_to_kev
+from .units import frequency_to_ghz
 from .units import UnitAngle
 from .units import UnitAngularDistance
 from .units import UnitEnergy
@@ -102,6 +104,12 @@ class EnergyBand(_Model):
         _validate_optional_quantity(self.end, self.end_unit, "energy band end")
         if self.start is None and self.end is None:
             raise ValueError("energy band start and end cannot be both null")
+        if self.start is not None and self.end is not None:
+            assert self.start_unit is not None and self.end_unit is not None
+            start = energy_to_kev(Decimal(self.start.text), self.start_unit)
+            end = energy_to_kev(Decimal(self.end.text), self.end_unit)
+            if start > end:
+                raise ValueError("Energy band start must not exceed end.")
         return self
 
 
@@ -858,6 +866,14 @@ class FrequencyRange(_Model):
 
     start: Frequency
     end: Frequency
+
+    @model_validator(mode="after")
+    def validate_boundaries(self):
+        start = frequency_to_ghz(Decimal(self.start.value.text), self.start.unit)
+        end = frequency_to_ghz(Decimal(self.end.value.text), self.end.unit)
+        if start > end:
+            raise ValueError("Frequency range start must not exceed end.")
+        return self
 
 
 class ImageRMS(_Model):

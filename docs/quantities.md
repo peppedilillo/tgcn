@@ -1,19 +1,34 @@
 # Quantities
 
-Quantities are measurements extracted from a circular and converted to
-standard units, documented below for each field. Numeric measurement values
-use `Decimal` or decimal arithmetic to preserve original notation. Missing 
-information is represented by `None`. A non-detection is represented by an
-[`UpperLimit`](#gcn_circular_parser.normalized.UpperLimit), which wraps the
-measurement describing the limit.
+Quantities are physical measurements extracted from a circular and 
+normalized into a consistent, standardized representation. Because every 
+field is fully typed, you can insert them straight into a database or build 
+robust pipelines around them.
 
-
-## Core types
+You can inspect the `Quantity` type—a discriminated union—to see all 
+quantity types currently supported by the parser:
 
 ::: gcn_circular_parser.Quantity
     options:
       show_root_heading: true
       heading_level: 3
+      show_docstring_description: false
+
+While most names will feel familiar to astronomers, note that the `HE` 
+prefix stands for "High Energy"—for instance, `HEFlux` represents a 
+high-energy flux.
+
+Each quantity is composed of smaller, reusable building blocks (primitives). 
+For example, a localization combines a `Circle` and a `ConfidenceLevel`, 
+among other primitives.
+
+To avoid floating-point rounding artifacts and preserve the exact precision 
+reported in the circular, all numeric values use Python's `Decimal` type. 
+Every quantity also includes a `reference` field containing the character 
+spans where those values were found in the original circular text.
+
+
+## Core quantity types
 
 
 ::: gcn_circular_parser.normalized.Localization

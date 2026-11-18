@@ -1,6 +1,7 @@
 """Tests for unit conversion helpers."""
 
 from decimal import Decimal
+from decimal import localcontext
 
 import pytest
 
@@ -37,6 +38,30 @@ def test_time_to_second_converts_fixed_units(unit, expected):
 def test_energy_to_kev_converts_supported_units(unit, expected):
     """Supported energy units convert two source units to keV."""
     assert units.energy_to_kev(Decimal("2"), unit) == expected
+
+
+@pytest.mark.parametrize(
+    ("convert", "unit"),
+    [
+        pytest.param(units.energy_to_kev, units.UnitEnergy.KILOELECTRONVOLT, id="energy"),
+        pytest.param(units.time_to_second, units.UnitTime.SECOND, id="time"),
+        pytest.param(units.frequency_to_ghz, units.UnitFrequency.GIGAHERTZ, id="frequency"),
+        pytest.param(units.angle_to_degree, units.UnitAngle.DEGREE, id="angle"),
+        pytest.param(lambda value, unit: units.radio_flux_to_jy(value, unit)[0], units.UnitRadioFlux.JANSKY, id="radio"),
+    ],
+)
+@pytest.mark.xfail(
+    reason="Even multiplication by 1 rounds to the active decimal precision.",
+    raises=AssertionError,
+    strict=True,
+)
+def test_same_unit_conversion_preserves_value(convert, unit):
+    value = Decimal("1.001")
+
+    with localcontext(prec=3):
+        converted = convert(value, unit)
+
+    assert converted == value
 
 
 @pytest.mark.parametrize(

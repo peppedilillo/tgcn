@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from pydantic import BeforeValidator
 from pydantic import ConfigDict
 from pydantic import Field
+from pydantic import field_validator
 from pydantic import model_validator
 from pydantic import PlainSerializer
 
@@ -59,8 +60,7 @@ class _WithCenter(_Model):
     """Equatorial coordinates in an unspecified frame."""
 
     ra: Decimal
-    """Right ascension in decimal degrees, in the range [0, 360). The equatorial 
-    reference frame is unspecified."""
+    """Right ascension in decimal degrees, in the range [0, 360)."""
 
     dec: Decimal
     """Declination in degrees, in the range [-90, 90]."""
@@ -143,7 +143,7 @@ class Ellipse(_WithCenter):
     semi_minor: Decimal
     """Length of the semi-minor axis in degrees."""
 
-    orientation: Decimal | None
+    orientation: Decimal | None = None
     """Semi-major axis angle from north through east in [0, 180) degrees. None if not 
     reported."""
 
@@ -170,7 +170,7 @@ class Polygon(_Model):
     vertices: tuple[Point, ...]
     """Polygon vertices in order. The closing edge joins the last to the first."""
 
-    center: Point | None
+    center: Point | None = None
     """Center as stated in the circular, or None when absent."""
 
     @model_validator(mode="after")
@@ -220,6 +220,7 @@ type Geometry = Annotated[
 def _read_timezone(value: object) -> tzinfo:
     """Read a fixed UTC offset in seconds, or retain a Python time zone."""
     if isinstance(value, tzinfo):
+        _fixed_offset_seconds(value)
         return value
     if type(value) is not int:
         raise ValueError("Timezone must be an integer UTC offset in seconds.")
@@ -228,12 +229,15 @@ def _read_timezone(value: object) -> tzinfo:
     return timezone(timedelta(seconds=value))
 
 
-def _write_timezone(value: tzinfo) -> int:
-    """Serialize a fixed time zone without rounding its UTC offset."""
+def _fixed_offset_seconds(value: tzinfo) -> int:
+    """Return the fixed UTC offset as whole seconds."""
     offset = value.utcoffset(None)
     if offset is None or offset % timedelta(seconds=1):
         raise ValueError("Timezone must have a fixed whole-second UTC offset.")
-    return offset // timedelta(seconds=1)
+    seconds = offset // timedelta(seconds=1)
+    if not -86400 < seconds < 86400:
+        raise ValueError("Timezone offset must be less than 24 hours.")
+    return seconds
 
 
 # fmt: off
@@ -245,7 +249,7 @@ type Time = Annotated[TimePoint | TimeRelative, Field(discriminator="type")]
 _TimeZone = Annotated[
     tzinfo,
     BeforeValidator(_read_timezone, json_schema_input_type=int),
-    PlainSerializer(_write_timezone, return_type=int, when_used="json"),
+    PlainSerializer(_fixed_offset_seconds, return_type=int, when_used="json"),
 ]
 
 
@@ -295,7 +299,7 @@ class TimePoint(_Model):
 class TimeDuration(_Model):
     """An elapsed length of time in seconds."""
 
-    value: Decimal
+    value: Annotated[Decimal, Field(ge=0)]
     unit: Literal[UnitTime.SECOND] = UnitTime.SECOND
 
 
@@ -338,6 +342,8 @@ class EnergyBand(_Model):
     def check_fields(self) -> Self:
         if self.start is None and self.end is None:
             raise ValueError("Energy band requires at least one boundary.")
+        if self.start is not None and self.end is not None and self.start > self.end:
+            raise ValueError("Energy band start must not exceed end.")
         return self
 
 
@@ -355,13 +361,25 @@ class FrequencyRange(_Model):
     end: Decimal
     unit: Literal[UnitFrequency.GIGAHERTZ] = UnitFrequency.GIGAHERTZ
 
+    @model_validator(mode="after")
+    def check_boundaries(self) -> Self:
+        if self.start > self.end:
+            raise ValueError("Frequency range start must not exceed end.")
+        return self
+
 
 class Confidence(_Model):
     """A confidence level associated to an uncertainty. Expressed either as a
     percentage (90% C.L.) or as sigma level."""
 
     kind: Literal["percent", "sigma"]
-    value: Decimal
+    value: Annotated[Decimal, Field(gt=0)]
+
+    @model_validator(mode="after")
+    def check_value(self) -> Self:
+        if self.kind == "percent" and self.value > 100:
+            raise ValueError("Percentage must be at most 100.")
+        return self
 
 
 def _validate_systematic_error(error: Decimal) -> None:
@@ -416,10 +434,8 @@ class SystematicMixture(_Model):
         return self
 
 
-# fmt: on
 type Systematics = Annotated[RadialSystematic | SystematicMixture, Field(discriminator="type")]
 """A one-of type representing a systematic uncertainty associated with a quantity."""
-# fmt: off
 
 
 class ImageRMS(_Model):
@@ -446,10 +462,10 @@ class Localization(_WithRefs):
     geometry: Geometry
     """The sky region geometry."""
 
-    confidence: Confidence | None
+    confidence: Confidence | None = None
     """A confidence level."""
 
-    error_role: Literal["statistical", "systematic", "combined"] | None
+    error_role: Literal["statistical", "systematic", "combined"] | None = None
     """Qualifies the sky region uncertainty."""
 
     systematics: Systematics | None = None
@@ -482,16 +498,16 @@ class _WithErrors(_WithRefs):
 class _Duration(_WithErrors):
     """Value and uncertainties in seconds, energies in keV."""
 
-    value: Decimal
+    value: Annotated[Decimal, Field(ge=0)]
     """The duration value, in seconds."""
 
-    energy_band: EnergyBand | None
-    """An energy band over which the duration was computed."""
+    energy_band: EnergyBand | None = None
+    """An energy band over which the quantity was computed."""
 
     # decide whether to convert to C.L. integrating the normal probability distribution
     # or to report as values as stated
-    confidence: Confidence | None
-    """A confidence level associated to the duration uncertainty."""
+    confidence: Confidence | None = None
+    """A confidence level associated to the measure."""
 
     unit: Literal[UnitTime.SECOND] = UnitTime.SECOND
     """Unit of measurement for the value."""
@@ -517,21 +533,21 @@ class Magnitude(_WithErrors):
     value: Decimal
     """Measured apparent brightness on a logarithmic magnitude scale."""
 
-    band: str | None
+    band: str | None = None
     """Photometric filter or passband used for the observation (e.g., ``"g"``, 
     ``"r"``, ``"J"``, ``"UVW1"``)."""
 
-    system: Literal["ab", "vega"] | None
+    system: Literal["ab", "vega"] | None = None
     """Photometric calibration system defining the zero-point (AB or Vega)."""
 
-    time: Time | None
+    time: Time | None = None
     """Observation timestamp or epoch associated with the measurement, if known."""
 
-    time_role: Literal["start", "midpoint"] | None
+    time_role: Literal["start", "midpoint"] | None = None
     """Point within the exposure interval that ``time`` refers to (exposure start or 
     midpoint)."""
 
-    confidence: Confidence | None
+    confidence: Confidence | None = None
     """The statistical confidence level associated with the detection."""
 
     unit: Literal[UnitDimensionless.MAGNITUDE] = UnitDimensionless.MAGNITUDE
@@ -546,7 +562,7 @@ class Redshift(_WithErrors):
     value: Decimal
     """A dimensionless cosmological redshift."""
 
-    method: Literal["spectroscopic", "photometric"] | None
+    method: Literal["spectroscopic", "photometric"] | None = None
     """Technique used to determine the redshift (e.g., spectral line fitting vs. 
     broadband SED modeling)."""
 
@@ -562,25 +578,25 @@ class RadioFlux(_WithErrors):
     value: Decimal
     """Measured radio flux density."""
 
-    measurement: Literal["peak", "integrated"] | None
+    measurement: Literal["peak", "integrated"] | None = None
     """Method used to extract the flux from the radio image (peak pixel brightness or 
     spatially integrated flux)."""
 
-    frequency: Frequency | FrequencyRange | None
+    frequency: Frequency | FrequencyRange | None = None
     """Observing frequency or frequency range, in GHz, if reported."""
 
-    rms: ImageRMS | None
+    rms: ImageRMS | None = None
     """Local background root-mean-square (RMS) noise level of the radio image, 
     if reported."""
 
-    time: Time | None
+    time: Time | None = None
     """Observation timestamp or epoch associated with the measurement, if known."""
 
-    time_role: Literal["start", "midpoint"] | None
+    time_role: Literal["start", "midpoint"] | None = None
     """Point within the observation interval that ``time`` refers to (observation 
     start or midpoint)."""
 
-    confidence: Confidence | None
+    confidence: Confidence | None = None
     """Statistical confidence level or upper-limit significance of the measurement, 
     if reported."""
 
@@ -601,20 +617,20 @@ class HEFlux(_WithErrors):
     """True if the measurement is explicitly reported as a peak flux rather than a 
     time-averaged value."""
 
-    absorption: Literal["absorbed", "unabsorbed"] | None
+    absorption: Literal["absorbed", "unabsorbed"] | None = None
     """Indicates whether the flux is corrected for interstellar or intrinsic 
     absorption."""
 
-    energy_band: EnergyBand | None
+    energy_band: EnergyBand | None = None
     """Spectral energy range over which the flux was integrated, if specified."""
 
-    integration_duration: TimeDuration | None
+    integration_duration: TimeDuration | None = None
     """Length of the time window over which the flux was integrated, in seconds."""
 
-    integration_bounds: TimeInterval | None
+    integration_bounds: TimeInterval | None = None
     """Start and end timestamps defining the integration window, if known."""
 
-    confidence: Confidence | None
+    confidence: Confidence | None = None
     """Statistical confidence level of the measurement, if reported."""
 
     unit: UnitFlux
@@ -630,16 +646,16 @@ class HEFluence(_WithErrors):
     value: Decimal
     """Measured time-integrated energy fluence, in erg cm⁻²."""
 
-    energy_band: EnergyBand | None
+    energy_band: EnergyBand | None = None
     """Spectral energy range over which the fluence was integrated, if specified."""
 
-    integration_duration: TimeDuration | None
+    integration_duration: TimeDuration | None = None
     """Length of the time window over which the fluence was accumulated, in seconds."""
 
-    integration_bounds: TimeInterval | None
+    integration_bounds: TimeInterval | None = None
     """Start and end timestamps defining the integration window, if known."""
 
-    confidence: Confidence | None
+    confidence: Confidence | None = None
     """Statistical confidence level of the measurement, if reported."""
 
     unit: Literal[UnitFluence.ERG_CM2] = UnitFluence.ERG_CM2
@@ -649,7 +665,7 @@ class HEFluence(_WithErrors):
 type _LimitedQuantity = Annotated[Magnitude | HEFlux | RadioFlux, Field(discriminator="type")]
 
 
-class UpperLimit[T = _LimitedQuantity](_Model):
+class UpperLimit[T: Magnitude | HEFlux | RadioFlux = _LimitedQuantity](_Model):
     """A limiting value reported for a non-detection.
 
     The wrapped quantity gives the detection threshold, such as a flux limit
@@ -661,6 +677,13 @@ class UpperLimit[T = _LimitedQuantity](_Model):
 
     quantity: T
     """The measurement carrying the limiting value."""
+
+    @field_validator("quantity")
+    @classmethod
+    def check_quantity(cls, value: T) -> T:
+        if not isinstance(value, (Magnitude, HEFlux, RadioFlux)):
+            raise ValueError("Upper limit requires a magnitude, high-energy flux, or radio flux.")
+        return value
 
     @classmethod
     def model_parametrized_name(cls, params: tuple[type, ...]) -> str:

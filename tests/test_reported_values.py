@@ -124,6 +124,51 @@ def test_energy_band_requires_each_value_and_unit_together(start, start_unit, en
         reported.EnergyBand(start=start, start_unit=start_unit, end=end, end_unit=end_unit)
 
 
+@pytest.mark.parametrize(("start", "end"), [("0.5", "0.002"), ("1", "0.001")])
+def test_energy_band_accepts_ordered_or_equal_mixed_unit_endpoints(start, end):
+    start_token = token(start, segment_id=1)
+    end_token = token(end, segment_id=2)
+    band = reported.EnergyBand(
+        start=start_token,
+        start_unit=units.UnitEnergy.KILOELECTRONVOLT,
+        end=end_token,
+        end_unit=units.UnitEnergy.MEGAELECTRONVOLT,
+    )
+
+    assert band.start == start_token
+    assert band.end == end_token
+    assert band.start_unit is units.UnitEnergy.KILOELECTRONVOLT
+    assert band.end_unit is units.UnitEnergy.MEGAELECTRONVOLT
+
+
+def test_energy_band_rejects_reversed_mixed_unit_endpoints():
+    with pytest.raises(ValidationError, match="Energy band start"):
+        reported.EnergyBand(
+            start=token("0.002"),
+            start_unit=units.UnitEnergy.MEGAELECTRONVOLT,
+            end=token("0.5"),
+            end_unit=units.UnitEnergy.KILOELECTRONVOLT,
+        )
+
+
+@pytest.mark.parametrize(("low", "high"), [("4820", "5.33"), ("1000", "1")])
+def test_frequency_range_accepts_ordered_or_equal_mixed_unit_endpoints(low, high):
+    start = reported.Frequency(value=token(low), unit=units.UnitFrequency.MEGAHERTZ)
+    end = reported.Frequency(value=token(high), unit=units.UnitFrequency.GIGAHERTZ)
+
+    frequency = reported.FrequencyRange(start=start, end=end)
+
+    assert (frequency.start, frequency.end) == (start, end)
+
+
+def test_frequency_range_rejects_reversed_mixed_unit_endpoints():
+    start = reported.Frequency(value=token("5.33"), unit=units.UnitFrequency.GIGAHERTZ)
+    end = reported.Frequency(value=token("4820"), unit=units.UnitFrequency.MEGAHERTZ)
+
+    with pytest.raises(ValidationError, match="Frequency range start"):
+        reported.FrequencyRange(start=start, end=end)
+
+
 def test_timezone_retains_its_written_ut_meaning():
     """A timezone keeps both its spelling and normalized UT meaning."""
     zone = reported.TimeZone(text="UT", is_ut=True, segment_id=4)

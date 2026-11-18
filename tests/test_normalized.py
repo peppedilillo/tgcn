@@ -745,6 +745,15 @@ def test_normalize_duration_converts_minutes_to_seconds_once():
     assert result.value == Decimal("120")
 
 
+@pytest.mark.parametrize("duration", [normalized.TimeDuration, normalized.T90, normalized.T50])
+def test_normalized_durations_require_non_negative_values(duration):
+    metadata = {} if duration is normalized.TimeDuration else {"instruments": ()}
+
+    assert duration(value=Decimal(0), **metadata).value == 0
+    with pytest.raises(ValidationError, match="greater than or equal to 0"):
+        duration(value=Decimal("-0.1"), **metadata)
+
+
 def test_normalize_duration_keeps_missing_uncertainty_absent():
     """An omitted duration uncertainty remains absent after normalization."""
     result = normalized.normalize(event_duration(0))
@@ -818,6 +827,16 @@ def test_normalize_t50_converts_asymmetric_uncertainty_to_seconds():
             Decimal("3000"),
             Decimal("4000000"),
         ),
+        (
+            reported.EnergyBand(
+                start=token("0.5"),
+                start_unit=units.UnitEnergy.KILOELECTRONVOLT,
+                end=token("0.002"),
+                end_unit=units.UnitEnergy.MEGAELECTRONVOLT,
+            ),
+            Decimal("0.5"),
+            Decimal("2"),
+        ),
     ],
 )
 def test_normalize_duration_converts_energy_band_boundaries(energy_band, expected_start, expected_end):
@@ -835,6 +854,29 @@ def test_normalized_energy_band_rejects_missing_boundaries():
     """A normalized energy band requires at least one endpoint."""
     with pytest.raises(ValueError):
         normalized.EnergyBand()
+
+
+@pytest.mark.parametrize("model", [normalized.EnergyBand, normalized.FrequencyRange])
+def test_normalized_spectral_ranges_accept_equal_endpoints(model):
+    endpoint = Decimal("1")
+    result = model(start=endpoint, end=endpoint)
+
+    assert result.start == result.end == endpoint
+
+
+@pytest.mark.parametrize("kind", ["percent", "sigma"])
+def test_normalized_confidence_requires_positive_values(kind):
+    with pytest.raises(ValidationError, match="greater than 0"):
+        normalized.Confidence(kind=kind, value=Decimal(0))
+
+
+def test_normalized_percent_accepts_100():
+    assert normalized.Confidence(kind="percent", value=Decimal("100")).value == 100
+
+
+def test_normalized_percent_rejects_values_above_100():
+    with pytest.raises(ValidationError, match="at most 100"):
+        normalized.Confidence(kind="percent", value=Decimal("100.1"))
 
 
 @pytest.mark.parametrize(

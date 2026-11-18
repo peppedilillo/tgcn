@@ -138,6 +138,13 @@ _ANGLE_TO_DEGREES = {
 }
 
 
+# A note of caution on these conversion, which we use for normalization too. If we
+# have a decimal like 1.000000000000000000000000000001, multiplying it by 1 would
+# result a decimal 1. this is because multiplication rounds-off under the default
+# decimal context, which spans 28 digits. This could be fixed by setting a local
+# context opportunely under which we perform multiplication. I don't expect this
+# comlication to ever buy us something so I'm excluding it, for now.
+# See test_same_unit_conversion_preserves_value in tests/test_units.py.
 def energy_to_kev(value: Decimal, unit: UnitEnergy) -> Decimal:
     return value * _ENERGY_TO_KEV[unit]
 

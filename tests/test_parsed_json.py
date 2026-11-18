@@ -71,6 +71,7 @@ def test_every_quantity_roundtrips_with_its_type_and_provenance(source):
     (result,) = restored.claims[0].quantities
 
     assert restored.claims == original.claims
+    assert json.loads(restored.to_json()) == json.loads(original.to_json())
     assert type(result) is type(quantity)
     assert hash(result) == hash(quantity)
     assert result.reference == ((4, 10),)
@@ -135,6 +136,11 @@ def test_default_upper_limit_rejects_missing_or_unsupported_quantity_tags(quanti
     """The default generic type accepts only the supported nested quantities."""
     with pytest.raises(ValidationError):
         normalized.UpperLimit.model_validate_json(json.dumps({"quantity": quantity}))
+
+
+def test_explicit_upper_limit_rejects_unsupported_payload_type():
+    with pytest.raises(ValidationError, match="Upper limit requires"):
+        normalized.UpperLimit[int](quantity=3)
 
 
 @pytest.mark.parametrize(
@@ -329,6 +335,33 @@ def test_import_runs_scientific_validation():
         Parsed.from_json(json.dumps(payload))
 
 
+@pytest.mark.parametrize(
+    ("source", "field", "unit", "error"),
+    [
+        (flux, "energy_band", "kiloelectronvolt", "Energy band start"),
+        (radio_flux, "frequency", "gigahertz", "Frequency range start"),
+    ],
+)
+def test_import_rejects_reversed_spectral_endpoints(source, field, unit, error):
+    payload = json.loads(parsed_with(normalized.normalize(source(0))).to_json())
+    payload["claims"][0]["quantities"][0][field] = {"start": "2", "end": "1", "unit": unit}
+
+    with pytest.raises(ValidationError, match=error):
+        Parsed.from_json(json.dumps(payload))
+
+
+def test_import_accepts_omitted_redshift_method():
+    quantity = {"type": "Redshift", "value": "0.3", "instruments": []}
+    payload = {"claims": [{"subject": {"id": "source"}, "propositions": [], "quantities": [quantity]}]}
+
+    omitted = Parsed.from_json(json.dumps(payload))
+    quantity["method"] = None
+    explicit_null = Parsed.from_json(json.dumps(payload))
+
+    assert omitted.quantities == explicit_null.quantities
+    assert omitted.to_json() == explicit_null.to_json()
+
+
 def test_import_rejects_extra_quantity_fields():
     """Unknown fields inside a quantity are not silently discarded."""
     payload = json.loads(parsed_with(normalized.normalize(redshift(0))).to_json())
@@ -378,18 +411,17 @@ def test_timezone_import_requires_a_valid_integer_offset(offset):
         normalized.TimePoint.model_validate_json(json.dumps({"hour": 3, "minute": 4, "timezone": offset}))
 
 
-class UnresolvedZone(tzinfo):
+class DateDependentZone(tzinfo):
     def utcoffset(self, dt):
-        return None
+        if dt is None:
+            return None
+        return timedelta(hours=1 if dt.month < 7 else 2)
 
 
-@pytest.mark.parametrize("zone", [timezone(timedelta(microseconds=1)), UnresolvedZone()])
-def test_timezone_export_rejects_offsets_it_cannot_represent(zone):
-    """Export fails instead of losing an unresolved or fractional-second offset."""
-    value = normalized.TimePoint(hour=3, minute=4, timezone=zone)
-
-    with pytest.raises(ValueError, match="fixed whole-second"):
-        value.model_dump_json()
+@pytest.mark.parametrize("zone", [timezone(timedelta(microseconds=1)), DateDependentZone()])
+def test_timepoint_rejects_timezones_it_cannot_serialize(zone):
+    with pytest.raises(ValidationError, match="fixed whole-second"):
+        normalized.TimePoint(hour=3, minute=4, timezone=zone)
 
 
 def test_normalized_claims_expose_a_json_schema():
@@ -397,3 +429,11 @@ def test_normalized_claims_expose_a_json_schema():
     schema = claims.Claim[normalized.Quantity].model_json_schema()
 
     assert schema["type"] == "object"
+
+
+def test_normalized_redshift_schema_allows_omitted_method():
+    schema = claims.Claim[normalized.Quantity].model_json_schema()["$defs"]["Redshift"]
+
+    assert schema["properties"]["method"]["default"] is None
+    assert "method" not in schema["required"]
+    assert "instruments" in schema["required"]
