@@ -51,7 +51,7 @@ def photometry(*instruments, upper_limit=False):
 @pytest.mark.parametrize("negated", [False, True])
 def test_classified_excludes_negation_regardless_of_qualifier(qualifier, negated):
     """Positive classifications match regardless of uncertainty."""
-    statement = claims.Class(name=claims.SciClass.LONG_GRB)
+    statement = claims.Classification(name=claims.SciClass.LONG_GRB)
     if negated:
         statement = claims.Not(statement=statement)
     source = claim("a", propositions=(claims.Proposition(statement=statement, qualifier=qualifier),))
@@ -59,11 +59,52 @@ def test_classified_excludes_negation_regardless_of_qualifier(qualifier, negated
     assert Parsed([source]).classified("long_grb").view == (() if negated else (source,))
 
 
+@pytest.mark.parametrize(
+    "subtype, superclass",
+    [
+        ("short_grb", "grb"),
+        ("long_grb", "grb"),
+        ("ultralong_grb", "grb"),
+        ("type_i_grb", "grb"),
+        ("type_ii_grb", "grb"),
+        ("ultralong_grb", "long_grb"),
+        ("supernova_type_ia", "supernova"),
+        ("supernova_type_ibc", "supernova"),
+        ("supernova_type_ii", "supernova"),
+        ("astrophysical_neutrino", "neutrino_event"),
+    ],
+)
+def test_classified_selects_subtypes(subtype, superclass):
+    """A superclass query selects claims that assert a subtype."""
+    proposition = claims.Proposition(statement=claims.Classification(name=subtype))
+    source = claim("source", propositions=(proposition,))
+
+    assert Parsed([source]).classified(claims.SciClass(superclass)).view == (source,)
+
+
+def test_classified_negated_subtype_does_not_match_superclass():
+    """Rejecting a subtype leaves the superclass open."""
+    rejected = claims.Not(statement=claims.Classification(name=claims.SciClass.LONG_GRB))
+    source = claim("source", propositions=(claims.Proposition(statement=rejected),))
+
+    assert not Parsed([source]).classified(claims.SciClass.GRB, include_negated=True)
+
+
+def test_classified_superclass_navigates_to_matching_counterpart():
+    """A GRB query reaches only the long burst's counterpart."""
+    classification = claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB))
+    burst = claim("burst", propositions=(classification,))
+    counterpart = claim("counterpart", "burst")
+    parsed = Parsed([burst, counterpart, claim("other"), claim("other-counterpart", "other")])
+
+    assert parsed.classified(claims.SciClass.GRB).counterparts().view == (counterpart,)
+
+
 def test_classified_selects_only_matching_claims_in_order():
     """Connected subjects are excluded unless their own claim matches."""
     first = claim("a", "b")
     second = claim("c")
-    classification = claims.Proposition(statement=claims.Class(name=claims.SciClass.LONG_GRB))
+    classification = claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB))
     first = first.model_copy(update={"propositions": (*first.propositions, classification, classification)})
     second = second.model_copy(update={"propositions": (*second.propositions, classification)})
     b = claim("b")
@@ -81,7 +122,7 @@ def test_classified_selects_only_matching_claims_in_order():
 def test_classified_returns_empty_when_no_classification_matches(empty):
     """Other classifications and relations do not select roots."""
     source = claim("a", "b")
-    classification = claims.Proposition(statement=claims.Class(name=claims.SciClass.STAR))
+    classification = claims.Proposition(statement=claims.Classification(name=claims.SciClass.STAR))
     source = source.model_copy(update={"propositions": (*source.propositions, classification)})
     parsed = Parsed([] if empty else [source, claim("b")])
 
@@ -147,7 +188,7 @@ def test_relation_views_preserve_claims_once_in_order(view, kind):
 @pytest.mark.parametrize("empty", [False, True])
 def test_relation_views_return_empty_without_relations(view, empty):
     """Classifications alone provide no destinations."""
-    source = claim("a", propositions=(claims.Proposition(statement=claims.Class(name=claims.SciClass.LONG_GRB)),))
+    source = claim("a", propositions=(claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB)),))
     parsed = Parsed([] if empty else [source])
 
     assert getattr(parsed, view)().view == ()
@@ -155,7 +196,7 @@ def test_relation_views_return_empty_without_relations(view, empty):
 
 def test_classified_counterparts_and_their_hosts():
     """Selection and role navigation compose without losing context."""
-    burst = claim("burst", propositions=(claims.Proposition(statement=claims.Class(name=claims.SciClass.LONG_GRB)),))
+    burst = claim("burst", propositions=(claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB)),))
     optical = claim("optical", "burst", quantities=(photometry(Instrument.SWIFT_BAT),))
     host = claim("host", propositions=(claims.Proposition(statement=claims.Relation(kind="host", to="optical")),))
     parsed = Parsed([burst, optical, host])
@@ -168,7 +209,7 @@ def test_classified_extracts_magnitudes_from_selected_subjects():
     measurement = photometry()
     burst = claim(
         "burst",
-        propositions=[claims.Proposition(statement=claims.Class(name=claims.SciClass.LONG_GRB))],
+        propositions=[claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB))],
         quantities=[normalized.normalize(redshift(0)), measurement],
     )
     optical = claim("optical", "burst", quantities=(photometry(),))
@@ -181,7 +222,7 @@ def test_classified_extracts_magnitudes_from_selected_subjects():
 @pytest.mark.parametrize("view, kind", RELATION_VIEWS.items())
 def test_classified_before_navigation_selects_roots_after_navigation_selects_destinations(view, kind):
     """Classification filters the current claim, not connected claims."""
-    burst = claim("burst", propositions=(claims.Proposition(statement=claims.Class(name=claims.SciClass.LONG_GRB)),))
+    burst = claim("burst", propositions=(claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB)),))
     related = claim("related", propositions=(claims.Proposition(statement=claims.Relation(kind=kind, to="burst")),))
     parsed = Parsed([burst, related])
 
@@ -202,7 +243,7 @@ def test_hidden_exact_id_still_takes_precedence_over_alias():
 @pytest.mark.parametrize("selector", ["subject", "classified"])
 def test_contextual_selectors_do_not_restore_an_empty_selection(selector):
     """Matching original context cannot bring excluded claims back."""
-    source = claim("source", propositions=(claims.Proposition(statement=claims.Class(name=claims.SciClass.LONG_GRB)),))
+    source = claim("source", propositions=(claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB)),))
     parsed = Parsed([source])
     identifier = claims.SciClass.LONG_GRB if selector == "classified" else "source"
 
@@ -470,7 +511,7 @@ def test_parsed_accepts_filtered_claim_against_complete_context():
     """Context membership compares subject IDs, not full claim contents."""
     source = claim(
         "source",
-        propositions=(claims.Proposition(statement=claims.Class(name=claims.SciClass.SN)),),
+        propositions=(claims.Proposition(statement=claims.Classification(name=claims.SciClass.SN)),),
         quantities=(photometry(), normalized.normalize(redshift(0))),
     )
     filtered = source.model_copy(update={"quantities": source.quantities[:1], "propositions": ()})
@@ -541,7 +582,7 @@ def test_parsed_reuses_visible_tuple_when_context_is_omitted():
 
 def test_replace_and_derived_views_share_context():
     """Explicit construction works with replace and chained view operations."""
-    classification = claims.Proposition(statement=claims.Class(name=claims.SciClass.SN))
+    classification = claims.Proposition(statement=claims.Classification(name=claims.SciClass.SN))
     source = claim("source", propositions=(classification,), quantities=(photometry(),))
     target = claim("target", "source")
     parsed = Parsed([source, target])
@@ -633,7 +674,7 @@ def test_quantities_keep_measurements_with_equal_or_different_references():
 def test_uncertainty_controls_default_to_including_uncertain_propositions():
     """Omitting the option has the same effect as passing True."""
     uncertain_class = claims.Proposition(
-        statement=claims.Class(name=claims.SciClass.SN), qualifier=claims.Qualifier.UNCERTAIN
+        statement=claims.Classification(name=claims.SciClass.SN), qualifier=claims.Qualifier.UNCERTAIN
     )
     uncertain_relations = tuple(
         claims.Proposition(statement=claims.Relation(kind=kind, to="target"), qualifier=claims.Qualifier.UNCERTAIN)
@@ -654,11 +695,11 @@ def test_uncertainty_controls_default_to_including_uncertain_propositions():
 def test_classified_requires_asserted_match_without_stripping_visible_claims():
     """An asserted positive class selects its whole visible claim."""
     uncertain = claims.Proposition(
-        statement=claims.Class(name=claims.SciClass.SN), qualifier=claims.Qualifier.UNCERTAIN
+        statement=claims.Classification(name=claims.SciClass.SN), qualifier=claims.Qualifier.UNCERTAIN
     )
-    asserted = claims.Proposition(statement=claims.Class(name=claims.SciClass.SN))
-    negated = claims.Proposition(statement=claims.Not(statement=claims.Class(name=claims.SciClass.SN)))
-    unrelated = claims.Proposition(statement=claims.Class(name=claims.SciClass.STAR))
+    asserted = claims.Proposition(statement=claims.Classification(name=claims.SciClass.SN))
+    negated = claims.Proposition(statement=claims.Not(statement=claims.Classification(name=claims.SciClass.SN)))
+    unrelated = claims.Proposition(statement=claims.Classification(name=claims.SciClass.STAR))
     uncertain_only = claim("uncertain", propositions=(uncertain,))
     negated_only = claim("negated", propositions=(negated,))
     matched = claim("matched", propositions=(uncertain, asserted, negated, unrelated), quantities=(photometry(),))
@@ -698,7 +739,7 @@ def test_navigation_returns_complete_claims_with_uncertain_propositions():
     """Certainty limits edges but leaves destination claims complete."""
     edge = claims.Proposition(statement=claims.Relation(kind="counterpart", to="target"))
     uncertain = claims.Proposition(
-        statement=claims.Class(name=claims.SciClass.SN), qualifier=claims.Qualifier.UNCERTAIN
+        statement=claims.Classification(name=claims.SciClass.SN), qualifier=claims.Qualifier.UNCERTAIN
     )
     source = claim("source", propositions=(edge, uncertain), quantities=(photometry(),))
     target = claim("target")
@@ -724,8 +765,8 @@ def test_negation_control_defaults_match_existing_behavior(method):
     source = claim(
         "source",
         propositions=(
-            claims.Proposition(statement=claims.Class(name=claims.SciClass.GRB)),
-            claims.Proposition(statement=claims.Not(statement=claims.Class(name=claims.SciClass.GRB))),
+            claims.Proposition(statement=claims.Classification(name=claims.SciClass.GRB)),
+            claims.Proposition(statement=claims.Not(statement=claims.Classification(name=claims.SciClass.GRB))),
             *negated_relations,
         ),
     )
@@ -747,9 +788,9 @@ def test_classified_can_select_an_exact_negated_class_without_stripping_claim(
 ):
     """Enabling negation matches rejection while retaining the whole claim."""
     rejected = claims.Proposition(
-        statement=claims.Not(statement=claims.Class(name=claims.SciClass.GRB)), qualifier=qualifier
+        statement=claims.Not(statement=claims.Classification(name=claims.SciClass.GRB)), qualifier=qualifier
     )
-    other = claims.Proposition(statement=claims.Class(name=claims.SciClass.STAR))
+    other = claims.Proposition(statement=claims.Classification(name=claims.SciClass.STAR))
     quantity = photometry()
     source = claim("source", propositions=(rejected, other), quantities=(quantity,))
     parsed = Parsed([source])

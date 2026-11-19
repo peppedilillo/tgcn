@@ -34,7 +34,7 @@ def parsed_with(*quantities):
                 subject=claims.Subject(id="source", aliases=["GRB α"], citations=[123]),
                 propositions=[
                     claims.Proposition(
-                        statement=claims.Not(statement=claims.Class(name=claims.SciClass.STAR)),
+                        statement=claims.Not(statement=claims.Classification(name=claims.SciClass.STAR)),
                         qualifier=claims.Qualifier.UNCERTAIN,
                     ),
                 ],

@@ -94,7 +94,7 @@ def test_claim_preview_preserves_serialization_and_subject_repr():
     subject = claims.Subject(id="s.grb", aliases=["GRB example"], citations=[123])
     claim = claims.Claim[normalized.Quantity](
         subject=subject,
-        propositions=[claims.Proposition(statement=claims.Class(name=claims.SciClass.LONG_GRB))],
+        propositions=[claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB))],
         quantities=[normalized.normalize(event_time(0))],
     )
     before = claim.model_dump()
@@ -131,7 +131,7 @@ def test_enum_lists_are_readable_without_changing_wire_values():
     assert repr([Instrument.FERMI_GBM]) == "[Instrument.FERMI_GBM]"
     assert repr([claims.SciClass.LONG_GRB]) == "[SciClass.LONG_GRB]"
     assert str(Instrument.FERMI_GBM) == "FERMI_GBM"
-    assert claims.Class(name=claims.SciClass.LONG_GRB).model_dump(mode="json")["name"] == "long_grb"
+    assert claims.Classification(name=claims.SciClass.LONG_GRB).model_dump(mode="json")["name"] == "long_grb"
 
 
 def test_parsed_displays_claims():

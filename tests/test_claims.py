@@ -22,10 +22,10 @@ def test_subject_citations_preserve_first_seen_order_without_duplicates():
     "model, field",
     [
         (claims.Subject(id="source"), "id"),
-        (claims.Class(name="grb"), "name"),
+        (claims.Classification(name="grb"), "name"),
         (claims.Relation(kind="host", to="source"), "to"),
-        (claims.Not(statement=claims.Class(name="grb")), "statement"),
-        (claims.Proposition(statement=claims.Class(name="grb")), "qualifier"),
+        (claims.Not(statement=claims.Classification(name="grb")), "statement"),
+        (claims.Proposition(statement=claims.Classification(name="grb")), "qualifier"),
         (claims.Claim[str](subject=claims.Subject(id="source"), propositions=[]), "subject"),
     ],
 )
@@ -41,7 +41,7 @@ def test_claim_collections_do_not_retain_input_lists(field):
     values = {
         "aliases": ["GRB example"],
         "citations": [123],
-        "propositions": [claims.Proposition(statement=claims.Class(name="grb"))],
+        "propositions": [claims.Proposition(statement=claims.Classification(name="grb"))],
         "quantities": ["q.example"],
     }
     supplied = values[field]
@@ -129,7 +129,7 @@ def test_claim_propositions_remain_required():
         claims.Claim[str](subject=claims.Subject(id="source"))
 
 
-@pytest.mark.parametrize("statement", [claims.Class(name="grb"), claims.Relation(kind="host", to="host")])
+@pytest.mark.parametrize("statement", [claims.Classification(name="grb"), claims.Relation(kind="host", to="host")])
 @pytest.mark.parametrize("negated", [False, True])
 @pytest.mark.parametrize("qualifier", list(claims.Qualifier))
 def test_proposition_json_preserves_statement_negation_and_qualifier(statement, negated, qualifier):
@@ -150,7 +150,7 @@ def test_proposition_and_not_require_statements_and_not_cannot_nest():
             model()
 
     with pytest.raises(ValidationError, match="statement"):
-        claims.Not(statement=claims.Not(statement=claims.Class(name="grb")))
+        claims.Not(statement=claims.Not(statement=claims.Classification(name="grb")))
 
 
 def test_structured_output_schema_uses_proposition_and_statement_names():
@@ -163,13 +163,13 @@ def test_structured_output_schema_uses_proposition_and_statement_names():
     assert claim_properties["propositions"]["items"] == {"$ref": "#/$defs/Proposition"}
     assert "assertions" not in claim_properties
     assert definitions["Proposition"]["properties"]["statement"]["anyOf"] == [
-        {"$ref": "#/$defs/Class"},
+        {"$ref": "#/$defs/Classification"},
         {"$ref": "#/$defs/Relation"},
         {"$ref": "#/$defs/Not"},
     ]
     assert definitions["Proposition"]["properties"]["qualifier"]["default"] == "asserted"
     assert definitions["Not"]["properties"]["statement"]["anyOf"] == [
-        {"$ref": "#/$defs/Class"},
+        {"$ref": "#/$defs/Classification"},
         {"$ref": "#/$defs/Relation"},
     ]
 

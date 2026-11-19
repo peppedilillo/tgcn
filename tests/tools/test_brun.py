@@ -755,7 +755,7 @@ def test_extract_claims_preserves_quantity_associations_as_indices(minibench1):
     extracted = [
         claims.Claim[reported.Quantity](
             subject=claims.Subject(id="burst", aliases=["Example"]),
-            propositions=[claims.Proposition(statement=claims.Class(name=claims.SciClass.GRB))],
+            propositions=[claims.Proposition(statement=claims.Classification(name=claims.SciClass.GRB))],
             quantities=[quantities[1], quantities[0], quantities[1]],
         ),
         claims.Claim[reported.Quantity](

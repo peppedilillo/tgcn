@@ -39,3 +39,22 @@ class SciClass(StrEnum):
     STELLAR_FLARE = "stellar_flare"
     PARTICLE = "particle"
     SPURIOUS = "spurious"
+
+
+_SUBTYPES = {
+    SciClass.GRB: (
+        SciClass.SHORT_GRB,
+        SciClass.LONG_GRB,
+        SciClass.ULTRALONG_GRB,
+        SciClass.TYPE_I_GRB,
+        SciClass.TYPE_II_GRB,
+    ),
+    SciClass.LONG_GRB: (SciClass.ULTRALONG_GRB,),
+    SciClass.SN: (SciClass.SN_IA, SciClass.SN_IBC, SciClass.SN_II),
+    SciClass.NEUTRINO_EVENT: (SciClass.ASTROPHYSICAL_NEUTRINO,),
+}
+
+
+def is_classification_subtype(subtype: SciClass, classification: SciClass) -> bool:
+    """Return whether subtype is a strict subtype of classification."""
+    return subtype in _SUBTYPES.get(classification, ())

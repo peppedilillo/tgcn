@@ -30,7 +30,10 @@ from gcn_circular_parser.classifications import SciClass
 p = parsed.classified(SciClass.GRB).counterparts()
 ```
 
-In both cases, `p.context` stays the same. 
+In both cases, `p.context` stays the same. Note that order matters, and you 
+should not expect the same view from the precedent snippet and
+`.counterparts().classified(SciClass.GRB)`.
+
 The `Parsed` interface makes it easy to explore a parsed circular with a 
 fluent, readable syntax. The next snippet extracts localization quantities, 
 if any, for all of the GRB's counterparts:

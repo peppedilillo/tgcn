@@ -37,7 +37,7 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, use_attribute_docstrings=True)
 
 
-class Class(_Model):
+class Classification(_Model):
     """A statement classifying an astrophysical subject or event."""
 
     kind: Literal["class"] = "class"
@@ -78,11 +78,11 @@ class Not(_Model):
     expresses rejection, rather than an absence of evidence."""
 
     kind: Literal["not"] = "not"
-    statement: Class | Relation
+    statement: Classification | Relation
     """The classification or relation being negated."""
 
 
-type Statement = Class | Relation | Not
+type Statement = Classification | Relation | Not
 """A positive or negative statement about what a subject is or how it relates to 
 another."""
 

@@ -54,7 +54,7 @@ methods for navigating and filtering them.
       show_root_heading: true
       heading_level: 3
 
-::: gcn_circular_parser.claims.Class
+::: gcn_circular_parser.claims.Classification
     options:
       show_root_heading: true
       heading_level: 3

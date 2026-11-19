@@ -363,7 +363,7 @@ def test_claim_response_resolves_subjects_declared_later(monkeypatch, claim_segm
 @pytest.mark.parametrize("has_quantities", [False, True], ids=["no-quantities", "unused-quantity"])
 def test_uncited_classification_claims_are_removed(monkeypatch, claim_segments, has_quantities):
     """Unused input quantities do not make a classification eligible."""
-    proposition = claims.Proposition(statement=claims.Class(name=claims.SciClass.GALAXY))
+    proposition = claims.Proposition(statement=claims.Classification(name=claims.SciClass.GALAXY))
     install_openai(monkeypatch, llm._Claims(claims=[model_claim(propositions=[proposition])]))
 
     assert extract_test_claims(claim_segments, [magnitude(7)] if has_quantities else []) == []
@@ -1340,7 +1340,7 @@ def test_empty_lines_skip_model_calls_and_reporting(monkeypatch):
 
 
 def test_cited_classification_is_retained_and_citations_deduplicated(monkeypatch, claim_segments):
-    proposition = claims.Proposition(statement=claims.Class(name=claims.SciClass.STAR))
+    proposition = claims.Proposition(statement=claims.Classification(name=claims.SciClass.STAR))
     install_openai(
         monkeypatch, llm._Claims(claims=[model_claim(propositions=[proposition], citations=[456, 123, 456])])
     )

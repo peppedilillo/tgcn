@@ -811,7 +811,7 @@ def test_parse_preserves_claims_without_measurements(claims_pipeline):
     parser, circular, stages = claims_pipeline
     original = claims.Claim[reported.Quantity](
         subject=claims.Subject(id="s.star", aliases=["Catalog star"], citations=[12345]),
-        propositions=[claims.Proposition(statement=claims.Class(name=claims.SciClass.STAR))],
+        propositions=[claims.Proposition(statement=claims.Classification(name=claims.SciClass.STAR))],
     )
     stages.claims.return_value = [original]
 

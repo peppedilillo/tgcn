@@ -18,7 +18,7 @@ from . import reported
 from . import segmenter
 from ._repr import model_repr
 from ._repr import parsed_rich_repr
-from .classifications import SciClass
+from .classifications import SciClass, is_classification_subtype
 from .config import Configuration
 from .config import get_api_key
 from .config import RequestSettings
@@ -50,7 +50,7 @@ def _run[T](
 
 def _eligible_statement(
     proposition: claims.Proposition, include_negated: bool
-) -> claims.Class | claims.Relation | None:
+) -> claims.Classification | claims.Relation | None:
     """Return the statement when its polarity is allowed."""
     statement = proposition.statement
     if isinstance(statement, claims.Not):
@@ -215,20 +215,24 @@ class Parsed:
     def classified(
         self, classification: SciClass, *, include_uncertain: bool = True, include_negated: bool = False
     ) -> Self:
-        """Select claims mentioning this class of subjects."""
-        return replace(
-            self,
-            view=[
-                claim
-                for claim in self.view
-                if any(
-                    (include_uncertain or proposition.qualifier == claims.Qualifier.ASSERTED)
-                    and isinstance(statement := _eligible_statement(proposition, include_negated), claims.Class)
-                    and statement.name == classification
-                    for proposition in claim.propositions
-                )
-            ],
-        )
+        """Select this class and its subtypes. Negated classes match exactly."""
+
+        def matches(proposition: claims.Proposition) -> bool:
+            if not include_uncertain and proposition.qualifier != claims.Qualifier.ASSERTED:
+                return False
+
+            match proposition.statement:
+                case claims.Classification(name=name):
+                    return name == classification or is_classification_subtype(name, classification)
+                case claims.Not(statement=claims.Classification(name=name)):
+                    # this prevents `Not(SciClass.LONG_GRB)` from matching with
+                    # `classified(SciClass.GRB, include_negated=true)`, the event
+                    # could still be a short GRB, hence in the GRB superclass
+                    return include_negated and name == classification
+                case _:
+                    return False
+
+        return replace(self, view=[claim for claim in self.view if any(map(matches, claim.propositions))])
 
     def _select_subjects(self, identifiers: set[str]) -> Self:
         """Select claims for a specific subject, identified by its id or alias."""
