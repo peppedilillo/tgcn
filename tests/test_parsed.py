@@ -19,7 +19,6 @@ from gcn_circular_parser.instruments import Instrument
 from gcn_circular_parser.parser import Parsed
 from gcn_circular_parser.segmenter import Segment
 
-
 DIRECTED_VIEWS = {
     "counterparts": claims.RelationKind.COUNTERPART,
     "hosts": claims.RelationKind.HOST,
@@ -197,7 +196,9 @@ def test_relation_views_preserve_claims_once_in_order(view, kind):
 @pytest.mark.parametrize("empty", [False, True])
 def test_relation_views_return_empty_without_relations(view, empty):
     """Classifications alone provide no destinations."""
-    source = claim("a", propositions=(claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB)),))
+    source = claim(
+        "a", propositions=(claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB)),)
+    )
     parsed = Parsed([] if empty else [source])
 
     assert getattr(parsed, view)().view == ()
@@ -205,7 +206,9 @@ def test_relation_views_return_empty_without_relations(view, empty):
 
 def test_classified_counterparts_and_their_hosts():
     """Selection and role navigation compose without losing context."""
-    burst = claim("burst", propositions=(claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB)),))
+    burst = claim(
+        "burst", propositions=(claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB)),)
+    )
     optical = claim("optical", "burst", quantities=(photometry(Instrument.SWIFT_BAT),))
     host = claim("host", propositions=(claims.Proposition(statement=claims.Relation(kind="host", to="optical")),))
     parsed = Parsed([burst, optical, host])
@@ -231,7 +234,9 @@ def test_classified_extracts_magnitudes_from_selected_subjects():
 @pytest.mark.parametrize("view, kind", DIRECTED_VIEWS.items())
 def test_classified_before_navigation_selects_roots_after_navigation_selects_destinations(view, kind):
     """Classification filters the current claim, not connected claims."""
-    burst = claim("burst", propositions=(claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB)),))
+    burst = claim(
+        "burst", propositions=(claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB)),)
+    )
     related = claim("related", propositions=(claims.Proposition(statement=claims.Relation(kind=kind, to="burst")),))
     parsed = Parsed([burst, related])
 
@@ -252,7 +257,9 @@ def test_hidden_exact_id_still_takes_precedence_over_alias():
 @pytest.mark.parametrize("selector", ["subject", "classified"])
 def test_contextual_selectors_do_not_restore_an_empty_selection(selector):
     """Matching original context cannot bring excluded claims back."""
-    source = claim("source", propositions=(claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB)),))
+    source = claim(
+        "source", propositions=(claims.Proposition(statement=claims.Classification(name=claims.SciClass.LONG_GRB)),)
+    )
     parsed = Parsed([source])
     identifier = claims.SciClass.LONG_GRB if selector == "classified" else "source"
 
@@ -759,8 +766,7 @@ def test_uncertainty_controls_default_to_including_uncertain_propositions():
         view = parsed.subject("target")
         assert getattr(view, name)().view == getattr(view, name)(include_uncertain=True).view
     assert (
-        parsed.classified(claims.SciClass.SN).view
-        == parsed.classified(claims.SciClass.SN, include_uncertain=True).view
+        parsed.classified(claims.SciClass.SN).view == parsed.classified(claims.SciClass.SN, include_uncertain=True).view
     )
 
 

@@ -18,7 +18,8 @@ from . import reported
 from . import segmenter
 from ._repr import model_repr
 from ._repr import parsed_rich_repr
-from .classifications import SciClass, is_classification_subtype
+from .classifications import is_classification_subtype
+from .classifications import SciClass
 from .config import Configuration
 from .config import get_api_key
 from .config import RequestSettings
@@ -280,7 +281,11 @@ class Parsed:
         return replace(self, view=[claim for claim in self.context if claim.subject.id in destinations])
 
     def related_by(
-        self, kind: claims.RelationKind | str, *, include_uncertain: bool = True, include_negated: bool = False,
+        self,
+        kind: claims.RelationKind | str,
+        *,
+        include_uncertain: bool = True,
+        include_negated: bool = False,
     ) -> Self:
         """Navigate one hop to subjects linked by the given relation kind.
 
@@ -304,7 +309,8 @@ class Parsed:
         destinations = {
             edge.source
             for edge in claims.as_graph(self.context)
-            if edge.target in roots and edge.kind == kind
+            if edge.target in roots
+            and edge.kind == kind
             and edge.matches(include_uncertain=include_uncertain, include_negated=include_negated)
         }
         return self._navigate(destinations)
@@ -321,7 +327,9 @@ class Parsed:
             A view containing counterpart claims from the full circular context.
         """
         return self.related_by(
-            claims.RelationKind.COUNTERPART, include_uncertain=include_uncertain, include_negated=include_negated,
+            claims.RelationKind.COUNTERPART,
+            include_uncertain=include_uncertain,
+            include_negated=include_negated,
         )
 
     def hosts(self, *, include_uncertain: bool = True, include_negated: bool = False) -> Self:
@@ -336,7 +344,9 @@ class Parsed:
             A view containing host claims from the full circular context.
         """
         return self.related_by(
-            claims.RelationKind.HOST, include_uncertain=include_uncertain, include_negated=include_negated,
+            claims.RelationKind.HOST,
+            include_uncertain=include_uncertain,
+            include_negated=include_negated,
         )
 
     def localization_compatible(self, *, include_uncertain: bool = True, include_negated: bool = False) -> Self:
@@ -540,6 +550,4 @@ class Parser:
             segments=segments,
             on_call=on_call,
         )
-        return Parsed(
-            view=normalized.normalize_claims(extracted, reference_year=circular.date.year, segments=segments)
-        )
+        return Parsed(view=normalized.normalize_claims(extracted, reference_year=circular.date.year, segments=segments))

@@ -8,9 +8,9 @@ from _reported_samples import magnitude
 
 from gcn_circular_parser import claims
 from gcn_circular_parser import normalized
-from gcn_circular_parser.units import UnitFlux
 from gcn_circular_parser.instruments import Instrument
 from gcn_circular_parser.parser import Parsed
+from gcn_circular_parser.units import UnitFlux
 
 
 def test_coordinates_display_full_precision_without_mutation():
@@ -165,9 +165,16 @@ def test_flux_displays_measurement_before_provenance():
 
     text = repr(flux)
     fields = [
-        "value='69'", "unit=UnitFlux.PH_CM2_S", "err_lower=", "err_upper=",
-        "energy_band=EnergyBand(", "start='10'", "end='1000'", "unit=UnitEnergy.KILOELECTRONVOLT",
-        "instruments=", "references=",
+        "value='69'",
+        "unit=UnitFlux.PH_CM2_S",
+        "err_lower=",
+        "err_upper=",
+        "energy_band=EnergyBand(",
+        "start='10'",
+        "end='1000'",
+        "unit=UnitEnergy.KILOELECTRONVOLT",
+        "instruments=",
+        "references=",
     ]
     positions = [text.index(field) for field in fields]
     assert positions == sorted(positions)

@@ -163,9 +163,7 @@ NO_UNIT = object()
             id="Rectangle-DEGREE",
         ),
         pytest.param(
-            n.Ellipse(
-                ra=D("1"), dec=D("2"), semi_major=D("2"), semi_minor=D("1"), orientation=None
-            ),
+            n.Ellipse(ra=D("1"), dec=D("2"), semi_major=D("2"), semi_minor=D("1"), orientation=None),
             u.UnitAngle.DEGREE,
             id="Ellipse-DEGREE",
         ),
@@ -366,9 +364,7 @@ def test_unit_contract(value, expected):
             dec_minus=D("1"),
             dec_plus=D("1"),
         ),
-        n.Ellipse(
-            ra=D("1"), dec=D("2"), semi_major=D("2"), semi_minor=D("1"), orientation=None
-        ),
+        n.Ellipse(ra=D("1"), dec=D("2"), semi_major=D("2"), semi_minor=D("1"), orientation=None),
         n.Annulus(ra=D("1"), dec=D("2"), inner_radius=D("1"), outer_radius=D("2")),
         n.RadialSystematic(error=D("1")),
         n.SystematicMixtureComponent(error=D("1"), weight=D("0.5")),

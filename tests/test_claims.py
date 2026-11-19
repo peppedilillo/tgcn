@@ -189,6 +189,7 @@ def test_claims_keep_reported_quantities_mutable():
 @pytest.mark.parametrize("reciprocal", [False, True])
 def test_as_graph_has_one_edge_in_each_direction(kind, reciprocal):
     """Storing the reverse proposition gives the same two navigation edges."""
+
     def subject(identifier, targets):
         return claims.Claim[str](
             subject=claims.Subject(id=identifier),
@@ -241,10 +242,14 @@ def test_connected_subject_ids_filters_certainty_and_negation_independently(incl
         for negated in (False, True)
     }
     expected = {"root"} | {
-        edge.target for edge in edges
+        edge.target
+        for edge in edges
         if (include_uncertain or edge.qualifier == claims.Qualifier.ASSERTED) and (include_negated or not edge.negated)
     }
 
-    assert claims.connected_subject_ids(
-        edges, {"root"}, include_uncertain=include_uncertain, include_negated=include_negated
-    ) == expected
+    assert (
+        claims.connected_subject_ids(
+            edges, {"root"}, include_uncertain=include_uncertain, include_negated=include_negated
+        )
+        == expected
+    )

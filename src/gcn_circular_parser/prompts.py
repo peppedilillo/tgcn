@@ -879,4 +879,3 @@ every possible scenario here. They are provided to give you a sense of how to us
 schema’s grammar. We do not expect slavish imitation. We expect you to exercise your 
 taste, knowledge, and creativity in composing elegant, informative, and expressive 
 outputs."""
-

@@ -203,6 +203,7 @@ class Annulus(_WithCenter):
             raise ValueError("Annulus outer radius must be at most 180 degrees.")
         return self
 
+
 # fmt: off
 type Geometry = Annotated[
     Point

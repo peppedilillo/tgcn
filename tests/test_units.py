@@ -47,7 +47,9 @@ def test_energy_to_kev_converts_supported_units(unit, expected):
         pytest.param(units.time_to_second, units.UnitTime.SECOND, id="time"),
         pytest.param(units.frequency_to_ghz, units.UnitFrequency.GIGAHERTZ, id="frequency"),
         pytest.param(units.angle_to_degree, units.UnitAngle.DEGREE, id="angle"),
-        pytest.param(lambda value, unit: units.radio_flux_to_jy(value, unit)[0], units.UnitRadioFlux.JANSKY, id="radio"),
+        pytest.param(
+            lambda value, unit: units.radio_flux_to_jy(value, unit)[0], units.UnitRadioFlux.JANSKY, id="radio"
+        ),
     ],
 )
 @pytest.mark.xfail(
