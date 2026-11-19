@@ -150,5 +150,5 @@ def test_collect_output_can_be_filtered(monkeypatch):
         filter.remove_duplicate_bodies([circular_from_record(record) for record in records]), 100, 42
     )
     assert [json.loads(line) for line in filtered.stdout.split("\n") if line] == [
-        json.loads(circular.to_json()) for circular in expected
+        json.loads(circular._to_json()) for circular in expected
     ]

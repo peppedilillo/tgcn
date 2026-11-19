@@ -71,7 +71,12 @@ class _ParsedJSON(BaseModel):
 @dataclass(frozen=True, eq=False, init=False)
 class Parsed:
     """An interface to a parsed circular content, with methods for extracting
-    quantities and for navigating between different astrophysical subjects or event.
+    quantities and for navigating between different astrophysical subjects or
+    event.
+
+    Attributes:
+        view: Claims in the current selection.
+        context: The full circular context.
 
     Examples:
         Extract all X-ray and gamma fluxes, if any, from a parsed circular:
@@ -96,12 +101,18 @@ class Parsed:
     __repr__ = model_repr
 
     view: tuple[Claim, ...]
-    """Claims in the current selection."""
-
     context: tuple[Claim, ...] = field(repr=False, kw_only=True)
-    """The full circular context."""
 
     def __init__(self, view: Iterable[Claim], *, context: Iterable[Claim] | None = None) -> None:
+        """Create a view of parsed claims.
+
+        Args:
+            view: Claims in the initial selection.
+            context: Claims available for navigation. Defaults to `view`.
+
+        Raises:
+            ValueError: A subject ID in `view` is missing from `context`.
+        """
         visible = tuple(view)
         available = visible if context is None else tuple(context)
         visible_ids = {claim.subject.id for claim in visible}
@@ -121,12 +132,26 @@ class Parsed:
 
         Navigation context is not included. After loading the JSON, navigation
         is limited to the saved claims.
+
+        Returns:
+            A JSON string containing the selected claims in order.
         """
         return _ParsedJSON(claims=self.view).model_dump_json()
 
     @classmethod
     def from_json(cls, payload: str | bytes) -> Self:
-        """Loads a parsed circular from JSON."""
+        """Loads a parsed circular from JSON.
+
+        Args:
+            payload: JSON produced by `to_json`, as text or bytes.
+
+        Returns:
+            A parsed circular with the saved claims as its view and context.
+
+        Raises:
+            pydantic.ValidationError: The payload is invalid JSON or does not
+                match the serialized claims schema.
+        """
         data = _ParsedJSON.model_validate_json(payload)
         return cls(data.claims)
 
@@ -205,7 +230,16 @@ class Parsed:
     def classified(
         self, classification: SciClass, *, include_uncertain: bool = True, include_negated: bool = False
     ) -> Self:
-        """Select this class and its subtypes. Negated classes match exactly."""
+        """Select this class and its subtypes. Negated classes match exactly.
+
+        Args:
+            classification: Scientific class to match.
+            include_uncertain: Whether to match uncertain classifications.
+            include_negated: Whether to match negated classifications.
+
+        Returns:
+            A view containing matching claims from the current selection.
+        """
 
         def matches(proposition: claims.Proposition) -> bool:
             if not include_uncertain and proposition.qualifier != claims.Qualifier.ASSERTED:
@@ -229,7 +263,15 @@ class Parsed:
         return replace(self, view=[claim for claim in self.view if claim.subject.id in identifiers])
 
     def subject(self, identifier: str) -> Self:
-        """Select claims matching an ID or alias."""
+        """Select claims matching an ID or alias.
+
+        Args:
+            identifier: Subject ID or alias. Exact IDs take precedence over
+                aliases in the full circular context.
+
+        Returns:
+            A view containing matching claims from the current selection.
+        """
         matches = claims.resolve_subject_ids(self.context, identifier)
         return self._select_subjects(matches)
 
@@ -244,7 +286,19 @@ class Parsed:
 
         Host and counterpart queries return the subjects in those roles.
         Localization compatibility and other relations can be followed in
-        either direction."""
+        either direction.
+
+        Args:
+            kind: Relation kind or its string value.
+            include_uncertain: Whether to follow uncertain relations.
+            include_negated: Whether to follow negated relations.
+
+        Returns:
+            A view containing destination claims from the full circular context.
+
+        Raises:
+            ValueError: `kind` is an unknown relation kind.
+        """
         kind = claims.RelationKind(kind)
         roots = {claim.subject.id for claim in self.view}
         destinations = {
@@ -257,20 +311,46 @@ class Parsed:
 
     def counterparts(self, *, include_uncertain: bool = True, include_negated: bool = False) -> Self:
         """Navigates to counterparts, optionally including negated and uncertain
-        relations."""
+        relations.
+
+        Args:
+            include_uncertain: Whether to follow uncertain relations.
+            include_negated: Whether to follow negated relations.
+
+        Returns:
+            A view containing counterpart claims from the full circular context.
+        """
         return self.related_by(
             claims.RelationKind.COUNTERPART, include_uncertain=include_uncertain, include_negated=include_negated,
         )
 
     def hosts(self, *, include_uncertain: bool = True, include_negated: bool = False) -> Self:
-        """Navigates to hosts, optionally including negated and uncertain relations."""
+        """Navigates to hosts, optionally including negated and uncertain
+        relations.
+
+        Args:
+            include_uncertain: Whether to follow uncertain relations.
+            include_negated: Whether to follow negated relations.
+
+        Returns:
+            A view containing host claims from the full circular context.
+        """
         return self.related_by(
             claims.RelationKind.HOST, include_uncertain=include_uncertain, include_negated=include_negated,
         )
 
     def localization_compatible(self, *, include_uncertain: bool = True, include_negated: bool = False) -> Self:
-        """Follow localization compatibility one hop in either direction, optionally
-        including negated and uncertain relations."""
+        """Follow localization compatibility one hop in either direction,
+        optionally including negated and uncertain relations.
+
+        Args:
+            include_uncertain: Whether to follow uncertain relations.
+            include_negated: Whether to follow negated relations.
+
+        Returns:
+            A view containing claims for localization-compatible subjects from
+            the full circular context.
+        """
         return self.related_by(
             claims.RelationKind.LOCALIZATION_COMPATIBLE,
             include_uncertain=include_uncertain,
@@ -430,18 +510,24 @@ class Parser:
     ) -> Parsed:
         """Parse a circular into claims with normalized quantities.
 
+        If a stage exhausts its configured retries, the last error propagates
+        with earlier failures chained.
+
         Args:
             circular: Source circular.
-            on_call: Optional callback for every model attempt.
-                Exceptions propagate.
+            on_call: Optional callback that receives a summary after each model
+                attempt. If it raises, parsing stops and the exception propagates.
 
         Returns:
             Parsed claims containing normalized quantities.
 
         Raises:
-            ValueError: A required stage is not configured or a quantity
-                cannot be normalized.
-            NotImplementedError: A quantity has no supported normalization.
+            ValueError: A required stage has no configured attempts, or a
+                quantity has an invalid value or references an unknown segment.
+            llm.ModelOutputError: A model response cannot be used.
+            openai.APIError: A model API request fails.
+            segmenter.SegmenterError: Annotations differ from the circular body
+                or sentence spans are invalid.
         """
         if self.configuration.claims is None:
             raise ValueError("Claims extraction is not configured.")

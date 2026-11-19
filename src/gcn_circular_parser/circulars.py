@@ -29,24 +29,23 @@ GCN_DOWNLOAD_TIMEOUT = 10
 
 
 class Circular(BaseModel):
-    """Data from a NASA GCN circular and methods to access it."""
+    """Data from a NASA GCN circular and methods to access it.
+
+    Attributes:
+        circularId: The circular's GCN number.
+        subject: The circular's subject line.
+        createdOn: Publication time in milliseconds since the Unix epoch.
+        submitter: The person or team who submitted the circular.
+        body: The full text of the circular.
+    """
 
     model_config = ConfigDict(extra="allow")
 
     circularId: Annotated[StrictInt, Field(ge=0)]
-    """The circular's GCN number."""
-
     subject: str
-    """The circular's subject line."""
-
     createdOn: StrictInt
-    """Publication time in milliseconds since the Unix epoch."""
-
     submitter: str
-    """The person or team who submitted the circular."""
-
     body: str
-    """The full text of the circular."""
 
     @property
     def date(self) -> datetime:
@@ -65,7 +64,17 @@ class Circular(BaseModel):
 
     @classmethod
     def from_json(cls, payload: bytes) -> Self:
-        """Parse GCN JSON, preserving additional source fields.
+        """Parse a NASA GCN circular JSON.
+
+        Args:
+            payload: Raw JSON bytes for one GCN circular.
+
+        Returns:
+            The parsed circular with its source metadata.
+
+        Raises:
+            pydantic.ValidationError: The payload is invalid JSON or fails
+                circular validation.
 
         Examples:
             Load a circular from a JSON file:
@@ -79,13 +88,29 @@ class Circular(BaseModel):
         """
         return cls.model_validate_json(payload)
 
-    def to_json(self) -> str:
+    def _to_json(self) -> str:
         """Serialize this circular using the GCN JSON field names."""
         return self.model_dump_json()
 
     @classmethod
     def from_web(cls, circular_id: int, timeout: float = GCN_DOWNLOAD_TIMEOUT) -> Self:
-        """Download and parse the GCN circular identified by CIRCULAR_ID."""
+        """Download and parse the GCN circular identified by `circular_id`.
+
+        Args:
+            circular_id: The GCN number of the circular to download.
+            timeout: Timeout in seconds for blocking network operations.
+
+        Returns:
+            The parsed circular with its source metadata.
+
+        Raises:
+            OSError: The download fails or times out, including HTTP status
+                errors reported by `urllib`.
+            http.client.HTTPException: The HTTP response is malformed or
+                incomplete.
+            pydantic.ValidationError: The response is invalid JSON or fails
+                circular validation.
+        """
         with urlopen(f"{GCN_CIRCULARS_URL}/{circular_id}.json", timeout=timeout) as response:
             return cls.from_json(response.read())
 
@@ -119,6 +144,11 @@ def annotate_lines_responses(
 
     Returns:
         Annotated lines preserving their original order, IDs, and text.
+
+    Raises:
+        openai.APIError: The model API request fails.
+        llm.ModelOutputError: The response is unusable or contains invalid
+            annotations.
     """
     lines = [Line(id=index, value=value) for index, value in enumerate(circular.body.splitlines())]
     return llm.annotate_lines_responses(lines, client=client, settings=settings, on_call=on_call)
@@ -141,6 +171,11 @@ def annotate_lines_decisions(
 
     Returns:
         Annotated lines preserving their original order, IDs, and text.
+
+    Raises:
+        openai.APIError: The model API request fails.
+        llm.ModelOutputError: The response is unusable or does not answer every
+            line question exactly once.
     """
     lines = [Line(id=index, value=value) for index, value in enumerate(circular.body.splitlines())]
     return llm.annotate_lines_decisions(lines, client=client, settings=settings, on_call=on_call)
@@ -168,6 +203,15 @@ def extract_quantities(
 
     Returns:
         Validated quantities whose tokens reference the supplied segments.
+
+    Raises:
+        OverflowError: The publication timestamp is outside the range of
+            `datetime`.
+        pydantic.ValidationError: The extraction input is invalid, such as
+            when segments sent to the model have duplicate IDs.
+        openai.APIError: The model API request fails.
+        llm.ModelOutputError: The response is unusable or contains quantities
+            that do not match their source text.
     """
     # Exclude large tables without renumbering the remaining segments.
     model_segments = []
@@ -215,6 +259,15 @@ def extract_claims(
 
     Returns:
         Claims with validated measurement and subject references.
+
+    Raises:
+        OverflowError: The publication timestamp is outside the range of
+            `datetime`.
+        pydantic.ValidationError: The extraction input is invalid, such as
+            when segments have duplicate IDs.
+        openai.APIError: The model API request fails.
+        llm.ModelOutputError: The response is unusable or contains invalid
+            subject, measurement, or citation references.
 
     Notes:
         Does not support extraction from URLs.

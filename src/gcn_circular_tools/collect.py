@@ -120,7 +120,7 @@ def main(start: int, end: int, batch_size: int) -> None:
     click.echo(f"Found {len(circulars)} circulars.", err=True)
 
     for circular in circulars:
-        click.echo(circular.to_json())
+        click.echo(circular._to_json())
 
 
 if __name__ == "__main__":

@@ -119,7 +119,7 @@ def main(diverse: int, seed: int) -> None:
     click.echo(f"There are {count_diverse('submitter', benchmark)} different submitters in benchmark.", err=True)
 
     for circular in benchmark:
-        click.echo(circular.to_json())
+        click.echo(circular._to_json())
 
 
 if __name__ == "__main__":

@@ -342,7 +342,7 @@ def test_preserves_extra_gcn_fields_when_round_tripping_json(circular_json):
     assert circular.model_extra == {key: value for key, value in source.items() if key not in known_fields}
     assert circular.model_dump()["circularId"] == source["circularId"]
     assert all(circular.model_dump()[key] == value for key, value in circular.model_extra.items())
-    assert json.loads(circular.to_json()) == source
+    assert json.loads(circular._to_json()) == source
 
 
 def test_preserves_extra_fields_named_number_and_date():
@@ -362,7 +362,7 @@ def test_preserves_extra_fields_named_number_and_date():
     assert circular.number == "source number"
     assert circular.date == datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=1)
     assert circular.model_extra == {"number": "source number", "date": {"source": "date"}}
-    assert json.loads(circular.to_json()) == source
+    assert json.loads(circular._to_json()) == source
 
 
 def test_downloads_circular_from_web(circular_json, monkeypatch):

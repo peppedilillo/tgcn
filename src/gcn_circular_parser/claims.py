@@ -115,6 +115,7 @@ class Subject(_Model):
     @field_validator("citations")
     @classmethod
     def deduplicate_citations(cls, citations: tuple[int, ...]) -> tuple[int, ...]:
+        """Remove duplicate citation IDs, preserving first-seen order."""
         return tuple(dict.fromkeys(citations))
 
 
@@ -136,7 +137,16 @@ class Claim[T](_Model):
 
 
 def resolve_subject_ids[T](claims: Sequence[Claim[T]], identifier: str) -> set[str]:
-    """Resolve an ID or alias, preferring exact IDs over alias matches."""
+    """Resolve an ID or alias, preferring exact IDs over alias matches.
+
+    Args:
+        claims: Claims whose subjects are searched.
+        identifier: Subject ID or alias to look up.
+
+    Returns:
+        A set containing the exact ID if present, or the IDs of all subjects
+        with the alias. The set is empty if no subject matches.
+    """
     subjects = [claim.subject for claim in claims]
     matches = {subject.id for subject in subjects if subject.id == identifier}
     if not matches:
@@ -145,7 +155,15 @@ def resolve_subject_ids[T](claims: Sequence[Claim[T]], identifier: str) -> set[s
 
 
 class Edge(NamedTuple):
-    """A directed link between subject IDs in one circular."""
+    """A directed link between subject IDs in one circular.
+
+    Attributes:
+        source: Subject ID at the start of the edge.
+        target: Subject ID at the end of the edge.
+        kind: The type of the relation.
+        qualifier: Whether the relation is asserted or uncertain.
+        negated: Whether the relation is negated.
+    """
 
     source: str
     target: str
@@ -154,14 +172,31 @@ class Edge(NamedTuple):
     negated: bool
 
     def matches(self, *, include_uncertain: bool, include_negated: bool) -> bool:
-        """Return whether this edge passes the certainty and polarity filters."""
+        """Return whether this edge passes the certainty and polarity filters.
+
+        Args:
+            include_uncertain: Whether to accept uncertain relations.
+            include_negated: Whether to accept negated relations.
+
+        Returns:
+            True if both filters accept the edge.
+        """
         return (include_uncertain or self.qualifier == Qualifier.ASSERTED) and (include_negated or not self.negated)
 
 
 def as_graph[T](claims: Iterable[Claim[T]]) -> set[Edge]:
-    """Return relation edges. We consider relations with kind `counterpart` or `host`
-    to be one-directional. Relations with kind `other` and `localization_compatible` as
-    bi-directional."""
+    """Return relation edges.
+
+    We consider relations with kind `counterpart` or `host` to be
+    one-directional. Relations with kind `other` and `localization_compatible`
+    as bi-directional.
+
+    Args:
+        claims: Claims containing the relation propositions.
+
+    Returns:
+        A set of edges retaining each relation's qualifier and negation.
+    """
     edges = set()
     for claim in claims:
         for proposition in claim.propositions:
@@ -185,8 +220,17 @@ def connected_subject_ids(
 ) -> set[str]:
     """Return IDs reachable from roots through relations in either direction.
 
-    The roots themselves are included. By default, uncertain and negated
-    relations also connect subjects; set either option to False to exclude them.
+    By default, uncertain and negated relations also connect subjects; set either
+    option to False to exclude them.
+
+    Args:
+        edges: Relation edges to traverse.
+        roots: Subject IDs to start from.
+        include_uncertain: Whether to follow uncertain relations.
+        include_negated: Whether to follow negated relations.
+
+    Returns:
+        A set of connected subject IDs. The roots themselves are included.
     """
     neighbors: defaultdict[str, set[str]] = defaultdict(set)
     for edge in edges:

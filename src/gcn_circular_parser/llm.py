@@ -671,7 +671,7 @@ def _token_is_in_source(
     return token.text in _source_numeric_tokens(source)
 
 
-def process_quantities(
+def _process_quantities(
     source: _QuantityInput,
     parsed: _Quantities,
 ) -> list[reported.Quantity]:
@@ -749,7 +749,7 @@ def extract_quantities(
         output_type=_Quantities,
         client=client,
         settings=settings,
-        process_output=lambda parsed: process_quantities(source, parsed),
+        process_output=lambda parsed: _process_quantities(source, parsed),
         on_call=on_call,
     )
 
@@ -763,7 +763,7 @@ class _Claims(BaseModel):
     claims: list[claims.Claim[str]]
 
 
-def process_claims(
+def _process_claims(
     source: _ClaimInput, parsed: _Claims
 ) -> tuple[list[claims.Claim[reported.Quantity]], list[claims.Claim[str]]]:
     """Validate references, retain eligible subjects, and resolve measurements."""
@@ -861,7 +861,7 @@ def extract_claims(
         output_type=_Claims,
         client=client,
         settings=settings,
-        process_output=lambda parsed: process_claims(source, parsed),
+        process_output=lambda parsed: _process_claims(source, parsed),
         on_call=on_call,
     )
     for claim in pruned:
