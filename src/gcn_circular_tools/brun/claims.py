@@ -69,7 +69,7 @@ def _extract_claims(
         return ClaimsOutput(meta=meta, data=data)
 
     try:
-        extracted = parser.extract_claims(circular, segments=segments, quantities=quantities, on_call=meta.append)
+        extracted = parser._extract_claims(circular, segments=segments, quantities=quantities, on_call=meta.append)
         data.claims = [
             Claim[StrictInt](
                 subject=claim.subject,

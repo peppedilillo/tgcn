@@ -75,7 +75,7 @@ def test_callback_error_stops_attempts(configuration_json, monkeypatch, success)
     callback = Mock(side_effect=error)
 
     with pytest.raises(RuntimeError) as caught:
-        parser.annotate_lines(circular, on_call=callback)
+        parser._annotate_lines(circular, on_call=callback)
 
     assert caught.value is error
     operation.assert_called_once()
@@ -122,8 +122,8 @@ def test_model_output_error_uses_configured_fallback(configuration_json, monkeyp
         return result
 
     operation = Mock(side_effect=attempt)
-    method_name = "annotate_lines" if stage == "lines" else "extract_quantities"
-    operation_name = "annotate_lines_responses" if stage == "lines" else method_name
+    method_name = "_annotate_lines" if stage == "lines" else "_extract_quantities"
+    operation_name = "annotate_lines_responses" if stage == "lines" else "extract_quantities"
     monkeypatch.setattr(circulars, operation_name, operation)
 
     assert getattr(parser, method_name)(circular, on_call=summaries.append) is result
@@ -190,8 +190,8 @@ def test_exhausted_attempts_preserve_every_error_in_traceback(configuration_json
         raise errors[operation.call_count - 1]
 
     operation = Mock(side_effect=fail)
-    method_name = "annotate_lines" if stage == "lines" else "extract_quantities"
-    operation_name = "annotate_lines_responses" if stage == "lines" else method_name
+    method_name = "_annotate_lines" if stage == "lines" else "_extract_quantities"
+    operation_name = "annotate_lines_responses" if stage == "lines" else "extract_quantities"
     monkeypatch.setattr(circulars, operation_name, operation)
 
     with pytest.raises(llm.ModelOutputError) as caught:
@@ -249,8 +249,8 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
         return result
 
     operation = Mock(side_effect=attempt)
-    method_name = "annotate_lines" if stage == "lines" else "extract_quantities"
-    operation_name = "annotate_lines_responses" if stage == "lines" else method_name
+    method_name = "_annotate_lines" if stage == "lines" else "_extract_quantities"
+    operation_name = "annotate_lines_responses" if stage == "lines" else "extract_quantities"
     monkeypatch.setattr(circulars, operation_name, operation)
 
     assert getattr(parser, method_name)(circular, on_call=summaries.append) is result
@@ -287,8 +287,8 @@ def test_error_before_call_does_not_attempt_repair(configuration_json, monkeypat
     )
     error = ValueError("Invalid input before calling the model")
     operation = Mock(side_effect=error)
-    method_name = "annotate_lines" if stage == "lines" else "extract_quantities"
-    operation_name = "annotate_lines_responses" if stage == "lines" else method_name
+    method_name = "_annotate_lines" if stage == "lines" else "_extract_quantities"
+    operation_name = "annotate_lines_responses" if stage == "lines" else "extract_quantities"
     monkeypatch.setattr(circulars, operation_name, operation)
     on_call = Mock()
 
@@ -336,7 +336,7 @@ def test_failed_annotation_prevents_quantity_extraction(configuration_json, monk
     monkeypatch.setattr(circulars, "extract_quantities", extract)
 
     with pytest.raises(llm.ModelOutputError, match="Line annotation failed"):
-        parser.extract_quantities(circular)
+        parser._extract_quantities(circular)
 
     assert annotate.call_count == len(configuration.lines)
     extract.assert_not_called()
@@ -368,7 +368,7 @@ def test_supplied_segments_skip_annotation_and_segmentation(configuration_json, 
     monkeypatch.setattr(segmenter, "segment_lines", segment)
     monkeypatch.setattr(circulars, "extract_quantities", extract)
 
-    assert parser.extract_quantities(circular, segments=segments) is extract.return_value
+    assert parser._extract_quantities(circular, segments=segments) is extract.return_value
 
     annotate.assert_not_called()
     segment.assert_not_called()
@@ -380,65 +380,65 @@ def test_supplied_segments_skip_annotation_and_segmentation(configuration_json, 
 @pytest.mark.parametrize(
     "method_name, missing_stage, kwargs, message",
     [
-        pytest.param("annotate_lines", "lines", {}, "Line annotation is not configured", id="annotation-needs-lines"),
+        pytest.param("_annotate_lines", "lines", {}, "Line annotation is not configured", id="annotation-needs-lines"),
         pytest.param(
-            "extract_quantities",
+            "_extract_quantities",
             "lines",
             {},
             "Line annotation is not configured",
             id="automatic-extraction-needs-lines",
         ),
         pytest.param(
-            "extract_quantities",
+            "_extract_quantities",
             "quantities",
             {},
             "Quantity extraction is not configured",
             id="automatic-extraction-needs-quantities-before-annotation",
         ),
         pytest.param(
-            "extract_quantities",
+            "_extract_quantities",
             "quantities",
             {"segments": []},
             "Quantity extraction is not configured",
             id="supplied-segments-need-quantities",
         ),
         pytest.param(
-            "extract_claims",
+            "_extract_claims",
             "claims",
             {},
             "Claims extraction is not configured",
             id="claims-required-before-earlier-stages",
         ),
         pytest.param(
-            "extract_claims",
+            "_extract_claims",
             "claims",
             {"segments": [], "quantities": []},
             "Claims extraction is not configured",
             id="supplied-inputs-need-claims",
         ),
         pytest.param(
-            "extract_claims",
+            "_extract_claims",
             "quantities",
             {},
             "Quantity extraction is not configured",
             id="claims-need-quantities-before-annotation",
         ),
         pytest.param(
-            "extract_claims",
+            "_extract_claims",
             "quantities",
             {"segments": []},
             "Quantity extraction is not configured",
             id="claims-with-segments-need-quantities",
         ),
         pytest.param(
-            "extract_claims",
+            "_extract_claims",
             "lines",
             {},
             "Line annotation is not configured",
             id="claims-need-lines-for-missing-segments",
         ),
         pytest.param(
-            "extract_claims",
+            "_extract_claims",
             "lines",
             {"quantities": []},
             "Line annotation is not configured",
@@ -525,7 +525,7 @@ def test_claims_supplied_segments_bypass_annotation_and_segmentation(claims_pipe
     parser.configuration.lines = None
     segments = [] if empty else stages.segment.return_value
 
-    assert parser.extract_claims(circular, segments=segments) is stages.claims.return_value
+    assert parser._extract_claims(circular, segments=segments) is stages.claims.return_value
 
     stages.annotate.assert_not_called()
     stages.segment.assert_not_called()
@@ -542,7 +542,7 @@ def test_claims_supplied_quantities_bypass_quantity_extraction(claims_pipeline, 
     quantities = [] if empty else stages.quantities.return_value
 
     assert (
-        parser.extract_claims(circular, segments=stages.segment.return_value, quantities=quantities)
+        parser._extract_claims(circular, segments=stages.segment.return_value, quantities=quantities)
         is stages.claims.return_value
     )
 
@@ -556,7 +556,7 @@ def test_claims_supplied_quantities_still_compute_missing_segments(claims_pipeli
     parser.configuration.quantities = None
     quantities = stages.quantities.return_value
 
-    parser.extract_claims(circular, quantities=quantities)
+    parser._extract_claims(circular, quantities=quantities)
 
     stages.annotate.assert_called_once()
     stages.segment.assert_called_once_with(circular.body, stages.annotate.return_value)
@@ -603,7 +603,7 @@ def test_claim_retries_reuse_inputs_computed_once(claims_pipeline, supply_segmen
 
     stages.claims.side_effect = attempt
 
-    assert parser.extract_claims(circular, **kwargs) is stages.claims.return_value
+    assert parser._extract_claims(circular, **kwargs) is stages.claims.return_value
 
     assert stages.annotate.call_count == stages.segment.call_count == int(not supply_segments)
     assert stages.quantities.call_count == int(not supply_quantities)
@@ -658,7 +658,7 @@ def test_claim_callbacks_cover_executed_stages_and_retries(claims_pipeline, supp
     if supply_quantities:
         kwargs["quantities"] = stages.quantities.return_value
 
-    parser.extract_claims(circular, on_call=summaries.append, **kwargs)
+    parser._extract_claims(circular, on_call=summaries.append, **kwargs)
 
     assert stages.annotate.call_count == int(not supply_segments)
     assert stages.quantities.call_count == int(not supply_quantities)
@@ -684,7 +684,7 @@ def test_annotation_does_not_require_quantity_configuration(configuration_json, 
     annotate = Mock(return_value=lines)
     monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
 
-    assert parser.annotate_lines(circular) is lines
+    assert parser._annotate_lines(circular) is lines
     annotate.assert_called_once()
 
 
@@ -730,7 +730,7 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     assert isinstance(result, claims.Claim[normalized.Quantity])
     assert isinstance(result.quantities[0], normalized.UpperLimit)
     assert result.quantities[0] == normalized.normalize(quantity, segments=stages.segment.return_value)
-    assert result.quantities[0].reference == ((0, len(circular.body)),)
+    assert result.quantities[0].references == ((0, len(circular.body)),)
     assert stages.claims.return_value[0].quantities[0] is quantity
 
 

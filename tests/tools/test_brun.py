@@ -237,7 +237,7 @@ def test_annotate_lines_preserves_metadata_on_expected_failure(minibench1, error
         raise error
 
     parser = Mock(spec=Parser)
-    parser.annotate_lines.side_effect = annotate
+    parser._annotate_lines.side_effect = annotate
 
     output = lines_module._annotate_lines(minibench1[0], parser)
 
@@ -250,7 +250,7 @@ def test_annotate_lines_preserves_metadata_on_expected_failure(minibench1, error
 def test_annotate_lines_propagates_unexpected_errors(minibench1, error):
     """Unexpected errors propagate instead of becoming failed outputs."""
     parser = Mock(spec=Parser)
-    parser.annotate_lines.side_effect = error
+    parser._annotate_lines.side_effect = error
 
     with pytest.raises(type(error)) as raised:
         lines_module._annotate_lines(minibench1[0], parser)
@@ -276,14 +276,14 @@ def test_extract_quantities_annotates_when_line_output_is_missing(minibench1):
     """Without saved lines, quantity extraction annotates the circular first."""
     circular = minibench1[0]
     parser = Mock(spec=Parser)
-    parser.annotate_lines.return_value = [
+    parser._annotate_lines.return_value = [
         AnnotatedLine(id=index, value=value, kind="other") for index, value in enumerate(circular.body.splitlines())
     ]
-    parser.extract_quantities.return_value = []
+    parser._extract_quantities.return_value = []
 
     output = quantities_module._extract_quantities(circular, parser, line_output=None)
 
-    parser.annotate_lines.assert_called_once()
+    parser._annotate_lines.assert_called_once()
     assert output.success is True
 
 
@@ -295,8 +295,8 @@ def test_extract_quantities_propagates_failed_line_output(minibench1):
 
     output = quantities_module._extract_quantities(circular, parser, line_output=line_output)
 
-    parser.annotate_lines.assert_not_called()
-    parser.extract_quantities.assert_not_called()
+    parser._annotate_lines.assert_not_called()
+    parser._extract_quantities.assert_not_called()
     assert output.success is False
     assert output.data.segments is None
     assert output.data.quantities is None
@@ -313,8 +313,8 @@ def test_extract_quantities_reports_stale_lines_without_model_calls(minibench1, 
 
     assert output.success is False
     assert f"Failed circular {circular.circularId} [segmentation]" in caplog.text
-    parser.annotate_lines.assert_not_called()
-    parser.extract_quantities.assert_not_called()
+    parser._annotate_lines.assert_not_called()
+    parser._extract_quantities.assert_not_called()
 
 
 def test_extract_quantities_propagates_unexpected_value_errors(minibench1, monkeypatch):
@@ -334,7 +334,7 @@ def test_extract_quantities_reuses_successful_line_output(minibench1):
     """Saved annotations avoid another line annotation call."""
     circular = minibench1[0]
     parser = Mock(spec=Parser)
-    parser.extract_quantities.return_value = []
+    parser._extract_quantities.return_value = []
     line_output = lines_module.LinesOutput(
         data=lines_module.LinesData(
             circularId=circular.circularId,
@@ -347,8 +347,8 @@ def test_extract_quantities_reuses_successful_line_output(minibench1):
 
     output = quantities_module._extract_quantities(circular, parser, line_output=line_output)
 
-    parser.annotate_lines.assert_not_called()
-    parser.extract_quantities.assert_called_once()
+    parser._annotate_lines.assert_not_called()
+    parser._extract_quantities.assert_called_once()
     assert output.success is True
 
 
@@ -381,7 +381,7 @@ def test_extract_quantities_excludes_saved_line_metadata(minibench1):
         on_call(quantity_call)
         return []
 
-    parser.extract_quantities.side_effect = extract
+    parser._extract_quantities.side_effect = extract
 
     output = quantities_module._extract_quantities(circular, parser, line_output=line_output)
 
@@ -413,8 +413,8 @@ def test_extract_quantities_includes_line_metadata_from_current_run(minibench1):
         on_call(quantity_call)
         return []
 
-    parser.annotate_lines.side_effect = annotate
-    parser.extract_quantities.side_effect = extract
+    parser._annotate_lines.side_effect = annotate
+    parser._extract_quantities.side_effect = extract
 
     output = quantities_module._extract_quantities(circular, parser)
 
@@ -452,7 +452,7 @@ def test_extract_quantities_preserves_metadata_on_expected_failure(minibench1, e
         raise error
 
     parser = Mock(spec=Parser)
-    parser.extract_quantities.side_effect = extract
+    parser._extract_quantities.side_effect = extract
 
     output = quantities_module._extract_quantities(circular, parser, line_output=saved_lines(circular))
 
@@ -468,7 +468,7 @@ def test_extract_quantities_propagates_unexpected_errors(minibench1, error):
     """Unexpected extraction errors propagate instead of becoming failed outputs."""
     circular = minibench1[0].model_copy(update={"body": "z = 0.1."})
     parser = Mock(spec=Parser)
-    parser.extract_quantities.side_effect = error
+    parser._extract_quantities.side_effect = error
 
     with pytest.raises(type(error)) as raised:
         quantities_module._extract_quantities(circular, parser, line_output=saved_lines(circular))
@@ -507,15 +507,15 @@ def test_extract_claims_computes_missing_quantities(minibench1):
     circular = minibench1[0].model_copy(update={"body": "z = 0.1."})
     saved = saved_quantities(circular)
     parser = Mock(spec=Parser)
-    parser.annotate_lines.return_value = saved_lines(circular).data.lines
-    parser.extract_quantities.return_value = saved.data.quantities
-    parser.extract_claims.return_value = []
+    parser._annotate_lines.return_value = saved_lines(circular).data.lines
+    parser._extract_quantities.return_value = saved.data.quantities
+    parser._extract_claims.return_value = []
 
     output = claims_module._extract_claims(circular, parser)
 
-    parser.annotate_lines.assert_called_once()
-    parser.extract_quantities.assert_called_once()
-    parser.extract_claims.assert_called_once_with(
+    parser._annotate_lines.assert_called_once()
+    parser._extract_quantities.assert_called_once()
+    parser._extract_claims.assert_called_once_with(
         circular,
         segments=output.data.segments,
         quantities=saved.data.quantities,
@@ -533,13 +533,13 @@ def test_extract_claims_reuses_successful_quantity_output(minibench1):
     circular = minibench1[0].model_copy(update={"body": "z = 0.1."})
     saved = saved_quantities(circular)
     parser = Mock(spec=Parser)
-    parser.extract_claims.return_value = []
+    parser._extract_claims.return_value = []
 
     output = claims_module._extract_claims(circular, parser, quantity_output=saved)
 
-    parser.annotate_lines.assert_not_called()
-    parser.extract_quantities.assert_not_called()
-    parser.extract_claims.assert_called_once_with(
+    parser._annotate_lines.assert_not_called()
+    parser._extract_quantities.assert_not_called()
+    parser._extract_claims.assert_called_once_with(
         circular,
         segments=saved.data.segments,
         quantities=saved.data.quantities,
@@ -592,8 +592,8 @@ def test_extract_claims_propagates_upstream_failure(minibench1, supplied, failed
         raise error
 
     parser = Mock(spec=Parser)
-    parser.annotate_lines.side_effect = annotate
-    parser.extract_quantities.side_effect = extract
+    parser._annotate_lines.side_effect = annotate
+    parser._extract_quantities.side_effect = extract
 
     output = claims_module._extract_claims(
         circular,
@@ -601,16 +601,16 @@ def test_extract_claims_propagates_upstream_failure(minibench1, supplied, failed
         quantity_output=failed_output if supplied else None,
     )
 
-    parser.extract_claims.assert_not_called()
+    parser._extract_claims.assert_not_called()
     if supplied:
-        parser.annotate_lines.assert_not_called()
-        parser.extract_quantities.assert_not_called()
+        parser._annotate_lines.assert_not_called()
+        parser._extract_quantities.assert_not_called()
     else:
-        parser.annotate_lines.assert_called_once()
+        parser._annotate_lines.assert_called_once()
         if failed_stage == "lines":
-            parser.extract_quantities.assert_not_called()
+            parser._extract_quantities.assert_not_called()
         else:
-            parser.extract_quantities.assert_called_once()
+            parser._extract_quantities.assert_called_once()
     assert output.data.circularId == circular.circularId
     assert output.data.segments == segments
     assert output.data.quantities is None
@@ -640,7 +640,7 @@ def test_extract_claims_excludes_saved_quantity_metadata(minibench1):
         return []
 
     parser = Mock(spec=Parser)
-    parser.extract_claims.side_effect = extract
+    parser._extract_claims.side_effect = extract
 
     output = claims_module._extract_claims(circular, parser, quantity_output=saved)
 
@@ -675,9 +675,9 @@ def test_extract_claims_includes_upstream_metadata_from_current_run(minibench1):
         return []
 
     parser = Mock(spec=Parser)
-    parser.annotate_lines.side_effect = annotate
-    parser.extract_quantities.side_effect = extract_quantities
-    parser.extract_claims.side_effect = extract_claims
+    parser._annotate_lines.side_effect = annotate
+    parser._extract_quantities.side_effect = extract_quantities
+    parser._extract_claims.side_effect = extract_claims
 
     output = claims_module._extract_claims(circular, parser)
 
@@ -720,7 +720,7 @@ def test_extract_claims_preserves_metadata_on_expected_failure(minibench1, error
         raise error
 
     parser = Mock(spec=Parser)
-    parser.extract_claims.side_effect = extract
+    parser._extract_claims.side_effect = extract
 
     output = claims_module._extract_claims(circular, parser, quantity_output=saved)
 
@@ -738,7 +738,7 @@ def test_extract_claims_propagates_unexpected_errors(minibench1, error):
     """Unexpected extraction errors propagate instead of becoming failed outputs."""
     circular = minibench1[0].model_copy(update={"body": "z = 0.1."})
     parser = Mock(spec=Parser)
-    parser.extract_claims.side_effect = error
+    parser._extract_claims.side_effect = error
 
     with pytest.raises(type(error)) as raised:
         claims_module._extract_claims(circular, parser, quantity_output=saved_quantities(circular))
@@ -765,7 +765,7 @@ def test_extract_claims_preserves_quantity_associations_as_indices(minibench1):
         ),
     ]
     parser = Mock(spec=Parser)
-    parser.extract_claims.return_value = extracted
+    parser._extract_claims.return_value = extracted
 
     output = claims_module._extract_claims(circular, parser, quantity_output=saved)
 

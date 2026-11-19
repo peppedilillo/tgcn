@@ -264,13 +264,22 @@ class Parsed:
         """Navigates to counterparts, optionally including negated and uncertain
         relations."""
         return self._neighbours_of_kind(
-            claims.RelationKind.COUNTERPART, include_uncertain=include_uncertain, include_negated=include_negated
+            claims.RelationKind.COUNTERPART, include_uncertain=include_uncertain, include_negated=include_negated,
         )
 
     def hosts(self, *, include_uncertain: bool = True, include_negated: bool = False) -> Self:
         """Navigates to hosts, optionally including negated and uncertain relations."""
         return self._neighbours_of_kind(
-            claims.RelationKind.HOST, include_uncertain=include_uncertain, include_negated=include_negated
+            claims.RelationKind.HOST, include_uncertain=include_uncertain, include_negated=include_negated,
+        )
+
+    def localization_compatible(self, *, include_uncertain: bool = True, include_negated: bool = False) -> Self:
+        """Navigates to localization-compatible subjects, optionally including
+        negated and uncertain relations."""
+        return self._neighbours_of_kind(
+            claims.RelationKind.LOCALIZATION_COMPATIBLE,
+            include_uncertain=include_uncertain,
+            include_negated=include_negated,
         )
 
 
@@ -291,7 +300,7 @@ class Parser:
         if self.api_key is None or not self.api_key.strip():
             self.api_key = get_api_key()
 
-    def annotate_lines(
+    def _annotate_lines(
         self,
         circular: circulars.Circular,
         on_call: Callable[[llm.Meta], None] | None = None,
@@ -322,7 +331,7 @@ class Parser:
             api_key=self.api_key,
         )
 
-    def extract_quantities(
+    def _extract_quantities(
         self,
         circular: circulars.Circular,
         *,
@@ -350,7 +359,7 @@ class Parser:
         if self.configuration.quantities is None:
             raise ValueError("Quantity extraction is not configured.")
         if segments is None:
-            lines = self.annotate_lines(circular, on_call)
+            lines = self._annotate_lines(circular, on_call)
             segments = segmenter.segment_lines(circular.body, lines)
         operation = partial(
             circulars.extract_quantities,
@@ -365,7 +374,7 @@ class Parser:
             api_key=self.api_key,
         )
 
-    def extract_claims(
+    def _extract_claims(
         self,
         circular: circulars.Circular,
         *,
@@ -396,10 +405,10 @@ class Parser:
         if quantities is None and self.configuration.quantities is None:
             raise ValueError("Quantity extraction is not configured.")
         if segments is None:
-            lines = self.annotate_lines(circular, on_call)
+            lines = self._annotate_lines(circular, on_call)
             segments = segmenter.segment_lines(circular.body, lines)
         if quantities is None:
-            quantities = self.extract_quantities(
+            quantities = self._extract_quantities(
                 circular,
                 segments=segments,
                 on_call=on_call,
@@ -443,9 +452,9 @@ class Parser:
             raise ValueError("Claims extraction is not configured.")
         if self.configuration.quantities is None:
             raise ValueError("Quantity extraction is not configured.")
-        lines = self.annotate_lines(circular, on_call)
+        lines = self._annotate_lines(circular, on_call)
         segments = segmenter.segment_lines(circular.body, lines)
-        extracted = self.extract_claims(
+        extracted = self._extract_claims(
             circular,
             segments=segments,
             on_call=on_call,

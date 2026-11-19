@@ -445,18 +445,18 @@ class ImageRMS(_Model):
     unit: Literal[UnitRadioFlux.JANSKY, UnitRadioFlux.JANSKY_PER_BEAM]
 
 
-class _WithRefs(_Model):
+class _Quantity(_Model):
     __rich_repr__ = quantity_rich_repr
 
     instruments: tuple[Instrument, ...]
     """The instruments responsible for the measurement."""
 
-    reference: tuple[tuple[int, int], ...] = ()
+    references: tuple[tuple[int, int], ...] = ()
     """Spans of supporting text in the circular body. Each pair contains a start and 
     an exclusive end offset. Spans are sorted and contain no duplicates."""
 
 
-class Localization(_WithRefs):
+class Localization(_Quantity):
     """A sky region with uncertainties."""
 
     type: Literal["Localization"] = "Localization"
@@ -474,7 +474,7 @@ class Localization(_WithRefs):
     """Optional systematic associated to the measure."""
 
 
-class DetectionTime(_WithRefs):
+class DetectionTime(_Quantity):
     """Time for an event detection."""
 
     type: Literal["DetectionTime"] = "DetectionTime"
@@ -483,7 +483,7 @@ class DetectionTime(_WithRefs):
     """The detection time."""
 
 
-class _WithErrors(_WithRefs):
+class _WithErrors(_Quantity):
     err_lower: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)] | None = None
     """Error magnitude to subtract from the value, in the quantity's unit."""
 
@@ -693,8 +693,14 @@ class UpperLimit[T: Magnitude | HEFlux | RadioFlux = _LimitedQuantity](_Model):
         return "UpperLimit"
 
     @property
-    def reference(self) -> tuple[tuple[int, int], ...]:
-        return self.quantity.reference
+    def instruments(self) -> tuple[Instrument, ...]:
+        """Returns the wrapped quantity's `instruments` field."""
+        return self.quantity.instruments
+
+    @property
+    def references(self) -> tuple[tuple[int, int], ...]:
+        """Returns the wrapped quantity's `references` field."""
+        return self.quantity.references
 
 
 def _mopt[T, U](value: T | None, transform: Callable[[T], U]) -> U | None:
@@ -1287,6 +1293,13 @@ def normalize(
     reference_year: int | None = None,
     segments: list[Segment] | None = None,
 ) -> Quantity:
+    """Convert a reported quantity to standard units and types.
+
+    Args:
+        rq: The quantity extracted from a circular.
+        reference_year: Publication year used to resolve rare abbreviated years.
+        segments: Optional source segments used to attach character spans.
+    """
     match rq:
         case reported.Localization():
             result = _normalize_localization(rq)
@@ -1314,16 +1327,24 @@ def normalize(
             raise NotImplementedError()
 
     if segments is None:
+        # We are supporting optional segments just for the benchmark, which at present
+        # doesn't account for differences in references. This is necessary because
+        # labels do not report offset spans for segments.
+        # TODO: migrate labels and make segments non-optional.
         return result
     by_id = {segment.id: segment.reference for segment in segments}
     source_ids = reported.quantity_source_ids(rq)
     missing = source_ids - by_id.keys()
     if missing:
         raise ValueError(f"Quantity references unknown segment IDs: {sorted(missing)}")
-    reference = tuple(sorted({by_id[source_id] for source_id in source_ids}))
+    references = tuple(sorted({by_id[source_id] for source_id in source_ids}))
+    # When dealing with an upper limit, the offsets shall be attached to the wrapped
+    # quantity rather than to UpperLimit itself. The next two lines solve this problem
+    # in a rather fragile way
+    # TODO: find a more robust way to attach references to normalized quantities.
     if isinstance(result, UpperLimit):
-        return result.model_copy(update={"quantity": result.quantity.model_copy(update={"reference": reference})})
-    return result.model_copy(update={"reference": reference})
+        return result.model_copy(update={"quantity": result.quantity.model_copy(update={"references": references})})
+    return result.model_copy(update={"references": references})
 
 
 def normalize_claims(

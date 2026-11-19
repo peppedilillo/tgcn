@@ -45,7 +45,7 @@ def test_normalize_claims_passes_publication_year_and_source_segments():
     (result,) = normalized.normalize_claims([claim], reference_year=1926, segments=[segment])
 
     assert result.quantities[0].value.year == 1926
-    assert result.quantities[0].reference == ((10, 21),)
+    assert result.quantities[0].references == ((10, 21),)
 
 
 def test_normalize_claims_accepts_empty_input():

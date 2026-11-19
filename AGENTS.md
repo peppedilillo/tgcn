@@ -14,7 +14,7 @@ Guidelines:
   experimenting with these and they should be expected to change.
 * Target 80 columns width for docstrings and long strings, 120 columns for code.
 * Do not waste token on linter formatting. I will run these myself.
-* Ask before writing anything in README files.
+* Ask before writing any prose in README or other docs files.
 * Commit only when asked to, with meaningful subject-body messages.
   Commit messages should stay small (up to one short paragraph).
 * When you commit yourself, commit as codex.
@@ -26,5 +26,7 @@ Guidelines:
   other subpackage.
 * Subpackage names should be considered unstable. We should make thing easy to
   to a future rename: use relative imports to import internally to a package.
-* Instructions for a LLM belong to the prompt. Schema descriptions are not 
-  for instructions.
+* Instructions for a LLM belong to the prompt. Schema descriptions are docs: 
+  they should not be used for instructions.
+* We have not yet released. The only saved artifacts we should be concerned 
+  preserving compatibility with are the one under the `benchmarks` directory.

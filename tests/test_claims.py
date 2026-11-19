@@ -97,7 +97,9 @@ def test_extraction_schema_keeps_variable_length_arrays():
     """The structured-output schema describes collections with array items."""
     schema = to_strict_json_schema(llm._Claims)
     claim_schema = schema["$defs"][schema["properties"]["claims"]["items"]["$ref"].split("/")[-1]]
-    subject_schema = schema["$defs"][claim_schema["properties"]["subject"]["$ref"].split("/")[-1]]
+    subject_schema = claim_schema["properties"]["subject"]
+    if "$ref" in subject_schema:
+        subject_schema = schema["$defs"][subject_schema["$ref"].rsplit("/", 1)[-1]]
 
     for owner, field in (
         (subject_schema, "aliases"),

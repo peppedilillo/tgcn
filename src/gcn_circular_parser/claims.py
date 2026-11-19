@@ -17,12 +17,16 @@ from .classifications import SciClass
 
 
 class Qualifier(StrEnum):
-    """Whether a proposition in the source text is asserted or uncertain."""
+    """Whether a statement is asserted or uncertain."""
 
     __repr__ = enum_repr
 
     ASSERTED = "asserted"
+    """The authors present the proposition as fact."""
+
     UNCERTAIN = "uncertain"
+    """The authors express uncertainty to some degree (e.g., using words like "very 
+    likely", "likely", "tentatively", "may be")."""
 
 
 class _Model(BaseModel):
@@ -30,17 +34,15 @@ class _Model(BaseModel):
     __repr__ = model_repr
     __str__ = model_repr
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, use_attribute_docstrings=True)
 
 
 class Class(_Model):
-    """A scientific classification attributed to the claim's subject."""
+    """A statement classifying an astrophysical subject or event."""
 
     kind: Literal["class"] = "class"
-    name: Annotated[
-        SciClass,
-        Field(description="The scientific class attributed to the subject."),
-    ]
+    name: SciClass
+    """The scientific class assigned to the subject."""
 
 
 class RelationKind(StrEnum):
@@ -49,73 +51,65 @@ class RelationKind(StrEnum):
     __repr__ = enum_repr
 
     COUNTERPART = "counterpart"
+    """The subject is a counterpart to the target."""
+
     HOST = "host"
+    """The subject is the host of the target."""
+
     LOCALIZATION_COMPATIBLE = "localization_compatible"
+    """The subject's position is consistent with the target's localization."""
+
     OTHER = "other"
+    """The subject is related to the target in a way not covered by the other cases."""
 
 
 class Relation(_Model):
-    """A directed relation from the claim's subject to another subject."""
+    """A directed relation from one subject to another."""
 
     kind: RelationKind
-    to: Annotated[
-        str,
-        Field(description="Reference to the subject at the other end of the relation."),
-    ]
+    """The type of the relation."""
+
+    to: str
+    """The relation target subject `id`."""
 
 
 class Not(_Model):
-    """Negation of a classification or relation concerning the claim's subject.
-
-    Negation expresses rejection, rather than an absence of evidence.
-    """
+    """Negates a statement about an astrophysical subject or event. A negation
+    expresses rejection, rather than an absence of evidence."""
 
     kind: Literal["not"] = "not"
-    statement: Annotated[
-        Class | Relation,
-        Field(description="The classification or relation being negated."),
-    ]
+    statement: Class | Relation
+    """The classification or relation being negated."""
 
 
 type Statement = Class | Relation | Not
+"""A positive or negative statement about what a subject is or how it relates to 
+another."""
 
 
 class Proposition(_Model):
-    """A statement with the degree of certainty expressed in the source.
+    """A statement on an astrophysical subject or event, qualified by a degree of
+    certainty."""
 
-    The qualifier applies to the whole statement, including any negation.
-    An uncertain negation expresses tentative rejection.
-    """
+    statement: Statement
+    """A classification, relation, or negation statement concerning a subject."""
 
-    statement: Annotated[
-        Statement,
-        Field(
-            description="The classification, relation, or negation concerning the subject.",
-        ),
-    ]
-    qualifier: Annotated[
-        Qualifier,
-        Field(description="Whether the source asserts the statement or presents it as uncertain."),
-    ] = Qualifier.ASSERTED
+    qualifier: Qualifier = Qualifier.ASSERTED
+    """Whether the source asserts the statement or presents it as uncertain."""
 
 
 class Subject(_Model):
-    """An astrophysical subject identified within a circular."""
+    """An astrophysical source or event identified in a circular."""
 
-    id: Annotated[str, Field(description="An unique identifier for this subject within the circular.")]
-    aliases: Annotated[
-        tuple[str, ...],
-        Field(
-            description=(
-                "Names and identifiers used in the circular for this subject. " "Empty when the subject is unnamed."
-            )
-        ),
-    ] = Field(default_factory=tuple)
+    id: str
+    """A unique identifier for the subject within the circular."""
 
-    citations: tuple[Annotated[StrictInt, Field(gt=0)], ...] = Field(
-        default_factory=tuple,
-        description=("GCN Circular IDs cited in the current text as reporting or " "discussing this subject."),
-    )
+    aliases: tuple[str, ...] = Field(default_factory=tuple)
+    """Names and identifiers used in the circular for the subject. Empty when the 
+    subject is unnamed."""
+
+    citations: tuple[Annotated[StrictInt, Field(gt=0)], ...] = Field(default_factory=tuple)
+    """GCN Circular IDs cited in the circular as reporting or discussing the subject."""
 
     @field_validator("citations")
     @classmethod
@@ -124,24 +118,20 @@ class Subject(_Model):
 
 
 class Claim[T](_Model):
-    """Measurements, aliases, citations and propositions about one astrophysical subject."""
+    """Measurements, aliases, citations and propositions about one astrophysical
+    subject."""
 
     # Normalized times contain native tzinfo objects.
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
     subject: Subject
-    propositions: Annotated[
-        tuple[Proposition, ...], Field(description="A list of classification and relation statements.")
-    ]
-    quantities: Annotated[
-        tuple[T, ...],
-        Field(
-            description=(
-                "Measurements or measurement references concerning this subject. "
-                "Empty when the claim has no associated measurements."
-            )
-        ),
-    ] = Field(default_factory=tuple)
+    """The subject this claim is about."""
+
+    propositions: tuple[Proposition, ...]
+    """Propositions about what the subject is or how it relates to other subjects."""
+
+    quantities: tuple[T, ...] = Field(default_factory=tuple)
+    """Measurements or measurement references for the subject."""
 
 
 def resolve_subject_ids[T](claims: Sequence[Claim[T]], identifier: str) -> set[str]:

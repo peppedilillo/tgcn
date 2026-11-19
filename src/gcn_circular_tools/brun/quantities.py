@@ -83,7 +83,7 @@ def _extract_quantities(
         logger.error("Failed circular %s [segmentation]: %s", circular.circularId, error)
         return QuantitiesOutput(meta=meta, data=QuantitiesData(circularId=circular.circularId))
     try:
-        quantities = parser.extract_quantities(circular, segments=segments, on_call=meta.append)
+        quantities = parser._extract_quantities(circular, segments=segments, on_call=meta.append)
     except (APIError, ModelOutputError) as error:
         logger.error("Failed circular %s [quantities]: %s", circular.circularId, error)
         quantities = None

@@ -34,7 +34,7 @@ def test_all_top_level_quantities_expose_empty_reference_without_segments():
         fluence(0),
     ]
 
-    assert all(normalized.normalize(source).reference == () for source in sources)
+    assert all(normalized.normalize(source).references == () for source in sources)
 
 
 def test_normalize_sorts_and_deduplicates_supporting_segment_spans():
@@ -54,7 +54,7 @@ def test_normalize_sorts_and_deduplicates_supporting_segment_spans():
     result = normalized.normalize(source, segments=segments)
 
     assert reported.quantity_source_ids(source) == {1, 3, 4}
-    assert result.reference == ((4, 9), (20, 30))
+    assert result.references == ((4, 9), (20, 30))
 
 
 def test_multiple_tokens_in_one_segment_produce_one_reference():
@@ -66,7 +66,7 @@ def test_multiple_tokens_in_one_segment_produce_one_reference():
     segment = Segment(id=0, value="measurement", kind="other", reference=(5, 16))
     result = normalized.normalize(source, segments=[segment])
 
-    assert result.reference == ((5, 16),)
+    assert result.references == ((5, 16),)
 
 
 def test_normalize_rejects_unresolved_source_ids():
@@ -80,8 +80,8 @@ def test_upper_limit_exposes_its_contained_quantity_reference():
     limit = normalized.normalize(magnitude(0, is_upper_limit=True), segments=[segment])
 
     assert isinstance(limit, normalized.UpperLimit)
-    assert limit.reference == limit.quantity.reference == ((12, 17),)
-    assert "reference" not in vars(limit)
+    assert limit.references == limit.quantity.references == ((12, 17),)
+    assert "references" not in vars(limit)
     other = normalized.normalize(
         magnitude(0, is_upper_limit=True),
         segments=[Segment(id=0, value="another limit", kind="other", reference=(30, 43))],

@@ -74,7 +74,7 @@ def test_every_quantity_roundtrips_with_its_type_and_provenance(source):
     assert json.loads(restored.to_json()) == json.loads(original.to_json())
     assert type(result) is type(quantity)
     assert hash(result) == hash(quantity)
-    assert result.reference == ((4, 10),)
+    assert result.references == ((4, 10),)
     value = result.quantity if isinstance(result, normalized.UpperLimit) else result
     assert value.instruments == (Instrument.SWIFT_BAT,)
     if isinstance(quantity, normalized.UpperLimit):
@@ -98,7 +98,7 @@ def test_unparameterized_upper_limit_roundtrip(limit_quantity):
 
     assert type(restored.quantity) is type(limit_quantity)
     assert restored == original
-    assert restored.reference == ((12, 30),)
+    assert restored.references == ((12, 30),)
     assert hash(restored) == hash(original)
 
 
@@ -111,7 +111,7 @@ def test_explicit_upper_limit_roundtrip(limit_quantity):
 
     assert type(restored.quantity) is type(limit_quantity)
     assert restored == original
-    assert restored.reference == ((12, 30),)
+    assert restored.references == ((12, 30),)
 
 
 def test_default_upper_limit_validates_nested_python_data(limit_quantity):
@@ -119,7 +119,7 @@ def test_default_upper_limit_validates_nested_python_data(limit_quantity):
     restored = normalized.UpperLimit.model_validate({"quantity": limit_quantity.model_dump(mode="json")})
 
     assert restored.quantity == limit_quantity
-    assert restored.reference == ((12, 30),)
+    assert restored.references == ((12, 30),)
 
 
 def test_default_upper_limit_rejects_invalid_nested_values(limit_quantity):

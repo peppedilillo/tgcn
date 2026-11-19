@@ -20,6 +20,13 @@ from gcn_circular_parser.parser import Parsed
 from gcn_circular_parser.segmenter import Segment
 
 
+RELATION_VIEWS = {
+    "counterparts": claims.RelationKind.COUNTERPART,
+    "hosts": claims.RelationKind.HOST,
+    "localization_compatible": claims.RelationKind.LOCALIZATION_COMPATIBLE,
+}
+
+
 def claim(identifier, *targets, aliases=None, citations=(), propositions=None, quantities=()):
     return claims.Claim[normalized.Quantity](
         subject=claims.Subject(
@@ -93,9 +100,9 @@ def test_role_navigation_excludes_negation_regardless_of_qualifier(kind, qualifi
     source = claim("source", propositions=(claims.Proposition(statement=statement, qualifier=qualifier),))
     parsed = Parsed([target, source])
 
-    expected = [] if negated else [source]
-    assert parsed.counterparts().claims == (tuple(expected) if kind == claims.RelationKind.COUNTERPART else ())
-    assert parsed.hosts().claims == (tuple(expected) if kind == claims.RelationKind.HOST else ())
+    for view, relation_kind in RELATION_VIEWS.items():
+        expected = (source,) if kind == relation_kind and not negated else ()
+        assert getattr(parsed, view)().claims == expected
 
 
 def test_relation_views_select_mixed_claims_without_removing_negated_propositions():
@@ -112,16 +119,14 @@ def test_relation_views_select_mixed_claims_without_removing_negated_proposition
     assert len(source.propositions) == 2
 
 
-@pytest.mark.parametrize("view", ["counterparts", "hosts"])
-def test_relation_views_preserve_claims_once_in_order(view):
+@pytest.mark.parametrize("view, kind", RELATION_VIEWS.items())
+def test_relation_views_preserve_claims_once_in_order(view, kind):
     """Navigation retrieves complete claims once despite repeated relations."""
+    proposition = claims.Proposition(statement=claims.Relation(kind=kind, to="target"))
     first, second = (
         claim(
             identifier,
-            propositions=[
-                claims.Proposition(statement=claims.Relation(kind=kind, to="target"))
-                for kind in (claims.RelationKind.COUNTERPART, claims.RelationKind.HOST) * 2
-            ],
+            propositions=(proposition, proposition),
             quantities=[photometry(Instrument.SWIFT_BAT)],
             citations=[123],
         )
@@ -138,7 +143,7 @@ def test_relation_views_preserve_claims_once_in_order(view):
     assert len(parsed.claims) == 3
 
 
-@pytest.mark.parametrize("view", ["counterparts", "hosts"])
+@pytest.mark.parametrize("view", RELATION_VIEWS)
 @pytest.mark.parametrize("empty", [False, True])
 def test_relation_views_return_empty_without_relations(view, empty):
     """Classifications alone provide no destinations."""
@@ -173,7 +178,7 @@ def test_classified_extracts_magnitudes_from_selected_subjects():
     assert parsed.classified(claims.SciClass.LONG_GRB).counterparts().magnitudes == list(optical.quantities)
 
 
-@pytest.mark.parametrize("view, kind", [("counterparts", "counterpart"), ("hosts", "host")])
+@pytest.mark.parametrize("view, kind", RELATION_VIEWS.items())
 def test_classified_before_navigation_selects_roots_after_navigation_selects_destinations(view, kind):
     """Classification filters the current claim, not connected claims."""
     burst = claim("burst", propositions=(claims.Proposition(statement=claims.Class(name=claims.SciClass.LONG_GRB)),))
@@ -360,9 +365,9 @@ def test_parsed_with_claims_is_truthy_without_quantities():
     assert Parsed([claim("a")])
 
 
-@pytest.mark.parametrize("view, kind", [("counterparts", "counterpart"), ("hosts", "host")])
+@pytest.mark.parametrize("view, kind", RELATION_VIEWS.items())
 def test_role_navigation_stops_at_direct_neighbors(view, kind):
-    """A connection between bursts does not mix their counterparts or hosts."""
+    """A connection between bursts does not mix their direct neighbors."""
     second = claim("second")
     first = claim("first", propositions=(claims.Proposition(statement=claims.Relation(kind="other", to="second")),))
     first_related, second_related = (
@@ -376,14 +381,15 @@ def test_role_navigation_stops_at_direct_neighbors(view, kind):
     assert getattr(parsed.subject("first_related"), view)().claims == ()
 
 
-@pytest.mark.parametrize("view", ["counterparts", "hosts"])
-def test_navigation_keeps_empty_selection_empty(view):
-    parsed = Parsed([claim("source", "target"), claim("target")])
+@pytest.mark.parametrize("view, kind", RELATION_VIEWS.items())
+def test_navigation_keeps_empty_selection_empty(view, kind):
+    proposition = claims.Proposition(statement=claims.Relation(kind=kind, to="target"))
+    parsed = Parsed([claim("source", propositions=(proposition,)), claim("target")])
 
     assert getattr(parsed.subject("missing"), view)().claims == ()
 
 
-@pytest.mark.parametrize("view, kind", [("counterparts", "counterpart"), ("hosts", "host")])
+@pytest.mark.parametrize("view, kind", RELATION_VIEWS.items())
 def test_navigation_restores_complete_destination_claims(view, kind):
     """Navigation retrieves complete destination claims from context."""
     root = claim("root", quantities=[photometry()])
@@ -629,16 +635,14 @@ def test_uncertainty_controls_default_to_including_uncertain_propositions():
     uncertain_class = claims.Proposition(
         statement=claims.Class(name=claims.SciClass.SN), qualifier=claims.Qualifier.UNCERTAIN
     )
-    uncertain_counterpart = claims.Proposition(
-        statement=claims.Relation(kind="counterpart", to="target"), qualifier=claims.Qualifier.UNCERTAIN
+    uncertain_relations = tuple(
+        claims.Proposition(statement=claims.Relation(kind=kind, to="target"), qualifier=claims.Qualifier.UNCERTAIN)
+        for kind in RELATION_VIEWS.values()
     )
-    uncertain_host = claims.Proposition(
-        statement=claims.Relation(kind="host", to="target"), qualifier=claims.Qualifier.UNCERTAIN
-    )
-    source = claim("source", propositions=(uncertain_class, uncertain_counterpart, uncertain_host))
+    source = claim("source", propositions=(uncertain_class, *uncertain_relations))
     parsed = Parsed([source, claim("target")])
 
-    for name in ("counterparts", "hosts"):
+    for name in RELATION_VIEWS:
         view = parsed.subject("target")
         assert getattr(view, name)().claims == getattr(view, name)(include_uncertain=True).claims
     assert (
@@ -668,7 +672,7 @@ def test_classified_requires_asserted_match_without_stripping_visible_claims():
     assert parsed.classified(claims.SciClass.SN).claims == (uncertain_only, matched)
 
 
-@pytest.mark.parametrize("method, kind", [("counterparts", "counterpart"), ("hosts", "host")])
+@pytest.mark.parametrize("method, kind", RELATION_VIEWS.items())
 def test_role_navigation_filters_certainty_without_changing_direction_or_negation(method, kind):
     """Role navigation follows asserted positive incoming relations only."""
     asserted = claim("asserted", propositions=(claims.Proposition(statement=claims.Relation(kind=kind, to="target")),))
@@ -710,31 +714,28 @@ def test_navigation_returns_complete_claims_with_uncertain_propositions():
     assert source.propositions == (edge, uncertain)
 
 
-@pytest.mark.parametrize(
-    "method, include_negated",
-    [
-        ("classified", False),
-        ("counterparts", False),
-        ("hosts", False),
-    ],
-)
-def test_negation_control_defaults_match_existing_behavior(method, include_negated):
+@pytest.mark.parametrize("method", ["classified", *RELATION_VIEWS])
+def test_negation_control_defaults_match_existing_behavior(method):
     """Omitted negation control uses each method's established polarity."""
+    negated_relations = tuple(
+        claims.Proposition(statement=claims.Not(statement=claims.Relation(kind=kind, to="target")))
+        for kind in RELATION_VIEWS.values()
+    )
     source = claim(
         "source",
         propositions=(
             claims.Proposition(statement=claims.Class(name=claims.SciClass.GRB)),
             claims.Proposition(statement=claims.Not(statement=claims.Class(name=claims.SciClass.GRB))),
-            claims.Proposition(statement=claims.Not(statement=claims.Relation(kind="host", to="target"))),
+            *negated_relations,
         ),
     )
     parsed = Parsed([source, claim("target")])
-    view = parsed.subject("target") if method in {"counterparts", "hosts"} else parsed
+    view = parsed.subject("target") if method in RELATION_VIEWS else parsed
     args = (claims.SciClass.GRB,) if method == "classified" else ()
 
     assert (
         getattr(view, method)(*args).claims
-        == getattr(view, method)(*args, include_uncertain=True, include_negated=include_negated).claims
+        == getattr(view, method)(*args, include_uncertain=True, include_negated=False).claims
     )
 
 
@@ -765,7 +766,7 @@ def test_classified_can_select_an_exact_negated_class_without_stripping_claim(
     assert source.quantities == (quantity,)
 
 
-@pytest.mark.parametrize("method, kind", [("counterparts", "counterpart"), ("hosts", "host")])
+@pytest.mark.parametrize("method, kind", RELATION_VIEWS.items())
 @pytest.mark.parametrize("include_uncertain", [False, True])
 @pytest.mark.parametrize("include_negated", [False, True])
 def test_role_navigation_admits_permitted_incoming_relations(method, kind, include_uncertain, include_negated):

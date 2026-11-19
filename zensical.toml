@@ -7,8 +7,10 @@ nav = [
     { "Home" = "index.md" },
     { "Circulars" = "circulars.md" },
     { "Configuration" = "config.md" },
-    { "Parsed Circulars" = "parsed.md" },
     { "Quantities" = "quantities.md" },
+    { "Propositions" = "proposition.md" },
+    { "Claims" = "claims.md" },
+    { "Parsing" = "parsing.md" },
 ]
 watch = ["README.md", "src/"]
 
@@ -24,10 +26,15 @@ scheme = "slate"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to light mode"
 
+[project.plugins.mkdocstrings]
+custom_templates = "templates"
+
 [project.plugins.mkdocstrings.handlers.python]
 paths = ["src"]
 
 [project.plugins.mkdocstrings.handlers.python.options]
+# show_symbol_type_heading = true
+show_labels = false
 docstring_style = "google"
 show_signature_annotations = true
 separate_signature = true

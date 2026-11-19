@@ -22,7 +22,7 @@ def test_rich_preserves_exact_values_and_expands_sequences():
         time_role="start",
         confidence=None,
         instruments=(Instrument.TELESCOPE_NOT, Instrument.TELESCOPE_VLT),
-        reference=((0, 4),),
+        references=((0, 4),),
     )
     claim = claims.Claim[normalized.Quantity](
         subject=claims.Subject(id="s.transient", aliases=["Example transient"], citations=[123, 456]),

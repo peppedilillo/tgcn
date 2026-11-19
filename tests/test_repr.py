@@ -49,7 +49,7 @@ def test_nested_fields_are_visible_and_absent_fields_are_hidden():
         time_role="start",
         confidence=None,
         instruments=(Instrument.SWIFT_BAT,),
-        reference=((0, 4),),
+        references=((0, 4),),
     )
 
     displayed = repr(value)
@@ -58,7 +58,7 @@ def test_nested_fields_are_visible_and_absent_fields_are_hidden():
     assert "offset='60'" in displayed
     assert "time_role='start'" in displayed
     assert "instruments=(Instrument.SWIFT_BAT,)" in displayed
-    assert "reference=((0, 4),)" in displayed
+    assert "references=((0, 4),)" in displayed
     assert "err_lower=" not in displayed
     assert "system=" not in displayed
     assert "type=" not in displayed
@@ -160,14 +160,14 @@ def test_flux_displays_measurement_before_provenance():
         is_peak=True,
         energy_band=normalized.EnergyBand(start=Decimal("10"), end=Decimal("1000")),
         instruments=(Instrument.FERMI_GBM,),
-        reference=((10, 20),),
+        references=((10, 20),),
     )
 
     text = repr(flux)
     fields = [
         "value='69'", "unit=UnitFlux.PH_CM2_S", "err_lower=", "err_upper=",
         "energy_band=EnergyBand(", "start='10'", "end='1000'", "unit=UnitEnergy.KILOELECTRONVOLT",
-        "instruments=", "reference=",
+        "instruments=", "references=",
     ]
     positions = [text.index(field) for field in fields]
     assert positions == sorted(positions)

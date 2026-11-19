@@ -1,12 +1,12 @@
 # Quantities
 
-Quantities are physical measurements extracted from a circular and 
-normalized into a consistent, standardized representation. Because every 
-field is fully typed, you can insert them straight into a database or build 
-robust pipelines around them.
+Quantities are physical measurements extracted from GCN Circulars. Each 
+quantity type has its own schema—so a redshift, for example, always has the 
+same fields regardless of how the circular reports it. This makes it much 
+easier to write code around them or store them in a database.
 
-You can inspect the `Quantity` type—a discriminated union—to see all 
-quantity types currently supported by the parser:
+You can inspect the `Quantity` type itself to see all kind of measurements 
+currently supported:
 
 ::: gcn_circular_parser.Quantity
     options:
@@ -14,19 +14,18 @@ quantity types currently supported by the parser:
       heading_level: 3
       show_docstring_description: false
 
-While most names will feel familiar to astronomers, note that the `HE` 
-prefix stands for "High Energy"—for instance, `HEFlux` represents a 
-high-energy flux.
-
-Each quantity is composed of smaller, reusable building blocks (primitives). 
-For example, a localization combines a `Circle` and a `ConfidenceLevel`, 
-among other primitives.
+Each quantity is composed of smaller, reusable building blocks called
+primitives. For example, a `Circle` and a `ConfidenceLevel` primitive may 
+combine into a `Localization` quantity describing where an event occurred on 
+the sky. Each primitive has its own schema, with types for geometry, time, 
+statistics, and more.
 
 To avoid floating-point rounding artifacts and preserve the exact precision 
-reported in the circular, all numeric values use Python's `Decimal` type. 
-Every quantity also includes a `reference` field containing the character 
-spans where those values were found in the original circular text.
-
+reported in the circular, all numeric values use Python's `Decimal` type.
+Every quantity also includes an `instruments` and a `references`field: 
+`instruments` identifies the instruments or observatories behind that 
+measurement, while `references` records the character spans where those 
+values were found in the original circular text.
 
 ## Core quantity types
 
@@ -99,48 +98,41 @@ spans where those values were found in the original circular text.
     options:
       show_root_heading: true
       heading_level: 3
-      show_source: true
 
 ::: gcn_circular_parser.normalized.Point
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
-      show_source: true
 
 ::: gcn_circular_parser.normalized.Circle
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
-      show_source: true
 
 ::: gcn_circular_parser.normalized.Rectangle
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
-      show_source: true
 
 ::: gcn_circular_parser.normalized.Ellipse
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
-      show_source: true
 
 ::: gcn_circular_parser.normalized.Polygon
     options:
       show_root_heading: true
       heading_level: 3
-      show_source: true
 
 ::: gcn_circular_parser.normalized.Annulus
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
-      show_source: true
 
 ---
 
@@ -238,3 +230,13 @@ spans where those values were found in the original circular text.
       heading_level: 3
       show_source: true
 
+---
+
+## Instruments
+
+::: gcn_circular_parser.instruments.Instrument
+    options:
+      show_source: true
+      show_bases: true
+      show_root_heading: true
+      heading_level: 3

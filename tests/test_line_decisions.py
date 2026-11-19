@@ -193,7 +193,7 @@ def test_parser_falls_back_from_decisions_to_responses(service):
     )
     summaries = []
     with patch.object(llm, "OpenAI", factory):
-        result = Parser(config, "test").annotate_lines(circular, summaries.append)
+        result = Parser(config, "test")._annotate_lines(circular, summaries.append)
     assert result[0].kind == "authors"
     assert [x.success for x in summaries] == [False, True]
     assert [x.url for x in summaries] == [

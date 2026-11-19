@@ -24,7 +24,7 @@ def model_rich_repr(value: BaseModel):
             yield name, str(item) if isinstance(item, Decimal) else item
 
 
-_QUANTITY_FIELD_ORDER = {"value": 0, "geometry": 0, "unit": 1, "instruments": 3, "reference": 4}
+_QUANTITY_FIELD_ORDER = {"value": 0, "geometry": 0, "unit": 1, "instruments": 3, "references": 4,}
 
 
 def quantity_rich_repr(value: BaseModel):

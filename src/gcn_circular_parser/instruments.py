@@ -4,7 +4,7 @@ from ._repr import enum_repr
 
 
 class Instrument(StrEnum):
-    """An observing instrument represented in multiple benchmark Circulars."""
+    """An observing instrument or telescope from a curated list."""
 
     __repr__ = enum_repr
 

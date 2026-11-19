@@ -196,7 +196,7 @@ def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch
         ),
         "key",
     )
-    monkeypatch.setattr(Parser, "annotate_lines", lambda *args, **kwargs: [])
+    monkeypatch.setattr(Parser, "_annotate_lines", lambda *args, **kwargs: [])
     monkeypatch.setattr(segmenter, "segment_lines", lambda *args: segments)
     install_openai(
         monkeypatch,
@@ -207,7 +207,7 @@ def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch
     parsed = parser.parse(circular)
     (result,) = parsed.subject("s.radio").fluxes_radio
 
-    assert result.reference == tuple(segment.reference for segment in segments)
+    assert result.references == tuple(segment.reference for segment in segments)
     if kind == "upper_limit":
         assert isinstance(result, normalized.UpperLimit)
         result = result.quantity
