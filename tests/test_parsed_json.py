@@ -68,9 +68,9 @@ def test_every_quantity_roundtrips_with_its_type_and_provenance(source):
     original = parsed_with(quantity)
 
     restored = Parsed.from_json(original.to_json())
-    (result,) = restored.claims[0].quantities
+    (result,) = restored.view[0].quantities
 
-    assert restored.claims == original.claims
+    assert restored.view == original.view
     assert json.loads(restored.to_json()) == json.loads(original.to_json())
     assert type(result) is type(quantity)
     assert hash(result) == hash(quantity)
@@ -224,7 +224,7 @@ def test_localization_roundtrip_preserves_geometry_and_systematics(geometry, sys
         systematics=systematics,
     )
 
-    restored = Parsed.from_json(parsed_with(quantity).to_json()).claims[0].quantities[0]
+    restored = Parsed.from_json(parsed_with(quantity).to_json()).view[0].quantities[0]
 
     assert restored == quantity
     assert type(restored.geometry) is type(geometry)
@@ -237,7 +237,7 @@ def test_json_preserves_decimal_precision_and_scale():
     original = parsed_with(normalized.normalize(redshift(0, text=text)))
 
     payload = original.to_json()
-    restored = Parsed.from_json(payload).claims[0].quantities[0]
+    restored = Parsed.from_json(payload).view[0].quantities[0]
 
     assert json.loads(payload)["claims"][0]["quantities"][0]["value"] == text
     assert restored.value.as_tuple() == Decimal(text).as_tuple()
@@ -248,25 +248,25 @@ def test_empty_results_roundtrip(encode):
     """Both JSON input forms restore a successful empty result."""
     restored = Parsed.from_json(encode(Parsed([]).to_json()))
 
-    assert restored.claims == ()
+    assert restored.view == ()
     assert restored.context == ()
 
 
 def test_json_preserves_claim_order_and_duplicates():
     """Persistence preserves every claim in source order."""
-    first = parsed_with(normalized.normalize(redshift(0))).claims[0]
+    first = parsed_with(normalized.normalize(redshift(0))).view[0]
     second = first.model_copy(update={"subject": claims.Subject(id="other")})
     original = Parsed([second, first, second])
 
-    assert Parsed.from_json(original.to_json()).claims == original.claims
+    assert Parsed.from_json(original.to_json()).view == original.view
 
 
 def test_filtered_view_exports_only_visible_claims_and_quantities():
     """Hidden navigation context is excluded from a filtered export."""
-    source = parsed_with(normalized.normalize(magnitude(0))).claims[0]
+    source = parsed_with(normalized.normalize(magnitude(0))).view[0]
     other = (
         parsed_with(normalized.normalize(redshift(0)))
-        .claims[0]
+        .view[0]
         .model_copy(update={"subject": claims.Subject(id="other")})
     )
     original = Parsed([source, other])
@@ -274,8 +274,8 @@ def test_filtered_view_exports_only_visible_claims_and_quantities():
 
     restored = Parsed.from_json(selected.to_json())
 
-    assert restored.claims == selected.claims
-    assert restored.context == restored.claims
+    assert restored.view == selected.view
+    assert restored.context == restored.view
     assert restored.quantities == selected.quantities
     assert len(original.quantities) == 2
 
@@ -291,10 +291,10 @@ def test_import_retains_relations_to_subjects_outside_the_view():
 
     restored = Parsed.from_json(selected.to_json())
 
-    assert restored.claims == (source,)
+    assert restored.view == (source,)
     assert restored.context == (source,)
-    assert restored.claims[0].propositions[0].statement.to == "host"
-    assert restored.subject("host").claims == ()
+    assert restored.view[0].propositions[0].statement.to == "host"
+    assert restored.subject("host").view == ()
 
 
 @pytest.mark.parametrize("payload", ["bad json", "[]", "{}", '{"claims":null}', '{"claims":[],"context":[]}'])

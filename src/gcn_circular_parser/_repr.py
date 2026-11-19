@@ -34,4 +34,4 @@ def quantity_rich_repr(value: BaseModel):
 
 def parsed_rich_repr(value):
     """Display the claims selected by this parsed view."""
-    yield "claims", value.claims
+    yield "view", value.view

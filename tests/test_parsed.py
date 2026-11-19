@@ -56,7 +56,7 @@ def test_classified_excludes_negation_regardless_of_qualifier(qualifier, negated
         statement = claims.Not(statement=statement)
     source = claim("a", propositions=(claims.Proposition(statement=statement, qualifier=qualifier),))
 
-    assert Parsed([source]).classified("long_grb").claims == (() if negated else (source,))
+    assert Parsed([source]).classified("long_grb").view == (() if negated else (source,))
 
 
 def test_classified_selects_only_matching_claims_in_order():
@@ -73,8 +73,8 @@ def test_classified_selects_only_matching_claims_in_order():
 
     result = parsed.classified(claims.SciClass.LONG_GRB)
 
-    assert result.claims == (first, second)
-    assert len(parsed.claims) == 6
+    assert result.view == (first, second)
+    assert len(parsed.view) == 6
 
 
 @pytest.mark.parametrize("empty", [False, True])
@@ -85,7 +85,7 @@ def test_classified_returns_empty_when_no_classification_matches(empty):
     source = source.model_copy(update={"propositions": (*source.propositions, classification)})
     parsed = Parsed([] if empty else [source, claim("b")])
 
-    assert parsed.classified(claims.SciClass.LONG_GRB).claims == ()
+    assert parsed.classified(claims.SciClass.LONG_GRB).view == ()
 
 
 @pytest.mark.parametrize("kind", list(claims.RelationKind))
@@ -102,7 +102,7 @@ def test_role_navigation_excludes_negation_regardless_of_qualifier(kind, qualifi
 
     for view, relation_kind in RELATION_VIEWS.items():
         expected = (source,) if kind == relation_kind and not negated else ()
-        assert getattr(parsed, view)().claims == expected
+        assert getattr(parsed, view)().view == expected
 
 
 def test_relation_views_select_mixed_claims_without_removing_negated_propositions():
@@ -112,10 +112,10 @@ def test_relation_views_select_mixed_claims_without_removing_negated_proposition
     source = source.model_copy(update={"propositions": (negation, *source.propositions)})
     parsed = Parsed([source, claim("target")]).subject("target")
 
-    assert parsed.counterparts().claims == (source,)
-    assert parsed.hosts().claims == ()
-    assert parsed.counterparts().claims[0] is source
-    assert parsed.counterparts().claims[0].propositions == source.propositions
+    assert parsed.counterparts().view == (source,)
+    assert parsed.hosts().view == ()
+    assert parsed.counterparts().view[0] is source
+    assert parsed.counterparts().view[0].propositions == source.propositions
     assert len(source.propositions) == 2
 
 
@@ -137,10 +137,10 @@ def test_relation_views_preserve_claims_once_in_order(view, kind):
     selected = getattr(parsed.subject("target"), view)()
 
     assert selected is not parsed
-    assert len(selected.claims) == 2
-    assert selected.claims[0] is second
-    assert selected.claims[1] is first
-    assert len(parsed.claims) == 3
+    assert len(selected.view) == 2
+    assert selected.view[0] is second
+    assert selected.view[1] is first
+    assert len(parsed.view) == 3
 
 
 @pytest.mark.parametrize("view", RELATION_VIEWS)
@@ -150,7 +150,7 @@ def test_relation_views_return_empty_without_relations(view, empty):
     source = claim("a", propositions=(claims.Proposition(statement=claims.Class(name=claims.SciClass.LONG_GRB)),))
     parsed = Parsed([] if empty else [source])
 
-    assert getattr(parsed, view)().claims == ()
+    assert getattr(parsed, view)().view == ()
 
 
 def test_classified_counterparts_and_their_hosts():
@@ -160,8 +160,8 @@ def test_classified_counterparts_and_their_hosts():
     host = claim("host", propositions=(claims.Proposition(statement=claims.Relation(kind="host", to="optical")),))
     parsed = Parsed([burst, optical, host])
 
-    assert parsed.classified(claims.SciClass.LONG_GRB).counterparts().claims == (optical,)
-    assert parsed.subject("burst").counterparts().hosts().claims == (host,)
+    assert parsed.classified(claims.SciClass.LONG_GRB).counterparts().view == (optical,)
+    assert parsed.subject("burst").counterparts().hosts().view == (host,)
 
 
 def test_classified_extracts_magnitudes_from_selected_subjects():
@@ -185,8 +185,8 @@ def test_classified_before_navigation_selects_roots_after_navigation_selects_des
     related = claim("related", propositions=(claims.Proposition(statement=claims.Relation(kind=kind, to="burst")),))
     parsed = Parsed([burst, related])
 
-    assert getattr(parsed.classified(claims.SciClass.LONG_GRB), view)().claims == (related,)
-    assert getattr(parsed, view)().classified(claims.SciClass.LONG_GRB).claims == ()
+    assert getattr(parsed.classified(claims.SciClass.LONG_GRB), view)().view == (related,)
+    assert getattr(parsed, view)().classified(claims.SciClass.LONG_GRB).view == ()
 
 
 def test_hidden_exact_id_still_takes_precedence_over_alias():
@@ -196,7 +196,7 @@ def test_hidden_exact_id_still_takes_precedence_over_alias():
     parsed = Parsed([exact, alias])
 
     assert parsed.subject("exact").magnitudes == []
-    assert parsed.subject("alias").subject("exact").claims == ()
+    assert parsed.subject("alias").subject("exact").view == ()
 
 
 @pytest.mark.parametrize("selector", ["subject", "classified"])
@@ -206,7 +206,7 @@ def test_contextual_selectors_do_not_restore_an_empty_selection(selector):
     parsed = Parsed([source])
     identifier = claims.SciClass.LONG_GRB if selector == "classified" else "source"
 
-    assert getattr(parsed.subject("missing"), selector)(identifier).claims == ()
+    assert getattr(parsed.subject("missing"), selector)(identifier).view == ()
 
 
 def test_constructing_parsed_from_visible_claims_starts_a_new_context():
@@ -215,8 +215,8 @@ def test_constructing_parsed_from_visible_claims_starts_a_new_context():
     optical = claim("optical", "burst", quantities=(photometry(),))
     view = Parsed([burst, optical]).subject("burst")
 
-    assert view.counterparts().claims == (optical,)
-    assert Parsed(view.claims).counterparts().claims == ()
+    assert view.counterparts().view == (optical,)
+    assert Parsed(view.view).counterparts().view == ()
 
 
 @pytest.fixture
@@ -294,13 +294,13 @@ def test_quantity_properties_leave_claims_unchanged(mixed_quantities):
     )
     unrelated = claim("other", quantities=(mixed_quantities["he_flux"],))
     empty = claim("empty")
-    parsed = Parsed([source, unrelated, empty])
+    parsed = Parsed(view=[source, unrelated, empty])
 
     assert parsed.magnitudes == [mixed_quantities["magnitude_limit"]]
     assert parsed.redshifts == [mixed_quantities["redshift"]]
-    assert parsed.claims == (source, unrelated, empty)
-    assert parsed.claims[0] is source
-    assert parsed.context is parsed.claims
+    assert parsed.view == (source, unrelated, empty)
+    assert parsed.view[0] is source
+    assert parsed.context is parsed.view
 
 
 @pytest.mark.parametrize("identifier", ["a", "Alias a"])
@@ -314,10 +314,10 @@ def test_subject_selects_direct_matches_without_neighbors(identifier):
     selected = parsed.subject(identifier)
 
     assert selected is not parsed
-    assert len(selected.claims) == 1
-    assert selected.claims[0] is source
+    assert len(selected.view) == 1
+    assert selected.view[0] is source
     assert selected.magnitudes == list(source.quantities)
-    assert len(parsed.claims) == 3
+    assert len(parsed.view) == 3
 
 
 def test_subject_selects_all_alias_matches_in_claim_order():
@@ -326,7 +326,7 @@ def test_subject_selects_all_alias_matches_in_claim_order():
     second = claim("c", aliases=("Shared",))
     parsed = Parsed([second, claim("b"), first])
 
-    assert parsed.subject("Shared").claims == (second, first)
+    assert parsed.subject("Shared").view == (second, first)
 
 
 @pytest.mark.parametrize("reverse", [False, True])
@@ -336,13 +336,13 @@ def test_subject_prefers_exact_id_over_alias(reverse):
     other = claim("b", aliases=("a",))
     items = [exact, other]
 
-    assert Parsed(items[::-1] if reverse else items).subject("a").claims == (exact,)
+    assert Parsed(items[::-1] if reverse else items).subject("a").view == (exact,)
 
 
 @pytest.mark.parametrize("empty", [False, True])
 def test_subject_returns_empty_when_nothing_matches(empty):
     """Missing subjects produce an empty view."""
-    assert Parsed([] if empty else [claim("a")]).subject("missing").claims == ()
+    assert Parsed([] if empty else [claim("a")]).subject("missing").view == ()
 
 
 def test_subject_can_narrow_counterparts():
@@ -351,7 +351,7 @@ def test_subject_can_narrow_counterparts():
     counterpart = claim("counterpart", "burst")
     parsed = Parsed([burst, counterpart])
 
-    assert parsed.subject("burst").counterparts().subject("Alias counterpart").claims == (counterpart,)
+    assert parsed.subject("burst").counterparts().subject("Alias counterpart").view == (counterpart,)
 
 
 def test_empty_parsed_is_falsey():
@@ -376,9 +376,9 @@ def test_role_navigation_stops_at_direct_neighbors(view, kind):
     )
     parsed = Parsed([first, second_related, second, first_related])
 
-    assert getattr(parsed.subject("first"), view)().claims == (first_related,)
-    assert getattr(parsed.subject("second"), view)().claims == (second_related,)
-    assert getattr(parsed.subject("first_related"), view)().claims == ()
+    assert getattr(parsed.subject("first"), view)().view == (first_related,)
+    assert getattr(parsed.subject("second"), view)().view == (second_related,)
+    assert getattr(parsed.subject("first_related"), view)().view == ()
 
 
 @pytest.mark.parametrize("view, kind", RELATION_VIEWS.items())
@@ -386,7 +386,7 @@ def test_navigation_keeps_empty_selection_empty(view, kind):
     proposition = claims.Proposition(statement=claims.Relation(kind=kind, to="target"))
     parsed = Parsed([claim("source", propositions=(proposition,)), claim("target")])
 
-    assert getattr(parsed.subject("missing"), view)().claims == ()
+    assert getattr(parsed.subject("missing"), view)().view == ()
 
 
 @pytest.mark.parametrize("view, kind", RELATION_VIEWS.items())
@@ -403,16 +403,16 @@ def test_navigation_restores_complete_destination_claims(view, kind):
     filtered = parsed.subject("root")
     selected = getattr(filtered, view)()
 
-    assert selected.claims == (destination,)
-    assert selected.claims[0] is destination
-    assert filtered.claims[0].quantities == root.quantities
-    assert filtered.claims[0].subject is root.subject
+    assert selected.view == (destination,)
+    assert selected.view[0] is destination
+    assert filtered.view[0].quantities == root.quantities
+    assert filtered.view[0].subject is root.subject
     assert selected.context is filtered.context is parsed.context
-    assert parsed.claims == (root, destination)
+    assert parsed.view == (root, destination)
     assert selected.magnitudes == []
 
 
-@pytest.mark.parametrize("field", ["claims", "context"])
+@pytest.mark.parametrize("field", ["view", "context"])
 def test_parsed_rejects_field_reassignment(field):
     """A view rejects replacement of its claims or context."""
     parsed = Parsed([claim("source")])
@@ -433,12 +433,12 @@ def test_parsed_does_not_retain_caller_lists(explicit_context):
     items.clear()
     context.clear()
 
-    assert parsed.claims == (source,)
+    assert parsed.view == (source,)
     assert parsed.context == ((source, target) if explicit_context else (source,))
     if explicit_context:
-        assert parsed.counterparts().claims == (target,)
+        assert parsed.counterparts().view == (target,)
     else:
-        assert parsed.context is parsed.claims
+        assert parsed.context is parsed.view
 
 
 def test_parsed_rejects_subject_ids_missing_from_context():
@@ -460,10 +460,10 @@ def test_parsed_allows_empty_view_with_nonempty_context():
     source = claim("source")
     parsed = Parsed([], context=[source])
 
-    assert parsed.claims == ()
+    assert parsed.view == ()
     assert parsed.context == (source,)
-    assert parsed.subject("source").claims == ()
-    assert parsed.counterparts().claims == ()
+    assert parsed.subject("source").view == ()
+    assert parsed.counterparts().view == ()
 
 
 def test_parsed_accepts_filtered_claim_against_complete_context():
@@ -477,7 +477,7 @@ def test_parsed_accepts_filtered_claim_against_complete_context():
 
     parsed = Parsed([filtered], context=[source])
 
-    assert parsed.claims == (filtered,)
+    assert parsed.view == (filtered,)
     assert parsed.context == (source,)
 
 
@@ -487,8 +487,8 @@ def test_parsed_allows_repeated_visible_subject_ids():
     second = claim("source", aliases=("Second",))
     parsed = Parsed([first, second], context=[claim("source")])
 
-    assert parsed.claims == (first, second)
-    assert parsed.subject("source").claims == (first, second)
+    assert parsed.view == (first, second)
+    assert parsed.subject("source").view == (first, second)
 
 
 @pytest.mark.parametrize(
@@ -503,7 +503,7 @@ def test_parsed_accepts_list_tuple_and_generator_inputs(make_iterable):
 
     parsed = Parsed(make_iterable([source]), context=make_iterable([source, target]))
 
-    assert parsed.claims == (source,)
+    assert parsed.view == (source,)
     assert parsed.context == (source, target)
 
 
@@ -535,8 +535,8 @@ def test_parsed_reuses_visible_tuple_when_context_is_omitted():
     source = claim("source")
     parsed = Parsed(item for item in [source])
 
-    assert parsed.claims == (source,)
-    assert parsed.context is parsed.claims
+    assert parsed.view == (source,)
+    assert parsed.context is parsed.view
 
 
 def test_replace_and_derived_views_share_context():
@@ -546,12 +546,12 @@ def test_replace_and_derived_views_share_context():
     target = claim("target", "source")
     parsed = Parsed([source, target])
 
-    replaced = replace(parsed, claims=[source])
+    replaced = replace(parsed, view=[source])
     filtered = parsed.classified(claims.SciClass.SN)
     navigated = filtered.counterparts()
 
-    assert replaced.claims == (source,)
-    assert navigated.claims == (target,)
+    assert replaced.view == (source,)
+    assert navigated.view == (target,)
     assert replaced.context is filtered.context is navigated.context is parsed.context
 
 
@@ -565,7 +565,7 @@ def test_parsed_keeps_identity_equality():
     assert first != first.subject("source")
 
 
-@pytest.mark.parametrize("field", ["claims", "context"])
+@pytest.mark.parametrize("field", ["view", "context"])
 def test_parsed_collections_reject_item_mutation(field):
     """Stored claim and context collections expose tuples."""
     parsed = Parsed([claim("source", "target", quantities=[photometry(Instrument.SWIFT_BAT)])])
@@ -602,7 +602,7 @@ def test_quantity_properties_return_independent_lists(mixed_quantities, selector
 
     assert getattr(parsed, selector) == expected
     assert source.quantities == tuple(mixed_quantities.values())
-    assert parsed.claims == (source,)
+    assert parsed.view == (source,)
 
 
 def test_quantity_properties_preserve_equal_objects_as_separate_instances():
@@ -644,10 +644,10 @@ def test_uncertainty_controls_default_to_including_uncertain_propositions():
 
     for name in RELATION_VIEWS:
         view = parsed.subject("target")
-        assert getattr(view, name)().claims == getattr(view, name)(include_uncertain=True).claims
+        assert getattr(view, name)().view == getattr(view, name)(include_uncertain=True).view
     assert (
-        parsed.classified(claims.SciClass.SN).claims
-        == parsed.classified(claims.SciClass.SN, include_uncertain=True).claims
+        parsed.classified(claims.SciClass.SN).view
+        == parsed.classified(claims.SciClass.SN, include_uncertain=True).view
     )
 
 
@@ -666,10 +666,10 @@ def test_classified_requires_asserted_match_without_stripping_visible_claims():
 
     selected = parsed.classified(claims.SciClass.SN, include_uncertain=False)
 
-    assert selected.claims == (matched,)
-    assert selected.claims[0] is matched
+    assert selected.view == (matched,)
+    assert selected.view[0] is matched
     assert selected.context is parsed.context
-    assert parsed.classified(claims.SciClass.SN).claims == (uncertain_only, matched)
+    assert parsed.classified(claims.SciClass.SN).view == (uncertain_only, matched)
 
 
 @pytest.mark.parametrize("method, kind", RELATION_VIEWS.items())
@@ -689,9 +689,9 @@ def test_role_navigation_filters_certainty_without_changing_direction_or_negatio
     target = claim("target", propositions=(claims.Proposition(statement=claims.Relation(kind=kind, to="outgoing")),))
     parsed = Parsed([asserted, uncertain, negated, target, claim("outgoing")])
 
-    assert getattr(parsed.subject("target"), method)(include_uncertain=False).claims == (asserted,)
-    assert getattr(parsed.subject("target"), method)().claims == (asserted, uncertain)
-    assert getattr(parsed.subject("outgoing"), method)(include_uncertain=False).claims == (target,)
+    assert getattr(parsed.subject("target"), method)(include_uncertain=False).view == (asserted,)
+    assert getattr(parsed.subject("target"), method)().view == (asserted, uncertain)
+    assert getattr(parsed.subject("outgoing"), method)(include_uncertain=False).view == (target,)
 
 
 def test_navigation_returns_complete_claims_with_uncertain_propositions():
@@ -706,9 +706,9 @@ def test_navigation_returns_complete_claims_with_uncertain_propositions():
 
     selected = parsed.subject("target").counterparts(include_uncertain=False)
 
-    assert selected.claims == (source,)
-    assert selected.claims[0] is source
-    assert selected.claims[0].propositions == (edge, uncertain)
+    assert selected.view == (source,)
+    assert selected.view[0] is source
+    assert selected.view[0].propositions == (edge, uncertain)
     assert selected.quantities == list(source.quantities)
     assert selected.context is parsed.context
     assert source.propositions == (edge, uncertain)
@@ -734,8 +734,8 @@ def test_negation_control_defaults_match_existing_behavior(method):
     args = (claims.SciClass.GRB,) if method == "classified" else ()
 
     assert (
-        getattr(view, method)(*args).claims
-        == getattr(view, method)(*args, include_uncertain=True, include_negated=False).claims
+        getattr(view, method)(*args).view
+        == getattr(view, method)(*args, include_uncertain=True, include_negated=False).view
     )
 
 
@@ -759,9 +759,9 @@ def test_classified_can_select_an_exact_negated_class_without_stripping_claim(
     )
 
     expected = (source,) if include_negated and (include_uncertain or qualifier == claims.Qualifier.ASSERTED) else ()
-    assert selected.claims == expected
+    assert selected.view == expected
     assert selected.context is parsed.context
-    assert parsed.classified(claims.SciClass.SN, include_negated=True).claims == ()
+    assert parsed.classified(claims.SciClass.SN, include_negated=True).view == ()
     assert source.propositions == (rejected, other)
     assert source.quantities == (quantity,)
 
@@ -788,9 +788,9 @@ def test_role_navigation_admits_permitted_incoming_relations(method, kind, inclu
         and (include_negated or not isinstance(source.propositions[0].statement, claims.Not))
     )
 
-    assert getattr(parsed.subject("target"), method)(**options).claims == expected
-    assert getattr(parsed.subject("outgoing"), method)(**options).claims == (target,)
-    assert getattr(parsed.subject(sources[0].subject.id), method)(**options).claims == ()
+    assert getattr(parsed.subject("target"), method)(**options).view == expected
+    assert getattr(parsed.subject("outgoing"), method)(**options).view == (target,)
+    assert getattr(parsed.subject(sources[0].subject.id), method)(**options).view == ()
 
 
 def test_quantities_flattens_only_visible_claims_with_duplicates(mixed_quantities):

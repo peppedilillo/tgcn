@@ -138,8 +138,8 @@ def test_parsed_displays_claims():
     """The top-level representation includes the claim sequence."""
     claim = claims.Claim[str](subject=claims.Subject(id="s.grb"), propositions=[])
 
-    assert "\n    claims=(\n        Claim" in repr(Parsed([claim]))
-    assert repr(Parsed([])) == "Parsed(claims=())"
+    assert "\n    view=(\n        Claim" in repr(Parsed([claim]))
+    assert repr(Parsed([])) == "Parsed(view=())"
 
 
 def test_geometry_sequences_show_every_element():

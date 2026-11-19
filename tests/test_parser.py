@@ -721,7 +721,7 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
 
     parsed = parser.parse(circular, on_call=callback)
     assert isinstance(parsed, Parsed)
-    (result,) = parsed.claims
+    (result,) = parsed.view
     assert parsed.subject("s.burst").magnitudes == list(result.quantities)
 
     for operation in (stages.annotate, stages.segment, stages.quantities, stages.claims):
@@ -802,7 +802,7 @@ def test_parse_omits_tables_and_prunes_claims(monkeypatch):
 
     parsed = parser.parse(circular, on_call=summaries.append)
 
-    assert [claim.subject.id for claim in parsed.claims] == ["s.root"]
+    assert [claim.subject.id for claim in parsed.view] == ["s.root"]
     assert [summary.success for summary in summaries] == [True, True]
 
 
@@ -815,7 +815,7 @@ def test_parse_preserves_claims_without_measurements(claims_pipeline):
     )
     stages.claims.return_value = [original]
 
-    (result,) = parser.parse(circular).claims
+    (result,) = parser.parse(circular).view
 
     assert result.subject == original.subject
     assert result.subject.aliases == original.subject.aliases
@@ -833,7 +833,7 @@ def test_parse_resolves_year_using_publication_date(claims_pipeline):
         claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), propositions=[], quantities=[quantity])
     ]
 
-    (result,) = parser.parse(circular).claims
+    (result,) = parser.parse(circular).view
 
     assert isinstance(result.quantities[0], normalized.DetectionTime)
     assert result.quantities[0].value.year == 2026
@@ -861,7 +861,7 @@ def test_parse_returns_empty_view_without_claims(claims_pipeline):
     parsed = parser.parse(circular)
 
     assert isinstance(parsed, Parsed)
-    assert parsed.claims == ()
+    assert parsed.view == ()
     assert parsed.subject("missing").quantities == []
 
 
@@ -897,7 +897,7 @@ def test_parse_does_not_retain_mutable_reported_values(claims_pipeline, changed_
     assert (result.err_lower, result.err_upper) == (Decimal("0.2"), Decimal("0.2"))
     assert result.time.minute == 4
     assert result.time.timezone is UTC
-    assert parsed.claims[0].subject is original.subject
+    assert parsed.view[0].subject is original.subject
 
 
 @pytest.mark.parametrize("arguments", [{}, {"api_key": None}, {"api_key": ""}, {"api_key": "  "}])

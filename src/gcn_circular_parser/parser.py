@@ -77,7 +77,7 @@ class _ParsedJSON(BaseModel):
 # should we compare the view and its context? maybe, but the user could be working with
 # these and simultaneously be completely unaware of `context`, as we are actively
 # choosing not to `repr` it to keep displays short.
-# the curious user can, and should, still compare .claims or .context.
+# the curious user can, and should, still compare .view or .context.
 @dataclass(frozen=True, eq=False, init=False)
 class Parsed:
     """An interface to a parsed circular content, with methods for extracting
@@ -105,15 +105,14 @@ class Parsed:
     __rich_repr__ = parsed_rich_repr
     __repr__ = model_repr
 
-    claims: tuple[Claim, ...]
-    """Selected quantities, proposition and citations about astrophysical subjects 
-    and event."""
+    view: tuple[Claim, ...]
+    """Claims in the current selection."""
 
     context: tuple[Claim, ...] = field(repr=False, kw_only=True)
     """The full circular context."""
 
-    def __init__(self, claims: Iterable[Claim], *, context: Iterable[Claim] | None = None) -> None:
-        visible = tuple(claims)
+    def __init__(self, view: Iterable[Claim], *, context: Iterable[Claim] | None = None) -> None:
+        visible = tuple(view)
         available = visible if context is None else tuple(context)
         visible_ids = {claim.subject.id for claim in visible}
         context_ids = {claim.subject.id for claim in available}
@@ -121,11 +120,11 @@ class Parsed:
         if missing:
             raise ValueError(f"Visible subject IDs missing from context: {', '.join(sorted(missing))}")
 
-        object.__setattr__(self, "claims", visible)
+        object.__setattr__(self, "view", visible)
         object.__setattr__(self, "context", available)
 
     def __bool__(self) -> bool:
-        return bool(self.claims)
+        return bool(self.view)
 
     def to_json(self) -> str:
         """Serialize the selected claims to JSON.
@@ -133,7 +132,7 @@ class Parsed:
         Navigation context is not included. After loading the JSON, navigation
         is limited to the saved claims.
         """
-        return _ParsedJSON(claims=self.claims).model_dump_json()
+        return _ParsedJSON(claims=self.view).model_dump_json()
 
     @classmethod
     def from_json(cls, payload: str | bytes) -> Self:
@@ -144,7 +143,7 @@ class Parsed:
     @property
     def quantities(self) -> list[normalized.Quantity]:
         """Return all quantities in claims order."""
-        return [quantity for claim in self.claims for quantity in claim.quantities]
+        return [quantity for claim in self.view for quantity in claim.quantities]
 
     @property
     def instruments(self) -> list[Instrument]:
@@ -219,9 +218,9 @@ class Parsed:
         """Select claims mentioning this class of subjects."""
         return replace(
             self,
-            claims=[
+            view=[
                 claim
-                for claim in self.claims
+                for claim in self.view
                 if any(
                     (include_uncertain or proposition.qualifier == claims.Qualifier.ASSERTED)
                     and isinstance(statement := _eligible_statement(proposition, include_negated), claims.Class)
@@ -233,7 +232,7 @@ class Parsed:
 
     def _select_subjects(self, identifiers: set[str]) -> Self:
         """Select claims for a specific subject, identified by its id or alias."""
-        return replace(self, claims=[claim for claim in self.claims if claim.subject.id in identifiers])
+        return replace(self, view=[claim for claim in self.view if claim.subject.id in identifiers])
 
     def subject(self, identifier: str) -> Self:
         """Select claims matching an ID or alias."""
@@ -242,13 +241,13 @@ class Parsed:
 
     def _navigate(self, destinations: set[str]) -> Self:
         """Retrieve complete destination claims from the original context."""
-        return replace(self, claims=[claim for claim in self.context if claim.subject.id in destinations])
+        return replace(self, view=[claim for claim in self.context if claim.subject.id in destinations])
 
     def _neighbours_of_kind(
         self, kind: claims.RelationKind, *, include_uncertain: bool = True, include_negated: bool = False
     ) -> Self:
         """Navigate to incoming neighbours with this role."""
-        roots = {claim.subject.id for claim in self.claims}
+        roots = {claim.subject.id for claim in self.view}
         destinations = {
             claim.subject.id
             for claim in self.context
@@ -460,5 +459,5 @@ class Parser:
             on_call=on_call,
         )
         return Parsed(
-            claims=normalized.normalize_claims(extracted, reference_year=circular.date.year, segments=segments)
+            view=normalized.normalize_claims(extracted, reference_year=circular.date.year, segments=segments)
         )
