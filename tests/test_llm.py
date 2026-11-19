@@ -205,7 +205,7 @@ def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch
     )
 
     parsed = parser.parse(circular)
-    (result,) = parsed.subject("s.radio").fluxes_radio
+    (result,) = parsed.subject("s.radio").radio_fluxes
 
     assert result.references == tuple(segment.reference for segment in segments)
     if kind == "upper_limit":
@@ -216,7 +216,7 @@ def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch
     assert result.frequency == normalized.FrequencyRange(start=Decimal("4.82"), end=Decimal("5.33"))
     assert result.rms.value == Decimal("0.000007")
     assert result.time == normalized.TimeRelative(offset=Decimal("176256"))
-    assert parsed.fluxes_he == []
+    assert parsed.he_fluxes == []
 
 
 @pytest.mark.parametrize("missing_segment", [0, 1, 2, 3])

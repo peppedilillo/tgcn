@@ -86,7 +86,7 @@ class Parsed:
     Examples:
         Extract all X-ray and gamma fluxes, if any, from a parsed circular:
         ```python
-        parsed.fluxes_he
+        parsed.he_fluxes
         ```
 
         Get redshifts reported for host subjects:
@@ -94,11 +94,11 @@ class Parsed:
         parsed.hosts().redshifts
         ```
 
-        Get counterpart locations for subjects classified as long GRBs:
+        Get magnitudes for counterparts to subjects classified as long GRBs:
         ```python
         from gcn_circular_parser import SciClass
 
-        parsed.classified(SciClass.LONG_GRB).counterparts().localizations
+        parsed.classified(SciClass.LONG_GRB).counterparts().magnitudes
         ```
     """
 
@@ -181,7 +181,7 @@ class Parsed:
         return [q for q in self.quantities if isinstance(q, normalized.Redshift)]
 
     @property
-    def fluxes_radio(self) -> list[normalized.RadioFlux | UpperLimit[normalized.RadioFlux]]:
+    def radio_fluxes(self) -> list[normalized.RadioFlux | UpperLimit[normalized.RadioFlux]]:
         """Return claims radio flux densities and their upper limits."""
         return [
             q
@@ -192,7 +192,7 @@ class Parsed:
         ]
 
     @property
-    def fluxes_he(self) -> list[normalized.HEFlux | UpperLimit[normalized.HEFlux]]:
+    def he_fluxes(self) -> list[normalized.HEFlux | UpperLimit[normalized.HEFlux]]:
         """Return claims high-energy fluxes and their upper limits."""
         return [
             q
@@ -203,7 +203,7 @@ class Parsed:
         ]
 
     @property
-    def fluences_he(self) -> list[normalized.HEFluence]:
+    def he_fluences(self) -> list[normalized.HEFluence]:
         """Return claims high-energy fluences."""
         return [q for q in self.quantities if isinstance(q, normalized.HEFluence)]
 
