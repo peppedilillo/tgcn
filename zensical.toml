@@ -10,7 +10,7 @@ nav = [
     { "Quantities" = "quantities.md" },
     { "Propositions" = "proposition.md" },
     { "Claims" = "claims.md" },
-    { "Parsing and parsed output" = "parsing.md" },
+    { "Parsing" = "parsing.md" },
 ]
 watch = ["README.md", "src/"]
 
@@ -46,3 +46,4 @@ show_source = false
 toc_depth = 3
 
 [project.plugins.include-markdown]
+[project.markdown_extensions.admonition]

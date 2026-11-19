@@ -1,4 +1,4 @@
-# Parsing and parsed output
+# Parsing
 
 `Parser` turns a [Circular](circulars.md) into structured data according to an 
 optional [Configuration](config.md). It returns a `Parsed` object containing 
@@ -22,7 +22,7 @@ p = parsed.classified(SciClass.GRB)
 ```
 
 On the other hand, the next code moves `view` to the claim about the GRB's 
-optical counterpart:
+optical counterpart, while `context` stays the same.
 
 ```python
 from gcn_circular_parser.classifications import SciClass
@@ -30,9 +30,13 @@ from gcn_circular_parser.classifications import SciClass
 p = parsed.classified(SciClass.GRB).counterparts()
 ```
 
-In both cases, `p.context` stays the same. Note that order matters, and you 
-should not expect the same view from the precedent snippet and
-`.counterparts().classified(SciClass.GRB)`.
+!!! Warning
+    Note that order matters, and you should not expect
+    `.classified(SciClass.GRB).counterparts()` to output the same view as
+    `.counterparts().classified(SciClass.GRB)`. The first will select all 
+    claims on subjects classified as counterparts to another subject classified
+    as a GRB. The second will select all subjects classified as counterparts, 
+    which are also classified as a GRB.
 
 The `Parsed` interface makes it easy to explore a parsed circular with a 
 fluent, readable syntax. The next snippet extracts localization quantities, 
@@ -43,6 +47,7 @@ from gcn_circular_parser.classifications import SciClass
 
 locs = parsed.classified(SciClass.GRB).counterparts().localizations
 ```
+
 
 ::: gcn_circular_parser.Parsed
     options:
