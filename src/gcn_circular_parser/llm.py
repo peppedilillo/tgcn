@@ -763,47 +763,47 @@ class _Claims(BaseModel):
     claims: list[claims.Claim[str]]
 
 
-def _partition_connected(
-    extracted: Sequence[claims.Claim[str]],
-) -> tuple[list[claims.Claim[str]], list[claims.Claim[str]]]:
-    """Separate retained and pruned claims in extraction order."""
-    roots = {claim.subject.id for claim in extracted if claim.quantities or claim.subject.citations}
-    retained = claims.connected_subject_ids(extracted, roots)
-    kept: list[claims.Claim[str]] = []
-    pruned: list[claims.Claim[str]] = []
-    for claim in extracted:
-        (kept if claim.subject.id in retained else pruned).append(claim)
-    return kept, pruned
-
-
 def process_claims(
     source: _ClaimInput, parsed: _Claims
 ) -> tuple[list[claims.Claim[reported.Quantity]], list[claims.Claim[str]]]:
     """Validate references, retain eligible subjects, and resolve measurements."""
+    # Validate every reference before pruning can hide an invalid claim.
     subjects = {claim.subject.id for claim in parsed.claims}
     if len(subjects) != len(parsed.claims):
         raise ModelOutputError("The claims model returned duplicate subject IDs.")
+
     allowed_citations = set(source.citations)
     for claim in parsed.claims:
         for reference in claim.quantities:
             if reference not in source.quantities:
                 raise ModelOutputError(f"The claims model referenced an unknown quantity: {reference!r}")
-        for proposition in claim.propositions:
-            for reference in claims.subject_references(proposition):
-                if reference not in subjects:
-                    raise ModelOutputError(f"The claims model referenced an unknown subject: {reference!r}")
         unknown = set(claim.subject.citations) - allowed_citations
         if unknown:
             raise ModelOutputError(f"The claims model referenced unknown circular citations: {sorted(unknown)}")
-    kept, pruned = _partition_connected(parsed.claims)
-    resolved = [
-        claims.Claim[reported.Quantity](
-            subject=claim.subject,
-            propositions=claim.propositions,
-            quantities=[source.quantities[reference] for reference in claim.quantities],
+
+    edges = claims.as_graph(parsed.claims)
+    for edge in edges:
+        if edge.target not in subjects:
+            raise ModelOutputError(f"The claims model referenced an unknown subject: {edge.target!r}")
+
+    # Keep subjects with quantities or citations, plus every subject connected to them.
+    roots = {claim.subject.id for claim in parsed.claims if claim.quantities or claim.subject.citations}
+    retained = claims.connected_subject_ids(edges, roots)
+
+    # Preserve extraction order in both the results and the pruning logs.
+    resolved: list[claims.Claim[reported.Quantity]] = []
+    pruned: list[claims.Claim[str]] = []
+    for claim in parsed.claims:
+        if claim.subject.id not in retained:
+            pruned.append(claim)
+            continue
+        resolved.append(
+            claims.Claim[reported.Quantity](
+                subject=claim.subject,
+                propositions=claim.propositions,
+                quantities=[source.quantities[reference] for reference in claim.quantities],
+            )
         )
-        for claim in kept
-    ]
     return resolved, pruned
 
 

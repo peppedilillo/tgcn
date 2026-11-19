@@ -185,77 +185,66 @@ def test_claims_keep_reported_quantities_mutable():
     assert claim.quantities[0].value.text == "21"
 
 
-def test_relation_pairs_filter_uncertainty_without_excluding_negation():
-    """Asserted negated relations still yield edges in both directions."""
-    uncertain = claims.Proposition(
-        statement=claims.Relation(kind="other", to="uncertain"), qualifier=claims.Qualifier.UNCERTAIN
+@pytest.mark.parametrize("kind", [claims.RelationKind.OTHER, claims.RelationKind.LOCALIZATION_COMPATIBLE])
+@pytest.mark.parametrize("reciprocal", [False, True])
+def test_as_graph_has_one_edge_in_each_direction(kind, reciprocal):
+    """Storing the reverse proposition gives the same two navigation edges."""
+    def subject(identifier, targets):
+        return claims.Claim[str](
+            subject=claims.Subject(id=identifier),
+            propositions=[claims.Proposition(statement=claims.Relation(kind=kind, to=target)) for target in targets],
+        )
+
+    graph = claims.as_graph([subject("a", ["b"]), subject("b", ["a"] if reciprocal else [])])
+
+    assert graph == {
+        claims.Edge("a", "b", kind, claims.Qualifier.ASSERTED, False),
+        claims.Edge("b", "a", kind, claims.Qualifier.ASSERTED, False),
+    }
+
+
+def test_as_graph_preserves_distinct_relations_between_the_same_subjects():
+    """Kind, certainty, and negation distinguish edges with the same endpoints."""
+    host = claims.Relation(kind="host", to="b")
+    counterpart = claims.Relation(kind="counterpart", to="b")
+    source = claims.Claim[str](
+        subject=claims.Subject(id="a"),
+        propositions=[
+            claims.Proposition(statement=host),
+            claims.Proposition(statement=host, qualifier="uncertain"),
+            claims.Proposition(statement=claims.Not(statement=host)),
+            claims.Proposition(statement=counterpart),
+        ],
     )
-    negated = claims.Proposition(statement=claims.Not(statement=claims.Relation(kind="host", to="negated")))
-    source = claims.Claim[str](subject=claims.Subject(id="source"), propositions=(uncertain, negated))
 
-    assert list(claims.relation_pairs([source])) == [
-        ("source", "uncertain"),
-        ("uncertain", "source"),
-        ("source", "negated"),
-        ("negated", "source"),
-    ]
-    assert list(claims.relation_pairs([source], include_uncertain=False)) == [
-        ("source", "negated"),
-        ("negated", "source"),
-    ]
+    assert claims.as_graph([source]) == {
+        claims.Edge("a", "b", claims.RelationKind.HOST, claims.Qualifier.ASSERTED, False),
+        claims.Edge("a", "b", claims.RelationKind.HOST, claims.Qualifier.UNCERTAIN, False),
+        claims.Edge("a", "b", claims.RelationKind.HOST, claims.Qualifier.ASSERTED, True),
+        claims.Edge("a", "b", claims.RelationKind.COUNTERPART, claims.Qualifier.ASSERTED, False),
+    }
 
 
-def test_connected_subject_ids_forwards_uncertainty_option():
-    """The default graph includes uncertain edges; a restricted graph does not."""
-    uncertain = claims.Proposition(
-        statement=claims.Relation(kind="other", to="target"), qualifier=claims.Qualifier.UNCERTAIN
-    )
-    source = claims.Claim[str](subject=claims.Subject(id="source"), propositions=(uncertain,))
-    target = claims.Claim[str](subject=claims.Subject(id="target"), propositions=())
+@pytest.mark.parametrize("root", ["galaxy", "burst"])
+def test_connected_subject_ids_follows_host_edges_from_either_end(root):
+    edge = claims.Edge("galaxy", "burst", claims.RelationKind.HOST, claims.Qualifier.ASSERTED, False)
 
-    assert claims.connected_subject_ids([source, target], {"source"}) == {"source", "target"}
-    assert claims.connected_subject_ids([source, target], {"source"}, include_uncertain=False) == {"source"}
+    assert claims.connected_subject_ids({edge}, {root, "isolated"}) == {"galaxy", "burst", "isolated"}
 
 
 @pytest.mark.parametrize("include_uncertain", [False, True])
 @pytest.mark.parametrize("include_negated", [False, True])
-def test_relation_pairs_filter_certainty_and_negation_independently(include_uncertain, include_negated):
-    """Each option removes only the edges it excludes."""
-    propositions = [
-        claims.Proposition(
-            statement=(
-                claims.Not(statement=claims.Relation(kind="other", to=f"{qualifier.value}-{negated}"))
-                if negated
-                else claims.Relation(kind="other", to=f"{qualifier.value}-{negated}")
-            ),
-            qualifier=qualifier,
-        )
+def test_connected_subject_ids_filters_certainty_and_negation_independently(include_uncertain, include_negated):
+    edges = {
+        claims.Edge("root", f"{qualifier}-{negated}", claims.RelationKind.HOST, qualifier, negated)
         for qualifier in claims.Qualifier
         for negated in (False, True)
-    ]
-    source = claims.Claim[str](subject=claims.Subject(id="source"), propositions=propositions)
-    expected = [
-        edge
-        for qualifier in claims.Qualifier
-        for negated in (False, True)
-        if (include_uncertain or qualifier == claims.Qualifier.ASSERTED) and (include_negated or not negated)
-        for edge in [
-            ("source", f"{qualifier.value}-{negated}"),
-            (f"{qualifier.value}-{negated}", "source"),
-        ]
-    ]
+    }
+    expected = {"root"} | {
+        edge.target for edge in edges
+        if (include_uncertain or edge.qualifier == claims.Qualifier.ASSERTED) and (include_negated or not edge.negated)
+    }
 
-    result = claims.relation_pairs([source], include_uncertain=include_uncertain, include_negated=include_negated)
-    assert list(result) == expected
-
-
-def test_connected_subject_ids_excludes_negated_edges_when_requested():
-    """Connectivity forwards negation control and keeps isolated roots."""
-    source = claims.Claim[str](
-        subject=claims.Subject(id="source"),
-        propositions=(claims.Proposition(statement=claims.Not(statement=claims.Relation(kind="other", to="target"))),),
-    )
-    target = claims.Claim[str](subject=claims.Subject(id="target"), propositions=())
-
-    assert claims.connected_subject_ids([source, target], {"source"}) == {"source", "target"}
-    assert claims.connected_subject_ids([source, target], {"source"}, include_negated=False) == {"source"}
+    assert claims.connected_subject_ids(
+        edges, {"root"}, include_uncertain=include_uncertain, include_negated=include_negated
+    ) == expected

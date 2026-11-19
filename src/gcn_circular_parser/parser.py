@@ -48,16 +48,6 @@ def _run[T](
     )
 
 
-def _eligible_statement(
-    proposition: claims.Proposition, include_negated: bool
-) -> claims.Classification | claims.Relation | None:
-    """Return the statement when its polarity is allowed."""
-    statement = proposition.statement
-    if isinstance(statement, claims.Not):
-        return statement.statement if include_negated else None
-    return statement
-
-
 type Claim = claims.Claim[normalized.Quantity]
 
 
@@ -247,39 +237,41 @@ class Parsed:
         """Retrieve complete destination claims from the original context."""
         return replace(self, view=[claim for claim in self.context if claim.subject.id in destinations])
 
-    def _neighbours_of_kind(
-        self, kind: claims.RelationKind, *, include_uncertain: bool = True, include_negated: bool = False
+    def related_by(
+        self, kind: claims.RelationKind | str, *, include_uncertain: bool = True, include_negated: bool = False,
     ) -> Self:
-        """Navigate to incoming neighbours with this role."""
+        """Navigate one hop to subjects linked by the given relation kind.
+
+        Host and counterpart queries return the subjects in those roles.
+        Localization compatibility and other relations can be followed in
+        either direction."""
+        kind = claims.RelationKind(kind)
         roots = {claim.subject.id for claim in self.view}
         destinations = {
-            claim.subject.id
-            for claim in self.context
-            for proposition in claim.propositions
-            if (include_uncertain or proposition.qualifier == claims.Qualifier.ASSERTED)
-            and isinstance(relation := _eligible_statement(proposition, include_negated), claims.Relation)
-            and relation.kind == kind
-            and relation.to in roots
+            edge.source
+            for edge in claims.as_graph(self.context)
+            if edge.target in roots and edge.kind == kind
+            and edge.matches(include_uncertain=include_uncertain, include_negated=include_negated)
         }
         return self._navigate(destinations)
 
     def counterparts(self, *, include_uncertain: bool = True, include_negated: bool = False) -> Self:
         """Navigates to counterparts, optionally including negated and uncertain
         relations."""
-        return self._neighbours_of_kind(
+        return self.related_by(
             claims.RelationKind.COUNTERPART, include_uncertain=include_uncertain, include_negated=include_negated,
         )
 
     def hosts(self, *, include_uncertain: bool = True, include_negated: bool = False) -> Self:
         """Navigates to hosts, optionally including negated and uncertain relations."""
-        return self._neighbours_of_kind(
+        return self.related_by(
             claims.RelationKind.HOST, include_uncertain=include_uncertain, include_negated=include_negated,
         )
 
     def localization_compatible(self, *, include_uncertain: bool = True, include_negated: bool = False) -> Self:
-        """Navigates to localization-compatible subjects, optionally including
-        negated and uncertain relations."""
-        return self._neighbours_of_kind(
+        """Follow localization compatibility one hop in either direction, optionally
+        including negated and uncertain relations."""
+        return self.related_by(
             claims.RelationKind.LOCALIZATION_COMPATIBLE,
             include_uncertain=include_uncertain,
             include_negated=include_negated,

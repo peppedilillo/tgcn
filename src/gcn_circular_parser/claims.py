@@ -1,8 +1,9 @@
 """Classification and relations between astrophysical subjects."""
 
-from collections.abc import Iterable, Iterator, Sequence
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Literal, NamedTuple
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
@@ -143,42 +144,55 @@ def resolve_subject_ids[T](claims: Sequence[Claim[T]], identifier: str) -> set[s
     return matches
 
 
-def subject_references(proposition: Proposition) -> list[str]:
-    """Return subject IDs referenced by a relation, including a negated one."""
-    statement = proposition.statement
-    if isinstance(statement, Not):
-        statement = statement.statement
-    if isinstance(statement, Relation):
-        return [statement.to]
-    return []
+class Edge(NamedTuple):
+    """A directed link between subject IDs in one circular."""
+
+    source: str
+    target: str
+    kind: RelationKind
+    qualifier: Qualifier
+    negated: bool
+
+    def matches(self, *, include_uncertain: bool, include_negated: bool) -> bool:
+        """Return whether this edge passes the certainty and polarity filters."""
+        return (include_uncertain or self.qualifier == Qualifier.ASSERTED) and (include_negated or not self.negated)
 
 
-def relation_pairs[T](
-    claims: Iterable[Claim[T]], *, include_uncertain: bool = True, include_negated: bool = True
-) -> Iterator[tuple[str, str]]:
-    """Yield permitted relations in both directions."""
+def as_graph[T](claims: Iterable[Claim[T]]) -> set[Edge]:
+    """Return relation edges. We consider relations with kind `counterpart` or `host`
+    to be one-directional. Relations with kind `other` and `localization_compatible` as
+    bi-directional."""
+    edges = set()
     for claim in claims:
         for proposition in claim.propositions:
-            if not include_uncertain and proposition.qualifier != Qualifier.ASSERTED:
-                continue
-            if not include_negated and isinstance(proposition.statement, Not):
-                continue
-            for target in subject_references(proposition):
-                yield claim.subject.id, target
-                yield target, claim.subject.id
+            match proposition.statement:
+                case Relation() as relation:
+                    negated = False
+                case Not(statement=Relation() as relation):
+                    negated = True
+                case _:
+                    continue
+
+            edge = Edge(claim.subject.id, relation.to, relation.kind, proposition.qualifier, negated)
+            edges.add(edge)
+            if edge.kind in (RelationKind.LOCALIZATION_COMPATIBLE, RelationKind.OTHER):
+                edges.add(edge._replace(source=edge.target, target=edge.source))
+    return edges
 
 
-def connected_subject_ids[T](
-    claims: Sequence[Claim[T]], roots: set[str], *, include_uncertain: bool = True, include_negated: bool = True
+def connected_subject_ids(
+    edges: Iterable[Edge], roots: set[str], *, include_uncertain: bool = True, include_negated: bool = True
 ) -> set[str]:
     """Return IDs reachable from roots through relations in either direction.
 
     The roots themselves are included. By default, uncertain and negated
     relations also connect subjects; set either option to False to exclude them.
     """
-    neighbors = {claim.subject.id: set() for claim in claims}
-    for source, target in relation_pairs(claims, include_uncertain=include_uncertain, include_negated=include_negated):
-        neighbors.setdefault(source, set()).add(target)
+    neighbors: defaultdict[str, set[str]] = defaultdict(set)
+    for edge in edges:
+        if edge.matches(include_uncertain=include_uncertain, include_negated=include_negated):
+            neighbors[edge.source].add(edge.target)
+            neighbors[edge.target].add(edge.source)
 
     connected = set(roots)
     pending = list(roots)
