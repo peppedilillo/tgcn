@@ -15,6 +15,7 @@ from . import normalized
 from . import reported
 from ._repr import model_repr
 from ._repr import parsed_rich_repr
+from ._version import __version__, __version_parser__
 from .circulars import annotate_lines_decisions
 from .circulars import annotate_lines_responses
 from .circulars import Circular
@@ -61,9 +62,15 @@ type Claim = claims.Claim[normalized.Quantity]
 
 
 class _ParsedJSON(BaseModel):
-    """The visible claims stored by Parsed's JSON interface."""
+    """A JSON output model for `Parsed.to_json()`."""
 
     model_config = ConfigDict(extra="forbid")
+
+    version: str | None = None
+    """Package version that produced the claims."""
+
+    version_parser: str | None = None
+    """Parser revision that produced the claims."""
 
     claims: tuple[Claim, ...]
 
@@ -86,6 +93,8 @@ class Parsed:
     Attributes:
         view: Claims in the current selection.
         context: Claims available for navigation.
+        version: Producing package version, if known.
+        version_parser: Producing parser revision, if known.
 
     Examples:
         Extract all X-ray and gamma fluxes, if any, from a parsed circular:
@@ -112,12 +121,24 @@ class Parsed:
     view: tuple[Claim, ...]
     context: tuple[Claim, ...] = field(repr=False, kw_only=True)
 
-    def __init__(self, view: Iterable[Claim], *, context: Iterable[Claim] | None = None) -> None:
+    version: str | None = field(kw_only=True)
+    version_parser: str | None = field(kw_only=True)
+
+    def __init__(
+        self,
+        view: Iterable[Claim],
+        *,
+        context: Iterable[Claim] | None = None,
+        version: str | None = None,
+        version_parser: str | None = None,
+    ) -> None:
         """Create a view of parsed claims.
 
         Args:
             view: Claims in the initial selection.
             context: Claims available for navigation. Defaults to `view`.
+            version: Producing package version, if known.
+            version_parser: Producing parser revision, if known.
 
         Raises:
             ValueError: A subject ID in `view` is missing from `context`.
@@ -132,6 +153,8 @@ class Parsed:
 
         object.__setattr__(self, "view", visible)
         object.__setattr__(self, "context", available)
+        object.__setattr__(self, "version", version)
+        object.__setattr__(self, "version_parser", version_parser)
 
     def __bool__(self) -> bool:
         return bool(self.view)
@@ -145,7 +168,7 @@ class Parsed:
         Returns:
             A JSON string containing the selected claims in order.
         """
-        return _ParsedJSON(claims=self.view).model_dump_json()
+        return _ParsedJSON(claims=self.view, version=self.version, version_parser=self.version_parser).model_dump_json()
 
     @classmethod
     def from_json(cls, payload: str | bytes) -> Self:
@@ -162,7 +185,7 @@ class Parsed:
                 match the serialized claims schema.
         """
         data = _ParsedJSON.model_validate_json(payload)
-        return cls(data.claims)
+        return cls(data.claims, version=data.version, version_parser=data.version_parser)
 
     @property
     def quantities(self) -> list[normalized.Quantity]:
@@ -564,4 +587,8 @@ class Parser:
             segments=segments,
             on_call=on_call,
         )
-        return Parsed(view=normalized.normalize_claims(extracted, reference_year=circular.date.year, segments=segments))
+        return Parsed(
+            normalized.normalize_claims(extracted, reference_year=circular.date.year, segments=segments,),
+            version=__version__,
+            version_parser=__version_parser__,
+        )

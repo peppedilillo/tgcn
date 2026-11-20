@@ -286,6 +286,8 @@ def test_omission_warnings_repeat_on_retry(monkeypatch, caplog):
                 url=CLIENT.url,
                 settings=settings,
                 usage=None,
+                version="test",
+                version_parser="test",
             )
         )
         if not success:
@@ -408,6 +410,8 @@ def test_forwards_call_configuration_results_and_summaries(monkeypatch, operatio
         url=client.url,
         settings=settings,
         usage=None,
+        version="test",
+        version_parser="test",
     )
     summaries = []
     result = []
@@ -458,6 +462,8 @@ def test_claim_extraction_forwards_header_inputs_and_call_configuration(monkeypa
         url=CLIENT.url,
         settings=SETTINGS,
         usage=None,
+        version="test",
+        version_parser="test",
     )
     summaries = []
     callback = summaries.append
@@ -517,6 +523,8 @@ def test_retry_composes_with_circular_operations(monkeypatch, operation):
                 url="https://example.invalid",
                 settings=kwargs["settings"],
                 usage=None,
+                version="test",
+                version_parser="test",
             )
         )
         if not success:
@@ -554,6 +562,8 @@ def test_retrying_quantities_does_not_repeat_annotation(monkeypatch):
                 url="https://example.invalid",
                 settings=kwargs["settings"],
                 usage=None,
+                version="test",
+                version_parser="test",
             )
         )
         if not success:

@@ -13,8 +13,7 @@ Guidelines:
 * Keep tests focused. Each test should ideally stress one system behaviour.
 * Test serves the double purpose of documentation. Good tests show what a
   function does.
-* Do not test against prompts content, nor the model settings: we are actively 
-  experimenting with these and they should be expected to change.
+* Do not test against prompts content unless asked.
 * Target 80 columns width for docstrings and long strings, 120 columns for code.
 * Do not waste token on linter formatting. I will run these myself.
 * Ask before writing any prose in README or other docs files.

@@ -26,7 +26,8 @@ LINE_RULES = {
     "other, even when it contains several numbers. A blank line is "
     "table only when the nearest nonblank lines before and after are "
     "both inside the same table; outer blanks are other.",
-    "other": "All remaining text, including prose, team-only attribution, and " "standalone numeric statements.",
+    "other": "All remaining text, including prose, team-only attribution, "
+             "and ""standalone numeric statements.",
 }
 
 LINE_EXAMPLES = [
@@ -123,7 +124,8 @@ without replacing a level stated for an individual result. For a lower
 bound on significance, record the stated bound. Use the schema's word
 alternative for confidence written in words; do not invent a numeric token.
 
-Extract only: Localization, Detection times, Durations, High-energy fluences, High-energy fluxes, Magnitudes, Radio flux densities, Redshifts.
+Extract only: Localization, Detection times, Durations, High-energy fluences,
+High-energy fluxes, Magnitudes, Radio flux densities, Redshifts.
 
 ## Times
 

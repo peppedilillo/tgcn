@@ -19,6 +19,8 @@ from pydantic import model_validator
 from pydantic import StrictInt
 from pydantic import ValidationError
 
+from . import __version__
+from . import __version_parser__
 from . import reported
 from .claims import as_graph
 from .claims import Claim
@@ -130,6 +132,12 @@ class Meta(BaseModel):
 
     error: ErrorInfo | None = None
     """Details of the failure, when available."""
+
+    version: str
+    """The package version."""
+
+    version_parser: str
+    """The parser version."""
 
 
 @dataclass(frozen=True)
@@ -383,6 +391,8 @@ def _call_model[Raw, Parsed, Result](
                         settings=settings,
                         usage=usage,
                         error=error_info,
+                        version=__version__,
+                        version_parser=__version_parser__,
                     )
                 )
 

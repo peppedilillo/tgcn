@@ -701,7 +701,7 @@ wheels = [
 
 [[package]]
 name = "gcn-circular-parser"
-version = "0.1.1"
+version = "0.0.1"
 source = { editable = "." }
 dependencies = [
     { name = "astropy" },

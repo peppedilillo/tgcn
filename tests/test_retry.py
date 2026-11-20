@@ -27,6 +27,8 @@ def summary(settings, success):
         url="https://example.invalid",
         settings=RequestSettings(api="responses", model=settings["model"], parameters={}),
         usage=None,
+        version="test",
+        version_parser="test",
     )
 
 

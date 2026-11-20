@@ -437,3 +437,12 @@ def test_normalized_redshift_schema_allows_omitted_method():
     assert schema["properties"]["method"]["default"] is None
     assert "method" not in schema["required"]
     assert "instruments" in schema["required"]
+
+
+@pytest.mark.parametrize("versions", [{}, {"version": "0.0.1"}, {"version_parser": "older"},
+                                     {"version": "0.0.1", "version_parser": "older"}])
+def test_filtered_product_preserves_known_versions(versions):
+    payload = {"claims": [], **versions}
+    selected = Parsed.from_json(json.dumps(payload)).subject("source")
+
+    assert json.loads(selected.to_json()) == {"version": None, "version_parser": None, **payload}

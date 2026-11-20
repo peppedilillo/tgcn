@@ -1,3 +1,5 @@
+from ._version import __version__
+from ._version import __version_parser__
 from .circulars import Circular
 from .classifications import SciClass
 from .config import Configuration

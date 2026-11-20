@@ -1,0 +1,2688 @@
+{
+  "$defs": {
+    "ApparentMagnitude": {
+      "additionalProperties": false,
+      "description": "A reported apparent magnitude or an upper limit for a non-detection.",
+      "properties": {
+        "instruments": {
+          "description": "The instruments responsible for this measurement that appear in the supported\ninstrument list. Empty when none can be identified or matched.",
+          "items": {
+            "$ref": "#/$defs/Instrument"
+          },
+          "title": "Instruments",
+          "type": "array"
+        },
+        "type": {
+          "const": "magnitude",
+          "default": "magnitude",
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/NumericToken"
+        },
+        "uncertainty": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uncertainty"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "description": "Whether the value is reported as a magnitude measurement or as an upper limit\nquantifying the depth of a non-detection.",
+          "enum": [
+            "measure",
+            "upper_limit"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "band": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The photometric band designation stated in the source.",
+          "title": "Band"
+        },
+        "system": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PhotometricSystem"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The reported photometric magnitude system: Vega, AB, or an equivalent of\neither. Null when unstated or outside these systems."
+        },
+        "time": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeRepresentation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The observation time associated with the apparent magnitude, expressed as an\nabsolute time or relative to a reference such as the burst trigger. Null when no\nsupported observation time can be associated with this measurement."
+        },
+        "time_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "start",
+                "midpoint"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the reported time marks the start or midpoint of the observation. Not\nset if time or role is not stated.",
+          "title": "Time Role"
+        },
+        "confidence_level": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConfidenceLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The confidence level associated with the measurement or magnitude limit."
+        }
+      },
+      "required": [
+        "instruments",
+        "type",
+        "value",
+        "uncertainty",
+        "kind",
+        "band",
+        "system",
+        "time",
+        "time_role",
+        "confidence_level"
+      ],
+      "title": "ApparentMagnitude",
+      "type": "object"
+    },
+    "AsymmetricUncertainty": {
+      "additionalProperties": false,
+      "description": "An uncertainty with separate upper and lower magnitudes.",
+      "properties": {
+        "kind": {
+          "const": "asymmetric",
+          "title": "Kind",
+          "type": "string"
+        },
+        "upper": {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        },
+        "lower": {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        }
+      },
+      "required": [
+        "kind",
+        "upper",
+        "lower"
+      ],
+      "title": "AsymmetricUncertainty",
+      "type": "object"
+    },
+    "CalendarDate": {
+      "additionalProperties": false,
+      "description": "A calendar date interpreted in year-month-day order, including dates\nwith two-digit years.",
+      "properties": {
+        "kind": {
+          "const": "date",
+          "title": "Kind",
+          "type": "string"
+        },
+        "year": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnsignedIntegerToken"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "month": {
+          "$ref": "#/$defs/MonthToken"
+        },
+        "day": {
+          "description": "Calendar day from 1 through 31.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^\\d+$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedIntegerToken",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "year",
+        "month",
+        "day"
+      ],
+      "title": "CalendarDate",
+      "type": "object"
+    },
+    "CalendarDatetime": {
+      "additionalProperties": false,
+      "description": "A calendar date and clock time.",
+      "properties": {
+        "kind": {
+          "const": "datetime",
+          "title": "Kind",
+          "type": "string"
+        },
+        "date": {
+          "$ref": "#/$defs/CalendarDate"
+        },
+        "clock": {
+          "$ref": "#/$defs/ClockTime"
+        }
+      },
+      "required": [
+        "kind",
+        "date",
+        "clock"
+      ],
+      "title": "CalendarDatetime",
+      "type": "object"
+    },
+    "CircleWithRadialSystematic": {
+      "additionalProperties": false,
+      "description": "A circular region with a separate radial systematic uncertainty.\n\nThis format is commonly used by BALROG.",
+      "properties": {
+        "kind": {
+          "const": "circle-with-radial-systematic",
+          "title": "Kind",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/SkyPosition"
+        },
+        "radius": {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        },
+        "radius_unit": {
+          "$ref": "#/$defs/UnitAngularDistance"
+        },
+        "level": {
+          "$ref": "#/$defs/LocalizationConfidenceLevel"
+        },
+        "error_role": {
+          "const": "statistical",
+          "title": "Error Role",
+          "type": "string"
+        },
+        "systematic_error": {
+          "description": "The additional radial systematic uncertainty.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedNumericToken",
+          "type": "object"
+        },
+        "systematic_unit": {
+          "$ref": "#/$defs/UnitAngularDistance"
+        }
+      },
+      "required": [
+        "kind",
+        "position",
+        "radius",
+        "radius_unit",
+        "level",
+        "error_role",
+        "systematic_error",
+        "systematic_unit"
+      ],
+      "title": "CircleWithRadialSystematic",
+      "type": "object"
+    },
+    "CircleWithSystematicMixture": {
+      "additionalProperties": false,
+      "description": "A circular region with systematics represented by a Gaussian mixture.\n\nThis format is sometimes used by Fermi-GBM.",
+      "properties": {
+        "kind": {
+          "const": "circle-with-systematic-mixture",
+          "title": "Kind",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/SkyPosition"
+        },
+        "radius": {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        },
+        "radius_unit": {
+          "$ref": "#/$defs/UnitAngularDistance"
+        },
+        "level": {
+          "$ref": "#/$defs/LocalizationConfidenceLevel"
+        },
+        "error_role": {
+          "const": "statistical",
+          "title": "Error Role",
+          "type": "string"
+        },
+        "systematics": {
+          "description": "The Gaussian components of the systematic-error mixture.",
+          "items": {
+            "$ref": "#/$defs/SystematicMixtureComponent"
+          },
+          "minItems": 2,
+          "title": "Systematics",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "position",
+        "radius",
+        "radius_unit",
+        "level",
+        "error_role",
+        "systematics"
+      ],
+      "title": "CircleWithSystematicMixture",
+      "type": "object"
+    },
+    "ClockTime": {
+      "additionalProperties": false,
+      "description": "A time of day.",
+      "properties": {
+        "kind": {
+          "const": "time",
+          "title": "Kind",
+          "type": "string"
+        },
+        "hour": {
+          "description": "Clock hour from 0 through 23.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^\\d+$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedIntegerToken",
+          "type": "object"
+        },
+        "minute": {
+          "description": "Clock minute from 0 through 59.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^\\d+$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedIntegerToken",
+          "type": "object"
+        },
+        "second": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnsignedNumericToken"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Clock second from 0 inclusive to 60 exclusive; null when omitted."
+        },
+        "tz": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeZone"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "hour",
+        "minute",
+        "second",
+        "tz"
+      ],
+      "title": "ClockTime",
+      "type": "object"
+    },
+    "ConfidenceLevel": {
+      "anyOf": [
+        {
+          "description": "A confidence or containment percentage level.",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "percent",
+              "title": "Kind",
+              "type": "string"
+            },
+            "value": {
+              "description": "A percentage greater than 0 and at most 100.",
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+                  "title": "Text",
+                  "type": "string"
+                },
+                "segment_id": {
+                  "minimum": 0,
+                  "title": "Segment Id",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "text",
+                "segment_id"
+              ],
+              "title": "UnsignedNumericToken",
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "title": "Percent",
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/SigmaLevel"
+        }
+      ]
+    },
+    "CoordinateAxisError": {
+      "additionalProperties": false,
+      "description": "An error associated to an astronomical coordinate.",
+      "properties": {
+        "unit": {
+          "$ref": "#/$defs/UnitAngle"
+        },
+        "uncertainty": {
+          "$ref": "#/$defs/Uncertainty"
+        }
+      },
+      "required": [
+        "unit",
+        "uncertainty"
+      ],
+      "title": "CoordinateAxisError",
+      "type": "object"
+    },
+    "CoordinatePair": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DecimalCoordinatePair"
+        },
+        {
+          "$ref": "#/$defs/SexagesimalCoordinatePair"
+        }
+      ]
+    },
+    "DecimalCoordinatePair": {
+      "additionalProperties": false,
+      "description": "Right ascension and declination coordinates expressed in decimal degree\nnotation.",
+      "properties": {
+        "notation": {
+          "const": "decimal",
+          "title": "Notation",
+          "type": "string"
+        },
+        "ra": {
+          "description": "Right ascension in degrees from 0 inclusive to 360 exclusive.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "NumericToken",
+          "type": "object"
+        },
+        "dec": {
+          "description": "Declination in degrees from -90 through 90.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "NumericToken",
+          "type": "object"
+        }
+      },
+      "required": [
+        "notation",
+        "ra",
+        "dec"
+      ],
+      "title": "DecimalCoordinatePair",
+      "type": "object"
+    },
+    "DetectionTime": {
+      "additionalProperties": false,
+      "description": "A reported time at which an instrument independently triggered on or detected\nan astrophysical event.",
+      "properties": {
+        "instruments": {
+          "description": "The instruments responsible for this measurement that appear in the supported\ninstrument list. Empty when none can be identified or matched.",
+          "items": {
+            "$ref": "#/$defs/Instrument"
+          },
+          "title": "Instruments",
+          "type": "array"
+        },
+        "type": {
+          "const": "detection_time",
+          "default": "detection_time",
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CalendarDatetime"
+            },
+            {
+              "$ref": "#/$defs/ClockTime"
+            },
+            {
+              "$ref": "#/$defs/MJD"
+            },
+            {
+              "$ref": "#/$defs/SecondsOfDay"
+            }
+          ],
+          "description": "The event detection date and time or, if date is not stated in text, the time\nwhen the event was detected.",
+          "title": "Value"
+        }
+      },
+      "required": [
+        "instruments",
+        "type",
+        "value"
+      ],
+      "title": "DetectionTime",
+      "type": "object"
+    },
+    "Duration": {
+      "additionalProperties": false,
+      "description": "The reported T90 or T50 duration of an event.",
+      "properties": {
+        "instruments": {
+          "description": "The instruments responsible for this measurement that appear in the supported\ninstrument list. Empty when none can be identified or matched.",
+          "items": {
+            "$ref": "#/$defs/Instrument"
+          },
+          "title": "Instruments",
+          "type": "array"
+        },
+        "type": {
+          "const": "duration",
+          "default": "duration",
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        },
+        "unit": {
+          "$ref": "#/$defs/UnitTime"
+        },
+        "uncertainty": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uncertainty"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "definition": {
+          "description": "The duration definition stated in text.",
+          "enum": [
+            "t90",
+            "t50"
+          ],
+          "title": "Definition",
+          "type": "string"
+        },
+        "energy_band": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EnergyBand"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The energy band in which the duration was measured."
+        },
+        "confidence_level": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConfidenceLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The confidence level associated with the duration or its uncertainty."
+        }
+      },
+      "required": [
+        "instruments",
+        "type",
+        "value",
+        "unit",
+        "uncertainty",
+        "definition",
+        "energy_band",
+        "confidence_level"
+      ],
+      "title": "Duration",
+      "type": "object"
+    },
+    "EllipseWithRadialSystematic": {
+      "additionalProperties": false,
+      "description": "An elliptical region with a separate radial systematic uncertainty.\n\nThis format is commonly used by MAXI.",
+      "properties": {
+        "kind": {
+          "const": "ellipse-with-radial-systematic",
+          "title": "Kind",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/SkyPosition"
+        },
+        "semi_major": {
+          "description": "A semi-major axis greater than 0.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedNumericToken",
+          "type": "object"
+        },
+        "semi_major_unit": {
+          "$ref": "#/$defs/UnitAngularDistance"
+        },
+        "semi_minor": {
+          "description": "A semi-minor axis greater than 0.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedNumericToken",
+          "type": "object"
+        },
+        "semi_minor_unit": {
+          "$ref": "#/$defs/UnitAngularDistance"
+        },
+        "rotation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RotationAngle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The orientation of the semi-major axis."
+        },
+        "error_role": {
+          "const": "statistical",
+          "title": "Error Role",
+          "type": "string"
+        },
+        "level": {
+          "$ref": "#/$defs/LocalizationConfidenceLevel"
+        },
+        "systematic_error": {
+          "description": "The additional radial systematic uncertainty.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedNumericToken",
+          "type": "object"
+        },
+        "systematic_unit": {
+          "$ref": "#/$defs/UnitAngularDistance"
+        },
+        "systematic_level": {
+          "$ref": "#/$defs/LocalizationConfidenceLevel"
+        }
+      },
+      "required": [
+        "kind",
+        "position",
+        "semi_major",
+        "semi_major_unit",
+        "semi_minor",
+        "semi_minor_unit",
+        "rotation",
+        "error_role",
+        "level",
+        "systematic_error",
+        "systematic_unit",
+        "systematic_level"
+      ],
+      "title": "EllipseWithRadialSystematic",
+      "type": "object"
+    },
+    "EnergyBand": {
+      "additionalProperties": false,
+      "description": "A bounded or one-sided energy band as written in text.",
+      "properties": {
+        "start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnsignedNumericToken"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "start_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnitEnergy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnsignedNumericToken"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnitEnergy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "start",
+        "start_unit",
+        "end",
+        "end_unit"
+      ],
+      "title": "EnergyBand",
+      "type": "object"
+    },
+    "Frequency": {
+      "additionalProperties": false,
+      "description": "An observing frequency as written in the source.",
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        },
+        "unit": {
+          "$ref": "#/$defs/UnitFrequency"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "title": "Frequency",
+      "type": "object"
+    },
+    "FrequencyRange": {
+      "additionalProperties": false,
+      "description": "The reported lower and upper observing frequencies.",
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/Frequency"
+        },
+        "end": {
+          "$ref": "#/$defs/Frequency"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "FrequencyRange",
+      "type": "object"
+    },
+    "HEFluence": {
+      "additionalProperties": false,
+      "description": "An X-ray or gamma-ray fluence measurement expressed in erg/cm2 units.",
+      "properties": {
+        "instruments": {
+          "description": "The instruments responsible for this measurement that appear in the supported\ninstrument list. Empty when none can be identified or matched.",
+          "items": {
+            "$ref": "#/$defs/Instrument"
+          },
+          "title": "Instruments",
+          "type": "array"
+        },
+        "type": {
+          "const": "he_fluence",
+          "default": "he_fluence",
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        },
+        "uncertainty": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uncertainty"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IntegerToken"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The written power-of-ten exponent multiplying the value and any uncertainty.\nNull when the exponent is included in the numeric token or no exponent is\nreported."
+        },
+        "energy_band": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EnergyBand"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A bounded or one-sided energy band. A lone start is a lower threshold; a lone\nend is an upper threshold. Null when no energy band can be associated with this\nmeasurement."
+        },
+        "integration_window": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeInterval"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The time interval associated with the fluence measurement. Null when no\nsupported observation time interval can be associated with this measurement."
+        },
+        "confidence_level": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConfidenceLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The confidence level associated with the reported uncertainty or upper limit,\nor the detection significance associated with the measurement. Null when none is\nstated."
+        }
+      },
+      "required": [
+        "instruments",
+        "type",
+        "value",
+        "uncertainty",
+        "scale",
+        "energy_band",
+        "integration_window",
+        "confidence_level"
+      ],
+      "title": "HEFluence",
+      "type": "object"
+    },
+    "HEFlux": {
+      "additionalProperties": false,
+      "description": "A reported photon or energy flux, in X-ray or gamma-ray.",
+      "properties": {
+        "instruments": {
+          "description": "The instruments responsible for this measurement that appear in the supported\ninstrument list. Empty when none can be identified or matched.",
+          "items": {
+            "$ref": "#/$defs/Instrument"
+          },
+          "title": "Instruments",
+          "type": "array"
+        },
+        "type": {
+          "const": "he_flux",
+          "default": "he_flux",
+          "title": "Type",
+          "type": "string"
+        },
+        "kind": {
+          "description": "`upper_limit` identifies a value the source calls an upper limit, `peak`\nidentifies a peak or maximum value, `average` identifies a value the source calls\naverage, and `ordinary` identifies a value with none of those roles. A stated\nintegration is independent of the non-peak kinds.",
+          "enum": [
+            "ordinary",
+            "upper_limit",
+            "peak",
+            "average"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        },
+        "unit": {
+          "$ref": "#/$defs/UnitFlux"
+        },
+        "uncertainty": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uncertainty"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IntegerToken"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The written power-of-ten exponent multiplying the value and any uncertainty.\nNull when the exponent is included in the numeric token or no exponent is\nreported."
+        },
+        "absorption": {
+          "anyOf": [
+            {
+              "enum": [
+                "absorbed",
+                "unabsorbed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The stated absorption treatment, or null when it is not stated.",
+          "title": "Absorption"
+        },
+        "energy_band": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EnergyBand"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A bounded or one-sided energy band. A lone start is a lower threshold; a lone\nend is an upper threshold. Null when no energy band can be associated with this\nmeasurement."
+        },
+        "integration_window": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeInterval"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The time interval associated with the flux measurement. Null when no supported\nobservation time interval can be associated with this measurement."
+        },
+        "confidence_level": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConfidenceLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The confidence level associated with the reported uncertainty or upper limit,\nor the detection significance associated with the measurement. Null when none is\nstated."
+        }
+      },
+      "required": [
+        "instruments",
+        "type",
+        "kind",
+        "value",
+        "unit",
+        "uncertainty",
+        "scale",
+        "absorption",
+        "energy_band",
+        "integration_window",
+        "confidence_level"
+      ],
+      "title": "HEFlux",
+      "type": "object"
+    },
+    "ImageRMS": {
+      "additionalProperties": false,
+      "description": "Image noise, independent of the source measurement uncertainty.",
+      "properties": {
+        "value": {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        },
+        "unit": {
+          "$ref": "#/$defs/UnitRadioFlux"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "title": "ImageRMS",
+      "type": "object"
+    },
+    "Instrument": {
+      "description": "An observing instrument or telescope from a curated list.",
+      "enum": [
+        "ASTROSAT_CZTI",
+        "ASTROSAT_CSI",
+        "EINSTEIN_PROBE_FXT",
+        "EINSTEIN_PROBE_WXT",
+        "FERMI_GBM",
+        "FERMI_LAT",
+        "GECAM-B",
+        "GRID",
+        "INSIGHT_HXMT",
+        "CALET",
+        "GLOWBUG",
+        "TERI",
+        "MARS_ODYSSEY",
+        "MAXI",
+        "NuSTAR",
+        "SVOM_ECLAIRs",
+        "SVOM_GRM",
+        "SVOM_MXT",
+        "SVOM_VT",
+        "SWIFT_BAT",
+        "SWIFT_XRT",
+        "SWIFT_UVOT",
+        "WIND_KONUS",
+        "INTERPLANETARY_NETWORK",
+        "TELESCOPE_ATLAS",
+        "TELESCOPE_AZT_33IK",
+        "TELESCOPE_COLIBRI",
+        "TELESCOPE_DFOT",
+        "TELESCOPE_VLT",
+        "TELESCOPE_FTW",
+        "TELESCOPE_GEMINI_SOUTH",
+        "TELESCOPE_GTC",
+        "TELESCOPE_GOTO",
+        "TELESCOPE_GROWTH_INDIA",
+        "TELESCOPE_VLA",
+        "TELESCOPE_KAIT",
+        "TELESCOPE_LAST",
+        "TELESCOPE_LAS_CUMBRES",
+        "TELESCOPE_LBT",
+        "TELESCOPE_LIVERPOOL",
+        "TELESCOPE_LOT",
+        "TELESCOPE_MASTER",
+        "TELESCOPE_NOT",
+        "TELESCOPE_OHP_T193",
+        "TELESCOPE_PALOMAR",
+        "TELESCOPE_RUBIN",
+        "TELESCOPE_ZTF",
+        "TELESCOPE_SEISI_SLT",
+        "TELESCOPE_SOAR",
+        "TELESCOPE_ZEISS_1000",
+        "ICECUBE",
+        "LIGO_VIRGO_KAGRA"
+      ],
+      "title": "Instrument",
+      "type": "string"
+    },
+    "IntegerToken": {
+      "additionalProperties": false,
+      "description": "One integer numeric token, as written in text.",
+      "properties": {
+        "text": {
+          "pattern": "^[+-]?\\d+$",
+          "title": "Text",
+          "type": "string"
+        },
+        "segment_id": {
+          "minimum": 0,
+          "title": "Segment Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "text",
+        "segment_id"
+      ],
+      "title": "IntegerToken",
+      "type": "object"
+    },
+    "Localization": {
+      "additionalProperties": false,
+      "description": "A reported sky coordinate or region.",
+      "properties": {
+        "instruments": {
+          "description": "The instruments responsible for this measurement that appear in the supported\ninstrument list. Empty when none can be identified or matched.",
+          "items": {
+            "$ref": "#/$defs/Instrument"
+          },
+          "title": "Instruments",
+          "type": "array"
+        },
+        "type": {
+          "const": "localization",
+          "default": "localization",
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/LocalizationRepresentation"
+        }
+      },
+      "required": [
+        "instruments",
+        "type",
+        "value"
+      ],
+      "title": "Localization",
+      "type": "object"
+    },
+    "LocalizationAnnulus": {
+      "additionalProperties": false,
+      "description": "An annular region centered on a sky position.",
+      "properties": {
+        "kind": {
+          "const": "annulus",
+          "title": "Kind",
+          "type": "string"
+        },
+        "center": {
+          "$ref": "#/$defs/SkyPosition"
+        },
+        "radius": {
+          "description": "The angular radius of the annulus centerline.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedNumericToken",
+          "type": "object"
+        },
+        "radius_unit": {
+          "$ref": "#/$defs/UnitAngularDistance"
+        },
+        "radius_uncertainty": {
+          "description": "The uncertainty defining the inner and outer boundaries.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SymmetricUncertainty"
+            },
+            {
+              "$ref": "#/$defs/AsymmetricUncertainty"
+            }
+          ]
+        },
+        "level": {
+          "$ref": "#/$defs/LocalizationConfidenceLevel"
+        }
+      },
+      "required": [
+        "kind",
+        "center",
+        "radius",
+        "radius_unit",
+        "radius_uncertainty",
+        "level"
+      ],
+      "title": "LocalizationAnnulus",
+      "type": "object"
+    },
+    "LocalizationCircle": {
+      "additionalProperties": false,
+      "description": "A circular region centered on a sky position.",
+      "properties": {
+        "kind": {
+          "const": "circle",
+          "title": "Kind",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/SkyPosition"
+        },
+        "radius": {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        },
+        "radius_unit": {
+          "$ref": "#/$defs/UnitAngularDistance"
+        },
+        "level": {
+          "$ref": "#/$defs/LocalizationConfidenceLevel"
+        },
+        "error_role": {
+          "$ref": "#/$defs/LocalizationErrorRole"
+        }
+      },
+      "required": [
+        "kind",
+        "position",
+        "radius",
+        "radius_unit",
+        "level",
+        "error_role"
+      ],
+      "title": "LocalizationCircle",
+      "type": "object"
+    },
+    "LocalizationConfidenceLevel": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ConfidenceLevel"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The confidence or containment level associated with the region."
+    },
+    "LocalizationEllipse": {
+      "additionalProperties": false,
+      "description": "An elliptical region centered on a sky position.",
+      "properties": {
+        "kind": {
+          "const": "ellipse",
+          "title": "Kind",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/SkyPosition"
+        },
+        "semi_major": {
+          "description": "A semi-major axis greater than 0.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedNumericToken",
+          "type": "object"
+        },
+        "semi_major_unit": {
+          "$ref": "#/$defs/UnitAngularDistance"
+        },
+        "semi_minor": {
+          "description": "A semi-minor axis greater than 0.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedNumericToken",
+          "type": "object"
+        },
+        "semi_minor_unit": {
+          "$ref": "#/$defs/UnitAngularDistance"
+        },
+        "rotation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RotationAngle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The orientation of the semi-major axis."
+        },
+        "error_role": {
+          "$ref": "#/$defs/LocalizationErrorRole"
+        },
+        "level": {
+          "$ref": "#/$defs/LocalizationConfidenceLevel"
+        }
+      },
+      "required": [
+        "kind",
+        "position",
+        "semi_major",
+        "semi_major_unit",
+        "semi_minor",
+        "semi_minor_unit",
+        "rotation",
+        "error_role",
+        "level"
+      ],
+      "title": "LocalizationEllipse",
+      "type": "object"
+    },
+    "LocalizationErrorRole": {
+      "anyOf": [
+        {
+          "enum": [
+            "statistical",
+            "systematic",
+            "combined"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Whether the text describes the uncertainty as statistical, systematic, or including both ('combined'). Null if unstated."
+    },
+    "LocalizationPoint": {
+      "additionalProperties": false,
+      "description": "A single sky coordinate.",
+      "properties": {
+        "kind": {
+          "const": "point",
+          "title": "Kind",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/SkyPosition"
+        }
+      },
+      "required": [
+        "kind",
+        "position"
+      ],
+      "title": "LocalizationPoint",
+      "type": "object"
+    },
+    "LocalizationPolygon": {
+      "additionalProperties": false,
+      "description": "A polygonal region defined by sky-position vertices or corners.",
+      "properties": {
+        "kind": {
+          "const": "polygon",
+          "title": "Kind",
+          "type": "string"
+        },
+        "vertices": {
+          "items": {
+            "$ref": "#/$defs/SkyPosition"
+          },
+          "minItems": 3,
+          "title": "Vertices",
+          "type": "array"
+        },
+        "center": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkyPosition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An explicitly stated center of the region."
+        },
+        "level": {
+          "$ref": "#/$defs/LocalizationConfidenceLevel"
+        }
+      },
+      "required": [
+        "kind",
+        "vertices",
+        "center",
+        "level"
+      ],
+      "title": "LocalizationPolygon",
+      "type": "object"
+    },
+    "LocalizationRectangle": {
+      "additionalProperties": false,
+      "description": "A rectangular region with separate coordinate-axis errors.",
+      "properties": {
+        "kind": {
+          "const": "rectangle",
+          "title": "Kind",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/SkyPosition"
+        },
+        "ra_error": {
+          "$ref": "#/$defs/CoordinateAxisError"
+        },
+        "dec_error": {
+          "$ref": "#/$defs/CoordinateAxisError"
+        },
+        "error_role": {
+          "$ref": "#/$defs/LocalizationErrorRole"
+        },
+        "level": {
+          "$ref": "#/$defs/LocalizationConfidenceLevel"
+        }
+      },
+      "required": [
+        "kind",
+        "position",
+        "ra_error",
+        "dec_error",
+        "error_role",
+        "level"
+      ],
+      "title": "LocalizationRectangle",
+      "type": "object"
+    },
+    "LocalizationRepresentation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LocalizationPoint"
+        },
+        {
+          "$ref": "#/$defs/LocalizationCircle"
+        },
+        {
+          "$ref": "#/$defs/LocalizationRectangle"
+        },
+        {
+          "$ref": "#/$defs/LocalizationEllipse"
+        },
+        {
+          "$ref": "#/$defs/LocalizationPolygon"
+        },
+        {
+          "$ref": "#/$defs/LocalizationAnnulus"
+        },
+        {
+          "$ref": "#/$defs/CircleWithSystematicMixture"
+        },
+        {
+          "$ref": "#/$defs/CircleWithRadialSystematic"
+        },
+        {
+          "$ref": "#/$defs/EllipseWithRadialSystematic"
+        }
+      ]
+    },
+    "MJD": {
+      "additionalProperties": false,
+      "description": "An instant expressed as a Modified Julian Date.",
+      "properties": {
+        "kind": {
+          "const": "mjd",
+          "title": "Kind",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "title": "MJD",
+      "type": "object"
+    },
+    "Month": {
+      "description": "A normalized calendar month.",
+      "enum": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "title": "Month",
+      "type": "integer"
+    },
+    "MonthToken": {
+      "additionalProperties": false,
+      "description": "A calendar month as written in text and normalized to its number.",
+      "properties": {
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "segment_id": {
+          "minimum": 0,
+          "title": "Segment Id",
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/Month"
+        }
+      },
+      "required": [
+        "text",
+        "segment_id",
+        "value"
+      ],
+      "title": "MonthToken",
+      "type": "object"
+    },
+    "NumericToken": {
+      "additionalProperties": false,
+      "description": "One numeric token with an optional leading sign, in decimal or scientific\nnotation, as written in text.",
+      "properties": {
+        "text": {
+          "pattern": "^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+          "title": "Text",
+          "type": "string"
+        },
+        "segment_id": {
+          "minimum": 0,
+          "title": "Segment Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "text",
+        "segment_id"
+      ],
+      "title": "NumericToken",
+      "type": "object"
+    },
+    "Percent": {
+      "additionalProperties": false,
+      "description": "An explicitly stated percentage.",
+      "properties": {
+        "kind": {
+          "const": "percent",
+          "title": "Kind",
+          "type": "string"
+        },
+        "value": {
+          "description": "A percentage greater than 0 and at most 100.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedNumericToken",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "title": "Percent",
+      "type": "object"
+    },
+    "PhotometricSystem": {
+      "additionalProperties": false,
+      "description": "The photometric system of a magnitude.",
+      "properties": {
+        "kind": {
+          "description": "The stated photometric band system.",
+          "enum": [
+            "ab",
+            "vega"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "PhotometricSystem",
+      "type": "object"
+    },
+    "Quantity": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Localization"
+        },
+        {
+          "$ref": "#/$defs/DetectionTime"
+        },
+        {
+          "$ref": "#/$defs/Duration"
+        },
+        {
+          "$ref": "#/$defs/ApparentMagnitude"
+        },
+        {
+          "$ref": "#/$defs/Redshift"
+        },
+        {
+          "$ref": "#/$defs/HEFlux"
+        },
+        {
+          "$ref": "#/$defs/HEFluence"
+        },
+        {
+          "$ref": "#/$defs/RadioFlux"
+        }
+      ]
+    },
+    "RadioFlux": {
+      "additionalProperties": false,
+      "description": "A radio or millimeter flux density measurement or upper limit.",
+      "properties": {
+        "instruments": {
+          "description": "The instruments responsible for this measurement that appear in the supported\ninstrument list. Empty when none can be identified or matched.",
+          "items": {
+            "$ref": "#/$defs/Instrument"
+          },
+          "title": "Instruments",
+          "type": "array"
+        },
+        "type": {
+          "const": "radio_flux",
+          "default": "radio_flux",
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        },
+        "unit": {
+          "$ref": "#/$defs/UnitRadioFlux"
+        },
+        "uncertainty": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uncertainty"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IntegerToken"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Written power-of-ten exponent shared by value and uncertainty."
+        },
+        "kind": {
+          "enum": [
+            "measure",
+            "upper_limit"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "measurement": {
+          "anyOf": [
+            {
+              "enum": [
+                "peak",
+                "integrated"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The stated spatial measurement: image peak or integrated source flux density.",
+          "title": "Measurement"
+        },
+        "frequency": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Frequency"
+            },
+            {
+              "$ref": "#/$defs/FrequencyRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Frequency"
+        },
+        "rms": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImageRMS"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "time": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeRepresentation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "time_role": {
+          "anyOf": [
+            {
+              "enum": [
+                "start",
+                "midpoint"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Time Role"
+        },
+        "confidence_level": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConfidenceLevel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "instruments",
+        "type",
+        "value",
+        "unit",
+        "uncertainty",
+        "scale",
+        "kind",
+        "measurement",
+        "frequency",
+        "rms",
+        "time",
+        "time_role",
+        "confidence_level"
+      ],
+      "title": "RadioFlux",
+      "type": "object"
+    },
+    "Redshift": {
+      "additionalProperties": false,
+      "description": "A reported redshift estimate.",
+      "properties": {
+        "instruments": {
+          "description": "The instruments responsible for this measurement that appear in the supported\ninstrument list. Empty when none can be identified or matched.",
+          "items": {
+            "$ref": "#/$defs/Instrument"
+          },
+          "title": "Instruments",
+          "type": "array"
+        },
+        "type": {
+          "const": "redshift",
+          "default": "redshift",
+          "title": "Type",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        },
+        "uncertainty": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uncertainty"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method": {
+          "anyOf": [
+            {
+              "enum": [
+                "spectroscopic",
+                "photometric"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Describes the method used to estimate the redshift. `spectroscopic` if\nredshift was inferred directly from spectral features, `photometric` if the\nredshift was obtained by photometric analysis. Unset if the estimate method can\nnot be determined unambiguously or is unstated.",
+          "title": "Method"
+        }
+      },
+      "required": [
+        "instruments",
+        "type",
+        "value",
+        "uncertainty",
+        "method"
+      ],
+      "title": "Redshift",
+      "type": "object"
+    },
+    "RelativeTimeOffset": {
+      "additionalProperties": false,
+      "description": "A relative time; absent offset components denote the reference itself.",
+      "properties": {
+        "kind": {
+          "const": "relative",
+          "title": "Kind",
+          "type": "string"
+        },
+        "offset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnsignedNumericToken"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "offset_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnitTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "enum": [
+                "before",
+                "after"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the offset is before or after the reference.",
+          "title": "Direction"
+        },
+        "t0": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CalendarDatetime"
+            },
+            {
+              "$ref": "#/$defs/MJD"
+            },
+            {
+              "$ref": "#/$defs/SecondsOfDay"
+            },
+            {
+              "$ref": "#/$defs/ClockTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "T0"
+        }
+      },
+      "required": [
+        "kind",
+        "offset",
+        "offset_unit",
+        "direction",
+        "t0"
+      ],
+      "title": "RelativeTimeOffset",
+      "type": "object"
+    },
+    "RotationAngle": {
+      "additionalProperties": false,
+      "description": "A rotation relative to the north expressed in decimal degree notation.",
+      "properties": {
+        "angle": {
+          "$ref": "#/$defs/NumericToken"
+        },
+        "zero_direction": {
+          "const": "north",
+          "title": "Zero Direction",
+          "type": "string"
+        },
+        "rotation": {
+          "enum": [
+            "counterclockwise",
+            "clockwise"
+          ],
+          "title": "Rotation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "angle",
+        "zero_direction",
+        "rotation"
+      ],
+      "title": "RotationAngle",
+      "type": "object"
+    },
+    "SecondsOfDay": {
+      "additionalProperties": false,
+      "description": "An instant expressed as seconds since midnight.",
+      "properties": {
+        "kind": {
+          "const": "seconds_of_day",
+          "title": "Kind",
+          "type": "string"
+        },
+        "value": {
+          "description": "Seconds since midnight, greater than or equal to 0 and less than 86400.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedNumericToken",
+          "type": "object"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CalendarDate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tz": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeZone"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "value",
+        "date",
+        "tz"
+      ],
+      "title": "SecondsOfDay",
+      "type": "object"
+    },
+    "SexagesimalCoordinatePair": {
+      "additionalProperties": false,
+      "description": "Right ascension and declination coordinates in sexagesimal notation.",
+      "properties": {
+        "notation": {
+          "const": "sexagesimal",
+          "title": "Notation",
+          "type": "string"
+        },
+        "ra_hour": {
+          "description": "Right ascension hour from 0 through 23.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^\\d+$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedIntegerToken",
+          "type": "object"
+        },
+        "ra_minute": {
+          "description": "Right ascension minute greater than or equal to 0 and less than 60.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedNumericToken",
+          "type": "object"
+        },
+        "ra_second": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnsignedNumericToken"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Right ascension second from 0 inclusive to 60 exclusive; null when omitted."
+        },
+        "dec_degree": {
+          "description": "Signed declination degree from -90 through 90.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^[+-]?\\d+$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "IntegerToken",
+          "type": "object"
+        },
+        "dec_arcminute": {
+          "description": "Declination arcminute greater than or equal to 0 and less than 60.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedNumericToken",
+          "type": "object"
+        },
+        "dec_arcsecond": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnsignedNumericToken"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Declination arcsecond from 0 inclusive to 60 exclusive; null when omitted."
+        }
+      },
+      "required": [
+        "notation",
+        "ra_hour",
+        "ra_minute",
+        "ra_second",
+        "dec_degree",
+        "dec_arcminute",
+        "dec_arcsecond"
+      ],
+      "title": "SexagesimalCoordinatePair",
+      "type": "object"
+    },
+    "SigmaLevel": {
+      "additionalProperties": false,
+      "description": "An explicitly stated sigma level or lower bound on that level.",
+      "properties": {
+        "kind": {
+          "const": "sigma",
+          "title": "Kind",
+          "type": "string"
+        },
+        "value": {
+          "description": "A positive sigma level or the stated lower bound on that level. Represented by\nan unsigned numeric token or a lowercase spelled-out number (e.g. 'three').",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnsignedNumericToken"
+            },
+            {
+              "enum": [
+                "one",
+                "two",
+                "three",
+                "four",
+                "five"
+              ],
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "title": "SigmaLevel",
+      "type": "object"
+    },
+    "SigmaValue": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        },
+        {
+          "enum": [
+            "one",
+            "two",
+            "three",
+            "four",
+            "five"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "SkyPosition": {
+      "additionalProperties": false,
+      "description": "All written representations of one equatorial position.",
+      "properties": {
+        "representations": {
+          "description": "Equivalent representations of the same sky coordinate.",
+          "items": {
+            "$ref": "#/$defs/CoordinatePair"
+          },
+          "minItems": 1,
+          "title": "Representations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "representations"
+      ],
+      "title": "SkyPosition",
+      "type": "object"
+    },
+    "SymmetricUncertainty": {
+      "additionalProperties": false,
+      "description": "An uncertainty with equal upper and lower magnitudes.",
+      "properties": {
+        "kind": {
+          "const": "symmetric",
+          "title": "Kind",
+          "type": "string"
+        },
+        "magnitude": {
+          "$ref": "#/$defs/UnsignedNumericToken"
+        }
+      },
+      "required": [
+        "kind",
+        "magnitude"
+      ],
+      "title": "SymmetricUncertainty",
+      "type": "object"
+    },
+    "SystematicMixtureComponent": {
+      "additionalProperties": false,
+      "description": "One Gaussian component of a systematic-error mixture.",
+      "properties": {
+        "systematic_error": {
+          "description": "The component's radial systematic uncertainty.",
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+              "title": "Text",
+              "type": "string"
+            },
+            "segment_id": {
+              "minimum": 0,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "text",
+            "segment_id"
+          ],
+          "title": "UnsignedNumericToken",
+          "type": "object"
+        },
+        "weight": {
+          "description": "The mixture component's percentage weight.",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "percent",
+              "title": "Kind",
+              "type": "string"
+            },
+            "value": {
+              "description": "A percentage greater than 0 and at most 100.",
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+                  "title": "Text",
+                  "type": "string"
+                },
+                "segment_id": {
+                  "minimum": 0,
+                  "title": "Segment Id",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "text",
+                "segment_id"
+              ],
+              "title": "UnsignedNumericToken",
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "title": "Percent",
+          "type": "object"
+        },
+        "systematic_unit": {
+          "$ref": "#/$defs/UnitAngularDistance"
+        }
+      },
+      "required": [
+        "systematic_error",
+        "weight",
+        "systematic_unit"
+      ],
+      "title": "SystematicMixtureComponent",
+      "type": "object"
+    },
+    "TimeInterval": {
+      "additionalProperties": false,
+      "description": "The time interval associated with a flux or fluence measurement.",
+      "properties": {
+        "start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeRepresentation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TimeRepresentation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnsignedNumericToken"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UnitTime"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "duration",
+        "duration_unit"
+      ],
+      "title": "TimeInterval",
+      "type": "object"
+    },
+    "TimeRepresentation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MJD"
+        },
+        {
+          "$ref": "#/$defs/CalendarDatetime"
+        },
+        {
+          "$ref": "#/$defs/SecondsOfDay"
+        },
+        {
+          "$ref": "#/$defs/CalendarDate"
+        },
+        {
+          "$ref": "#/$defs/ClockTime"
+        },
+        {
+          "$ref": "#/$defs/RelativeTimeOffset"
+        }
+      ]
+    },
+    "TimeZone": {
+      "additionalProperties": false,
+      "description": "A time-zone designation as written in text.",
+      "properties": {
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "segment_id": {
+          "minimum": 0,
+          "title": "Segment Id",
+          "type": "integer"
+        },
+        "is_ut": {
+          "description": "Whether the designation represents UT or UTC.",
+          "title": "Is Ut",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text",
+        "segment_id",
+        "is_ut"
+      ],
+      "title": "TimeZone",
+      "type": "object"
+    },
+    "Uncertainty": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SymmetricUncertainty"
+        },
+        {
+          "$ref": "#/$defs/AsymmetricUncertainty"
+        }
+      ]
+    },
+    "UnitAngle": {
+      "enum": [
+        "degree",
+        "arcminute",
+        "arcsecond",
+        "sexagesimal_hour",
+        "sexagesimal_minute",
+        "sexagesimal_second"
+      ],
+      "title": "UnitAngle",
+      "type": "string"
+    },
+    "UnitAngularDistance": {
+      "anyOf": [
+        {
+          "const": "degree",
+          "type": "string"
+        },
+        {
+          "const": "arcsecond",
+          "type": "string"
+        },
+        {
+          "const": "arcminute",
+          "type": "string"
+        }
+      ]
+    },
+    "UnitEnergy": {
+      "enum": [
+        "kiloelectronvolt",
+        "megaelectronvolt",
+        "gigaelectronvolt",
+        "teraelectronvolt"
+      ],
+      "title": "UnitEnergy",
+      "type": "string"
+    },
+    "UnitFlux": {
+      "enum": [
+        "ph/cm2/s",
+        "erg/cm2/s",
+        "millicrab"
+      ],
+      "title": "UnitFlux",
+      "type": "string"
+    },
+    "UnitFrequency": {
+      "enum": [
+        "hertz",
+        "kilohertz",
+        "megahertz",
+        "gigahertz"
+      ],
+      "title": "UnitFrequency",
+      "type": "string"
+    },
+    "UnitRadioFlux": {
+      "enum": [
+        "Jy",
+        "mJy",
+        "uJy",
+        "Jy/beam",
+        "mJy/beam",
+        "uJy/beam"
+      ],
+      "title": "UnitRadioFlux",
+      "type": "string"
+    },
+    "UnitTime": {
+      "enum": [
+        "millisecond",
+        "second",
+        "kilosecond",
+        "minute",
+        "hour",
+        "day",
+        "month",
+        "year"
+      ],
+      "title": "UnitTime",
+      "type": "string"
+    },
+    "UnsignedIntegerToken": {
+      "additionalProperties": false,
+      "description": "One unsigned integer numeric token, as written in text.",
+      "properties": {
+        "text": {
+          "pattern": "^\\d+$",
+          "title": "Text",
+          "type": "string"
+        },
+        "segment_id": {
+          "minimum": 0,
+          "title": "Segment Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "text",
+        "segment_id"
+      ],
+      "title": "UnsignedIntegerToken",
+      "type": "object"
+    },
+    "UnsignedNumericToken": {
+      "additionalProperties": false,
+      "description": "One unsigned numeric token in decimal or scientific notation, as written in\ntext.",
+      "properties": {
+        "text": {
+          "pattern": "^(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$",
+          "title": "Text",
+          "type": "string"
+        },
+        "segment_id": {
+          "minimum": 0,
+          "title": "Segment Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "text",
+        "segment_id"
+      ],
+      "title": "UnsignedNumericToken",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "quantities": {
+      "items": {
+        "$ref": "#/$defs/Quantity"
+      },
+      "title": "Quantities",
+      "type": "array"
+    }
+  },
+  "required": [
+    "quantities"
+  ],
+  "title": "_Quantities",
+  "type": "object",
+  "additionalProperties": false
+}

@@ -27,6 +27,8 @@ def meta():
             parameters={"provider": {"order": ["example"], "optional": None}},
         ),
         usage=TokenUsage(input=10, output=0),
+        version="test",
+        version_parser="test",
     )
 
 

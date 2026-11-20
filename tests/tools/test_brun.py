@@ -227,6 +227,8 @@ def test_annotate_lines_preserves_metadata_on_expected_failure(minibench1, error
             settings=RequestSettings(api="responses", model="test", parameters={}),
             usage=None,
             error=ErrorInfo(phase="request", type=type(error).__name__, message=str(error)),
+            version="test",
+            version_parser="test",
         )
         for attempt in range(2)
     ]
@@ -363,6 +365,8 @@ def test_extract_quantities_excludes_saved_line_metadata(minibench1):
         url="https://example.invalid",
         settings=RequestSettings(api="responses", model="test", parameters={}),
         usage=None,
+        version="test",
+        version_parser="test",
     )
     quantity_call = earlier_call.model_copy(update={"stage": "quantities"})
     line_output = lines_module.LinesOutput(
@@ -399,6 +403,8 @@ def test_extract_quantities_includes_line_metadata_from_current_run(minibench1):
         url="https://example.invalid",
         settings=RequestSettings(api="responses", model="test", parameters={}),
         usage=None,
+        version="test",
+        version_parser="test",
     )
     quantity_call = line_call.model_copy(update={"stage": "quantities"})
     parser = Mock(spec=Parser)
@@ -442,6 +448,8 @@ def test_extract_quantities_preserves_metadata_on_expected_failure(minibench1, e
             settings=RequestSettings(api="responses", model="test", parameters={}),
             usage=None,
             error=ErrorInfo(phase="request", type=type(error).__name__, message=str(error)),
+            version="test",
+            version_parser="test",
         )
         for attempt in range(2)
     ]
@@ -572,6 +580,8 @@ def test_extract_claims_propagates_upstream_failure(minibench1, supplied, failed
                 if stage == failed_stage
                 else None
             ),
+            version="test",
+            version_parser="test",
         )
         for stage in (["lines"] if failed_stage == "lines" else ["lines", "quantities"])
     ]
@@ -630,6 +640,8 @@ def test_extract_claims_excludes_saved_quantity_metadata(minibench1):
         url="https://example.invalid",
         settings=RequestSettings(api="responses", model="test", parameters={}),
         usage=None,
+        version="test",
+        version_parser="test",
     )
     claim_call = earlier_call.model_copy(update={"stage": "claims"})
     saved = saved_quantities(circular)
@@ -658,6 +670,8 @@ def test_extract_claims_includes_upstream_metadata_from_current_run(minibench1):
         url="https://example.invalid",
         settings=RequestSettings(api="responses", model="test", parameters={}),
         usage=None,
+        version="test",
+        version_parser="test",
     )
     quantity_call = line_call.model_copy(update={"stage": "quantities"})
     claim_call = line_call.model_copy(update={"stage": "claims"})
@@ -710,6 +724,8 @@ def test_extract_claims_preserves_metadata_on_expected_failure(minibench1, error
                 type=type(error).__name__,
                 message=str(error),
             ),
+            version="test",
+            version_parser="test",
         )
         for attempt in range(2)
     ]

@@ -3,6 +3,7 @@
 from datetime import datetime
 from datetime import UTC
 from decimal import Decimal
+import json
 import traceback
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -12,6 +13,7 @@ from _reported_samples import event_time
 from _reported_samples import magnitude
 import pytest
 
+from gcn_circular_parser import __version__, __version_parser__
 from gcn_circular_parser import circulars
 from gcn_circular_parser import claims
 from gcn_circular_parser import llm
@@ -63,6 +65,8 @@ def test_callback_error_stops_attempts(configuration_json, monkeypatch, success)
                 url=client.url,
                 settings=settings,
                 usage=None,
+                version="test",
+                version_parser="test",
             )
         )
         if not success:
@@ -115,6 +119,8 @@ def test_model_output_error_uses_configured_fallback(configuration_json, monkeyp
                 url=client.url,
                 settings=settings,
                 usage=None,
+                version="test",
+                version_parser="test",
             )
         )
         if not success:
@@ -185,6 +191,8 @@ def test_exhausted_attempts_preserve_every_error_in_traceback(configuration_json
                 url=client.url,
                 settings=settings,
                 usage=None,
+                version="test",
+                version_parser="test",
             )
         )
         raise errors[operation.call_count - 1]
@@ -242,6 +250,8 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
                 url=client.url,
                 settings=settings,
                 usage=None,
+                version="test",
+                version_parser="test",
             )
         )
         if not success:
@@ -326,6 +336,8 @@ def test_failed_annotation_prevents_quantity_extraction(configuration_json, monk
                 url=client.url,
                 settings=settings,
                 usage=None,
+                version="test",
+                version_parser="test",
             )
         )
         raise llm.ModelOutputError("Line annotation failed")
@@ -595,6 +607,8 @@ def test_claim_retries_reuse_inputs_computed_once(claims_pipeline, supply_segmen
                 url=client.url,
                 settings=settings,
                 usage=None,
+                version="test",
+                version_parser="test",
             )
         )
         if not success:
@@ -641,6 +655,8 @@ def test_claim_callbacks_cover_executed_stages_and_retries(claims_pipeline, supp
                 url=client.url,
                 settings=settings,
                 usage=None,
+                version="test",
+                version_parser="test",
             )
             expected.append(summary)
             on_call(summary)
@@ -688,6 +704,14 @@ def test_annotation_does_not_require_quantity_configuration(configuration_json, 
     annotate.assert_called_once()
 
 
+def test_parse_stamps_product_versions(claims_pipeline):
+    parser, circular, _ = claims_pipeline
+    product = json.loads(parser.parse(circular).to_json())
+
+    assert product["version"] == __version__
+    assert product["version_parser"] == __version_parser__
+
+
 def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     """Parsing runs each stage and returns normalized upper limits."""
     parser, circular, stages = claims_pipeline
@@ -696,37 +720,13 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     stages.claims.return_value = [
         claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), propositions=[], quantities=[quantity])
     ]
-    callback = Mock()
-    for operation in (stages.annotate, stages.quantities, stages.claims):
-
-        def invoke(*args, client, settings, on_call, operation=operation):
-            on_call(
-                llm.Meta(
-                    stage=(
-                        "lines"
-                        if operation is stages.annotate
-                        else "quantities" if operation is stages.quantities else "claims"
-                    ),
-                    success=True,
-                    elapsed_seconds=0.1,
-                    response_id=None,
-                    url=client.url,
-                    settings=settings,
-                    usage=None,
-                )
-            )
-            return operation.return_value
-
-        operation.side_effect = invoke
-
-    parsed = parser.parse(circular, on_call=callback)
+    parsed = parser.parse(circular)
     assert isinstance(parsed, Parsed)
     (result,) = parsed.view
     assert parsed.subject("s.burst").magnitudes == list(result.quantities)
 
     for operation in (stages.annotate, stages.segment, stages.quantities, stages.claims):
         operation.assert_called_once()
-    assert callback.call_count == 3
     assert isinstance(result, claims.Claim[normalized.Quantity])
     assert isinstance(result.quantities[0], normalized.UpperLimit)
     assert result.quantities[0] == normalized.normalize(quantity, segments=stages.segment.return_value)
@@ -778,6 +778,8 @@ def test_parse_omits_tables_and_prunes_claims(monkeypatch):
                 url="https://example.invalid",
                 settings=settings,
                 usage=None,
+                version="test",
+                version_parser="test",
             )
         )
         return []
@@ -793,6 +795,8 @@ def test_parse_omits_tables_and_prunes_claims(monkeypatch):
                 url="https://example.invalid",
                 settings=settings,
                 usage=None,
+                version="test",
+                version_parser="test",
             )
         )
         return result
