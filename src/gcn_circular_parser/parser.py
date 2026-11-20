@@ -1,4 +1,4 @@
-"""Configured parsing with independent attempts for each stage."""
+"""Parser pipeline and parsed output interface."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -10,27 +10,35 @@ from typing import Callable, Self
 from pydantic import BaseModel
 from pydantic import ConfigDict
 
-from . import circulars
 from . import claims
-from . import llm
 from . import normalized
 from . import reported
-from . import segmenter
 from ._repr import model_repr
 from ._repr import parsed_rich_repr
+from .circulars import annotate_lines_decisions
+from .circulars import annotate_lines_responses
+from .circulars import Circular
+from .circulars import extract_claims
+from .circulars import extract_quantities
 from .classifications import is_classification_subtype
 from .classifications import SciClass
 from .config import Configuration
 from .config import get_api_key
 from .config import RequestSettings
 from .instruments import Instrument
+from .llm import Client
+from .llm import Meta
+from .llm import retry
 from .normalized import UpperLimit
+from .segmenter import AnnotatedLine
+from .segmenter import Segment
+from .segmenter import segment_lines
 
 
 def _run[T](
     operations: dict[str, Callable[..., T]],
     attempts: list[RequestSettings],
-    on_call: Callable[[llm.Meta], None] | None,
+    on_call: Callable[[Meta], None] | None,
     *,
     configuration: Configuration,
     api_key: str,
@@ -40,10 +48,10 @@ def _run[T](
         raise ValueError("At least one attempt is required")
 
     def invoke(*, settings: RequestSettings, on_call):
-        client = llm.Client(str(configuration.api_urls[settings.api]), api_key)
+        client = Client(str(configuration.api_urls[settings.api]), api_key)
         return operations[settings.api](client=client, settings=settings, on_call=on_call)
 
-    return llm.retry(invoke, retry_settings=attempts[1:])(
+    return retry(invoke, retry_settings=attempts[1:])(
         settings=attempts[0],
         on_call=on_call,
     )
@@ -71,13 +79,13 @@ class _ParsedJSON(BaseModel):
 # the curious user can, and should, still compare .view or .context.
 @dataclass(frozen=True, eq=False, init=False)
 class Parsed:
-    """An interface to a parsed circular content, with methods for extracting
-    quantities and for navigating between different astrophysical subjects or
-    event.
+    """An immutable view of claims parsed from a circular.
+
+    Read quantities from the current selection or navigate to related subjects.
 
     Attributes:
         view: Claims in the current selection.
-        context: The full circular context.
+        context: Claims available for navigation.
 
     Examples:
         Extract all X-ray and gamma fluxes, if any, from a parsed circular:
@@ -260,7 +268,7 @@ class Parsed:
         return replace(self, view=[claim for claim in self.view if any(map(matches, claim.propositions))])
 
     def _select_subjects(self, identifiers: set[str]) -> Self:
-        """Select claims for a specific subject, identified by its id or alias."""
+        """Select claims in the current view by subject ID."""
         return replace(self, view=[claim for claim in self.view if claim.subject.id in identifiers])
 
     def subject(self, identifier: str) -> Self:
@@ -375,7 +383,11 @@ class Parser:
     Attributes:
         configuration: Connection and ordered settings for each stage.
             Defaults to the bundled configuration.
-        api_key: Credential used for all model calls; defaults to LLM_API_KEY.
+        api_key: API key for all model calls. If omitted or blank, read the
+            key from `LLM_API_KEY`.
+
+    Raises:
+        config.MissingAPIKeyError: No API key is available.
     """
 
     configuration: Configuration = field(default_factory=Configuration.default)
@@ -387,9 +399,9 @@ class Parser:
 
     def _annotate_lines(
         self,
-        circular: circulars.Circular,
-        on_call: Callable[[llm.Meta], None] | None = None,
-    ) -> list[segmenter.AnnotatedLine]:
+        circular: Circular,
+        on_call: Callable[[Meta], None] | None = None,
+    ) -> list[AnnotatedLine]:
         """Annotate body lines, trying the configured settings in order.
 
         Args:
@@ -405,8 +417,8 @@ class Parser:
         if self.configuration.lines is None:
             raise ValueError("Line annotation is not configured.")
         operations = {
-            "responses": partial(circulars.annotate_lines_responses, circular),
-            "decisions": partial(circulars.annotate_lines_decisions, circular),
+            "responses": partial(annotate_lines_responses, circular),
+            "decisions": partial(annotate_lines_decisions, circular),
         }
         return _run(
             operations,
@@ -418,10 +430,10 @@ class Parser:
 
     def _extract_quantities(
         self,
-        circular: circulars.Circular,
+        circular: Circular,
         *,
-        segments: list[segmenter.Segment] | None = None,
-        on_call: Callable[[llm.Meta], None] | None = None,
+        segments: list[Segment] | None = None,
+        on_call: Callable[[Meta], None] | None = None,
     ) -> list[reported.Quantity]:
         """Extract quantities, computing segments only when not supplied.
 
@@ -445,9 +457,9 @@ class Parser:
             raise ValueError("Quantity extraction is not configured.")
         if segments is None:
             lines = self._annotate_lines(circular, on_call)
-            segments = segmenter.segment_lines(circular.body, lines)
+            segments = segment_lines(circular.body, lines)
         operation = partial(
-            circulars.extract_quantities,
+            extract_quantities,
             circular,
             segments,
         )
@@ -461,11 +473,11 @@ class Parser:
 
     def _extract_claims(
         self,
-        circular: circulars.Circular,
+        circular: Circular,
         *,
-        segments: list[segmenter.Segment] | None = None,
+        segments: list[Segment] | None = None,
         quantities: list[reported.Quantity] | None = None,
-        on_call: Callable[[llm.Meta], None] | None = None,
+        on_call: Callable[[Meta], None] | None = None,
     ) -> list[claims.Claim[reported.Quantity]]:
         """Extract claims, computing segments and quantities when omitted.
 
@@ -491,7 +503,7 @@ class Parser:
             raise ValueError("Quantity extraction is not configured.")
         if segments is None:
             lines = self._annotate_lines(circular, on_call)
-            segments = segmenter.segment_lines(circular.body, lines)
+            segments = segment_lines(circular.body, lines)
         if quantities is None:
             quantities = self._extract_quantities(
                 circular,
@@ -499,7 +511,7 @@ class Parser:
                 on_call=on_call,
             )
         operation = partial(
-            circulars.extract_claims,
+            extract_claims,
             circular,
             segments,
             quantities,
@@ -514,9 +526,9 @@ class Parser:
 
     def parse(
         self,
-        circular: circulars.Circular,
+        circular: Circular,
         *,
-        on_call: Callable[[llm.Meta], None] | None = None,
+        on_call: Callable[[Meta], None] | None = None,
     ) -> Parsed:
         """Parse a circular into claims with normalized quantities.
 
@@ -529,11 +541,13 @@ class Parser:
                 attempt. If it raises, parsing stops and the exception propagates.
 
         Returns:
-            Parsed claims containing normalized quantities.
+            A `Parsed` view of the claims and their normalized quantities.
 
         Raises:
             ValueError: A required stage has no configured attempts, or a
                 quantity has an invalid value or references an unknown segment.
+            OverflowError: The publication timestamp is outside the range of
+                `datetime`.
             llm.ModelOutputError: A model response cannot be used.
             openai.APIError: A model API request fails.
             segmenter.SegmenterError: Annotations differ from the circular body
@@ -544,7 +558,7 @@ class Parser:
         if self.configuration.quantities is None:
             raise ValueError("Quantity extraction is not configured.")
         lines = self._annotate_lines(circular, on_call)
-        segments = segmenter.segment_lines(circular.body, lines)
+        segments = segment_lines(circular.body, lines)
         extracted = self._extract_claims(
             circular,
             segments=segments,

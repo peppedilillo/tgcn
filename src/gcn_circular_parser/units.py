@@ -1,3 +1,5 @@
+"""Units of measures and their conversion."""
+
 from decimal import Decimal
 from enum import StrEnum
 from typing import Literal

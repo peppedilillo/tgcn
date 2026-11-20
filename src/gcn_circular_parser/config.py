@@ -1,4 +1,4 @@
-"""Parser configuration and explicit credential lookup."""
+"""Parser configuration and credentials."""
 
 from importlib.resources import files
 import os
@@ -13,6 +13,7 @@ from pydantic import JsonValue
 from pydantic import model_validator
 
 type Api = Literal["responses", "decisions"]
+"""APIs supported by the parser."""
 
 
 class MissingAPIKeyError(ValueError):
@@ -20,32 +21,53 @@ class MissingAPIKeyError(ValueError):
 
 
 class RequestSettings(BaseModel):
-    """Model definition, API selection and extra provider parameters for one LLM call
-    attempt."""
+    """Settings for one attempt to call a model."""
 
     model_config = ConfigDict(extra="forbid")
 
     api: Api
+    """API to use for this attempt."""
+
     model: str = Field(min_length=1, pattern=r"\S")
+    """Model identifier accepted by the provider."""
+
     parameters: dict[str, JsonValue]
+    """Extra request parameters for the provider."""
 
 
 class Configuration(BaseModel):
-    """A `Configuration` defining the parser pipeline settings for each extraction
-    stages, and the LLM provider connection.
+    """Provider connections and model settings for parsing circulars.
+
+    The parser tries each stage's settings in order. Use `None` for an
+    unconfigured stage.
     """
 
     model_config = ConfigDict(extra="forbid")
+
     api_urls: dict[Api, HttpUrl]
+    """Provider URLs keyed by API. Use the API root for Responses and the full
+    endpoint URL for Decisions.
+    """
+
     lines: list[RequestSettings] | None = Field(default=None, min_length=1)
+    """Attempts for annotating the circular's body lines."""
+
     quantities: list[RequestSettings] | None = Field(default=None, min_length=1)
+    """Attempts for extracting quantities."""
+
     claims: list[RequestSettings] | None = Field(default=None, min_length=1)
+    """Attempts for extracting claims."""
 
     @classmethod
     def default(cls) -> Self:
-        """Load a fresh copy of the default configuration. The default configuration
-        was tuned for high precision and recall, and uses strong (and expensive)
-        models."""
+        """Load the default configuration.
+
+        The defaults were tuned for high precision and recall and use models
+        that can be expensive to run.
+
+        Returns:
+            A fresh configuration instance.
+        """
         return cls.model_validate_json(files(__package__).joinpath("config_default.json").read_bytes())
 
     @classmethod
@@ -60,14 +82,15 @@ class Configuration(BaseModel):
 
         Raises:
             OSError: The file cannot be read.
-            ValueError: The file is not a valid configuration.
+            pydantic.ValidationError: The file contains malformed JSON or
+                invalid settings.
         """
 
         return cls.model_validate_json(Path(path).read_bytes())
 
     @model_validator(mode="after")
     def _validate_api(self) -> Self:
-        """Check API routing before starting any model calls."""
+        """Check the API and provider URL for each configured attempt."""
         for stage in ("lines", "quantities", "claims"):
             for attempt in getattr(self, stage) or []:
                 if attempt.api == "decisions" and stage != "lines":
@@ -78,7 +101,14 @@ class Configuration(BaseModel):
 
 
 def get_api_key() -> str:
-    """Read the API key from LLM_API_KEY, with a setup hint if missing."""
+    """Read the API key from `LLM_API_KEY`.
+
+    Returns:
+        The API key with surrounding whitespace removed.
+
+    Raises:
+        MissingAPIKeyError: `LLM_API_KEY` is unset or blank.
+    """
     value = os.getenv("LLM_API_KEY", "").strip()
     if not value:
         raise MissingAPIKeyError(

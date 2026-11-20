@@ -16,8 +16,8 @@ from gcn_circular_parser import circulars
 from gcn_circular_parser import claims
 from gcn_circular_parser import llm
 from gcn_circular_parser import normalized
+from gcn_circular_parser import parser as parser_module
 from gcn_circular_parser import reported
-from gcn_circular_parser import segmenter
 from gcn_circular_parser.config import Configuration
 from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser.instruments import Instrument
@@ -70,7 +70,7 @@ def test_callback_error_stops_attempts(configuration_json, monkeypatch, success)
         return [AnnotatedLine(id=0, value=circular.body, kind="other")]
 
     operation = Mock(side_effect=annotate)
-    monkeypatch.setattr(circulars, "annotate_lines_responses", operation)
+    monkeypatch.setattr(parser_module, "annotate_lines_responses", operation)
     error = RuntimeError("Could not report call")
     callback = Mock(side_effect=error)
 
@@ -100,7 +100,7 @@ def test_model_output_error_uses_configured_fallback(configuration_json, monkeyp
     )
     lines = [AnnotatedLine(id=0, value=circular.body, kind="other")]
     annotate = Mock(return_value=lines)
-    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
+    monkeypatch.setattr(parser_module, "annotate_lines_responses", annotate)
     summaries = []
     result = lines if stage == "lines" else []
 
@@ -124,7 +124,7 @@ def test_model_output_error_uses_configured_fallback(configuration_json, monkeyp
     operation = Mock(side_effect=attempt)
     method_name = "_annotate_lines" if stage == "lines" else "_extract_quantities"
     operation_name = "annotate_lines_responses" if stage == "lines" else "extract_quantities"
-    monkeypatch.setattr(circulars, operation_name, operation)
+    monkeypatch.setattr(parser_module, operation_name, operation)
 
     assert getattr(parser, method_name)(circular, on_call=summaries.append) is result
 
@@ -165,7 +165,7 @@ def test_exhausted_attempts_preserve_every_error_in_traceback(configuration_json
         body="Some text.",
     )
     monkeypatch.setattr(
-        circulars,
+        parser_module,
         "annotate_lines_responses",
         Mock(
             return_value=[
@@ -192,7 +192,7 @@ def test_exhausted_attempts_preserve_every_error_in_traceback(configuration_json
     operation = Mock(side_effect=fail)
     method_name = "_annotate_lines" if stage == "lines" else "_extract_quantities"
     operation_name = "annotate_lines_responses" if stage == "lines" else "extract_quantities"
-    monkeypatch.setattr(circulars, operation_name, operation)
+    monkeypatch.setattr(parser_module, operation_name, operation)
 
     with pytest.raises(llm.ModelOutputError) as caught:
         getattr(parser, method_name)(circular)
@@ -225,7 +225,7 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
         body="Some text.",
     )
     lines = [AnnotatedLine(id=0, value=circular.body, kind="other")]
-    monkeypatch.setattr(circulars, "annotate_lines_responses", Mock(return_value=lines))
+    monkeypatch.setattr(parser_module, "annotate_lines_responses", Mock(return_value=lines))
     result = lines if stage == "lines" else []
     summaries = []
 
@@ -251,7 +251,7 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
     operation = Mock(side_effect=attempt)
     method_name = "_annotate_lines" if stage == "lines" else "_extract_quantities"
     operation_name = "annotate_lines_responses" if stage == "lines" else "extract_quantities"
-    monkeypatch.setattr(circulars, operation_name, operation)
+    monkeypatch.setattr(parser_module, operation_name, operation)
 
     assert getattr(parser, method_name)(circular, on_call=summaries.append) is result
 
@@ -277,7 +277,7 @@ def test_error_before_call_does_not_attempt_repair(configuration_json, monkeypat
         body="Some text.",
     )
     monkeypatch.setattr(
-        circulars,
+        parser_module,
         "annotate_lines_responses",
         Mock(
             return_value=[
@@ -289,7 +289,7 @@ def test_error_before_call_does_not_attempt_repair(configuration_json, monkeypat
     operation = Mock(side_effect=error)
     method_name = "_annotate_lines" if stage == "lines" else "_extract_quantities"
     operation_name = "annotate_lines_responses" if stage == "lines" else "extract_quantities"
-    monkeypatch.setattr(circulars, operation_name, operation)
+    monkeypatch.setattr(parser_module, operation_name, operation)
     on_call = Mock()
 
     with pytest.raises(ValueError) as caught:
@@ -332,8 +332,8 @@ def test_failed_annotation_prevents_quantity_extraction(configuration_json, monk
 
     annotate = Mock(side_effect=fail_annotation)
     extract = Mock()
-    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
-    monkeypatch.setattr(circulars, "extract_quantities", extract)
+    monkeypatch.setattr(parser_module, "annotate_lines_responses", annotate)
+    monkeypatch.setattr(parser_module, "extract_quantities", extract)
 
     with pytest.raises(llm.ModelOutputError, match="Line annotation failed"):
         parser._extract_quantities(circular)
@@ -364,9 +364,9 @@ def test_supplied_segments_skip_annotation_and_segmentation(configuration_json, 
     annotate = Mock(side_effect=AssertionError("Annotation must be skipped"))
     segment = Mock(side_effect=AssertionError("Segmentation must be skipped"))
     extract = Mock(return_value=[])
-    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
-    monkeypatch.setattr(segmenter, "segment_lines", segment)
-    monkeypatch.setattr(circulars, "extract_quantities", extract)
+    monkeypatch.setattr(parser_module, "annotate_lines_responses", annotate)
+    monkeypatch.setattr(parser_module, "segment_lines", segment)
+    monkeypatch.setattr(parser_module, "extract_quantities", extract)
 
     assert parser._extract_quantities(circular, segments=segments) is extract.return_value
 
@@ -470,10 +470,10 @@ def test_missing_stage_fails_before_any_calls(
     extract = Mock(side_effect=AssertionError("No extraction should start"))
     extract_claims = Mock(side_effect=AssertionError("No claims extraction should start"))
     segment = Mock(side_effect=AssertionError("No segmentation should start"))
-    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
-    monkeypatch.setattr(circulars, "extract_quantities", extract)
-    monkeypatch.setattr(circulars, "extract_claims", extract_claims)
-    monkeypatch.setattr(segmenter, "segment_lines", segment)
+    monkeypatch.setattr(parser_module, "annotate_lines_responses", annotate)
+    monkeypatch.setattr(parser_module, "extract_quantities", extract)
+    monkeypatch.setattr(parser_module, "extract_claims", extract_claims)
+    monkeypatch.setattr(parser_module, "segment_lines", segment)
     on_call = Mock()
 
     with pytest.raises(ValueError, match=message):
@@ -511,10 +511,10 @@ def claims_pipeline(monkeypatch):
         quantities=Mock(return_value=[magnitude(0)]),
         claims=Mock(return_value=[]),
     )
-    monkeypatch.setattr(circulars, "annotate_lines_responses", stages.annotate)
-    monkeypatch.setattr(segmenter, "segment_lines", stages.segment)
-    monkeypatch.setattr(circulars, "extract_quantities", stages.quantities)
-    monkeypatch.setattr(circulars, "extract_claims", stages.claims)
+    monkeypatch.setattr(parser_module, "annotate_lines_responses", stages.annotate)
+    monkeypatch.setattr(parser_module, "segment_lines", stages.segment)
+    monkeypatch.setattr(parser_module, "extract_quantities", stages.quantities)
+    monkeypatch.setattr(parser_module, "extract_claims", stages.claims)
     return parser, circular, stages
 
 
@@ -682,7 +682,7 @@ def test_annotation_does_not_require_quantity_configuration(configuration_json, 
     )
     lines = [AnnotatedLine(id=0, value=circular.body, kind="other")]
     annotate = Mock(return_value=lines)
-    monkeypatch.setattr(circulars, "annotate_lines_responses", annotate)
+    monkeypatch.setattr(parser_module, "annotate_lines_responses", annotate)
 
     assert parser._annotate_lines(circular) is lines
     annotate.assert_called_once()
@@ -763,8 +763,8 @@ def test_parse_omits_tables_and_prunes_claims(monkeypatch):
     prose = Segment(reference=(0, 0), id=7, value="See GCN 123.", kind="other")
     pruned = claims.Claim[str](subject=claims.Subject(id="s.pruned"), propositions=[], quantities=[])
     root = claims.Claim[str](subject=claims.Subject(id="s.root", citations=[123]), propositions=[], quantities=[])
-    monkeypatch.setattr(circulars, "annotate_lines_responses", lambda *args, **kwargs: [])
-    monkeypatch.setattr(segmenter, "segment_lines", lambda body, lines: [table, prose])
+    monkeypatch.setattr(parser_module, "annotate_lines_responses", lambda *args, **kwargs: [])
+    monkeypatch.setattr(parser_module, "segment_lines", lambda body, lines: [table, prose])
     summaries = []
 
     def extract_quantities(segments, *, settings, on_call, **kwargs):

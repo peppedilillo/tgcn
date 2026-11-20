@@ -1,3 +1,5 @@
+"""Routines for model calls, and response processing and validation."""
+
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -17,10 +19,19 @@ from pydantic import model_validator
 from pydantic import StrictInt
 from pydantic import ValidationError
 
-from . import claims
-from . import prompts
 from . import reported
+from .claims import as_graph
+from .claims import Claim
+from .claims import connected_subject_ids
 from .config import RequestSettings
+from .prompts import ANNOTATE_LINES_PROMPT
+from .prompts import CLAIMS_PROMPT
+from .prompts import LINE_BLANK_QUESTION
+from .prompts import LINE_BLANK_RULES
+from .prompts import LINE_EXAMPLES
+from .prompts import LINE_QUESTION
+from .prompts import LINE_RULES
+from .prompts import QUANTITIES_PROMPT
 from .segmenter import AnnotatedLine
 from .segmenter import Line
 from .segmenter import LineKind
@@ -30,60 +41,105 @@ logger = logging.getLogger(__name__)
 
 
 class ModelOutputError(ValueError):
-    """The model response cannot be used as the operation's result."""
+    """The model response is invalid."""
 
 
 class TokenUsage(BaseModel):
-    """Provider-neutral token usage for one API call."""
+    """Token counts for one API call.
+
+    Unknown counts are `None`.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     input: int | None = None
+    """Total input tokens."""
+
     output: int | None = None
+    """Total output tokens."""
+
     cached_input: int | None = None
+    """Input tokens read from the cache."""
+
     cache_writes: int | None = None
+    """Tokens written to the cache."""
+
     reasoning: int | None = None
+    """Tokens used for reasoning."""
 
 
 class CallPhase(StrEnum):
+    """Steps in a model call."""
+
     REQUEST = "request"
+    """Sending the request and waiting for a response."""
+
     RESPONSE = "response"
+    """Reading and parsing the response."""
+
     PROCESSING = "processing"
+    """Checking the parsed output and preparing the result."""
 
 
 class ErrorInfo(BaseModel):
+    """Details of a failed model call."""
+
     model_config = ConfigDict(frozen=True)
 
     phase: CallPhase
+    """Step where the call failed."""
+
     type: str
+    """Exception class name."""
+
     message: str
+    """Error message and any errors it was raised from."""
 
 
 type Stage = Literal["lines", "quantities", "claims"]
 
 
 class Meta(BaseModel):
-    """Metadata for one logical model invocation.
+    """Metadata for one model call.
 
-    SDK retries share one record. Elapsed time includes retries, waits, parsing, and validation;
-    response ID and token usage come from the final response, when available.
+    SDK retries share one record.
     """
 
     model_config = ConfigDict(frozen=True)
 
     stage: Stage
+    """Parsing stage that made the call."""
+
     success: bool
+    """Whether the response was parsed and processed successfully."""
+
     elapsed_seconds: float
+    """Elapsed seconds including SDK retries, waits, parsing, and validation."""
+
     response_id: str | None
+    """ID of the final response, when available."""
+
     url: str
+    """Provider URL used for the call."""
+
     settings: RequestSettings
+    """Request settings used for the call."""
+
     usage: TokenUsage | None
+    """Token usage from the final response, when available."""
+
     error: ErrorInfo | None = None
+    """Details of the failure, when available."""
 
 
 @dataclass(frozen=True)
 class Client:
-    """Client URL and API key credentials."""
+    """Connection details for a model provider.
+
+    Attributes:
+        url: API root for Responses or full endpoint URL for Decisions.
+        api_key: API key for the provider.
+    """
 
     url: str
     api_key: str
@@ -96,10 +152,10 @@ def retry[**P, T, Settings](
 ) -> Callable[P, T]:
     """Wrap an operation with optional fallback attempts.
 
-    The operation must accept keyword arguments `settings` and `on_call`,
-    and emit one Meta per attempted call, including failures.
-    Settings are opaque replacement values: this wrapper does not inspect
-    them. Only exceptions accompanied by a failed summary trigger retry.
+    The operation must accept keyword arguments `settings` and `on_call`, and
+    emit one Meta per attempted call, including failures. The wrapper passes
+    settings through as supplied. Only exceptions accompanied by a failed
+    summary trigger a retry.
 
     Args:
         f: Operation following the call-summary contract.
@@ -262,20 +318,27 @@ def _call_model[Raw, Parsed, Result](
     process_output: Callable[[Parsed], Result],
     on_call: Callable[[Meta], None] | None,
 ) -> Result:
-    """Run one model invocation and report its complete lifecycle.
+    """Run one model call and report how it ended.
+
+    If a call fails, its summary keeps any response ID and token counts
+    already read.
 
     Args:
-        stage: Pipeline operation reported in the call summary.
-        client: Connection URL and credentials.
-        settings: Provider parameters recorded in the call summary.
-        request: Send the API-specific request using the SDK client.
-        read_metadata: Read response metadata before output validation.
-        parse_output: Parse the API-specific model output.
-        process_output: Validate and convert the parsed result.
-        on_call: Optional summary callback. Callback exceptions propagate.
+        stage: Parsing stage to record in the summary.
+        client: Provider URL and API key.
+        settings: Request settings to record in the summary.
+        request: Send the request using the SDK client.
+        read_metadata: Read the response details before parsing the output.
+        parse_output: Parse the model output from the raw response.
+        process_output: Check the parsed output and prepare the result.
+        on_call: Optional callback for the call summary. Exceptions from
+            the callback propagate.
 
     Returns:
-        The processed result. Failed calls retain available token usage.
+        The result from `process_output`.
+
+    Raises:
+        ModelOutputError: The response metadata has an invalid type.
     """
     response_id = None
     usage = None
@@ -335,24 +398,26 @@ def _call_responses[Parsed: BaseModel, Result](
     process_output: Callable[[Parsed], Result],
     on_call: Callable[[Meta], None] | None,
 ) -> Result:
-    """Run a structured-output call and report its validated outcome.
+    """Call the Responses API and process its output.
 
     Args:
-        stage: Pipeline operation reported in the call summary.
+        stage: Parsing stage to record in the summary.
         instructions: Prompt for this operation.
-        input_json: Serialized input for the model.
-        output_type: Schema for the structured response.
-        client: Provider credentials.
-        settings: Resolved request settings.
-        process_output: Validate and convert the parsed output.
-        on_call: Optional summary callback. Callback exceptions propagate.
+        input_json: JSON input for the model.
+        output_type: Pydantic model for the expected output.
+        client: Provider URL and API key.
+        settings: Model and request parameters for the call.
+        process_output: Check the parsed output and prepare the result.
+        on_call: Optional callback for the call summary. Exceptions from
+            the callback propagate.
 
     Returns:
-        The result of processing the validated response.
+        The result from `process_output`.
 
     Raises:
-        ModelOutputError: The output violates the schema, is absent, or
-            belongs to a response that did not complete.
+        openai.APIError: The API request fails.
+        ModelOutputError: The response is incomplete or invalid, or its
+            output is missing or fails validation.
     """
     request = {
         **settings.parameters,
@@ -384,23 +449,26 @@ def _call_decisions[Parsed: BaseModel, Result](
     process_output: Callable[[Parsed], Result],
     on_call: Callable[[Meta], None] | None,
 ) -> Result:
-    """Call Decisions and report its validated outcome.
+    """Call the Decisions API and process its output.
 
     Args:
-        stage: Pipeline operation reported in the call summary.
-        state: Shared prompt and input data.
-        questions: Named questions for the model.
-        output_type: Schema for the decision response.
-        client: Connection URL and credentials.
-        settings: Provider request parameters.
-        process_output: Validate and convert the parsed output.
-        on_call: Optional summary callback. Callback exceptions propagate.
+        stage: Parsing stage to record in the summary.
+        state: Prompt and input data shared by all questions.
+        questions: Questions for the model, keyed by name.
+        output_type: Pydantic model for the expected output.
+        client: Decisions endpoint URL and API key.
+        settings: Model and request parameters for the call.
+        process_output: Check the parsed output and prepare the result.
+        on_call: Optional callback for the call summary. Exceptions from
+            the callback propagate.
 
     Returns:
-        The result of processing the validated response.
+        The result from `process_output`.
 
     Raises:
-        ModelOutputError: The output is absent or violates the schema.
+        openai.APIError: The API request fails.
+        ModelOutputError: The response is invalid or its output fails
+            validation.
     """
     request = {
         **settings.parameters,
@@ -430,6 +498,7 @@ def _call_decisions[Parsed: BaseModel, Result](
 
 class _Lines(BaseModel):
     body: list[Line]
+    """Original body lines sent for annotation."""
 
     @model_validator(mode="after")
     def validate_unique_ids(self) -> Self:
@@ -441,11 +510,15 @@ class _Lines(BaseModel):
 
 class _LineAnnotation(BaseModel):
     id: Annotated[StrictInt, Field(ge=0)]
+    """ID of the original body line."""
+
     kind: LineKind
+    """Label assigned to the line."""
 
 
 class _LineAnnotations(BaseModel):
     body: list[_LineAnnotation]
+    """Line annotations returned by the Responses API."""
 
     @model_validator(mode="after")
     def validate_unique_ids(self) -> Self:
@@ -459,7 +532,7 @@ def _process_lines(
     lines: _Lines,
     annotations: _LineAnnotations,
 ) -> list[AnnotatedLine]:
-    """Attach annotations after checking that they cover exactly the input."""
+    """Attach annotations after validating that they cover exactly the input."""
     kinds = {line.id: line.kind for line in annotations.body}
     if kinds.keys() != {line.id for line in lines.body}:
         raise ModelOutputError("The line annotation model did not annotate every " "circular line exactly once")
@@ -469,21 +542,23 @@ def _process_lines(
 class _LineChoice(BaseModel):
     type: Literal["choice"]
     choice: LineKind
+    """Label selected for one line."""
 
 
 class _LineDecisions(BaseModel):
     answers: dict[str, _LineChoice]
+    """Line labels keyed by question name."""
 
 
 def _line_decision_request(lines: list[Line]) -> dict:
     """Build one question per original line, including blank lines."""
     questions = {}
     for position, line in enumerate(lines):
-        instructions = prompts.LINE_QUESTION.format(id=line.id)
+        instructions = LINE_QUESTION.format(id=line.id)
         if not line.value.strip():
             before = next((f"L{x.id}" for x in reversed(lines[:position]) if x.value.strip()), "none")
             after = next((f"L{x.id}" for x in lines[position + 1 :] if x.value.strip()), "none")
-            instructions = prompts.LINE_BLANK_QUESTION.format(id=line.id, before=before, after=after)
+            instructions = LINE_BLANK_QUESTION.format(id=line.id, before=before, after=after)
         questions[f"line_{line.id}"] = {
             "type": "choice",
             "instructions": instructions,
@@ -491,16 +566,17 @@ def _line_decision_request(lines: list[Line]) -> dict:
         }
     return {
         "state": {
-            "rules": prompts.LINE_RULES,
-            "examples": prompts.LINE_EXAMPLES,
+            "rules": LINE_RULES,
+            "examples": LINE_EXAMPLES,
             "lines": {f"L{x.id}": x.value for x in lines},
-            "blank_rules": prompts.LINE_BLANK_RULES,
+            "blank_rules": LINE_BLANK_RULES,
         },
         "questions": questions,
     }
 
 
 def _process_line_decisions(lines: _Lines, response: _LineDecisions) -> list[AnnotatedLine]:
+    """Attach labels after checking that answers match the line questions."""
     if response.answers.keys() != {f"line_{x.id}" for x in lines.body}:
         raise ModelOutputError("The model did not answer exactly the requested line questions")
     annotations = _LineAnnotations(
@@ -516,16 +592,25 @@ def annotate_lines_decisions(
     settings: RequestSettings,
     on_call: Callable[[Meta], None] | None = None,
 ) -> list[AnnotatedLine]:
-    """Annotate each original line with a model-selected decision.
+    """Annotate circular body lines using the Decisions API.
 
     Args:
         lines: Numbered lines from the circular body.
-        client: Decisions endpoint and credentials.
-        settings: Provider request parameters.
-        on_call: Optional summary callback. Callback exceptions propagate.
+        client: Decisions endpoint URL and API key.
+        settings: Model and request parameters for the call.
+        on_call: Optional callback for the call summary. Exceptions from
+            the callback propagate.
 
     Returns:
-        Annotated lines preserving the original order, IDs, and text.
+        Annotated lines with their original order, IDs, and text.
+        An empty input returns `[]` immediately.
+
+    Raises:
+        pydantic.ValidationError: The input lines are invalid or have
+            duplicate IDs.
+        openai.APIError: The API request fails.
+        ModelOutputError: The response is invalid or has missing or
+            unexpected answers.
     """
     if not lines:
         return []
@@ -549,20 +634,24 @@ def annotate_lines_responses(
     settings: RequestSettings,
     on_call: Callable[[Meta], None] | None = None,
 ) -> list[AnnotatedLine]:
-    """Ask the configured model to annotate circular body lines.
+    """Annotate circular body lines using the Responses API.
 
     Args:
         lines: Numbered lines from the circular body.
-        client: Connection URL and API key.
-        settings: Model request parameters.
-        on_call: Optional summary callback. Callback exceptions propagate.
+        client: Provider URL and API key.
+        settings: Model and request parameters for the call.
+        on_call: Optional callback for the call summary. Exceptions from
+            the callback propagate.
 
     Returns:
-        Annotated lines in the same order, with their original values.
+        Annotated lines with their original order, IDs, and text.
+        An empty input returns `[]` immediately.
 
     Raises:
-        ValueError: Input is invalid.
-        ModelOutputError: The response is absent, incomplete, or contains
+        pydantic.ValidationError: The input lines are invalid or have
+            duplicate IDs.
+        openai.APIError: The API request fails.
+        ModelOutputError: The response is incomplete or has missing or
             invalid annotations.
     """
     if not lines:
@@ -571,7 +660,7 @@ def annotate_lines_responses(
     _lines = _Lines(body=lines)
     return _call_responses(
         stage="lines",
-        instructions=prompts.ANNOTATE_LINES_PROMPT,
+        instructions=ANNOTATE_LINES_PROMPT,
         input_json=_lines.model_dump_json(),
         output_type=_LineAnnotations,
         client=client,
@@ -581,6 +670,7 @@ def annotate_lines_responses(
     )
 
 
+# The model used for lines works here too.
 class _Segment(Line):
     pass
 
@@ -589,8 +679,11 @@ class _QuantityInput(BaseModel):
     circularId: Annotated[StrictInt, Field(ge=0)]
     subject: str
     date: AwareDatetime
+    """Publication time with a time zone."""
+
     submitter: str
     segments: list[_Segment]
+    """Source segments sent for extraction."""
 
     @model_validator(mode="after")
     def validate_unique_ids(self) -> Self:
@@ -602,6 +695,7 @@ class _QuantityInput(BaseModel):
 
 class _Quantities(BaseModel):
     quantities: list[reported.Quantity]
+    """Quantities returned by the model."""
 
 
 _UNSIGNED_NUMERIC_TYPES = (
@@ -618,7 +712,7 @@ _SOURCE_NUMBERS = re.compile(rf"(?:(?<!\d)[+-])?{reported._NUMBER}")
 
 
 # Rescanning source text for each token keeps validation simple. This remains
-# reasonable while token counts are small; revisit caching if they grow.
+# reasonable while token counts are small; revisit with caching if they grow.
 def _source_numeric_tokens(source: str) -> frozenset[str]:
     """Return numeric spellings, allowing an ambiguous trailing period."""
     spellings: set[str] = set()
@@ -641,7 +735,8 @@ def _token_is_in_source(
     parents: tuple[type[BaseModel], ...],
     source: str,
 ) -> bool:
-    """Check source spelling using validation rules customized for the token's context."""
+    """Check source spelling using validation rules customized for the token's
+    context."""
     # Dates, sexagesimal and time formats are wild: we loosen the test in this case
     if (
         reported.CalendarDate in parents
@@ -711,25 +806,28 @@ def extract_quantities(
     settings: RequestSettings,
     on_call: Callable[[Meta], None] | None = None,
 ) -> list[reported.Quantity]:
-    """Extract quantities in one model invocation.
+    """Extract quantities from circular segments using the Responses API.
 
     Args:
-        segments: Ordered, classified circular segments.
-        circularId: Circular number.
-        subject: Circular subject.
-        date: Circular publication date.
-        submitter: Circular submitter.
-        client: Connection URL and API key.
-        settings: Model request parameters.
-        on_call: Optional summary callback. Callback exceptions propagate.
+        segments: Ordered segments from the circular body.
+        circularId: GCN circular number.
+        subject: Circular subject line.
+        date: Circular publication time with a time zone.
+        submitter: Person or team who submitted the circular.
+        client: Provider URL and API key.
+        settings: Model and request parameters for the call.
+        on_call: Optional callback for the call summary. Exceptions from
+            the callback propagate.
 
     Returns:
         Validated quantities with exact duplicates removed.
 
     Raises:
-        ValueError: Input is invalid.
-        ModelOutputError: The response is absent, incomplete, violates the
-            schema, or contains a token that does not match its source.
+        pydantic.ValidationError: The input is invalid, such as when segment
+            IDs repeat.
+        openai.APIError: The API request fails.
+        ModelOutputError: The response is incomplete or invalid, or a
+            returned token fails to match its source segment.
     """
     if not segments:
         return []
@@ -744,7 +842,7 @@ def extract_quantities(
     )
     return _call_responses(
         stage="quantities",
-        instructions=prompts.QUANTITIES_PROMPT,
+        instructions=QUANTITIES_PROMPT,
         input_json=source.model_dump_json(),
         output_type=_Quantities,
         client=client,
@@ -756,16 +854,20 @@ def extract_quantities(
 
 class _ClaimInput(_QuantityInput):
     quantities: dict[str, reported.Quantity]
+    """Extracted quantities keyed by the references the model can use."""
+
     citations: list[int]
+    """GCN circular IDs the model may cite."""
 
 
 class _Claims(BaseModel):
-    claims: list[claims.Claim[str]]
+    claims: list[Claim[str]]
+    """Claims returned by the model, with quantities given by reference."""
 
 
 def _process_claims(
     source: _ClaimInput, parsed: _Claims
-) -> tuple[list[claims.Claim[reported.Quantity]], list[claims.Claim[str]]]:
+) -> tuple[list[Claim[reported.Quantity]], list[Claim[str]]]:
     """Validate references, retain eligible subjects, and resolve measurements."""
     # Validate every reference before pruning can hide an invalid claim.
     subjects = {claim.subject.id for claim in parsed.claims}
@@ -781,24 +883,24 @@ def _process_claims(
         if unknown:
             raise ModelOutputError(f"The claims model referenced unknown circular citations: {sorted(unknown)}")
 
-    edges = claims.as_graph(parsed.claims)
+    edges = as_graph(parsed.claims)
     for edge in edges:
         if edge.target not in subjects:
             raise ModelOutputError(f"The claims model referenced an unknown subject: {edge.target!r}")
 
     # Keep subjects with quantities or citations, plus every subject connected to them.
     roots = {claim.subject.id for claim in parsed.claims if claim.quantities or claim.subject.citations}
-    retained = claims.connected_subject_ids(edges, roots)
+    retained = connected_subject_ids(edges, roots)
 
     # Preserve extraction order in both the results and the pruning logs.
-    resolved: list[claims.Claim[reported.Quantity]] = []
-    pruned: list[claims.Claim[str]] = []
+    resolved: list[Claim[reported.Quantity]] = []
+    pruned: list[Claim[str]] = []
     for claim in parsed.claims:
         if claim.subject.id not in retained:
             pruned.append(claim)
             continue
         resolved.append(
-            claims.Claim[reported.Quantity](
+            Claim[reported.Quantity](
                 subject=claim.subject,
                 propositions=claim.propositions,
                 quantities=[source.quantities[reference] for reference in claim.quantities],
@@ -819,28 +921,32 @@ def extract_claims(
     client: Client,
     settings: RequestSettings,
     on_call: Callable[[Meta], None] | None = None,
-) -> list[claims.Claim[reported.Quantity]]:
-    """Extract claims in one model invocation.
+) -> list[Claim[reported.Quantity]]:
+    """Extract claims from circular segments using the Responses API.
 
     Args:
-        segments: Ordered, classified circular segments.
+        segments: Ordered segments from the circular body.
         quantities: Quantities extracted from the circular.
-        citations: Allowed GCN IDs extracted from the circular body.
-        circularId: Circular number.
-        subject: Circular subject.
-        date: Circular publication date.
-        submitter: Circular submitter.
-        client: Connection URL and API key.
-        settings: Model request parameters.
-        on_call: Optional summary callback. Callback exceptions propagate.
+        citations: GCN circular IDs the model may cite.
+        circularId: GCN circular number.
+        subject: Circular subject line.
+        date: Circular publication time with a time zone.
+        submitter: Person or team who submitted the circular.
+        client: Provider URL and API key.
+        settings: Model and request parameters for the call.
+        on_call: Optional callback for the call summary. Exceptions from
+            the callback propagate.
 
     Returns:
-        Claims with validated measurement and subject references.
+        Claims with quantities or citations, plus any claims connected to
+        them. Quantity references are replaced with the supplied quantities.
 
     Raises:
-        ValueError: Input is invalid.
-        ModelOutputError: The response is absent, incomplete, violates the
-            schema, or contains an unknown reference.
+        pydantic.ValidationError: The input is invalid, such as when segment
+            IDs repeat.
+        openai.APIError: The API request fails.
+        ModelOutputError: The response is incomplete or invalid, or it
+            refers to an unknown subject, quantity, or GCN circular ID.
     """
     if not segments:
         return []
@@ -856,7 +962,7 @@ def extract_claims(
     )
     resolved, pruned = _call_responses(
         stage="claims",
-        instructions=prompts.CLAIMS_PROMPT,
+        instructions=CLAIMS_PROMPT,
         input_json=source.model_dump_json(),
         output_type=_Claims,
         client=client,

@@ -234,7 +234,7 @@ values were found in the original circular text.
 
 ## Instruments
 
-::: gcn_circular_parser.instruments.Instrument
+::: gcn_circular_parser.Instrument
     options:
       show_source: true
       show_bases: true

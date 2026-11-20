@@ -1,3 +1,5 @@
+"""Chops circular text in meaningful chunks used as reference."""
+
 from itertools import groupby
 import re
 from typing import Annotated, Literal
@@ -81,7 +83,7 @@ class _Segmenter(pysbd.Segmenter):
     def segment(self, text: str) -> list[tuple[int, int]]:
         prepared = re.sub(r"\s", " ", text)
         protected = [(match.start(), match.end()) for match in _COORDINATE_LABEL.finditer(prepared)]
-        protected.extend((match.start, match.end) for match in link.urls(prepared))
+        protected.extend((match.start, match.end) for match in link.extract_urls(prepared))
         characters = list(prepared)
         cursor = 0
         for start, end in sorted(protected, key=lambda span: (span[0], -span[1])):

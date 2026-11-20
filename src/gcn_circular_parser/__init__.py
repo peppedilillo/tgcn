@@ -6,6 +6,7 @@ from .normalized import Quantity
 from .parser import Parsed
 from .parser import Parser
 
+
 __all__ = [
     "Circular",
     "Configuration",

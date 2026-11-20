@@ -1,11 +1,4 @@
-"""Models for scientific information as reported in GCN circulars.
-
-These models combine source tokens with interpreted attributes. They are not
-normalized quantity models. Source tokens retain their written spelling and
-segment provenance. Categorical and boolean fields are extractor
-interpretations. Validators enforce local syntax and ranges; they do not verify
-interpreted attributes against the source text.
-"""
+"""Models for quantity extraction, as reported in GCN circulars."""
 
 from collections.abc import Iterator
 from decimal import Decimal
@@ -32,7 +25,7 @@ from .units import UnitTime
 
 
 class _Model(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
 
 
 class _Token(_Model):
@@ -177,10 +170,8 @@ class CalendarDate(_Model):
     kind: Literal["date"]
     year: UnsignedIntegerToken | None
     month: MonthToken
-    day: Annotated[
-        UnsignedIntegerToken,
-        Field(description="Calendar day from 1 through 31."),
-    ]
+    day: UnsignedIntegerToken
+    """Calendar day from 1 through 31."""
 
     @field_validator("day")
     @classmethod
@@ -202,28 +193,23 @@ class CalendarDate(_Model):
 class TimeZone(_Token):
     """A time-zone designation as written in text."""
 
-    is_ut: Annotated[
-        bool,
-        Field(description="Whether the designation represents UT or UTC."),
-    ]
+    is_ut: bool
+    """Whether the designation represents UT or UTC."""
 
 
 class ClockTime(_Model):
     """A time of day."""
 
     kind: Literal["time"]
-    hour: Annotated[
-        UnsignedIntegerToken,
-        Field(description="Clock hour from 0 through 23."),
-    ]
-    minute: Annotated[
-        UnsignedIntegerToken,
-        Field(description="Clock minute from 0 through 59."),
-    ]
-    second: Annotated[
-        UnsignedNumericToken | None,
-        Field(description="Clock second from 0 inclusive to 60 exclusive; null when omitted."),
-    ]
+    hour: UnsignedIntegerToken
+    """Clock hour from 0 through 23."""
+
+    minute: UnsignedIntegerToken
+    """Clock minute from 0 through 59."""
+
+    second: UnsignedNumericToken | None
+    """Clock second from 0 inclusive to 60 exclusive; null when omitted."""
+
     tz: TimeZone | None
 
     @field_validator("hour")
@@ -269,10 +255,9 @@ class SecondsOfDay(_Model):
     """An instant expressed as seconds since midnight."""
 
     kind: Literal["seconds_of_day"]
-    value: Annotated[
-        UnsignedNumericToken,
-        Field(description="Seconds since midnight, greater than or equal to 0 and less than 86400."),
-    ]
+    value: UnsignedNumericToken
+    """Seconds since midnight, greater than or equal to 0 and less than 86400."""
+
     date: CalendarDate | None
     tz: TimeZone | None
 
@@ -290,10 +275,8 @@ class RelativeTimeOffset(_Model):
     kind: Literal["relative"]
     offset: UnsignedNumericToken | None
     offset_unit: UnitTime | None
-    direction: Annotated[
-        Literal["before", "after"] | None,
-        Field(description="Whether the offset is before or after the reference."),
-    ]
+    direction: Literal["before", "after"] | None
+    """Whether the offset is before or after the reference."""
 
     t0: CalendarDatetime | MJD | SecondsOfDay | ClockTime | None = None
 
@@ -341,10 +324,8 @@ class Percent(_Model):
     """An explicitly stated percentage."""
 
     kind: Literal["percent"]
-    value: Annotated[
-        UnsignedNumericToken,
-        Field(description="A percentage greater than 0 and at most 100."),
-    ]
+    value: UnsignedNumericToken
+    """A percentage greater than 0 and at most 100."""
 
     @field_validator("value")
     @classmethod
@@ -361,16 +342,9 @@ class SigmaLevel(_Model):
     """An explicitly stated sigma level or lower bound on that level."""
 
     kind: Literal["sigma"]
-    value: Annotated[
-        SigmaValue,
-        Field(
-            description=(
-                "A positive sigma level or the stated lower bound on that level. "
-                "Represented by an unsigned numeric token or a lowercase spelled-out "
-                "number (e.g. 'three')."
-            )
-        ),
-    ]
+    value: SigmaValue
+    """A positive sigma level or the stated lower bound on that level. Represented by
+    an unsigned numeric token or a lowercase spelled-out number (e.g. 'three')."""
 
     @field_validator("value")
     @classmethod
@@ -380,6 +354,7 @@ class SigmaLevel(_Model):
         return value
 
 
+# we use field description here as schema ignores inline annotations for types.
 type ConfidenceLevel = (
     Annotated[
         Percent,
@@ -394,14 +369,11 @@ class DecimalCoordinatePair(_Model):
     notation."""
 
     notation: Literal["decimal"]
-    ra: Annotated[
-        NumericToken,
-        Field(description="Right ascension in degrees from 0 inclusive to 360 exclusive."),
-    ]
-    dec: Annotated[
-        NumericToken,
-        Field(description="Declination in degrees from -90 through 90."),
-    ]
+    ra: NumericToken
+    """Right ascension in degrees from 0 inclusive to 360 exclusive."""
+
+    dec: NumericToken
+    """Declination in degrees from -90 through 90."""
 
     @field_validator("ra")
     @classmethod
@@ -422,30 +394,23 @@ class SexagesimalCoordinatePair(_Model):
     """Right ascension and declination coordinates in sexagesimal notation."""
 
     notation: Literal["sexagesimal"]
-    ra_hour: Annotated[
-        UnsignedIntegerToken,
-        Field(description="Right ascension hour from 0 through 23."),
-    ]
-    ra_minute: Annotated[
-        UnsignedNumericToken,
-        Field(description="Right ascension minute greater than or equal to 0 and less than 60."),
-    ]
-    ra_second: Annotated[
-        UnsignedNumericToken | None,
-        Field(description="Right ascension second from 0 inclusive to 60 exclusive; null when omitted."),
-    ]
-    dec_degree: Annotated[
-        IntegerToken,
-        Field(description="Signed declination degree from -90 through 90."),
-    ]
-    dec_arcminute: Annotated[
-        UnsignedNumericToken,
-        Field(description="Declination arcminute greater than or equal to 0 and less than 60."),
-    ]
-    dec_arcsecond: Annotated[
-        UnsignedNumericToken | None,
-        Field(description="Declination arcsecond from 0 inclusive to 60 exclusive; null when omitted."),
-    ]
+    ra_hour: UnsignedIntegerToken
+    """Right ascension hour from 0 through 23."""
+
+    ra_minute: UnsignedNumericToken
+    """Right ascension minute greater than or equal to 0 and less than 60."""
+
+    ra_second: UnsignedNumericToken | None
+    """Right ascension second from 0 inclusive to 60 exclusive; null when omitted."""
+
+    dec_degree: IntegerToken
+    """Signed declination degree from -90 through 90."""
+
+    dec_arcminute: UnsignedNumericToken
+    """Declination arcminute greater than or equal to 0 and less than 60."""
+
+    dec_arcsecond: UnsignedNumericToken | None
+    """Declination arcsecond from 0 inclusive to 60 exclusive; null when omitted."""
 
     @field_validator("ra_hour")
     @classmethod
@@ -497,13 +462,8 @@ type CoordinatePair = DecimalCoordinatePair | SexagesimalCoordinatePair
 class SkyPosition(_Model):
     """All written representations of one equatorial position."""
 
-    representations: Annotated[
-        list[CoordinatePair],
-        Field(
-            min_length=1,
-            description="Equivalent representations of the same sky coordinate.",
-        ),
-    ]
+    representations: Annotated[list[CoordinatePair], Field(min_length=1)]
+    """Equivalent representations of the same sky coordinate."""
 
 
 class CoordinateAxisError(_Model):
@@ -562,24 +522,21 @@ class CircleWithRadialSystematic(LocalizationCircle):
 
     kind: Literal["circle-with-radial-systematic"]
     error_role: Literal["statistical"]
-    systematic_error: Annotated[
-        UnsignedNumericToken,
-        Field(description="The additional radial systematic uncertainty."),
-    ]
+    systematic_error: UnsignedNumericToken
+    """The additional radial systematic uncertainty."""
+
     systematic_unit: UnitAngularDistance
 
 
 class SystematicMixtureComponent(_Model):
     """One Gaussian component of a systematic-error mixture."""
 
-    systematic_error: Annotated[
-        UnsignedNumericToken,
-        Field(description="The component's radial systematic uncertainty."),
-    ]
-    weight: Annotated[
-        Percent,
-        Field(description="The mixture component's percentage weight."),
-    ]
+    systematic_error: UnsignedNumericToken
+    """The component's radial systematic uncertainty."""
+
+    weight: Percent
+    """The mixture component's percentage weight."""
+
     systematic_unit: UnitAngularDistance
 
 
@@ -591,13 +548,8 @@ class CircleWithSystematicMixture(LocalizationCircle):
 
     kind: Literal["circle-with-systematic-mixture"]
     error_role: Literal["statistical"]
-    systematics: Annotated[
-        list[SystematicMixtureComponent],
-        Field(
-            min_length=2,
-            description="The Gaussian components of the systematic-error mixture.",
-        ),
-    ]
+    systematics: Annotated[list[SystematicMixtureComponent], Field(min_length=2)]
+    """The Gaussian components of the systematic-error mixture."""
 
 
 class LocalizationRectangle(_Model):
@@ -616,20 +568,17 @@ class LocalizationEllipse(_Model):
 
     kind: Literal["ellipse"]
     position: SkyPosition
-    semi_major: Annotated[
-        UnsignedNumericToken,
-        Field(description="A semi-major axis greater than 0."),
-    ]
+    semi_major: UnsignedNumericToken
+    """A semi-major axis greater than 0."""
+
     semi_major_unit: UnitAngularDistance
-    semi_minor: Annotated[
-        UnsignedNumericToken,
-        Field(description="A semi-minor axis greater than 0."),
-    ]
+    semi_minor: UnsignedNumericToken
+    """A semi-minor axis greater than 0."""
+
     semi_minor_unit: UnitAngularDistance
-    rotation: Annotated[
-        RotationAngle | None,
-        Field(description="The orientation of the semi-major axis."),
-    ]
+    rotation: RotationAngle | None
+    """The orientation of the semi-major axis."""
+
     error_role: LocalizationErrorRole
     level: LocalizationConfidenceLevel
 
@@ -649,10 +598,9 @@ class EllipseWithRadialSystematic(LocalizationEllipse):
 
     kind: Literal["ellipse-with-radial-systematic"]
     error_role: Literal["statistical"]
-    systematic_error: Annotated[
-        UnsignedNumericToken,
-        Field(description="The additional radial systematic uncertainty."),
-    ]
+    systematic_error: UnsignedNumericToken
+    """The additional radial systematic uncertainty."""
+
     systematic_unit: UnitAngularDistance
     systematic_level: LocalizationConfidenceLevel
 
@@ -662,10 +610,9 @@ class LocalizationPolygon(_Model):
 
     kind: Literal["polygon"]
     vertices: Annotated[list[SkyPosition], Field(min_length=3)]
-    center: Annotated[
-        SkyPosition | None,
-        Field(description="An explicitly stated center of the region."),
-    ]
+    center: SkyPosition | None
+    """An explicitly stated center of the region."""
+
     level: LocalizationConfidenceLevel
 
 
@@ -674,15 +621,13 @@ class LocalizationAnnulus(_Model):
 
     kind: Literal["annulus"]
     center: SkyPosition
-    radius: Annotated[
-        UnsignedNumericToken,
-        Field(description="The angular radius of the annulus centerline."),
-    ]
+    radius: UnsignedNumericToken
+    """The angular radius of the annulus centerline."""
+
     radius_unit: UnitAngularDistance
-    radius_uncertainty: Annotated[
-        Uncertainty,
-        Field(description="The uncertainty defining the inner and outer boundaries."),
-    ]
+    radius_uncertainty: Uncertainty
+    """The uncertainty defining the inner and outer boundaries."""
+
     level: LocalizationConfidenceLevel
 
 
@@ -702,16 +647,9 @@ type LocalizationRepresentation = (
 class _Quantity(_Model):
     """An original scientific result with instrument tags."""
 
-    instruments: Annotated[
-        list[Instrument],
-        Field(
-            description=(
-                "The instruments responsible for this measurement that appear in "
-                "the supported instrument list. Empty when none can be identified "
-                "or matched."
-            )
-        ),
-    ]
+    instruments: list[Instrument]
+    """The instruments responsible for this measurement that appear in the supported
+    instrument list. Empty when none can be identified or matched."""
 
     @model_validator(mode="after")
     def validate_not_duplicated_instruments(self):
@@ -732,15 +670,9 @@ class DetectionTime(_Quantity):
     an astrophysical event."""
 
     type: Literal["detection_time"] = "detection_time"
-    value: Annotated[
-        CalendarDatetime | ClockTime | MJD | SecondsOfDay,
-        Field(
-            description=(
-                "The event detection date and time or, if date is not stated in text, "
-                "the time when the event was detected."
-            ),
-        ),
-    ]
+    value: CalendarDatetime | ClockTime | MJD | SecondsOfDay
+    """The event detection date and time or, if date is not stated in text, the time
+    when the event was detected."""
 
 
 class Duration(_Quantity):
@@ -750,27 +682,21 @@ class Duration(_Quantity):
     value: UnsignedNumericToken
     unit: UnitTime
     uncertainty: Uncertainty | None
-    definition: Annotated[
-        Literal["t90", "t50"],
-        Field(description="The duration definition stated in text."),
-    ]
-    energy_band: Annotated[
-        EnergyBand | None,
-        Field(description="The energy band in which the duration was measured."),
-    ]
-    confidence_level: Annotated[
-        ConfidenceLevel | None,
-        Field(description=("The confidence level associated with the duration or its uncertainty.")),
-    ]
+    definition: Literal["t90", "t50"]
+    """The duration definition stated in text."""
+
+    energy_band: EnergyBand | None
+    """The energy band in which the duration was measured."""
+
+    confidence_level: ConfidenceLevel | None
+    """The confidence level associated with the duration or its uncertainty."""
 
 
 class PhotometricSystem(_Model):
     """The photometric system of a magnitude."""
 
-    kind: Annotated[
-        Literal["ab", "vega"],
-        Field(description="The stated photometric band system."),
-    ]
+    kind: Literal["ab", "vega"]
+    """The stated photometric band system."""
 
 
 class ApparentMagnitude(_Quantity):
@@ -779,54 +705,28 @@ class ApparentMagnitude(_Quantity):
     type: Literal["magnitude"] = "magnitude"
     value: NumericToken
     uncertainty: Uncertainty | None
-    kind: Annotated[
-        Literal["measure", "upper_limit"],
-        Field(
-            description=(
-                "Whether the value is reported as a magnitude measurement or as an "
-                "upper limit quantifying the depth of a non-detection."
-            )
-        ),
-    ]
-    band: Annotated[
-        str | None,
-        Field(description=("The photometric band designation stated in the source.")),
-    ]
-    system: Annotated[
-        PhotometricSystem | None,
-        Field(
-            description=(
-                "The reported photometric magnitude system: Vega, AB, or an "
-                "equivalent of either. Null when unstated or outside these systems."
-            )
-        ),
-    ]
-    # fmt: off
-    time: Annotated[
-        TimeRepresentation | None,
-        Field(
-            description=(
-                "The observation time associated with the apparent magnitude, "
-                "expressed as an absolute time or relative to a reference such as "
-                "the burst trigger. Null when no supported observation time can "
-                "be associated with this measurement."
-            )
-        ),
-    ]
-    # fmt: on
-    time_role: Annotated[
-        Literal["start", "midpoint"] | None,
-        Field(
-            description=(
-                "Whether the reported time marks the start or midpoint of the "
-                "observation. Not set if time or role is not stated."
-            )
-        ),
-    ]
-    confidence_level: Annotated[
-        ConfidenceLevel | None,
-        Field(description=("The confidence level associated with the measurement or magnitude limit.")),
-    ]
+    kind: Literal["measure", "upper_limit"]
+    """Whether the value is reported as a magnitude measurement or as an upper limit
+    quantifying the depth of a non-detection."""
+
+    band: str | None
+    """The photometric band designation stated in the source."""
+
+    system: PhotometricSystem | None
+    """The reported photometric magnitude system: Vega, AB, or an equivalent of
+    either. Null when unstated or outside these systems."""
+
+    time: TimeRepresentation | None
+    """The observation time associated with the apparent magnitude, expressed as an
+    absolute time or relative to a reference such as the burst trigger. Null when no
+    supported observation time can be associated with this measurement."""
+
+    time_role: Literal["start", "midpoint"] | None
+    """Whether the reported time marks the start or midpoint of the observation. Not
+    set if time or role is not stated."""
+
+    confidence_level: ConfidenceLevel | None
+    """The confidence level associated with the measurement or magnitude limit."""
 
     @model_validator(mode="after")
     def validate_time_role(self):
@@ -841,17 +741,11 @@ class Redshift(_Quantity):
     type: Literal["redshift"] = "redshift"
     value: UnsignedNumericToken
     uncertainty: Uncertainty | None
-    method: Annotated[
-        Literal["spectroscopic", "photometric"] | None,
-        Field(
-            description=(
-                "Describes the method used to estimate the redshift. `spectroscopic` if "
-                "redshift was inferred directly from spectral features, `photometric` if "
-                "the redshift was obtained by photometric analysis. Unset if "
-                "the estimate method can not be determined unambiguously or is unstated."
-            )
-        ),
-    ]
+    method: Literal["spectroscopic", "photometric"] | None
+    """Describes the method used to estimate the redshift. `spectroscopic` if
+    redshift was inferred directly from spectral features, `photometric` if the
+    redshift was obtained by photometric analysis. Unset if the estimate method can
+    not be determined unambiguously or is unstated."""
 
 
 class Frequency(_Model):
@@ -890,15 +784,13 @@ class RadioFlux(_Quantity):
     value: UnsignedNumericToken
     unit: UnitRadioFlux
     uncertainty: Uncertainty | None
-    scale: Annotated[
-        IntegerToken | None,
-        Field(description="Written power-of-ten exponent shared by value and uncertainty."),
-    ]
+    scale: IntegerToken | None
+    """Written power-of-ten exponent shared by value and uncertainty."""
+
     kind: Literal["measure", "upper_limit"]
-    measurement: Annotated[
-        Literal["peak", "integrated"] | None,
-        Field(description="The stated spatial measurement: image peak or integrated source flux density."),
-    ]
+    measurement: Literal["peak", "integrated"] | None
+    """The stated spatial measurement: image peak or integrated source flux density."""
+
     frequency: Frequency | FrequencyRange | None
     rms: ImageRMS | None
     time: TimeRepresentation | None
@@ -921,65 +813,36 @@ class HEFlux(_Quantity):
     """A reported photon or energy flux, in X-ray or gamma-ray."""
 
     type: Literal["he_flux"] = "he_flux"
-    kind: Annotated[
-        Literal["ordinary", "upper_limit", "peak", "average"],
-        Field(
-            description=(
-                "`upper_limit` identifies a value the source calls an upper limit, "
-                "`peak` identifies a peak or maximum value, `average` identifies a "
-                "value the source calls average, and `ordinary` identifies a value "
-                "with none of those roles. A stated integration is independent of "
-                "the non-peak kinds."
-            )
-        ),
-    ]
+    kind: Literal["ordinary", "upper_limit", "peak", "average"]
+    """`upper_limit` identifies a value the source calls an upper limit, `peak`
+    identifies a peak or maximum value, `average` identifies a value the source calls
+    average, and `ordinary` identifies a value with none of those roles. A stated
+    integration is independent of the non-peak kinds."""
+
     value: UnsignedNumericToken
     unit: UnitFlux
     uncertainty: Uncertainty | None
-    scale: Annotated[
-        IntegerToken | None,
-        Field(
-            description=(
-                "The written power-of-ten exponent multiplying the value and any "
-                "uncertainty. Null when the exponent is included in the numeric "
-                "token or no exponent is reported."
-            )
-        ),
-    ]
-    absorption: Annotated[
-        Literal["absorbed", "unabsorbed"] | None,
-        Field(description=("The stated absorption treatment, or null when it is not stated.")),
-    ]
-    energy_band: Annotated[
-        EnergyBand | None,
-        Field(
-            description=(
-                "A bounded or one-sided energy band. A lone start is a lower "
-                "threshold; a lone end is an upper threshold. Null when no energy "
-                "band can be associated with this measurement."
-            )
-        ),
-    ]
-    integration_window: Annotated[
-        TimeInterval | None,
-        Field(
-            description=(
-                "The time interval associated with the flux measurement. Null when no "
-                "supported observation time interval can be associated with this "
-                "measurement."
-            )
-        ),
-    ]
-    confidence_level: Annotated[
-        ConfidenceLevel | None,
-        Field(
-            description=(
-                "The confidence level associated with the reported uncertainty or "
-                "upper limit, or the detection significance associated with the "
-                "measurement. Null when none is stated."
-            )
-        ),
-    ]
+    scale: IntegerToken | None
+    """The written power-of-ten exponent multiplying the value and any uncertainty.
+    Null when the exponent is included in the numeric token or no exponent is
+    reported."""
+
+    absorption: Literal["absorbed", "unabsorbed"] | None
+    """The stated absorption treatment, or null when it is not stated."""
+
+    energy_band: EnergyBand | None
+    """A bounded or one-sided energy band. A lone start is a lower threshold; a lone
+    end is an upper threshold. Null when no energy band can be associated with this
+    measurement."""
+
+    integration_window: TimeInterval | None
+    """The time interval associated with the flux measurement. Null when no supported
+    observation time interval can be associated with this measurement."""
+
+    confidence_level: ConfidenceLevel | None
+    """The confidence level associated with the reported uncertainty or upper limit,
+    or the detection significance associated with the measurement. Null when none is
+    stated."""
 
     @model_validator(mode="after")
     def validate_scale(self):
@@ -993,46 +856,24 @@ class HEFluence(_Quantity):
     type: Literal["he_fluence"] = "he_fluence"
     value: UnsignedNumericToken
     uncertainty: Uncertainty | None
-    scale: Annotated[
-        IntegerToken | None,
-        Field(
-            description=(
-                "The written power-of-ten exponent multiplying the value and any "
-                "uncertainty. Null when the exponent is included in the numeric "
-                "token or no exponent is reported."
-            )
-        ),
-    ]
-    energy_band: Annotated[
-        EnergyBand | None,
-        Field(
-            description=(
-                "A bounded or one-sided energy band. A lone start is a lower "
-                "threshold; a lone end is an upper threshold. Null when no energy "
-                "band can be associated with this measurement."
-            )
-        ),
-    ]
-    integration_window: Annotated[
-        TimeInterval | None,
-        Field(
-            description=(
-                "The time interval associated with the fluence measurement. Null when "
-                "no supported observation time interval can be associated with this "
-                "measurement."
-            )
-        ),
-    ]
-    confidence_level: Annotated[
-        ConfidenceLevel | None,
-        Field(
-            description=(
-                "The confidence level associated with the reported uncertainty or "
-                "upper limit, or the detection significance associated with the "
-                "measurement. Null when none is stated."
-            )
-        ),
-    ]
+    scale: IntegerToken | None
+    """The written power-of-ten exponent multiplying the value and any uncertainty.
+    Null when the exponent is included in the numeric token or no exponent is
+    reported."""
+
+    energy_band: EnergyBand | None
+    """A bounded or one-sided energy band. A lone start is a lower threshold; a lone
+    end is an upper threshold. Null when no energy band can be associated with this
+    measurement."""
+
+    integration_window: TimeInterval | None
+    """The time interval associated with the fluence measurement. Null when no
+    supported observation time interval can be associated with this measurement."""
+
+    confidence_level: ConfidenceLevel | None
+    """The confidence level associated with the reported uncertainty or upper limit,
+    or the detection significance associated with the measurement. Null when none is
+    stated."""
 
     @model_validator(mode="after")
     def validate_scale(self):

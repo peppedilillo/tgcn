@@ -33,12 +33,11 @@ custom_templates = "templates"
 paths = ["src"]
 
 [project.plugins.mkdocstrings.handlers.python.options]
-# show_symbol_type_heading = true
+show_symbol_type_heading = true
 show_labels = false
 docstring_style = "google"
 show_signature_annotations = true
 separate_signature = true
-show_root_full_path = false
 show_bases = false
 show_source = false
 

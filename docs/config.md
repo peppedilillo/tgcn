@@ -80,6 +80,12 @@ The `parameters` field holds extra options sent to the provider. An empty
 model's output and `reasoning.effort` sets its reasoning effort. Supported
 options depend on the provider and model.
 
+::: gcn_circular_parser.config.Api
+    options:
+      show_root_heading: true
+      heading_level: 2
+
+
 ::: gcn_circular_parser.Configuration
     options:
       show_root_heading: true

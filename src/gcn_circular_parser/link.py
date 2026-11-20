@@ -18,7 +18,7 @@ class Match:
     end: int
 
 
-def urls(text: str) -> list[Match]:
+def extract_urls(text: str) -> list[Match]:
     """Return normalized URLs in source order, preserving duplicates.
 
     Email addresses and mailto links are excluded.
@@ -30,7 +30,7 @@ def urls(text: str) -> list[Match]:
     ]
 
 
-def emails(text: str) -> list[Match]:
+def extract_emails(text: str) -> list[Match]:
     """Return email addresses in source order, preserving duplicates.
 
     Values omit the mailto prefix. Spans cover the original match,

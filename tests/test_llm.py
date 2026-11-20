@@ -177,8 +177,8 @@ def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch
     from gcn_circular_parser import Circular
     from gcn_circular_parser import Configuration
     from gcn_circular_parser import normalized
+    from gcn_circular_parser import parser as parser_module
     from gcn_circular_parser import Parser
-    from gcn_circular_parser import segmenter
     from gcn_circular_parser.instruments import Instrument
 
     segments, quantity = radio_observation
@@ -197,7 +197,7 @@ def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch
         "key",
     )
     monkeypatch.setattr(Parser, "_annotate_lines", lambda *args, **kwargs: [])
-    monkeypatch.setattr(segmenter, "segment_lines", lambda *args: segments)
+    monkeypatch.setattr(parser_module, "segment_lines", lambda *args: segments)
     install_openai(
         monkeypatch,
         _Quantities(quantities=[quantity]),

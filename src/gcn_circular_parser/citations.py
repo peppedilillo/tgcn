@@ -1,4 +1,4 @@
-"""Deterministic citation extraction from GCN Circulars."""
+"""Deterministic citation extraction from NASA GCN Circulars."""
 
 import re
 
@@ -37,7 +37,8 @@ _CITATION_LIST_ITEM = re.compile(
 
 
 def extract_citations(text: str) -> list[int]:
-    """Extract unique GCN Circular IDs cited in a circular text.
+    """Extract unique GCN Circular IDs cited in a circular text, deduplicated and in
+    mention order.
 
     Args:
         text: A string input.

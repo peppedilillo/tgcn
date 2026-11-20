@@ -6,7 +6,10 @@ Guidelines:
   you can't explain your solution in simple  terms, it's likely that it can be 
   improved. Avoid jargon unless truly needed.
 * It's ok to use an informal tone in comments.
-* Format docstrings in google style.
+* Use inline attribute docstrings for Pydantic model fields. Use
+  Google-style docstrings for regular classes and callables, including
+  methods on Pydantic models. Private models and helpers may use a one-line
+  docstring when the signature makes the parameters clear.
 * Keep tests focused. Each test should ideally stress one system behaviour.
 * Test serves the double purpose of documentation. Good tests show what a
   function does.

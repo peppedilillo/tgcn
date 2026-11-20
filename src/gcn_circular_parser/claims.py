@@ -1,4 +1,4 @@
-"""Classification and relations between astrophysical subjects."""
+"""Classification and relations models for astrophysical events and sources."""
 
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
@@ -216,7 +216,7 @@ def as_graph[T](claims: Iterable[Claim[T]]) -> set[Edge]:
 
 
 def connected_subject_ids(
-    edges: Iterable[Edge], roots: set[str], *, include_uncertain: bool = True, include_negated: bool = True
+    edges: Iterable[Edge], roots: set[str], *, include_uncertain: bool = True, include_negated: bool = True,
 ) -> set[str]:
     """Return IDs reachable from roots through relations in either direction.
 

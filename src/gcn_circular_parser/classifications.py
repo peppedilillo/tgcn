@@ -56,5 +56,14 @@ _SUBTYPES = {
 
 
 def is_classification_subtype(subtype: SciClass, classification: SciClass) -> bool:
-    """Return whether subtype is a strict subtype of classification."""
+    """Return whether `subtype` is a strict subtype of `classification`.
+
+    Args:
+        subtype: Classification to check.
+        classification: Candidate broader classification.
+
+    Returns:
+        True if `subtype` is a subtype of `classification`.
+        Equal classifications return False.
+    """
     return subtype in _SUBTYPES.get(classification, ())

@@ -1,4 +1,4 @@
-"""Quantities extracted from a circular and then normalized to a standard scheme."""
+"""Quantities extracted from a circular, normalized to a standard scheme."""
 
 from collections.abc import Iterable
 from datetime import date as calendar_date
@@ -52,6 +52,7 @@ class _Model(BaseModel):
 
 
 def _require_finite(value: Decimal, name: str) -> None:
+    """Raise `ValueError` if the value is NaN or infinite."""
     if not value.is_finite():
         raise ValueError(f"{name} must be finite.")
 
@@ -384,6 +385,7 @@ class Confidence(_Model):
 
 
 def _validate_systematic_error(error: Decimal) -> None:
+    """Require a finite, nonnegative systematic error."""
     _require_finite(error, "Systematic error")
     if error < 0:
         raise ValueError("Systematic error must be non-negative.")
@@ -727,6 +729,7 @@ def _normalize_uncertainty(uncertainty: reported.Uncertainty) -> tuple[Decimal, 
 
 
 def _normalize_energy_band(eb: reported.EnergyBand) -> EnergyBand:
+    """Normalize a reported energy band standardizing bounds to keV."""
     start = end = None
 
     if eb.start is not None:
@@ -750,6 +753,8 @@ _SPELLED_SIGMA_VALUES = {
 
 
 def _normalize_confidence_level(level: reported.ConfidenceLevel) -> Confidence:
+    """Normalize CL transforming spelled out sigma confidence levels to numeric
+    values."""
     value = level.value
     if isinstance(value, str):
         normalized_value = _SPELLED_SIGMA_VALUES[value]
@@ -762,10 +767,12 @@ def _normalize_confidence_level(level: reported.ConfidenceLevel) -> Confidence:
 
 
 def _last_written_digit_step(token: reported.NumericToken) -> Decimal:
+    """Return the last digit's place value, such as `0.01` for `1.20`."""
     return Decimal(1).scaleb(Decimal(token.text).as_tuple().exponent)
 
 
 def _coordinate_pair_step(pair: reported.CoordinatePair) -> Decimal:
+    """Return the larger of the RA and Dec steps in degrees."""
     if isinstance(pair, reported.DecimalCoordinatePair):
         ra_step = _last_written_digit_step(pair.ra)
         dec_step = _last_written_digit_step(pair.dec)
@@ -796,7 +803,7 @@ def _select_position_representation(position: reported.SkyPosition) -> reported.
 
 
 def _convert_position(pair: reported.CoordinatePair) -> Point:
-    """Convert one coordinate pair without assigning it a coordinate frame."""
+    """Convert one coordinate pair."""
     if isinstance(pair, reported.DecimalCoordinatePair):
         return Point(ra=Decimal(pair.ra.text), dec=Decimal(pair.dec.text))
 
@@ -815,6 +822,7 @@ def _convert_position(pair: reported.CoordinatePair) -> Point:
 
 
 def _normalize_sky_position(position: reported.SkyPosition) -> Point:
+    """Convert the most precise coordinate pair to decimal degrees."""
     return _convert_position(_select_position_representation(position))
 
 
@@ -822,6 +830,11 @@ def _normalize_year(
     year: reported.UnsignedIntegerToken,
     reference_year: int | None = None,
 ) -> int:
+    """Return the year as an integer.
+
+    For a two-digit year, choose the closest match to `reference_year`.
+    A missing reference year or a tie raises `ValueError`.
+    """
     text = year.text
     if len(text) == 4:
         return int(text)
@@ -854,6 +867,7 @@ def _normalize_calendar_date(
     date: reported.CalendarDate,
     reference_year: int | None,
 ) -> tuple[int | None, int, int]:
+    """Return the year, month, and day, using `None` for a missing year."""
     return (
         _mopt(date.year, partial(_normalize_year, reference_year=reference_year)),
         int(date.month.value),
@@ -866,6 +880,7 @@ def _normalize_clock_time(
     date: reported.CalendarDate | None,
     reference_year: int | None,
 ) -> TimePoint:
+    """Build a time point from the clock time and any supplied date."""
     year = month = day = None
     if date is not None:
         year, month, day = _normalize_calendar_date(date, reference_year)
@@ -881,6 +896,7 @@ def _normalize_clock_time(
 
 
 def _normalize_mjd(mjd: reported.MJD) -> TimePoint:
+    """Convert a Modified Julian Date to a UTC time point."""
     # An MJD without an explicit time zone is interpreted in the UTC scale.
     ymdhms = AstroTime(Decimal(mjd.value.text), format="mjd", scale="utc").ymdhms
     return TimePoint(
@@ -898,6 +914,7 @@ def _normalize_seconds_of_day(
     seconds_of_day: reported.SecondsOfDay,
     reference_year: int | None,
 ) -> TimePoint:
+    """Split seconds since midnight into hours, minutes, and seconds."""
     total = Decimal(seconds_of_day.value.text)
     hours, remainder = divmod(total, Decimal(3600))
     minutes, seconds = divmod(remainder, Decimal(60))
@@ -927,6 +944,7 @@ def _normalize_time(
     ),
     reference_year: int | None,
 ) -> TimePoint:
+    """Convert a reported date from different formats."""
     match value:
         case reported.CalendarDatetime():
             return _normalize_clock_time(value.clock, value.date, reference_year)
@@ -984,6 +1002,7 @@ def _normalize_observation_time(
     value: reported.TimeRepresentation,
     reference_year: int | None,
 ) -> TimePoint | TimeRelative:
+    """Normalize a time, resolving relative offsets when possible."""
     if isinstance(value, reported.RelativeTimeOffset):
         offset = Decimal(0)
         if value.offset is not None:
@@ -999,6 +1018,7 @@ def _normalize_observation_time(
 def _normalize_photometric_system(
     system: reported.PhotometricSystem,
 ) -> Literal["ab", "vega"]:
+    """Return the reported photometric system as `ab` or `vega`."""
     return system.kind
 
 
@@ -1031,6 +1051,7 @@ def _normalize_detection_time(
     quantity: reported.DetectionTime,
     reference_year: int | None,
 ) -> DetectionTime:
+    """Convert the reported detection time and keep its instruments."""
     return DetectionTime(
         value=_normalize_time(quantity.value, reference_year),
         instruments=tuple(quantity.instruments),
@@ -1038,6 +1059,7 @@ def _normalize_detection_time(
 
 
 def _normalize_duration(quantity: reported.Duration) -> T90 | T50:
+    """Convert a T90 or T50 duration and its errors to seconds."""
     duration_type = T90 if quantity.definition == "t90" else T50
     to_seconds = partial(time_to_second, unit=quantity.unit)
     lower, upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
@@ -1056,6 +1078,7 @@ def _normalize_magnitude(
     quantity: reported.ApparentMagnitude,
     reference_year: int | None,
 ) -> Magnitude:
+    """Convert a reported magnitude, including its uncertainty and time."""
     err_lower, err_upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
     return Magnitude(
         value=Decimal(quantity.value.text),
@@ -1074,6 +1097,7 @@ def _normalize_magnitude(
 
 
 def _normalize_redshift(quantity: reported.Redshift) -> Redshift:
+    """Convert a redshift and its errors to `Decimal` values."""
     err_lower, err_upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
     return Redshift(
         value=Decimal(quantity.value.text),
@@ -1085,10 +1109,12 @@ def _normalize_redshift(quantity: reported.Redshift) -> Redshift:
 
 
 def _normalize_frequency(frequency: reported.Frequency) -> Frequency:
+    """Convert the reported frequency to GHz."""
     return Frequency(value=frequency_to_ghz(Decimal(frequency.value.text), frequency.unit))
 
 
 def _normalize_radio_flux(quantity: reported.RadioFlux, reference_year: int | None) -> RadioFlux:
+    """Convert radio flux density and its errors to Jy or Jy per beam."""
     factor, unit = radio_flux_to_jy(Decimal(1), quantity.unit)
     if quantity.scale is not None:
         factor *= Decimal(10) ** int(quantity.scale.text)
@@ -1124,6 +1150,7 @@ def _normalize_he_flux(
     quantity: reported.HEFlux,
     reference_year: int | None,
 ) -> HEFlux:
+    """Apply the power-of-ten scale to the flux and its errors."""
     factor = Decimal(1) if quantity.scale is None else Decimal(10) ** int(quantity.scale.text)
     lower, upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
     duration = bounds = None
@@ -1148,6 +1175,7 @@ def _normalize_he_fluence(
     quantity: reported.HEFluence,
     reference_year: int | None,
 ) -> HEFluence:
+    """Apply the power-of-ten scale to the fluence and its errors."""
     factor = Decimal(1) if quantity.scale is None else Decimal(10) ** int(quantity.scale.text)
     lower, upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
     duration = bounds = None
@@ -1166,6 +1194,7 @@ def _normalize_he_fluence(
 
 
 def _normalize_rotation(rotation: reported.RotationAngle) -> Decimal:
+    """Return the angle east of north in `[0, 180)` degrees."""
     orientation = Decimal(rotation.angle.text)
     if rotation.rotation == "clockwise":
         orientation = -orientation
@@ -1174,6 +1203,7 @@ def _normalize_rotation(rotation: reported.RotationAngle) -> Decimal:
 
 
 def _normalize_localization(quantity: reported.Localization) -> Localization:
+    """Convert the geometry to degrees and keep systematic errors separate."""
     value = quantity.value
     confidence = None
     error_role = None

@@ -1,3 +1,5 @@
+"""NASA GCN Circular models and utilities."""
+
 from datetime import datetime
 from datetime import timedelta
 from datetime import UTC
@@ -10,12 +12,13 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import StrictInt
 
-from . import claims
-from . import link
 from . import llm
 from . import reported
 from .citations import extract_citations
+from .claims import Claim
 from .config import RequestSettings
+from .link import extract_emails
+from .link import extract_urls
 from .segmenter import AnnotatedLine
 from .segmenter import Line
 from .segmenter import Segment
@@ -29,27 +32,33 @@ GCN_DOWNLOAD_TIMEOUT = 10
 
 
 class Circular(BaseModel):
-    """Data from a NASA GCN circular and methods to access it.
-
-    Attributes:
-        circularId: The circular's GCN number.
-        subject: The circular's subject line.
-        createdOn: Publication time in milliseconds since the Unix epoch.
-        submitter: The person or team who submitted the circular.
-        body: The full text of the circular.
-    """
+    """Data from a NASA GCN circular and methods to access it."""
 
     model_config = ConfigDict(extra="allow")
 
     circularId: Annotated[StrictInt, Field(ge=0)]
+    """The circular's GCN number."""
+
     subject: str
+    """The circular's subject line."""
+
     createdOn: StrictInt
+    """Publication time in milliseconds since the Unix epoch."""
+
     submitter: str
+    """The person or team who submitted the circular."""
+
     body: str
+    """The full body text of the circular."""
 
     @property
     def date(self) -> datetime:
-        """Return the publication time as a UTC datetime."""
+        """Return the publication time as a UTC datetime.
+
+        Raises:
+            OverflowError: The publication timestamp is outside the range of
+                `datetime`.
+        """
         return datetime(1970, 1, 1, tzinfo=UTC) + timedelta(milliseconds=self.createdOn)
 
     @property
@@ -59,8 +68,9 @@ class Circular(BaseModel):
 
     @property
     def eventId(self) -> str | None:
-        """Return the circular's event ID, if present."""
-        return self.extras.get("eventId", None)
+        """Return the event ID as a string, or `None` if absent or null."""
+        event_id = self.extras.get("eventId")
+        return str(event_id) if event_id is not None else None
 
     @classmethod
     def from_json(cls, payload: bytes) -> Self:
@@ -120,11 +130,11 @@ class Circular(BaseModel):
 
     def urls(self) -> list[str]:
         """Return unique normalized URLs from subject then body, in mention order."""
-        return list(dict.fromkeys(match.value for text in (self.subject, self.body) for match in link.urls(text)))
+        return list(dict.fromkeys(match.value for text in (self.subject, self.body) for match in extract_urls(text)))
 
     def emails(self) -> list[str]:
         """Return unique email addresses from subject then body, in mention order."""
-        return list(dict.fromkeys(match.value for text in (self.subject, self.body) for match in link.emails(text)))
+        return list(dict.fromkeys(match.value for text in (self.subject, self.body) for match in extract_emails(text)))
 
 
 def annotate_lines_responses(
@@ -246,7 +256,7 @@ def extract_claims(
     client: llm.Client,
     settings: RequestSettings,
     on_call: Callable[[llm.Meta], None] | None = None,
-) -> list[claims.Claim[reported.Quantity]]:
+) -> list[Claim[reported.Quantity]]:
     """Extract claims using the circular header, segments, and quantities.
 
     Args:
