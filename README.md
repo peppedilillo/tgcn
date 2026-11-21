@@ -7,22 +7,15 @@ A package for LLM-assisted NASA GCN circular parsing into typed quantities and a
 Clone the repository and run one of these commands from its root.
 
 ```sh
-# Install the package and its five CLI tools.
-uv sync --no-dev
-
 # Include development dependencies to run the tests.
 uv sync
-
+# Install the package and its five CLI tools.
+uv sync --no-dev
 # Include development dependencies and the benchmark notebooks' dependencies.
 uv sync --extra benchmark
+
 # Equivalent pip install
 # python -m pip install -e ".[benchmark]" --group dev
-```
-
-### Tests
-
-```sh
-uv run --extra benchmark pytest
 ```
 
 ## Quick start
