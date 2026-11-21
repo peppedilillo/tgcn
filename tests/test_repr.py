@@ -9,7 +9,7 @@ from _reported_samples import magnitude
 from gcn_circular_parser import claims
 from gcn_circular_parser import normalized
 from gcn_circular_parser.instruments import Instrument
-from gcn_circular_parser.parser import Parsed
+from gcn_circular_parser.parser import Info, Output, View
 from gcn_circular_parser.units import UnitFlux
 
 
@@ -138,8 +138,19 @@ def test_parsed_displays_claims():
     """The top-level representation includes the claim sequence."""
     claim = claims.Claim[str](subject=claims.Subject(id="s.grb"), propositions=[])
 
-    assert "\n    view=(\n        Claim" in repr(Parsed([claim]))
-    assert repr(Parsed([])) == "Parsed(view=())"
+    assert "\n    selected=(\n        Claim" in repr(View((claim,), context=(claim,)))
+    assert repr(View((), context=())) == "View(selected=())"
+
+
+def test_output_displays_claims_and_hides_info():
+    claim = claims.Claim[normalized.Quantity](subject=claims.Subject(id="s.grb"), propositions=[])
+    info = Info(circularId=1, version="test", version_parser="test", calls=())
+    output = Output(claims=(claim,), info=info)
+
+    rendered = repr(output)
+
+    assert "\n    claims=(\n        Claim" in rendered
+    assert "info=" not in rendered
 
 
 def test_geometry_sequences_show_every_element():

@@ -16,7 +16,7 @@ always certain about their conclusions, each proposition is qualified as either
 Together, propositions form a small domain-specific language (DSL) that is 
 useful for exploring complex circulars or searching across a
 large circular corpus. To make this easy, the 
-[Parsed](parsing.md#gcn_circular_parser.Parsed) interface provides a few helper 
+[View](output.md#gcn_circular_parser.View) interface provides a few helper 
 methods for navigating and filtering them.
 
 ::: gcn_circular_parser.claims.Proposition

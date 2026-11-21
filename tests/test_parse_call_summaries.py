@@ -1,5 +1,8 @@
 """Call summaries emitted during a full parser run."""
 
+from datetime import timedelta
+import json
+import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -10,7 +13,7 @@ import pytest
 from gcn_circular_parser import __version__
 from gcn_circular_parser import __version_parser__
 from gcn_circular_parser import llm
-from gcn_circular_parser import Circular, Configuration, Parser
+from gcn_circular_parser import Circular, Configuration, Output, Parser
 
 
 def response(response_id, output):
@@ -46,12 +49,12 @@ def call(monkeypatch):
     monkeypatch.setattr(llm, "OpenAI", MagicMock(return_value=sdk))
     summaries = []
 
-    def invoke():
-        return parser.parse(circular, on_call=summaries.append)
+    def invoke(on_call=summaries.append):
+        return parser.parse(circular, on_call=on_call)
 
     return SimpleNamespace(
         lines=lines, quantities=quantities, claims=claims,
-        request=request, summaries=summaries, invoke=invoke,
+        request=request, summaries=summaries, invoke=invoke, configuration=parser.configuration,
     )
 
 
@@ -64,11 +67,38 @@ def test_parse_reports_each_completed_stage(call, monkeypatch):
         ("lines", "line-id", 1), ("quantities", "quantity-id", 2), ("claims", "claim-id", 3),
     ]
     for summary in call.summaries:
+        assert summary.completed_at.utcoffset() == timedelta(0)
         assert summary.success
         assert summary.version == __version__
         assert summary.version_parser == __version_parser__
         assert summary.usage == llm.TokenUsage(input=10, output=5, cached_input=2, reasoning=3)
         assert summary.error is None
+
+
+@pytest.mark.parametrize("observe", [False, True], ids=["no-callback", "callback"])
+def test_output_retains_failed_and_successful_attempts(call, observe):
+    primary, = call.configuration.quantities
+    primary = primary.model_copy(update={"parameters": {"provider": {"order": ["internal-route"]}}})
+    fallback = primary.model_copy(update={"model": "fallback"})
+    call.configuration.quantities = [primary, fallback]
+    call.request.side_effect = [call.lines, RuntimeError("Request failed"), call.quantities, call.claims]
+
+    output = call.invoke(on_call=call.summaries.append if observe else None)
+
+    assert [(record.stage, record.success) for record in output.info.calls] == [
+        ("lines", True), ("quantities", False), ("quantities", True), ("claims", True),
+    ]
+    assert output.info.calls[1].model == primary.model
+    assert output.info.calls[2].model == fallback.model
+    if observe:
+        assert call.summaries[1].settings.parameters == primary.parameters
+        assert "Request failed" in call.summaries[1].error.message
+        exported = json.loads(output.to_json())["info"]["calls"]
+        for record, summary in zip(exported, call.summaries, strict=True):
+            expected = summary.model_dump(
+                mode="json", include={"stage", "success", "completed_at"}
+            )
+            assert record == {**expected, "model": summary.settings.model}
 
 
 def test_parse_failure_preserves_usage_and_original_error(call):

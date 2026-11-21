@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import ANY
 from unittest.mock import Mock
 
+from _llm_samples import COMPLETED_AT
 from _reported_samples import redshift
 from click import ClickException
 from click.testing import CliRunner
@@ -219,6 +220,7 @@ def test_annotate_lines_preserves_metadata_on_expected_failure(minibench1, error
     """Failed annotation retains every attempt's metadata and null lines."""
     summaries = [
         Meta(
+            completed_at=COMPLETED_AT,
             stage="lines",
             success=False,
             elapsed_seconds=0.1,
@@ -358,6 +360,7 @@ def test_extract_quantities_excludes_saved_line_metadata(minibench1):
     """A quantity run records its calls without copying earlier line calls."""
     circular = minibench1[0]
     earlier_call = Meta(
+        completed_at=COMPLETED_AT,
         stage="lines",
         success=True,
         elapsed_seconds=0.1,
@@ -396,6 +399,7 @@ def test_extract_quantities_includes_line_metadata_from_current_run(minibench1):
     """A quantity run records line calls when it performs annotation itself."""
     circular = minibench1[0]
     line_call = Meta(
+        completed_at=COMPLETED_AT,
         stage="lines",
         success=True,
         elapsed_seconds=0.1,
@@ -440,6 +444,7 @@ def test_extract_quantities_preserves_metadata_on_expected_failure(minibench1, e
     circular = minibench1[0].model_copy(update={"body": "z = 0.1."})
     summaries = [
         Meta(
+            completed_at=COMPLETED_AT,
             stage="quantities",
             success=False,
             elapsed_seconds=0.1,
@@ -568,6 +573,7 @@ def test_extract_claims_propagates_upstream_failure(minibench1, supplied, failed
     error = ModelOutputError("Invalid upstream output")
     summaries = [
         Meta(
+            completed_at=COMPLETED_AT,
             stage=stage,
             success=stage != failed_stage,
             elapsed_seconds=0.1,
@@ -633,6 +639,7 @@ def test_extract_claims_excludes_saved_quantity_metadata(minibench1):
     """A claims run records its calls without copying earlier calls."""
     circular = minibench1[0].model_copy(update={"body": "z = 0.1."})
     earlier_call = Meta(
+        completed_at=COMPLETED_AT,
         stage="quantities",
         success=True,
         elapsed_seconds=0.1,
@@ -663,6 +670,7 @@ def test_extract_claims_includes_upstream_metadata_from_current_run(minibench1):
     """A full claims run retains call summaries from all three stages in order."""
     circular = minibench1[0].model_copy(update={"body": "z = 0.1."})
     line_call = Meta(
+        completed_at=COMPLETED_AT,
         stage="lines",
         success=True,
         elapsed_seconds=0.1,
@@ -712,6 +720,7 @@ def test_extract_claims_preserves_metadata_on_expected_failure(minibench1, error
     saved = saved_quantities(circular)
     summaries = [
         Meta(
+            completed_at=COMPLETED_AT,
             stage="claims",
             success=False,
             elapsed_seconds=0.1,

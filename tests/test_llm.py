@@ -204,7 +204,7 @@ def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch
         llm._Claims(claims=[model_claim("s.radio", quantities=["{q.radio_flux_0}"])]),
     )
 
-    parsed = parser.parse(circular)
+    parsed = parser.parse(circular).view()
     (result,) = parsed.subject("s.radio").radio_fluxes
 
     assert result.references == tuple(segment.reference for segment in segments)

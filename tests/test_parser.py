@@ -8,6 +8,7 @@ import traceback
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+from _llm_samples import COMPLETED_AT
 from _llm_samples import configuration_data
 from _reported_samples import event_time
 from _reported_samples import magnitude
@@ -23,7 +24,7 @@ from gcn_circular_parser import reported
 from gcn_circular_parser.config import Configuration
 from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser.instruments import Instrument
-from gcn_circular_parser.parser import Parsed
+from gcn_circular_parser import Output
 from gcn_circular_parser.parser import Parser
 from gcn_circular_parser.segmenter import AnnotatedLine
 from gcn_circular_parser.segmenter import Segment
@@ -58,6 +59,7 @@ def test_callback_error_stops_attempts(configuration_json, monkeypatch, success)
     def annotate(circular, *, client, settings, on_call):
         on_call(
             llm.Meta(
+                completed_at=COMPLETED_AT,
                 stage="lines",
                 success=success,
                 elapsed_seconds=0.1,
@@ -112,6 +114,7 @@ def test_model_output_error_uses_configured_fallback(configuration_json, monkeyp
         success = operation.call_count > 1
         on_call(
             llm.Meta(
+                completed_at=COMPLETED_AT,
                 stage=stage,
                 success=success,
                 elapsed_seconds=0.1,
@@ -184,6 +187,7 @@ def test_exhausted_attempts_preserve_every_error_in_traceback(configuration_json
     def fail(*args, client, settings, on_call):
         on_call(
             llm.Meta(
+                completed_at=COMPLETED_AT,
                 stage=stage,
                 success=False,
                 elapsed_seconds=0.1,
@@ -243,6 +247,7 @@ def test_success_stops_remaining_attempts(configuration_json, monkeypatch, stage
         success = operation.call_count == successful_attempt
         on_call(
             llm.Meta(
+                completed_at=COMPLETED_AT,
                 stage=stage,
                 success=success,
                 elapsed_seconds=0.1,
@@ -329,6 +334,7 @@ def test_failed_annotation_prevents_quantity_extraction(configuration_json, monk
     def fail_annotation(source, *, client, settings, on_call):
         on_call(
             llm.Meta(
+                completed_at=COMPLETED_AT,
                 stage="lines",
                 success=False,
                 elapsed_seconds=0.1,
@@ -600,6 +606,7 @@ def test_claim_retries_reuse_inputs_computed_once(claims_pipeline, supply_segmen
         success = stages.claims.call_count == 2
         on_call(
             llm.Meta(
+                completed_at=COMPLETED_AT,
                 stage="claims",
                 success=success,
                 elapsed_seconds=0.1,
@@ -644,6 +651,7 @@ def test_claim_callbacks_cover_executed_stages_and_retries(claims_pipeline, supp
         def invoke(*args, client, settings, on_call):
             success = operation is not stages.claims or operation.call_count == 2
             summary = llm.Meta(
+                completed_at=COMPLETED_AT,
                 stage=(
                     "lines"
                     if operation is stages.annotate
@@ -708,8 +716,9 @@ def test_parse_stamps_product_versions(claims_pipeline):
     parser, circular, _ = claims_pipeline
     product = json.loads(parser.parse(circular).to_json())
 
-    assert product["version"] == __version__
-    assert product["version_parser"] == __version_parser__
+    assert product["info"]["circularId"] == circular.circularId
+    assert product["info"]["version"] == __version__
+    assert product["info"]["version_parser"] == __version_parser__
 
 
 def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
@@ -721,9 +730,9 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
         claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), propositions=[], quantities=[quantity])
     ]
     parsed = parser.parse(circular)
-    assert isinstance(parsed, Parsed)
-    (result,) = parsed.view
-    assert parsed.subject("s.burst").magnitudes == list(result.quantities)
+    assert isinstance(parsed, Output)
+    (result,) = parsed.claims
+    assert parsed.view().subject("s.burst").magnitudes == list(result.quantities)
 
     for operation in (stages.annotate, stages.segment, stages.quantities, stages.claims):
         operation.assert_called_once()
@@ -771,6 +780,7 @@ def test_parse_omits_tables_and_prunes_claims(monkeypatch):
         assert segments == [prose]
         on_call(
             llm.Meta(
+                completed_at=COMPLETED_AT,
                 stage="quantities",
                 success=True,
                 elapsed_seconds=0.1,
@@ -788,6 +798,7 @@ def test_parse_omits_tables_and_prunes_claims(monkeypatch):
         result = process_output(llm._Claims(claims=[pruned, root]))
         on_call(
             llm.Meta(
+                completed_at=COMPLETED_AT,
                 stage="claims",
                 success=True,
                 elapsed_seconds=0.1,
@@ -806,7 +817,7 @@ def test_parse_omits_tables_and_prunes_claims(monkeypatch):
 
     parsed = parser.parse(circular, on_call=summaries.append)
 
-    assert [claim.subject.id for claim in parsed.view] == ["s.root"]
+    assert [claim.subject.id for claim in parsed.claims] == ["s.root"]
     assert [summary.success for summary in summaries] == [True, True]
 
 
@@ -819,7 +830,7 @@ def test_parse_preserves_claims_without_measurements(claims_pipeline):
     )
     stages.claims.return_value = [original]
 
-    (result,) = parser.parse(circular).view
+    (result,) = parser.parse(circular).claims
 
     assert result.subject == original.subject
     assert result.subject.aliases == original.subject.aliases
@@ -837,7 +848,7 @@ def test_parse_resolves_year_using_publication_date(claims_pipeline):
         claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), propositions=[], quantities=[quantity])
     ]
 
-    (result,) = parser.parse(circular).view
+    (result,) = parser.parse(circular).claims
 
     assert isinstance(result.quantities[0], normalized.DetectionTime)
     assert result.quantities[0].value.year == 2026
@@ -864,9 +875,9 @@ def test_parse_returns_empty_view_without_claims(claims_pipeline):
 
     parsed = parser.parse(circular)
 
-    assert isinstance(parsed, Parsed)
-    assert parsed.view == ()
-    assert parsed.subject("missing").quantities == []
+    assert isinstance(parsed, Output)
+    assert parsed.claims == ()
+    assert parsed.view().subject("missing").quantities == []
 
 
 @pytest.mark.parametrize("changed_field", ["instruments", "value", "uncertainty", "time"])
@@ -895,13 +906,13 @@ def test_parse_does_not_retain_mutable_reported_values(claims_pipeline, changed_
     else:
         quantity.time.clock.minute.text = "59"
 
-    result = parsed.quantities[0].quantity
+    result = parsed.view().quantities[0].quantity
     assert result.instruments == (Instrument.SWIFT_BAT,)
     assert result.value == Decimal("20.1")
     assert (result.err_lower, result.err_upper) == (Decimal("0.2"), Decimal("0.2"))
     assert result.time.minute == 4
     assert result.time.timezone is UTC
-    assert parsed.view[0].subject is original.subject
+    assert parsed.claims[0].subject is original.subject
 
 
 @pytest.mark.parametrize("arguments", [{}, {"api_key": None}, {"api_key": ""}, {"api_key": "  "}])

@@ -2,6 +2,7 @@
 
 import traceback
 
+from _llm_samples import COMPLETED_AT
 import pytest
 
 from gcn_circular_parser.config import RequestSettings
@@ -20,6 +21,7 @@ def settings():
 
 def summary(settings, success):
     return Meta(
+        completed_at=COMPLETED_AT,
         stage="lines",
         success=success,
         elapsed_seconds=0.1,

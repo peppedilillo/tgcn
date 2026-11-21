@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from datetime import UTC
 from enum import StrEnum
 from functools import wraps
 import logging
@@ -104,7 +105,8 @@ type Stage = Literal["lines", "quantities", "claims"]
 class Meta(BaseModel):
     """Metadata for one model call.
 
-    SDK retries share one record.
+    SDK retries share one record. Meta reports call request parameter as reported
+    in configuration and should be considered *unsafe for export*.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -117,6 +119,9 @@ class Meta(BaseModel):
 
     elapsed_seconds: float
     """Elapsed seconds including SDK retries, waits, parsing, and validation."""
+
+    completed_at: AwareDatetime
+    """A datetime ISO 8601 timestamp for when the call completed."""
 
     response_id: str | None
     """ID of the final response, when available."""
@@ -134,10 +139,10 @@ class Meta(BaseModel):
     """Details of the failure, when available."""
 
     version: str
-    """The package version."""
+    """Package version that executed the call."""
 
     version_parser: str
-    """The parser version."""
+    """Parser version that executed the call."""
 
 
 @dataclass(frozen=True)
@@ -386,6 +391,7 @@ def _call_model[Raw, Parsed, Result](
                         stage=stage,
                         success=success,
                         elapsed_seconds=elapsed,
+                        completed_at=datetime.now(UTC),
                         response_id=response_id,
                         url=client.url,
                         settings=settings,

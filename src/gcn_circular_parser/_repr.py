@@ -38,6 +38,6 @@ def quantity_rich_repr(value: BaseModel):
     yield from sorted(model_rich_repr(value), key=lambda field: _QUANTITY_FIELD_ORDER.get(field[0], 2))
 
 
-def parsed_rich_repr(value):
+def view_rich_repr(value):
     """Display the claims selected by this parsed view."""
-    yield "view", value.view
+    yield "selected", value.selected

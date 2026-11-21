@@ -1,20 +1,20 @@
 """Parser pipeline and parsed output interface."""
 
-from collections.abc import Iterable
 from dataclasses import dataclass
 from dataclasses import field
 from dataclasses import replace
 from functools import partial
-from typing import Callable, Self
+from typing import Callable, Self, Annotated
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, AwareDatetime, StrictInt
 from pydantic import ConfigDict
 
 from . import claims
 from . import normalized
 from . import reported
 from ._repr import model_repr
-from ._repr import parsed_rich_repr
+from ._repr import model_rich_repr
+from ._repr import view_rich_repr
 from ._version import __version__, __version_parser__
 from .circulars import annotate_lines_decisions
 from .circulars import annotate_lines_responses
@@ -30,49 +30,14 @@ from .instruments import Instrument
 from .llm import Client
 from .llm import Meta
 from .llm import retry
+from .llm import Stage
 from .normalized import UpperLimit
 from .segmenter import AnnotatedLine
 from .segmenter import Segment
 from .segmenter import segment_lines
 
 
-def _run[T](
-    operations: dict[str, Callable[..., T]],
-    attempts: list[RequestSettings],
-    on_call: Callable[[Meta], None] | None,
-    *,
-    configuration: Configuration,
-    api_key: str,
-) -> T:
-    """Resolve each attempt's operation and connection before calling it."""
-    if not attempts:
-        raise ValueError("At least one attempt is required")
-
-    def invoke(*, settings: RequestSettings, on_call):
-        client = Client(str(configuration.api_urls[settings.api]), api_key)
-        return operations[settings.api](client=client, settings=settings, on_call=on_call)
-
-    return retry(invoke, retry_settings=attempts[1:])(
-        settings=attempts[0],
-        on_call=on_call,
-    )
-
-
 type Claim = claims.Claim[normalized.Quantity]
-
-
-class _ParsedJSON(BaseModel):
-    """A JSON output model for `Parsed.to_json()`."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    version: str | None = None
-    """Package version that produced the claims."""
-
-    version_parser: str | None = None
-    """Parser revision that produced the claims."""
-
-    claims: tuple[Claim, ...]
 
 
 # we disable `eq` as these are views, and equality is slippery here:
@@ -83,114 +48,63 @@ class _ParsedJSON(BaseModel):
 # should we compare the view and its context? maybe, but the user could be working with
 # these and simultaneously be completely unaware of `context`, as we are actively
 # choosing not to `repr` it to keep displays short.
-# the curious user can, and should, still compare .view or .context.
-@dataclass(frozen=True, eq=False, init=False)
-class Parsed:
+# the curious user can, and should, still compare .selected or .context.
+@dataclass(frozen=True, eq=False)
+class View:
     """An immutable view of claims parsed from a circular.
 
     Read quantities from the current selection or navigate to related subjects.
 
     Attributes:
-        view: Claims in the current selection.
+        selected: Claims in the current selection.
         context: Claims available for navigation.
-        version: Producing package version, if known.
-        version_parser: Producing parser revision, if known.
 
     Examples:
         Extract all X-ray and gamma fluxes, if any, from a parsed circular:
         ```python
-        parsed.he_fluxes
+        view.he_fluxes
         ```
 
         Get redshifts reported for host subjects:
         ```python
-        parsed.hosts().redshifts
+        view.hosts().redshifts
         ```
 
         Get magnitudes for counterparts to subjects classified as long GRBs:
         ```python
         from gcn_circular_parser import SciClass
 
-        parsed.classified(SciClass.LONG_GRB).counterparts().magnitudes
+        view.classified(SciClass.LONG_GRB).counterparts().magnitudes
         ```
     """
 
-    __rich_repr__ = parsed_rich_repr
+    __rich_repr__ = view_rich_repr
     __repr__ = model_repr
 
-    view: tuple[Claim, ...]
+    selected: tuple[Claim, ...]
     context: tuple[Claim, ...] = field(repr=False, kw_only=True)
 
-    version: str | None = field(kw_only=True)
-    version_parser: str | None = field(kw_only=True)
+    def __post_init__(self) -> None:
+        """Check input to be a tuple and that each selected subject is present in the
+        context."""
+        if not isinstance(self.selected, tuple):
+            raise TypeError("`selected` must be a tuple")
+        if not isinstance(self.context, tuple):
+            raise TypeError("`context` must be a tuple")
 
-    def __init__(
-        self,
-        view: Iterable[Claim],
-        *,
-        context: Iterable[Claim] | None = None,
-        version: str | None = None,
-        version_parser: str | None = None,
-    ) -> None:
-        """Create a view of parsed claims.
-
-        Args:
-            view: Claims in the initial selection.
-            context: Claims available for navigation. Defaults to `view`.
-            version: Producing package version, if known.
-            version_parser: Producing parser revision, if known.
-
-        Raises:
-            ValueError: A subject ID in `view` is missing from `context`.
-        """
-        visible = tuple(view)
-        available = visible if context is None else tuple(context)
-        visible_ids = {claim.subject.id for claim in visible}
-        context_ids = {claim.subject.id for claim in available}
+        visible_ids = {claim.subject.id for claim in self.selected}
+        context_ids = {claim.subject.id for claim in self.context}
         missing = visible_ids - context_ids
         if missing:
             raise ValueError(f"Visible subject IDs missing from context: {', '.join(sorted(missing))}")
 
-        object.__setattr__(self, "view", visible)
-        object.__setattr__(self, "context", available)
-        object.__setattr__(self, "version", version)
-        object.__setattr__(self, "version_parser", version_parser)
-
     def __bool__(self) -> bool:
-        return bool(self.view)
-
-    def to_json(self) -> str:
-        """Serialize the selected claims to JSON.
-
-        Navigation context is not included. After loading the JSON, navigation
-        is limited to the saved claims.
-
-        Returns:
-            A JSON string containing the selected claims in order.
-        """
-        return _ParsedJSON(claims=self.view, version=self.version, version_parser=self.version_parser).model_dump_json()
-
-    @classmethod
-    def from_json(cls, payload: str | bytes) -> Self:
-        """Loads a parsed circular from JSON.
-
-        Args:
-            payload: JSON produced by `to_json`, as text or bytes.
-
-        Returns:
-            A parsed circular with the saved claims as its view and context.
-
-        Raises:
-            pydantic.ValidationError: The payload is invalid JSON or does not
-                match the serialized claims schema.
-        """
-        data = _ParsedJSON.model_validate_json(payload)
-        return cls(data.claims, version=data.version, version_parser=data.version_parser)
+        return bool(self.selected)
 
     @property
     def quantities(self) -> list[normalized.Quantity]:
         """Return all quantities in claims order."""
-        return [quantity for claim in self.view for quantity in claim.quantities]
+        return [quantity for claim in self.selected for quantity in claim.quantities]
 
     @property
     def instruments(self) -> list[Instrument]:
@@ -288,11 +202,11 @@ class Parsed:
                 case _:
                     return False
 
-        return replace(self, view=[claim for claim in self.view if any(map(matches, claim.propositions))])
+        return replace(self, selected=tuple(claim for claim in self.selected if any(map(matches, claim.propositions))))
 
     def _select_subjects(self, identifiers: set[str]) -> Self:
         """Select claims in the current view by subject ID."""
-        return replace(self, view=[claim for claim in self.view if claim.subject.id in identifiers])
+        return replace(self, selected=tuple(claim for claim in self.selected if claim.subject.id in identifiers))
 
     def subject(self, identifier: str) -> Self:
         """Select claims matching an ID or alias.
@@ -309,7 +223,7 @@ class Parsed:
 
     def _navigate(self, destinations: set[str]) -> Self:
         """Retrieve complete destination claims from the original context."""
-        return replace(self, view=[claim for claim in self.context if claim.subject.id in destinations])
+        return replace(self, selected=tuple(claim for claim in self.context if claim.subject.id in destinations))
 
     def related_by(
         self,
@@ -336,7 +250,7 @@ class Parsed:
             ValueError: `kind` is an unknown relation kind.
         """
         kind = claims.RelationKind(kind)
-        roots = {claim.subject.id for claim in self.view}
+        roots = {claim.subject.id for claim in self.selected}
         destinations = {
             edge.source
             for edge in claims.as_graph(self.context)
@@ -397,6 +311,114 @@ class Parsed:
             include_uncertain=include_uncertain,
             include_negated=include_negated,
         )
+
+
+class InfoCall(BaseModel):
+    """Safe for export metadata for one model call."""
+
+    model_config = ConfigDict(frozen=True)
+
+    stage: Stage
+    """Parsing stage that made the call."""
+
+    success: bool
+    """Whether the response was parsed and processed successfully."""
+
+    completed_at: AwareDatetime
+    """A datetime ISO 8601, UTC timestamp for when the call completed."""
+
+    model: str
+    """Request settings used for the call."""
+
+class Info(BaseModel):
+    """Provenance of a parsed circular."""
+
+    model_config = ConfigDict(frozen=True)
+
+    circularId: Annotated[StrictInt, Field(ge=0)]
+    """GCN circular number."""
+
+    version: str
+    """Package version that produced the output."""
+
+    version_parser: str
+    """Parser version that produced the output."""
+
+    calls: tuple[InfoCall, ...]
+    """Model call records in attempt order, including failed attempts."""
+
+
+class Output(BaseModel):
+    """A parsed circular, with info on parser and model calls.
+
+    Provide methods for importing and exporting in JSON format, and to opt-in a view.
+
+    Attributes:
+        info: versions for software and parser, circular ID and a recap on model calls.
+        claims: the claims parsed from the circular.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    __rich_repr__ = model_rich_repr
+    __repr__ = model_repr
+
+    info: Info = Field(repr=False, kw_only=True)
+    claims: tuple[Claim, ...]
+
+    def to_json(self) -> str:
+        """Serialize the output to JSON.
+
+        Returns:
+            A JSON string containing the claims and their provenance.
+        """
+        return self.model_dump_json()
+
+    @classmethod
+    def from_json(cls, payload: str | bytes) -> Self:
+        """Loads a parsed circular from JSON.
+
+        Args:
+            payload: JSON produced by `to_json`, as text or bytes.
+
+        Returns:
+            A parsed circular with the input claims and info.
+
+        Raises:
+            pydantic.ValidationError: The payload is invalid JSON or does not
+                match the serialized claims schema.
+        """
+        return cls.model_validate_json(payload)
+
+    def view(self) -> View:
+        """Returns a view interface for exploring the parsed circular content.
+
+        Returns:
+            A `View` object.
+        """
+        return View(self.claims, context=self.claims)
+
+
+def _run[T](
+    operations: dict[str, Callable[..., T]],
+    attempts: list[RequestSettings],
+    on_call: Callable[[Meta], None] | None,
+    *,
+    configuration: Configuration,
+    api_key: str,
+) -> T:
+    """Resolve each attempt's operation and connection before calling it."""
+    if not attempts:
+        raise ValueError("At least one attempt is required")
+
+    def invoke(*, settings: RequestSettings, on_call):
+        client = Client(str(configuration.api_urls[settings.api]), api_key)
+        return operations[settings.api](client=client, settings=settings, on_call=on_call)
+
+    return retry(invoke, retry_settings=attempts[1:])(
+        settings=attempts[0],
+        on_call=on_call,
+    )
 
 
 @dataclass
@@ -552,7 +574,7 @@ class Parser:
         circular: Circular,
         *,
         on_call: Callable[[Meta], None] | None = None,
-    ) -> Parsed:
+    ) -> Output:
         """Parse a circular into claims with normalized quantities.
 
         If a stage exhausts its configured retries, the last error propagates
@@ -564,7 +586,7 @@ class Parser:
                 attempt. If it raises, parsing stops and the exception propagates.
 
         Returns:
-            A `Parsed` view of the claims and their normalized quantities.
+            The normalized claims, circular identity, versions, and call history.
 
         Raises:
             ValueError: A required stage has no configured attempts, or a
@@ -580,15 +602,34 @@ class Parser:
             raise ValueError("Claims extraction is not configured.")
         if self.configuration.quantities is None:
             raise ValueError("Quantity extraction is not configured.")
-        lines = self._annotate_lines(circular, on_call)
+        calls: list[InfoCall] = []
+
+        def record_call(meta: Meta) -> None:
+            # `RequestSettings` and the parameter dict in it are mutable
+            calls.append(
+                InfoCall(
+                    stage=meta.stage,
+                    success=meta.success,
+                    completed_at=meta.completed_at,
+                    model=meta.settings.model,
+                )
+            )
+            if on_call is not None:
+                on_call(meta)
+
+        lines = self._annotate_lines(circular, record_call)
         segments = segment_lines(circular.body, lines)
         extracted = self._extract_claims(
             circular,
             segments=segments,
-            on_call=on_call,
+            on_call=record_call,
         )
-        return Parsed(
-            normalized.normalize_claims(extracted, reference_year=circular.date.year, segments=segments,),
-            version=__version__,
-            version_parser=__version_parser__,
+        return Output(
+            claims=normalized.normalize_claims(extracted, reference_year=circular.date.year, segments=segments,),
+            info=Info(
+                circularId=circular.circularId,
+                version=__version__,
+                version_parser=__version_parser__,
+                calls=tuple(calls),
+            ),
         )

@@ -2,6 +2,7 @@
 
 import json
 
+from _llm_samples import COMPLETED_AT
 from pydantic import ValidationError
 import pytest
 
@@ -16,6 +17,7 @@ from gcn_circular_parser.llm import TokenUsage
 def meta():
     """Return a call with nested provider parameters and partial usage."""
     return Meta(
+        completed_at=COMPLETED_AT,
         stage="lines",
         success=True,
         elapsed_seconds=0.5,

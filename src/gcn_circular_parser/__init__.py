@@ -5,7 +5,8 @@ from .classifications import SciClass
 from .config import Configuration
 from .instruments import Instrument
 from .normalized import Quantity
-from .parser import Parsed
+from .parser import Output
+from .parser import View
 from .parser import Parser
 
 
@@ -13,8 +14,9 @@ __all__ = [
     "Circular",
     "Configuration",
     "Instrument",
+    "Output",
     "Parser",
-    "Parsed",
+    "View",
     "Quantity",
     "SciClass",
 ]

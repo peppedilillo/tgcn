@@ -1,60 +1,129 @@
-# Parsing
+# Parsing from scratch
 
-`Parser` turns a [Circular](circulars.md) into structured data according to an 
-optional [Configuration](config.md). It returns a `Parsed` object containing 
-the extracted [claims](claims.md), along with a small interface for 
-exploring them.
+[`Parser`](parsing.md#gcn_circular_parser.Parser) turns a 
+[`Circular`](circulars.md#gcn_circular_parser.Circular) into structured data 
+according to an optional `Configuration`. Its `parse` method returns an 
+[`Output`](output.md#gcn_circular_parser.Output) object wrapping the extracted 
+[claims](claims.md) and providing methods to import and export parsed data.
 
-`Parsed` is an immutable view of the output. It holds two sequences: 
-`context`, which contains every `Claim` extracted from the circular, and 
-`view`, which contains only the currently selected `Claim`s. When you use 
-`Parsed` methods to filter or navigate the results, `context` stays the same 
-while `view` narrows or moves to different subjects.
-
-For example, consider a circular with a subject for a transient classified as 
-`SciClass.GRB` and another subject for its optical counterpart. This 
-snippet sets `view` to only the claim about the GRB subject:
+Running the parser requires either setting the `LLM_API_KEY` environment 
+variable to your provider API key or passing the API key directly to `Parser`. 
+In this example, we assume `LLM_API_KEY` is already set and run the parsing 
+pipeline:
 
 ```python
-from gcn_circular_parser.classifications import SciClass
+# For REPL pretty-printing, install with the `pretty` extra and run:
+# from rich.pretty import install; install()
+from gcn_circular_parser import Circular, Configuration, Parser
 
-p = parsed.classified(SciClass.GRB)
+debug = []
+configuration = Configuration.load("config.json")
+circular = Circular.from_web(44430)
+parser = Parser(configuration=configuration)
+output = parser.parse(circular, on_call=debug.append)
+output
 ```
 
-On the other hand, the next code moves `view` to the claim about the GRB's 
-optical counterpart, while `context` stays the same.
-
-```python
-from gcn_circular_parser.classifications import SciClass
-
-p = parsed.classified(SciClass.GRB).counterparts()
-```
-
-!!! Warning
-    Note that order matters, and you should not expect
-    `.classified(SciClass.GRB).counterparts()` to output the same view as
-    `.counterparts().classified(SciClass.GRB)`. The first will select all 
-    claims on subjects classified as counterparts to another subject classified
-    as a GRB. The second will select all subjects classified as counterparts, 
-    which are also classified as a GRB.
-
-The `Parsed` interface makes it easy to explore a parsed circular with a 
-fluent, readable syntax. The next snippet extracts localization quantities, 
-if any, for all of the GRB's counterparts:
-
-```python
-from gcn_circular_parser.classifications import SciClass
-
-locs = parsed.classified(SciClass.GRB).counterparts().localizations
-```
-
-
-::: gcn_circular_parser.Parsed
+::: gcn_circular_parser.Parser
     options:
       show_root_heading: true
       heading_level: 2
 
-::: gcn_circular_parser.Parser
+::: gcn_circular_parser.llm.Meta
+    options:
+      show_root_heading: true
+      heading_level: 2
+
+## Configuration
+
+A `Configuration` controls the provider connections, models, and request
+parameters used by the parser. Each stage—`lines`, `quantities`, and
+`claims`—has an ordered list of attempts. If an attempt fails, the parser
+tries the next until one succeeds or none remain. You can load a
+configuration from a JSON file or use the bundled default.
+
+### Writing a configuration file
+
+This is an example configuration JSON file:
+
+```json
+{
+  "api_urls": {
+      "responses": "https://openrouter.ai/api/v1",
+      "decisions": "https://openrouter.ai/api/alpha/decisions"
+  },
+  "lines": [
+    {
+      "api": "decisions",
+      "model": "typesafe/jev-1.13",
+      "parameters": {}
+    }
+  ],
+  "quantities": [
+    {
+      "api": "responses",
+      "model": "openai/gpt-6-luna",
+      "parameters": {
+        "max_output_tokens": 16384,
+        "reasoning": {
+          "effort": "medium"
+        }
+      }
+    },
+    {
+      "api": "responses",
+      "model": "openai/gpt-6.1-sol",
+      "parameters": {
+        "max_output_tokens": 16384,
+        "reasoning": {
+          "effort": "high"
+        }
+      }
+    }
+  ],
+  "claims": [
+    {
+      "api": "responses",
+      "model": "openai/gpt-6-luna",
+      "parameters": {
+        "max_output_tokens": 16384,
+        "reasoning": {
+          "effort": "medium"
+        }
+      }
+    }
+  ]
+}
+```
+
+This configuration sends all requests through OpenRouter. Each attempt's
+`api` selects a URL from `api_urls`: an API root for Responses, or a full
+endpoint for Decisions. There are three stages:
+
+- `lines` labels the circular's lines, such as text and tables. It calls 
+  `typesafe/jev-1.13` through the Decisions API.
+- `quantities` extracts measurements, such as times and fluxes. It first tries
+  `openai/gpt-6-luna` with medium reasoning effort. If that fails, it tries
+  `openai/gpt-6.1-sol` with high reasoning effort.
+- `claims` identifies what the circular says about its subjects, using
+  `openai/gpt-6-luna` with medium reasoning effort with no retry fallback.
+
+The Decisions API is supported only for `lines`. All stages can use a 
+Responses API.
+
+The `parameters` field holds extra options sent to the provider. An empty
+`{}` adds no options. In this example, `max_output_tokens` limits the
+model's output and `reasoning.effort` sets its reasoning effort. Supported
+options depend on the provider and model.
+
+
+::: gcn_circular_parser.config.Api
+    options:
+      show_root_heading: true
+      heading_level: 2
+
+
+::: gcn_circular_parser.Configuration
     options:
       show_root_heading: true
       heading_level: 2

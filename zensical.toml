@@ -6,11 +6,11 @@ site_dir = "site"
 nav = [
     { "Home" = "index.md" },
     { "Circulars" = "circulars.md" },
-    { "Configuration" = "config.md" },
     { "Quantities" = "quantities.md" },
     { "Propositions" = "proposition.md" },
     { "Claims" = "claims.md" },
-    { "Parsing" = "parsing.md" },
+    { "Output" = "output.md" },
+    { "Parsing from scratch" = "parsing.md" },
     { "For developers" = "develop.md" },
 ]
 watch = ["README.md", "src/"]

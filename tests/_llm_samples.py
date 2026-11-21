@@ -1,8 +1,11 @@
 """Synthetic model configuration for offline tests."""
 
+from datetime import UTC, datetime
+
 from gcn_circular_parser.config import RequestSettings
 from gcn_circular_parser.llm import Client
 
+COMPLETED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 CLIENT = Client("https://example.invalid/v1", "test-key")
 SETTINGS = RequestSettings(api="responses", model="test-model", parameters={})
 

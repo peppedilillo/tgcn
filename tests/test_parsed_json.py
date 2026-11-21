@@ -1,4 +1,4 @@
-"""JSON persistence for normalized scientific results and selected views."""
+"""JSON persistence for normalized scientific results and parser provenance."""
 
 from datetime import timedelta
 from datetime import timezone
@@ -7,6 +7,7 @@ from datetime import UTC
 from decimal import Decimal
 import json
 
+from _llm_samples import COMPLETED_AT
 from _reported_samples import event_duration
 from _reported_samples import event_time
 from _reported_samples import fluence
@@ -21,14 +22,20 @@ import pytest
 from gcn_circular_parser import claims
 from gcn_circular_parser import normalized
 from gcn_circular_parser.instruments import Instrument
-from gcn_circular_parser.parser import Parsed
+from gcn_circular_parser import Output
+from gcn_circular_parser.parser import Info
+from gcn_circular_parser.parser import InfoCall
 from gcn_circular_parser.segmenter import Segment
 from gcn_circular_parser.units import UnitRadioFlux
 
 
+def make_output(claims, *, calls=()):
+    return Output(info=Info(circularId=123, version="0.0.1", version_parser="accordion", calls=calls), claims=claims)
+
+
 def parsed_with(*quantities):
     """Wrap quantities in a claim with source identity and classification."""
-    return Parsed(
+    return make_output(
         [
             claims.Claim[normalized.Quantity](
                 subject=claims.Subject(id="source", aliases=["GRB α"], citations=[123]),
@@ -67,10 +74,10 @@ def test_every_quantity_roundtrips_with_its_type_and_provenance(source):
     quantity = normalized.normalize(source, segments=[Segment(id=0, value="source", kind="other", reference=(4, 10))])
     original = parsed_with(quantity)
 
-    restored = Parsed.from_json(original.to_json())
-    (result,) = restored.view[0].quantities
+    restored = Output.from_json(original.to_json())
+    (result,) = restored.claims[0].quantities
 
-    assert restored.view == original.view
+    assert restored.claims == original.claims
     assert json.loads(restored.to_json()) == json.loads(original.to_json())
     assert type(result) is type(quantity)
     assert hash(result) == hash(quantity)
@@ -224,7 +231,7 @@ def test_localization_roundtrip_preserves_geometry_and_systematics(geometry, sys
         systematics=systematics,
     )
 
-    restored = Parsed.from_json(parsed_with(quantity).to_json()).view[0].quantities[0]
+    restored = Output.from_json(parsed_with(quantity).to_json()).claims[0].quantities[0]
 
     assert restored == quantity
     assert type(restored.geometry) is type(geometry)
@@ -237,7 +244,7 @@ def test_json_preserves_decimal_precision_and_scale():
     original = parsed_with(normalized.normalize(redshift(0, text=text)))
 
     payload = original.to_json()
-    restored = Parsed.from_json(payload).view[0].quantities[0]
+    restored = Output.from_json(payload).claims[0].quantities[0]
 
     assert json.loads(payload)["claims"][0]["quantities"][0]["value"] == text
     assert restored.value.as_tuple() == Decimal(text).as_tuple()
@@ -246,62 +253,51 @@ def test_json_preserves_decimal_precision_and_scale():
 @pytest.mark.parametrize("encode", [str, str.encode], ids=["text", "bytes"])
 def test_empty_results_roundtrip(encode):
     """Both JSON input forms restore a successful empty result."""
-    restored = Parsed.from_json(encode(Parsed([]).to_json()))
+    restored = Output.from_json(encode(make_output([]).to_json()))
 
-    assert restored.view == ()
-    assert restored.context == ()
+    assert restored.claims == ()
+    assert restored.info.calls == ()
 
 
 def test_json_preserves_claim_order_and_duplicates():
     """Persistence preserves every claim in source order."""
-    first = parsed_with(normalized.normalize(redshift(0))).view[0]
+    first = parsed_with(normalized.normalize(redshift(0))).claims[0]
     second = first.model_copy(update={"subject": claims.Subject(id="other")})
-    original = Parsed([second, first, second])
+    original = make_output([second, first, second])
 
-    assert Parsed.from_json(original.to_json()).view == original.view
+    assert Output.from_json(original.to_json()).claims == original.claims
 
 
-def test_filtered_view_exports_only_visible_claims_and_quantities():
-    """Hidden navigation context is excluded from a filtered export."""
-    source = parsed_with(normalized.normalize(magnitude(0))).view[0]
-    other = (
-        parsed_with(normalized.normalize(redshift(0)))
-        .view[0]
-        .model_copy(update={"subject": claims.Subject(id="other")})
+def test_saved_output_restores_provenance_and_navigation():
+    source = parsed_with(normalized.normalize(magnitude(0))).claims[0]
+    host = claims.Claim[normalized.Quantity](
+        subject=claims.Subject(id="host"),
+        propositions=[claims.Proposition(statement=claims.Relation(kind="host", to="source"))],
     )
-    original = Parsed([source, other])
-    selected = original.subject("source")
-
-    restored = Parsed.from_json(selected.to_json())
-
-    assert restored.view == selected.view
-    assert restored.context == restored.view
-    assert restored.quantities == selected.quantities
-    assert len(original.quantities) == 2
-
-
-def test_import_retains_relations_to_subjects_outside_the_view():
-    """A filtered export retains relation IDs without restoring hidden subjects."""
-    target = claims.Claim[normalized.Quantity](subject=claims.Subject(id="host"), propositions=[])
-    source = claims.Claim[normalized.Quantity](
-        subject=claims.Subject(id="source"),
-        propositions=[claims.Proposition(statement=claims.Relation(kind="host", to="host"))],
+    call = InfoCall(
+        completed_at=COMPLETED_AT, stage="claims", success=True, model="test",
     )
-    selected = Parsed([source, target]).subject("source")
+    original = make_output((source, host), calls=(call,))
 
-    restored = Parsed.from_json(selected.to_json())
+    restored = Output.from_json(original.to_json())
 
-    assert restored.view == (source,)
-    assert restored.context == (source,)
-    assert restored.view[0].propositions[0].statement.to == "host"
-    assert restored.subject("host").view == ()
+    assert restored.info == original.info
+    assert restored.claims == original.claims
+    assert restored.view().subject("source").hosts().selected == (host,)
 
 
-@pytest.mark.parametrize("payload", ["bad json", "[]", "{}", '{"claims":null}', '{"claims":[],"context":[]}'])
-def test_import_rejects_invalid_payloads(payload):
-    """The persistence envelope requires claims and rejects extra fields."""
-    with pytest.raises(ValueError):
-        Parsed.from_json(payload)
+@pytest.mark.parametrize("payload", ["bad json", "[]", "{}", '{"claims":[]}', '{"claims":[],"version":"old"}'])
+def test_import_rejects_invalid_or_legacy_payloads(payload):
+    """A complete output requires both claims and run information."""
+    with pytest.raises(ValidationError):
+        Output.from_json(payload)
+
+
+def test_import_rejects_extra_output_fields():
+    payload = json.loads(make_output(()).to_json())
+    payload["context"] = []
+    with pytest.raises(ValidationError, match="context"):
+        Output.from_json(json.dumps(payload))
 
 
 @pytest.mark.parametrize("tag", [None, "Unknown", "T50"])
@@ -315,7 +311,7 @@ def test_import_rejects_missing_unknown_or_incompatible_quantity_tags(tag):
         quantity["type"] = tag
 
     with pytest.raises(ValidationError):
-        Parsed.from_json(json.dumps(payload))
+        Output.from_json(json.dumps(payload))
 
 
 def test_import_runs_scientific_validation():
@@ -332,7 +328,7 @@ def test_import_runs_scientific_validation():
     payload["claims"][0]["quantities"][0]["geometry"]["radius"] = "0"
 
     with pytest.raises(ValidationError, match="Circle radius"):
-        Parsed.from_json(json.dumps(payload))
+        Output.from_json(json.dumps(payload))
 
 
 @pytest.mark.parametrize(
@@ -347,18 +343,18 @@ def test_import_rejects_reversed_spectral_endpoints(source, field, unit, error):
     payload["claims"][0]["quantities"][0][field] = {"start": "2", "end": "1", "unit": unit}
 
     with pytest.raises(ValidationError, match=error):
-        Parsed.from_json(json.dumps(payload))
+        Output.from_json(json.dumps(payload))
 
 
 def test_import_accepts_omitted_redshift_method():
     quantity = {"type": "Redshift", "value": "0.3", "instruments": []}
-    payload = {"claims": [{"subject": {"id": "source"}, "propositions": [], "quantities": [quantity]}]}
+    payload = {"info": make_output(()).info.model_dump(), "claims": [{"subject": {"id": "source"}, "propositions": [], "quantities": [quantity]}]}
 
-    omitted = Parsed.from_json(json.dumps(payload))
+    omitted = Output.from_json(json.dumps(payload))
     quantity["method"] = None
-    explicit_null = Parsed.from_json(json.dumps(payload))
+    explicit_null = Output.from_json(json.dumps(payload))
 
-    assert omitted.quantities == explicit_null.quantities
+    assert omitted.claims == explicit_null.claims
     assert omitted.to_json() == explicit_null.to_json()
 
 
@@ -368,7 +364,7 @@ def test_import_rejects_extra_quantity_fields():
     payload["claims"][0]["quantities"][0]["unexpected"] = "value"
 
     with pytest.raises(ValidationError, match="unexpected"):
-        Parsed.from_json(json.dumps(payload))
+        Output.from_json(json.dumps(payload))
 
 
 def test_normalized_models_validate_python_input():
@@ -437,12 +433,3 @@ def test_normalized_redshift_schema_allows_omitted_method():
     assert schema["properties"]["method"]["default"] is None
     assert "method" not in schema["required"]
     assert "instruments" in schema["required"]
-
-
-@pytest.mark.parametrize("versions", [{}, {"version": "0.0.1"}, {"version_parser": "older"},
-                                     {"version": "0.0.1", "version_parser": "older"}])
-def test_filtered_product_preserves_known_versions(versions):
-    payload = {"claims": [], **versions}
-    selected = Parsed.from_json(json.dumps(payload)).subject("source")
-
-    assert json.loads(selected.to_json()) == {"version": None, "version_parser": None, **payload}

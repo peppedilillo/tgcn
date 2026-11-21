@@ -8,6 +8,7 @@ import json
 import logging
 from unittest.mock import Mock
 
+from _llm_samples import COMPLETED_AT
 from _llm_samples import CLIENT
 from _llm_samples import SETTINGS
 from _reported_samples import event_time
@@ -279,6 +280,7 @@ def test_omission_warnings_repeat_on_retry(monkeypatch, caplog):
         success = len(attempts) == 2
         on_call(
             circulars.llm.Meta(
+                completed_at=COMPLETED_AT,
                 stage="quantities",
                 success=success,
                 elapsed_seconds=0.1,
@@ -403,6 +405,7 @@ def test_forwards_call_configuration_results_and_summaries(monkeypatch, operatio
     client = circulars.llm.Client("https://example.invalid/responses", "test")
     settings = RequestSettings(api="responses", model="test", parameters={})
     summary = circulars.llm.Meta(
+        completed_at=COMPLETED_AT,
         stage="lines" if operation == "annotate_lines_responses" else "quantities",
         success=True,
         elapsed_seconds=1.0,
@@ -455,6 +458,7 @@ def test_claim_extraction_forwards_header_inputs_and_call_configuration(monkeypa
     segments = [segmenter.Segment(reference=(0, 0), id=3, value="Text", kind="other")]
     quantities = [event_time(3)]
     summary = circulars.llm.Meta(
+        completed_at=COMPLETED_AT,
         stage="claims",
         success=True,
         elapsed_seconds=1.0,
@@ -516,6 +520,7 @@ def test_retry_composes_with_circular_operations(monkeypatch, operation):
         success = len(calls) == 2
         kwargs["on_call"](
             circulars.llm.Meta(
+                completed_at=COMPLETED_AT,
                 stage="lines" if operation == "annotate_lines_responses" else "quantities",
                 success=success,
                 elapsed_seconds=1.0,
@@ -555,6 +560,7 @@ def test_retrying_quantities_does_not_repeat_annotation(monkeypatch):
         success = counts["quantities"] == 2
         kwargs["on_call"](
             circulars.llm.Meta(
+                completed_at=COMPLETED_AT,
                 stage="quantities",
                 success=success,
                 elapsed_seconds=0.0,

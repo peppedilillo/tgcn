@@ -10,7 +10,7 @@ from rich.pretty import pretty_repr
 from gcn_circular_parser import claims
 from gcn_circular_parser import normalized
 from gcn_circular_parser.instruments import Instrument
-from gcn_circular_parser.parser import Parsed
+from gcn_circular_parser.parser import View
 
 
 def test_rich_preserves_exact_values_and_expands_sequences():
@@ -29,12 +29,12 @@ def test_rich_preserves_exact_values_and_expands_sequences():
         propositions=[],
         quantities=[normalized.UpperLimit(quantity=value)],
     )
-    parsed = Parsed([claim])
+    parsed = View((claim,), context=(claim,))
     original = claim.model_dump()
 
     text = pretty_repr(parsed, max_width=60)
 
-    assert "\n    view=(\n" in text
+    assert "\n    selected=(\n" in text
     assert "UpperLimit(" in text
     assert "value='19.123456789'" in text
     assert "time=TimeRelative(" in text
@@ -64,4 +64,4 @@ def test_rich_preserves_empty_subject_aliases():
     subject = claims.Subject(id="s.unnamed")
 
     assert pretty_repr(subject) == repr(subject)
-    assert pretty_repr(Parsed([])) == "Parsed(view=())"
+    assert pretty_repr(View((), context=())) == "View(selected=())"
