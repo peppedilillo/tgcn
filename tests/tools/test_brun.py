@@ -25,6 +25,7 @@ from gcn_circular_parser.segmenter import AnnotatedLine
 from gcn_circular_parser.segmenter import Segment
 from gcn_circular_tools import brun
 from gcn_circular_tools.brun import claims as claims_module
+from gcn_circular_tools.brun import cli as cli_module
 from gcn_circular_tools.brun import lines as lines_module
 from gcn_circular_tools.brun import quantities as quantities_module
 from gcn_circular_tools.brun.cli import main
@@ -1586,6 +1587,85 @@ def test_claims_propagates_failed_cached_quantities_and_continues(
     assert [row["data"]["circularId"] for row in rows] == [c.circularId for c in chosen]
     assert rows[0]["data"]["claims"] is None
     assert rows[1]["data"]["claims"] == []
+
+
+@pytest.mark.parametrize("command", ["quantities", "claims"])
+def test_dry_emits_same_cache_data_as_live(command, tmp_path, config_path, minibench1, monkeypatch):
+    """Dry output retains the same upstream data as a normal run."""
+    circular = minibench1[0]
+    source = tmp_path / "circulars.jsonl"
+    source.write_text(circular.model_dump_json() + "\n")
+    cache = tmp_path / "cache.jsonl"
+    if command == "quantities":
+        module = quantities_module
+        saved = saved_lines(circular)
+        flag = "--lines-cache"
+        fields = ("segments",)
+    else:
+        module = claims_module
+        saved = saved_quantities(circular)
+        flag = "--quantities-cache"
+        fields = ("segments", "quantities")
+    cache.write_text(saved.model_dump_json() + "\n")
+    args = ["--config", str(config_path), flag, str(cache), str(source)]
+
+    parser = Mock(spec=Parser)
+    parser._extract_quantities.return_value = []
+    parser._extract_claims.return_value = []
+    monkeypatch.setattr(cli_module, "Parser", Mock(return_value=parser))
+    runner = CliRunner()
+    live = runner.invoke(main, [command, *args])
+    assert live.exit_code == 0, live.output
+
+    constructor = Mock(side_effect=AssertionError("Dry run constructed a parser"))
+    monkeypatch.setattr(cli_module, "Parser", constructor)
+    monkeypatch.setattr(module, "sleep_exp", lambda: None)
+    monkeypatch.delenv("LLM_API_KEY")
+    dry = runner.invoke(main, [command, "--dry", *args])
+
+    assert dry.exit_code == 0, dry.output
+    constructor.assert_not_called()
+    expected = json.loads(live.stdout)["data"]
+    actual = json.loads(dry.stdout)
+    for field in fields:
+        assert actual["data"][field] is not None
+        assert actual["data"][field] == expected[field]
+    assert actual["data"][command] is None
+    assert actual["meta"] == []
+
+
+@pytest.mark.parametrize("failure", ["failed lines", "stale lines", "failed quantities"])
+def test_dry_reports_invalid_cached_input(failure, tmp_path, config_path, minibench1, monkeypatch):
+    """A cached failure is counted and any completed data is retained."""
+    circular = minibench1[0]
+    source = tmp_path / "circulars.jsonl"
+    source.write_text(circular.model_dump_json() + "\n")
+    cache = tmp_path / "cache.jsonl"
+    if failure == "failed quantities":
+        command = "claims"
+        flag = "--quantities-cache"
+        saved = saved_quantities(circular)
+        saved.data.quantities = None
+        expected_segments = saved.model_dump(mode="json")["data"]["segments"]
+    else:
+        command = "quantities"
+        flag = "--lines-cache"
+        saved = saved_lines(circular)
+        if failure == "failed lines":
+            saved.data.lines = None
+        else:
+            saved.data.lines[0].value = "Stale annotation"
+        expected_segments = None
+    cache.write_text(saved.model_dump_json() + "\n")
+
+    monkeypatch.delenv("LLM_API_KEY")
+    result = CliRunner().invoke(main, [command, "--dry", "--config", str(config_path), flag, str(cache), str(source)])
+
+    assert result.exit_code == 1, result.output
+    row = json.loads(result.stdout)
+    assert row["data"]["segments"] == expected_segments
+    assert row["data"][command] is None
+    assert row["meta"] == []
 
 
 def test_emits_contiguous_prefix_before_next_completion(minibench1, minibench2, monkeypatch):

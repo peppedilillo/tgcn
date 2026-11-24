@@ -40,10 +40,21 @@ class DryClaimsOutput(ClaimsOutput):
         return True
 
 
-def _dry_claims(circular: Circular) -> DryClaimsOutput:
-    """Record a circular without calling a model."""
+def _dry_claims(
+    circular: Circular,
+    *,
+    quantity_output: QuantitiesOutput | None = None,
+) -> ClaimsOutput:
+    """Keep any cached segments and quantities without calling a model."""
+    data = ClaimsData(circularId=circular.circularId)
+    if quantity_output is not None:
+        data.segments = quantity_output.data.segments
+        data.quantities = quantity_output.data.quantities
+        if data.segments is None or data.quantities is None:
+            return ClaimsOutput(data=data)
+
     sleep_exp()
-    return DryClaimsOutput(data=ClaimsData(circularId=circular.circularId))
+    return DryClaimsOutput(data=data)
 
 
 def _extract_claims(

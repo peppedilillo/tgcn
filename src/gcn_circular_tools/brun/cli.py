@@ -289,7 +289,10 @@ def quantities(
         raise click.ClickException(f"Line annotation is not configured for circulars {sorted(missing_line_ids)}.")
 
     if dry:
-        callback = quantities_module._dry_quantities
+        callback = lambda circular: quantities_module._dry_quantities(
+            circular,
+            line_output=lines_by_id.get(circular.circularId),
+        )
     else:
         try:
             parser = Parser(config)
@@ -451,7 +454,10 @@ def claims(
         raise click.ClickException(f"Line annotation is not configured for circulars {sorted(missing_quantity_ids)}.")
 
     if dry:
-        callback = claims_module._dry_claims
+        callback = lambda circular: claims_module._dry_claims(
+            circular,
+            quantity_output=quantities_by_id.get(circular.circularId),
+        )
     else:
         try:
             parser = Parser(config)

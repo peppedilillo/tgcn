@@ -52,10 +52,32 @@ def read_quantities(path: Path) -> list[QuantitiesOutput]:
     return [QuantitiesOutput(**r.content) for r in read_jsonl(path)]
 
 
-def _dry_quantities(circular: Circular) -> DryQuantitiesOutput:
-    """Record a circular without calling a model."""
+def _segments_from_lines(circular: Circular, line_output: LinesOutput) -> list[Segment] | None:
+    """Return segments, or None if annotation or segmentation failed."""
+    if line_output.data.lines is None:
+        return None
+
+    try:
+        return segmenter.segment_lines(circular.body, line_output.data.lines)
+    except SegmenterError as error:
+        logger.error("Failed circular %s [segmentation]: %s", circular.circularId, error)
+        return None
+
+
+def _dry_quantities(
+    circular: Circular,
+    *,
+    line_output: LinesOutput | None = None,
+) -> QuantitiesOutput:
+    """Segment any cached annotations without calling a model."""
+    data = QuantitiesData(circularId=circular.circularId)
+    if line_output is not None:
+        data.segments = _segments_from_lines(circular, line_output)
+        if data.segments is None:
+            return QuantitiesOutput(data=data)
+
     sleep_exp()
-    return DryQuantitiesOutput(data=QuantitiesData(circularId=circular.circularId))
+    return DryQuantitiesOutput(data=data)
 
 
 def _extract_quantities(
@@ -73,15 +95,10 @@ def _extract_quantities(
         # the user is not passing in precomputed annotated lines
         line_output = _annotate_lines(circular, parser)
         meta = line_output.meta
-    if line_output.data.lines is None:
-        # the user has passed a failed precomputed lines or we just failed annotations
+    segments = _segments_from_lines(circular, line_output)
+    if segments is None:
         return QuantitiesOutput(meta=meta, data=QuantitiesData(circularId=circular.circularId))
 
-    try:
-        segments = segmenter.segment_lines(circular.body, line_output.data.lines)
-    except SegmenterError as error:
-        logger.error("Failed circular %s [segmentation]: %s", circular.circularId, error)
-        return QuantitiesOutput(meta=meta, data=QuantitiesData(circularId=circular.circularId))
     try:
         quantities = parser._extract_quantities(circular, segments=segments, on_call=meta.append)
     except (APIError, ModelOutputError) as error:
