@@ -16,7 +16,6 @@
 import json
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import pandas as pd
 
 LINE_KINDS = ["authors", "table", "other"]
