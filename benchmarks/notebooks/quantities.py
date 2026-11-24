@@ -61,7 +61,8 @@ def read_jsonl(path: Path) -> list[dict[str, object]]:
 manifest = read_jsonl(manifest_path)
 manifest_ids = {record["circularId"] for record in manifest}
 
-labels = [record for record in read_jsonl(label_path) if record["circularId"] in manifest_ids]
+label_records = [record["data"] for record in read_jsonl(label_path)]
+labels = [record for record in label_records if record["circularId"] in manifest_ids]
 assert not any([l["quantities"] is None for l in labels])
 prediction_envelopes = read_jsonl(predictions_path)
 predictions = [record["data"] for record in prediction_envelopes if record["data"]["circularId"] in manifest_ids]

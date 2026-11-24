@@ -70,7 +70,7 @@ def lines_frame(records: pd.DataFrame) -> pd.DataFrame:
 
 manifest = pd.DataFrame(read_jsonl(manifest_path))
 manifest_ids = set(manifest["circularId"])
-label_records = pd.DataFrame(read_jsonl(label_path))
+label_records = pd.DataFrame([record["data"] for record in read_jsonl(label_path)])
 prediction_envelopes = read_jsonl(predictions_path)
 prediction_records = pd.DataFrame([record["data"] for record in prediction_envelopes])
 label = lines_frame(label_records)
