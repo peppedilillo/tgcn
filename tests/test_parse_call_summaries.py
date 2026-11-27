@@ -2,7 +2,6 @@
 
 from datetime import timedelta
 import json
-import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -12,8 +11,11 @@ import pytest
 
 from tgcn import __version__
 from tgcn import __version_parser__
+from tgcn import Circular
+from tgcn import Configuration
 from tgcn import llm
-from tgcn import Circular, Configuration, Output, Parser
+from tgcn import Output
+from tgcn import Parser
 
 
 def response(response_id, output):
@@ -53,8 +55,13 @@ def call(monkeypatch):
         return parser.parse(circular, on_call=on_call)
 
     return SimpleNamespace(
-        lines=lines, quantities=quantities, claims=claims,
-        request=request, summaries=summaries, invoke=invoke, configuration=parser.configuration,
+        lines=lines,
+        quantities=quantities,
+        claims=claims,
+        request=request,
+        summaries=summaries,
+        invoke=invoke,
+        configuration=parser.configuration,
     )
 
 
@@ -64,7 +71,9 @@ def test_parse_reports_each_completed_stage(call, monkeypatch):
     call.invoke()
 
     assert [(s.stage, s.response_id, s.elapsed_seconds) for s in call.summaries] == [
-        ("lines", "line-id", 1), ("quantities", "quantity-id", 2), ("claims", "claim-id", 3),
+        ("lines", "line-id", 1),
+        ("quantities", "quantity-id", 2),
+        ("claims", "claim-id", 3),
     ]
     for summary in call.summaries:
         assert summary.completed_at.utcoffset() == timedelta(0)
@@ -77,7 +86,7 @@ def test_parse_reports_each_completed_stage(call, monkeypatch):
 
 @pytest.mark.parametrize("observe", [False, True], ids=["no-callback", "callback"])
 def test_output_retains_failed_and_successful_attempts(call, observe):
-    primary, = call.configuration.quantities
+    (primary,) = call.configuration.quantities
     primary = primary.model_copy(update={"parameters": {"provider": {"order": ["internal-route"]}}})
     fallback = primary.model_copy(update={"model": "fallback"})
     call.configuration.quantities = [primary, fallback]
@@ -86,7 +95,10 @@ def test_output_retains_failed_and_successful_attempts(call, observe):
     output = call.invoke(on_call=call.summaries.append if observe else None)
 
     assert [(record.stage, record.success) for record in output.info.calls] == [
-        ("lines", True), ("quantities", False), ("quantities", True), ("claims", True),
+        ("lines", True),
+        ("quantities", False),
+        ("quantities", True),
+        ("claims", True),
     ]
     assert output.info.calls[1].model == primary.model
     assert output.info.calls[2].model == fallback.model
@@ -95,9 +107,7 @@ def test_output_retains_failed_and_successful_attempts(call, observe):
         assert "Request failed" in call.summaries[1].error.message
         exported = json.loads(output.to_json())["info"]["calls"]
         for record, summary in zip(exported, call.summaries, strict=True):
-            expected = summary.model_dump(
-                mode="json", include={"stage", "success", "completed_at"}
-            )
+            expected = summary.model_dump(mode="json", include={"stage", "success", "completed_at"})
             assert record == {**expected, "model": summary.settings.model}
 
 

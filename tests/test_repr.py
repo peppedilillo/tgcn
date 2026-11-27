@@ -9,7 +9,9 @@ from _reported_samples import magnitude
 from tgcn import claims
 from tgcn import normalized
 from tgcn.instruments import Instrument
-from tgcn.parser import Info, Output, View
+from tgcn.parser import Info
+from tgcn.parser import Output
+from tgcn.parser import View
 from tgcn.units import UnitFlux
 
 

@@ -8,8 +8,8 @@ import json
 import logging
 from unittest.mock import Mock
 
-from _llm_samples import COMPLETED_AT
 from _llm_samples import CLIENT
+from _llm_samples import COMPLETED_AT
 from _llm_samples import SETTINGS
 from _reported_samples import event_time
 from pydantic import ValidationError

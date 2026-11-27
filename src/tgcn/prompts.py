@@ -26,8 +26,7 @@ LINE_RULES = {
     "other, even when it contains several numbers. A blank line is "
     "table only when the nearest nonblank lines before and after are "
     "both inside the same table; outer blanks are other.",
-    "other": "All remaining text, including prose, team-only attribution, "
-             "and ""standalone numeric statements.",
+    "other": "All remaining text, including prose, team-only attribution, " "and " "standalone numeric statements.",
 }
 
 LINE_EXAMPLES = [

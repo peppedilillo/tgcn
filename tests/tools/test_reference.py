@@ -1,6 +1,7 @@
 """Parser references agree with serialized requests and reviewed archives."""
 
-from datetime import datetime, UTC
+from datetime import datetime
+from datetime import UTC
 import json
 from pathlib import Path
 
@@ -9,10 +10,12 @@ import httpx
 from openai import OpenAI
 import pytest
 
-from tgcn import __version__, __version_parser__
+from tgcn import __version__
+from tgcn import __version_parser__
 from tgcn import llm
 from tgcn.config import RequestSettings
-from tgcn.segmenter import Line, Segment
+from tgcn.segmenter import Line
+from tgcn.segmenter import Segment
 from tgcn_tools import reference
 
 
@@ -41,37 +44,57 @@ def test_reference_matches_serialized_requests(monkeypatch, stage, api):
         payload = json.loads(request.content)
         requests.append(payload)
         if api == "decisions":
-            return httpx.Response(200, json={
-                "answers": {name: {"type": "choice", "choice": "other"} for name in payload["questions"]}
-            })
+            return httpx.Response(
+                200, json={"answers": {name: {"type": "choice", "choice": "other"} for name in payload["questions"]}}
+            )
         output = {
             "lines": {"body": [{"id": line.id, "kind": "other"} for line in lines]},
             "quantities": {"quantities": []},
             "claims": {"claims": []},
         }[stage]
-        return httpx.Response(200, json={
-            "id": "response-1", "object": "response", "created_at": 0,
-            "status": "completed", "model": "test", "parallel_tool_calls": False,
-            "tools": [], "tool_choice": "auto",
-            "output": [{
-                "id": "message-1", "type": "message", "role": "assistant", "status": "completed",
-                "content": [{"type": "output_text", "annotations": [], "text": json.dumps(output)}],
-            }],
-        })
+        return httpx.Response(
+            200,
+            json={
+                "id": "response-1",
+                "object": "response",
+                "created_at": 0,
+                "status": "completed",
+                "model": "test",
+                "parallel_tool_calls": False,
+                "tools": [],
+                "tool_choice": "auto",
+                "output": [
+                    {
+                        "id": "message-1",
+                        "type": "message",
+                        "role": "assistant",
+                        "status": "completed",
+                        "content": [{"type": "output_text", "annotations": [], "text": json.dumps(output)}],
+                    }
+                ],
+            },
+        )
 
     def factory(**kwargs):
         return OpenAI(**kwargs, max_retries=0, http_client=httpx.Client(transport=httpx.MockTransport(respond)))
 
     monkeypatch.setattr(llm, "OpenAI", factory)
     connection = {
-        "client": llm.Client("https://example.invalid/v1" if api == "responses" else "https://example.invalid/decisions", "test"),
+        "client": llm.Client(
+            "https://example.invalid/v1" if api == "responses" else "https://example.invalid/decisions", "test"
+        ),
         "settings": RequestSettings(api=api, model="test", parameters={}),
     }
     if stage == "lines":
         operation = llm.annotate_lines_responses if api == "responses" else llm.annotate_lines_decisions
         operation(lines, **connection)
     else:
-        context = {"circularId": 1, "subject": "Example", "date": datetime(2026, 1, 1, tzinfo=UTC), "submitter": "Observer"}
+        context = {
+            "circularId": 1,
+            "subject": "Example",
+            "date": datetime(2026, 1, 1, tzinfo=UTC),
+            "submitter": "Observer",
+        }
         segments = [Segment(id=2, value=lines[2].value, kind="other", reference=(0, len(lines[2].value)))]
         if stage == "quantities":
             llm.extract_quantities(segments, **context, **connection)
@@ -98,8 +121,13 @@ def test_reference_matches_reviewed_archive(tmp_path):
     reference.write_reference(tmp_path, reference.parser_reference())
     generated, saved = file_contents(tmp_path), file_contents(archive)
     expected = {
-        Path("lines/decisions/state.json"), Path("lines/decisions/questions.json"),
-        *(Path(stage) / "responses" / name for stage in ("lines", "quantities", "claims") for name in ("prompt.txt", "schema.json")),
+        Path("lines/decisions/state.json"),
+        Path("lines/decisions/questions.json"),
+        *(
+            Path(stage) / "responses" / name
+            for stage in ("lines", "quantities", "claims")
+            for name in ("prompt.txt", "schema.json")
+        ),
     }
     regenerate = "Review the change and parser revision, then regenerate: reference tests/parser_reference"
     assert generated.keys() == expected, f"Generated file set differs: {generated.keys() ^ expected}. {regenerate}"
@@ -134,6 +162,7 @@ def test_cli_writes_repeatable_versioned_archive(tmp_path):
 
 def test_cli_reports_write_errors(tmp_path, monkeypatch):
     """Filesystem failures identify the destination through a Click error."""
+
     def fail(outdir, r):
         raise OSError("Cannot write reference")
 

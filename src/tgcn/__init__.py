@@ -6,9 +6,8 @@ from .config import Configuration
 from .instruments import Instrument
 from .normalized import Quantity
 from .parser import Output
-from .parser import View
 from .parser import Parser
-
+from .parser import View
 
 __all__ = [
     "Circular",

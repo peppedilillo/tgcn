@@ -4,10 +4,13 @@ from dataclasses import dataclass
 from dataclasses import field
 from dataclasses import replace
 from functools import partial
-from typing import Callable, Self, Annotated
+from typing import Annotated, Callable, Self
 
-from pydantic import BaseModel, Field, AwareDatetime, StrictInt
+from pydantic import AwareDatetime
+from pydantic import BaseModel
 from pydantic import ConfigDict
+from pydantic import Field
+from pydantic import StrictInt
 
 from . import claims
 from . import normalized
@@ -15,7 +18,8 @@ from . import reported
 from ._repr import model_repr
 from ._repr import model_rich_repr
 from ._repr import view_rich_repr
-from ._version import __version__, __version_parser__
+from ._version import __version__
+from ._version import __version_parser__
 from .circulars import annotate_lines_decisions
 from .circulars import annotate_lines_responses
 from .circulars import Circular
@@ -35,7 +39,6 @@ from .normalized import UpperLimit
 from .segmenter import AnnotatedLine
 from .segmenter import Segment
 from .segmenter import segment_lines
-
 
 type Claim = claims.Claim[normalized.Quantity]
 
@@ -328,6 +331,7 @@ class InfoCall(BaseModel):
 
     model: str
     """Request settings used for the call."""
+
 
 class Info(BaseModel):
     """Provenance of a parsed circular."""
@@ -624,7 +628,11 @@ class Parser:
             on_call=record_call,
         )
         return Output(
-            claims=normalized.normalize_claims(extracted, reference_year=circular.date.year, segments=segments,),
+            claims=normalized.normalize_claims(
+                extracted,
+                reference_year=circular.date.year,
+                segments=segments,
+            ),
             info=Info(
                 circularId=circular.circularId,
                 version=__version__,

@@ -14,17 +14,18 @@ from _reported_samples import event_time
 from _reported_samples import magnitude
 import pytest
 
-from tgcn import __version__, __version_parser__
+from tgcn import __version__
+from tgcn import __version_parser__
 from tgcn import circulars
 from tgcn import claims
 from tgcn import llm
 from tgcn import normalized
+from tgcn import Output
 from tgcn import parser as parser_module
 from tgcn import reported
 from tgcn.config import Configuration
 from tgcn.config import RequestSettings
 from tgcn.instruments import Instrument
-from tgcn import Output
 from tgcn.parser import Parser
 from tgcn.segmenter import AnnotatedLine
 from tgcn.segmenter import Segment

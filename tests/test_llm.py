@@ -386,7 +386,9 @@ def test_claim_reference_failures_appear_in_callback_metadata(monkeypatch, claim
     if reference == "quantity":
         parsed = model_claim(quantities=["{q.magnitude_0}"])
     else:
-        parsed = model_claim(propositions=[claims.Proposition(statement=claims.Relation(kind="counterpart", to="missing"))])
+        parsed = model_claim(
+            propositions=[claims.Proposition(statement=claims.Relation(kind="counterpart", to="missing"))]
+        )
     install_openai(monkeypatch, llm._Claims(claims=[parsed]))
     summaries = []
 

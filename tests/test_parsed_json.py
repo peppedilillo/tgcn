@@ -21,8 +21,8 @@ import pytest
 
 from tgcn import claims
 from tgcn import normalized
-from tgcn.instruments import Instrument
 from tgcn import Output
+from tgcn.instruments import Instrument
 from tgcn.parser import Info
 from tgcn.parser import InfoCall
 from tgcn.segmenter import Segment
@@ -275,7 +275,10 @@ def test_saved_output_restores_provenance_and_navigation():
         propositions=[claims.Proposition(statement=claims.Relation(kind="host", to="source"))],
     )
     call = InfoCall(
-        completed_at=COMPLETED_AT, stage="claims", success=True, model="test",
+        completed_at=COMPLETED_AT,
+        stage="claims",
+        success=True,
+        model="test",
     )
     original = make_output((source, host), calls=(call,))
 
@@ -348,7 +351,10 @@ def test_import_rejects_reversed_spectral_endpoints(source, field, unit, error):
 
 def test_import_accepts_omitted_redshift_method():
     quantity = {"type": "Redshift", "value": "0.3", "instruments": []}
-    payload = {"info": make_output(()).info.model_dump(), "claims": [{"subject": {"id": "source"}, "propositions": [], "quantities": [quantity]}]}
+    payload = {
+        "info": make_output(()).info.model_dump(),
+        "claims": [{"subject": {"id": "source"}, "propositions": [], "quantities": [quantity]}],
+    }
 
     omitted = Output.from_json(json.dumps(payload))
     quantity["method"] = None

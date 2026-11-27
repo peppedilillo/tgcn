@@ -49,6 +49,7 @@ print()
 # %% [markdown]
 # ## Filtering
 
+
 # %%
 def read_jsonl(path: Path) -> list[dict[str, object]]:
     return [json.loads(line) for line in path.read_text().split("\n") if line]
@@ -119,38 +120,46 @@ predictions = [*filter(lambda l: l["circularId"] not in predictions_missing_ids,
 # %%
 from tgcn.claims import Claim
 
-
 claims_predictions: dict[int, Claim] = {
-    p["circularId"]: tuple([
-        Claim(
-            subject = c["subject"],
-            quantities = c["quantities"],
-            propositions=c["propositions"],
-        )
-        for c in p["claims"]
-    ])
+    p["circularId"]: tuple(
+        [
+            Claim(
+                subject=c["subject"],
+                quantities=c["quantities"],
+                propositions=c["propositions"],
+            )
+            for c in p["claims"]
+        ]
+    )
     for p in predictions
 }
 
 claims_labels: dict[int, Claim] = {
-    l["circularId"]: tuple([
-        Claim(
-            subject = c["subject"],
-            quantities = c["quantities"],
-            propositions=c["propositions"],
-        )
-        for c in l["claims"]
-    ])
+    l["circularId"]: tuple(
+        [
+            Claim(
+                subject=c["subject"],
+                quantities=c["quantities"],
+                propositions=c["propositions"],
+            )
+            for c in l["claims"]
+        ]
+    )
     for l in labels
 }
 
 # %%
-from collections import Counter, defaultdict
+from collections import Counter
+from collections import defaultdict
 from dataclasses import dataclass
-from itertools import chain, permutations, product
+from itertools import chain
+from itertools import permutations
+from itertools import product
 
-from tgcn.claims import Edge, Qualifier, RelationKind
 from tgcn.claims import as_graph
+from tgcn.claims import Edge
+from tgcn.claims import Qualifier
+from tgcn.claims import RelationKind
 
 
 @dataclass(frozen=True)
@@ -183,6 +192,7 @@ def isomorphic(
         Whether a subject ID mapping preserves direction and the fields
         selected for comparison.
     """
+
     def project(edges: set[Edge]) -> set[_ComparisonEdge]:
         """Collapse edges that differ only in ignored fields."""
         return {
@@ -229,10 +239,7 @@ def isomorphic(
     assignments = product(*(permutations(groups2[degree]) for degree in groups1))
     for assignment in assignments:
         mapping = dict(zip(vertices, chain.from_iterable(assignment), strict=True))
-        renamed = {
-            _ComparisonEdge(mapping[edge.source], mapping[edge.target], edge.label)
-            for edge in left
-        }
+        renamed = {_ComparisonEdge(mapping[edge.source], mapping[edge.target], edge.label) for edge in left}
         if renamed == right:
             return True
     return False

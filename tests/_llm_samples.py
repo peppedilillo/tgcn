@@ -1,6 +1,7 @@
 """Synthetic model configuration for offline tests."""
 
-from datetime import UTC, datetime
+from datetime import datetime
+from datetime import UTC
 
 from tgcn.config import RequestSettings
 from tgcn.llm import Client

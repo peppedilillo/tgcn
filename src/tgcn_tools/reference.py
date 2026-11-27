@@ -10,8 +10,8 @@ from openai.lib._pydantic import to_strict_json_schema
 from tgcn import __version__
 from tgcn import __version_parser__
 from tgcn.llm import _Claims
-from tgcn.llm import _LineAnnotations
 from tgcn.llm import _line_decision_request
+from tgcn.llm import _LineAnnotations
 from tgcn.llm import _Quantities
 from tgcn.prompts import ANNOTATE_LINES_PROMPT
 from tgcn.prompts import CLAIMS_PROMPT
@@ -105,6 +105,7 @@ def write_reference(outdir: Path, r: Reference) -> None:
         r: Reference to write. Prompts are preserved verbatim; JSON uses
             two-space indentation and a final newline.
     """
+
     def write_text(name: str, content: str) -> None:
         path = outdir / name
         path.parent.mkdir(parents=True, exist_ok=True)

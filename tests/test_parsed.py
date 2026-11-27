@@ -431,7 +431,10 @@ def test_parsed_with_claims_is_truthy_without_quantities():
 def test_role_navigation_stops_at_direct_neighbors(view, kind):
     """A connection between bursts does not mix their direct neighbors."""
     second = claim("second")
-    first = claim("first", propositions=(claims.Proposition(statement=claims.Relation(kind="localization_compatible", to="second")),))
+    first = claim(
+        "first",
+        propositions=(claims.Proposition(statement=claims.Relation(kind="localization_compatible", to="second")),),
+    )
     first_related, second_related = (
         claim(identifier, propositions=[claims.Proposition(statement=claims.Relation(kind=kind, to=burst.subject.id))])
         for identifier, burst in (("first_related", first), ("second_related", second))
@@ -704,7 +707,8 @@ def test_uncertainty_controls_default_to_including_uncertain_propositions():
         view = parsed.subject("target")
         assert getattr(view, name)().selected == getattr(view, name)(include_uncertain=True).selected
     assert (
-            parsed.classified(claims.SciClass.SN).selected == parsed.classified(claims.SciClass.SN, include_uncertain=True).selected
+        parsed.classified(claims.SciClass.SN).selected
+        == parsed.classified(claims.SciClass.SN, include_uncertain=True).selected
     )
 
 

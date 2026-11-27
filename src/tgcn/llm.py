@@ -27,14 +27,14 @@ from .claims import as_graph
 from .claims import Claim
 from .claims import connected_subject_ids
 from .config import RequestSettings
+from .prompts import _line_blank_question
+from .prompts import _line_question
 from .prompts import ANNOTATE_LINES_PROMPT
 from .prompts import CLAIMS_PROMPT
 from .prompts import LINE_BLANK_RULES
 from .prompts import LINE_EXAMPLES
 from .prompts import LINE_RULES
 from .prompts import QUANTITIES_PROMPT
-from .prompts import _line_blank_question
-from .prompts import _line_question
 from .segmenter import AnnotatedLine
 from .segmenter import Line
 from .segmenter import LineKind
@@ -883,7 +883,9 @@ class _Claims(BaseModel):
 
 
 def _process_claims(
-    source: _ClaimInput, parsed: _Claims, circularId: int,
+    source: _ClaimInput,
+    parsed: _Claims,
+    circularId: int,
 ) -> tuple[list[Claim[reported.Quantity]], list[Claim[str]]]:
     """Validate references, retain eligible subjects, and resolve measurements."""
     # Validate every reference before pruning can hide an invalid claim.
