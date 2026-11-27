@@ -21,9 +21,9 @@ def test_coordinates_display_full_precision_without_mutation():
 
     displayed = repr(circle)
 
-    assert "radius='0.0001388888888888888888888888889'" in displayed
-    assert "ra='58.30204'" in displayed
-    assert "dec='-31.65239'" in displayed
+    assert "radius=Decimal('0.0001388888888888888888888888889')" in displayed
+    assert "ra=Decimal('58.30204')" in displayed
+    assert "dec=Decimal('-31.65239')" in displayed
     assert circle.model_dump() == before
     assert circle.radius is radius
 
@@ -35,8 +35,8 @@ def test_measurement_repr_displays_error_magnitudes():
 
     displayed = repr(value)
 
-    assert "err_lower='0.01'" in displayed
-    assert "err_upper='0.02'" in displayed
+    assert "err_lower=Decimal('0.01')" in displayed
+    assert "err_upper=Decimal('0.02')" in displayed
 
 
 def test_nested_fields_are_visible_and_absent_fields_are_hidden():
@@ -55,7 +55,7 @@ def test_nested_fields_are_visible_and_absent_fields_are_hidden():
     displayed = repr(value)
 
     assert "\n    time=TimeRelative(" in displayed
-    assert "offset='60'" in displayed
+    assert "offset=Decimal('60')" in displayed
     assert "time_role='start'" in displayed
     assert "instruments=(Instrument.SWIFT_BAT,)" in displayed
     assert "references=((0, 4),)" in displayed
@@ -77,7 +77,7 @@ def test_false_and_zero_fields_remain_visible():
     """Boolean and numeric fields retain their values."""
     value = normalized.normalize(flux(0, text="0"))
 
-    assert "value='0'" in repr(value)
+    assert "value=Decimal('0')" in repr(value)
     assert "is_peak=False" in repr(value)
 
 
@@ -176,13 +176,13 @@ def test_flux_displays_measurement_before_provenance():
 
     text = repr(flux)
     fields = [
-        "value='69'",
+        "value=Decimal('69')",
         "unit=UnitFlux.PH_CM2_S",
         "err_lower=",
         "err_upper=",
         "energy_band=EnergyBand(",
-        "start='10'",
-        "end='1000'",
+        "start=Decimal('10')",
+        "end=Decimal('1000')",
         "unit=UnitEnergy.KILOELECTRONVOLT",
         "instruments=",
         "references=",

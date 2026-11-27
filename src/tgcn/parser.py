@@ -582,7 +582,7 @@ class Parser:
         Args:
             circular: Source circular.
             on_call: Optional callback that receives a summary after each model
-                attempt. If it raises, parsing stops and the exception propagates.
+                attempt. When it raises, exceptions propagates.
 
         Returns:
             The normalized claims, circular identity, versions, and call history.
@@ -592,7 +592,7 @@ class Parser:
                 quantity has an invalid value or references an unknown segment.
             OverflowError: The publication timestamp is outside the range of
                 `datetime`.
-            llm.ModelOutputError: A model response cannot be used.
+            llm.ModelOutputError: The model response is invalid.
             openai.APIError: A model API request fails.
             segmenter.SegmenterError: Annotations differ from the circular body
                 or sentence spans are invalid.

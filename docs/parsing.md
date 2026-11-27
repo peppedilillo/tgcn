@@ -30,17 +30,15 @@ output
 ::: tgcn.llm.Meta
     options:
       show_root_heading: true
-      heading_level: 2
+      heading_level: 3
 
-## Configuration
+## Writing a configuration file
 
 A `Configuration` controls the provider connections, models, and request
 parameters used by the parser. Each stage—`lines`, `quantities`, and
 `claims`—has an ordered list of attempts. If an attempt fails, the parser
 tries the next until one succeeds or none remain. You can load a
 configuration from a JSON file or use the bundled default.
-
-### Writing a configuration file
 
 This is an example configuration JSON file:
 
@@ -115,13 +113,12 @@ model's output and `reasoning.effort` sets its reasoning effort. Supported
 options depend on the provider and model.
 
 
-::: tgcn.config.Api
+::: tgcn.Configuration
     options:
       show_root_heading: true
       heading_level: 2
 
-
-::: tgcn.Configuration
+::: tgcn.config.Api
     options:
       show_root_heading: true
       heading_level: 2

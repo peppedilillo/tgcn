@@ -31,7 +31,7 @@ Perley et al. (GCN 44096), Volnova et al. (GCN 44060).
 We acknowledge excellent support from the LBTO and LBT-INAF staff.
 ```
 
-Into this struct:
+Into this:
 
 ```python
 Output(
@@ -67,13 +67,17 @@ Output(
             ),
             quantities=(
                 Magnitude(
-                    value=18.7,
+                    value=Decimal('18.7'),
                     unit=UnitDimensionless.MAGNITUDE,
                     band='r',
                     system='ab',
                     time=TimePoint(
-                        year=2026, month=3, day=18,
-                        hour=9, minute=25, second=6
+                        year=2026,
+                        month=3,
+                        day=18,
+                        hour=9,
+                        minute=25,
+                        second=Decimal('6')
                     ),
                     time_role='start',
                     instruments=(Instrument.TELESCOPE_LBT,),

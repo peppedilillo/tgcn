@@ -36,7 +36,7 @@ def test_rich_preserves_exact_values_and_expands_sequences():
 
     assert "\n    selected=(\n" in text
     assert "UpperLimit(" in text
-    assert "value='19.123456789'" in text
+    assert "value=Decimal('19.123456789')" in text
     assert "time=TimeRelative(" in text
     assert "Instrument.TELESCOPE_NOT" in text
     assert "Instrument.TELESCOPE_VLT" in text

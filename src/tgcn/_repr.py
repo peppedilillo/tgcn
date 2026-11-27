@@ -1,6 +1,5 @@
 """Shell representations for parsed results and their nested models."""
 
-from decimal import Decimal
 from enum import Enum
 
 from pydantic import BaseModel
@@ -18,10 +17,10 @@ def model_repr(value: object) -> str:
 
 
 def model_rich_repr(value: BaseModel):
-    """Show populated fields with exact decimal values rendered as strings."""
+    """Show populated fields and hide the type discriminator."""
     for name, item in value.__repr_args__():
         if name != "type" and item is not None:
-            yield name, str(item) if isinstance(item, Decimal) else item
+            yield name, item
 
 
 _QUANTITY_FIELD_ORDER = {
