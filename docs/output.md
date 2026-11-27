@@ -11,7 +11,7 @@ Starting from `Output`, you can obtain a `View`, an object useful for
 exploring a parsed circular's content:
 
 ```python
-from gcn_circular_parser.parser import Output
+from tgcn.parser import Output
 
 output = Output.from_json(...)
 view = output.view()
@@ -27,7 +27,7 @@ For example, consider a circular with a subject for a transient classified as
 selects the claim about the GRB subject:
 
 ```python
-from gcn_circular_parser import SciClass
+from tgcn import SciClass
 
 grbs = view.classified(SciClass.GRB)
 ```
@@ -50,27 +50,27 @@ readable syntax. The next snippet extracts localization quantities, if any,
 for all of the GRB's counterparts:
 
 ```python
-from gcn_circular_parser import SciClass
+from tgcn import SciClass
 
 locs = view.classified(SciClass.GRB).counterparts().localizations
 ```
 
-::: gcn_circular_parser.Output
+::: tgcn.Output
     options:
       show_root_heading: true
       heading_level: 2
 
-::: gcn_circular_parser.View
+::: tgcn.View
     options:
       show_root_heading: true
       heading_level: 2
 
-::: gcn_circular_parser.parser.Info
+::: tgcn.parser.Info
     options:
       show_root_heading: true
       heading_level: 2
 
-::: gcn_circular_parser.parser.InfoCall
+::: tgcn.parser.InfoCall
     options:
       show_root_heading: true
       heading_level: 2

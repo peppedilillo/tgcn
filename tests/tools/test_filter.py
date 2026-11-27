@@ -8,8 +8,8 @@ from _collect_samples import sample_records
 from click.testing import CliRunner
 import pytest
 
-from gcn_circular_tools import collect
-from gcn_circular_tools import filter
+from tgcn_tools import collect
+from tgcn_tools import filter
 
 
 @pytest.fixture

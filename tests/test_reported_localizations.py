@@ -4,8 +4,8 @@ from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser import reported
-from gcn_circular_parser import units
+from tgcn import reported
+from tgcn import units
 
 
 def sky_position() -> reported.SkyPosition:

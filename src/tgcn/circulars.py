@@ -91,7 +91,7 @@ class Circular(BaseModel):
 
             ```python
             from pathlib import Path
-            from gcn_circular_parser import Circular
+            from tgcn import Circular
 
             circular = Circular.from_json(Path("circular.json").read_bytes())
             ```

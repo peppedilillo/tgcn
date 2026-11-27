@@ -6,7 +6,7 @@ from pathlib import Path
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser.config import Configuration
+from tgcn.config import Configuration
 
 BENCHMARK_CONFIGS = Path(__file__).parents[1] / "benchmarks" / "configs"
 
@@ -266,7 +266,7 @@ def test_default_configures_all_stages():
 
 
 def test_default_parser_configurations_are_independent(monkeypatch):
-    from gcn_circular_parser import Parser
+    from tgcn import Parser
 
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     first = Parser()

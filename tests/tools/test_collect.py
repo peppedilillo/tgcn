@@ -12,9 +12,9 @@ from _collect_samples import sample_records
 from click.testing import CliRunner
 import pytest
 
-from gcn_circular_parser import circulars
-from gcn_circular_parser.circulars import Circular
-from gcn_circular_tools import collect
+from tgcn import circulars
+from tgcn.circulars import Circular
+from tgcn_tools import collect
 
 
 @pytest.fixture

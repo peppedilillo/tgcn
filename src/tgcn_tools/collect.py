@@ -8,7 +8,7 @@ from urllib.error import URLError
 
 import click
 
-from gcn_circular_parser import Circular
+from tgcn import Circular
 
 START_DEFAULT = 43705
 END_DEFAULT = 45434

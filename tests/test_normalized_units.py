@@ -5,8 +5,8 @@ from decimal import Decimal as D
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser import normalized as n
-from gcn_circular_parser import units as u
+from tgcn import normalized as n
+from tgcn import units as u
 
 NO_UNIT = object()
 
@@ -401,7 +401,7 @@ def test_mixture_weight_is_a_positive_fraction(weight):
 
 
 def test_redshift_normalizes_dimensionless_uncertainty():
-    from gcn_circular_parser import reported
+    from tgcn import reported
 
     source = reported.Redshift(
         instruments=[],

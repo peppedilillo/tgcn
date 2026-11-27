@@ -13,9 +13,9 @@ import click
 from pydantic import BaseModel
 from pydantic import Field
 
-from gcn_circular_parser import Circular
-from gcn_circular_parser import Configuration
-from gcn_circular_parser.llm import Meta
+from tgcn import Circular
+from tgcn import Configuration
+from tgcn.llm import Meta
 
 from .._jsonl import read_jsonl
 from ..manifest import ManifestRecord

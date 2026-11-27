@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from gcn_circular_parser.llm import Meta
+from tgcn.llm import Meta
 
 PREDICTIONS = Path(__file__).resolve().parents[2] / "benchmarks/dataset/predictions"
 

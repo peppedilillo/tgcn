@@ -7,10 +7,10 @@ from _reported_samples import magnitude
 from _reported_samples import redshift
 import pytest
 
-from gcn_circular_parser import claims
-from gcn_circular_parser import normalized
-from gcn_circular_parser import reported
-from gcn_circular_parser.segmenter import Segment
+from tgcn import claims
+from tgcn import normalized
+from tgcn import reported
+from tgcn.segmenter import Segment
 
 
 def test_normalize_claims_preserves_subjects_propositions_and_order():

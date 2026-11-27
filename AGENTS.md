@@ -24,7 +24,7 @@ Guidelines:
   implementation details are out of their scope.
 * Do not waste tokens on .ipynb notebooks. We are working with paired .py
   jupytext notebook to avoid this.
-* The main subpackage is `gcn_circular_parser`. It should not import from any
+* The main subpackage is `tgcn`. It should not import from any
   other subpackage.
 * Subpackage names should be considered unstable. We should make thing easy to
   to a future rename: use relative imports to import internally to a package.

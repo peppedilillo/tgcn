@@ -12,9 +12,9 @@ from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser import instruments
-from gcn_circular_parser import reported
-from gcn_circular_parser import units
+from tgcn import instruments
+from tgcn import reported
+from tgcn import units
 
 
 def make_magnitude(**changes) -> reported.ApparentMagnitude:

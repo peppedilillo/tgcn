@@ -7,9 +7,9 @@ from openai.lib._pydantic import to_strict_json_schema
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser import claims
-from gcn_circular_parser import llm
-from gcn_circular_parser import reported
+from tgcn import claims
+from tgcn import llm
+from tgcn import reported
 
 
 def test_subject_citations_preserve_first_seen_order_without_duplicates():

@@ -3,8 +3,8 @@
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser import reported
-from gcn_circular_parser import units
+from tgcn import reported
+from tgcn import units
 
 
 def token(text: str, segment_id: int = 0) -> reported.UnsignedNumericToken:

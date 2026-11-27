@@ -8,9 +8,9 @@ from _reported_samples import magnitude
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser import normalized
-from gcn_circular_parser import reported
-from gcn_circular_parser.units import UnitTime
+from tgcn import normalized
+from tgcn import reported
+from tgcn.units import UnitTime
 
 
 def token(text, segment_id=0):

@@ -117,7 +117,7 @@ predictions = [*filter(lambda l: l["circularId"] not in predictions_missing_ids,
 # Let's build claims from the labels and the predictions
 
 # %%
-from gcn_circular_parser.claims import Claim
+from tgcn.claims import Claim
 
 
 claims_predictions: dict[int, Claim] = {
@@ -149,8 +149,8 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from itertools import chain, permutations, product
 
-from gcn_circular_parser.claims import Edge, Qualifier, RelationKind
-from gcn_circular_parser.claims import as_graph
+from tgcn.claims import Edge, Qualifier, RelationKind
+from tgcn.claims import as_graph
 
 
 @dataclass(frozen=True)

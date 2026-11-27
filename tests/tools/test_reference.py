@@ -9,11 +9,11 @@ import httpx
 from openai import OpenAI
 import pytest
 
-from gcn_circular_parser import __version__, __version_parser__
-from gcn_circular_parser import llm
-from gcn_circular_parser.config import RequestSettings
-from gcn_circular_parser.segmenter import Line, Segment
-from gcn_circular_tools import reference
+from tgcn import __version__, __version_parser__
+from tgcn import llm
+from tgcn.config import RequestSettings
+from tgcn.segmenter import Line, Segment
+from tgcn_tools import reference
 
 
 @pytest.fixture(autouse=True)

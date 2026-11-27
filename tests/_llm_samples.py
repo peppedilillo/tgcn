@@ -2,8 +2,8 @@
 
 from datetime import UTC, datetime
 
-from gcn_circular_parser.config import RequestSettings
-from gcn_circular_parser.llm import Client
+from tgcn.config import RequestSettings
+from tgcn.llm import Client
 
 COMPLETED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 CLIENT = Client("https://example.invalid/v1", "test-key")

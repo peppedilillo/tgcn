@@ -72,7 +72,7 @@ class View:
 
         Get magnitudes for counterparts to subjects classified as long GRBs:
         ```python
-        from gcn_circular_parser import SciClass
+        from tgcn import SciClass
 
         view.classified(SciClass.LONG_GRB).counterparts().magnitudes
         ```

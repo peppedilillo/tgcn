@@ -1,10 +1,10 @@
 from openai import APIError
 from pydantic import StrictInt
 
-from gcn_circular_parser import Circular
-from gcn_circular_parser import Parser
-from gcn_circular_parser.claims import Claim
-from gcn_circular_parser.llm import ModelOutputError
+from tgcn import Circular
+from tgcn import Parser
+from tgcn.claims import Claim
+from tgcn.llm import ModelOutputError
 
 from . import logger
 from . import Output

@@ -8,7 +8,7 @@ def test_parser_does_not_depend_on_tools():
     """The parser remains independent of the tools package."""
     root = Path(__file__).parents[1] / "src"
     forbidden = {
-        root / "gcn_circular_parser": {"gcn_circular_tools"},
+        root / "tgcn": {"tgcn_tools"},
     }
     violations = []
     for directory, modules in forbidden.items():

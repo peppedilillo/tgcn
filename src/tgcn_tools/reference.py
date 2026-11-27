@@ -7,16 +7,16 @@ from pathlib import Path
 import click
 from openai.lib._pydantic import to_strict_json_schema
 
-from gcn_circular_parser import __version__
-from gcn_circular_parser import __version_parser__
-from gcn_circular_parser.llm import _Claims
-from gcn_circular_parser.llm import _LineAnnotations
-from gcn_circular_parser.llm import _line_decision_request
-from gcn_circular_parser.llm import _Quantities
-from gcn_circular_parser.prompts import ANNOTATE_LINES_PROMPT
-from gcn_circular_parser.prompts import CLAIMS_PROMPT
-from gcn_circular_parser.prompts import QUANTITIES_PROMPT
-from gcn_circular_parser.segmenter import Line
+from tgcn import __version__
+from tgcn import __version_parser__
+from tgcn.llm import _Claims
+from tgcn.llm import _LineAnnotations
+from tgcn.llm import _line_decision_request
+from tgcn.llm import _Quantities
+from tgcn.prompts import ANNOTATE_LINES_PROMPT
+from tgcn.prompts import CLAIMS_PROMPT
+from tgcn.prompts import QUANTITIES_PROMPT
+from tgcn.segmenter import Line
 
 
 @dataclass

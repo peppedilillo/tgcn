@@ -5,7 +5,7 @@ from decimal import localcontext
 
 import pytest
 
-from gcn_circular_parser import units
+from tgcn import units
 
 
 @pytest.mark.parametrize(

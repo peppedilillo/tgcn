@@ -13,22 +13,22 @@ import httpx
 from openai import APIError
 import pytest
 
-from gcn_circular_parser import Circular
-from gcn_circular_parser import claims
-from gcn_circular_parser import Parser
-from gcn_circular_parser import reported
-from gcn_circular_parser.config import RequestSettings
-from gcn_circular_parser.llm import ErrorInfo
-from gcn_circular_parser.llm import Meta
-from gcn_circular_parser.llm import ModelOutputError
-from gcn_circular_parser.segmenter import AnnotatedLine
-from gcn_circular_parser.segmenter import Segment
-from gcn_circular_tools import brun
-from gcn_circular_tools.brun import claims as claims_module
-from gcn_circular_tools.brun import cli as cli_module
-from gcn_circular_tools.brun import lines as lines_module
-from gcn_circular_tools.brun import quantities as quantities_module
-from gcn_circular_tools.brun.cli import main
+from tgcn import Circular
+from tgcn import claims
+from tgcn import Parser
+from tgcn import reported
+from tgcn.config import RequestSettings
+from tgcn.llm import ErrorInfo
+from tgcn.llm import Meta
+from tgcn.llm import ModelOutputError
+from tgcn.segmenter import AnnotatedLine
+from tgcn.segmenter import Segment
+from tgcn_tools import brun
+from tgcn_tools.brun import claims as claims_module
+from tgcn_tools.brun import cli as cli_module
+from tgcn_tools.brun import lines as lines_module
+from tgcn_tools.brun import quantities as quantities_module
+from tgcn_tools.brun.cli import main
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 

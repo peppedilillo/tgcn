@@ -5,9 +5,9 @@ import traceback
 from _llm_samples import COMPLETED_AT
 import pytest
 
-from gcn_circular_parser.config import RequestSettings
-from gcn_circular_parser.llm import Meta
-from gcn_circular_parser.llm import retry
+from tgcn.config import RequestSettings
+from tgcn.llm import Meta
+from tgcn.llm import retry
 
 
 @pytest.fixture

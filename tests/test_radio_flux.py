@@ -8,10 +8,10 @@ from pydantic import TypeAdapter
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser import normalized
-from gcn_circular_parser import reported
-from gcn_circular_parser.units import UnitFrequency
-from gcn_circular_parser.units import UnitRadioFlux
+from tgcn import normalized
+from tgcn import reported
+from tgcn.units import UnitFrequency
+from tgcn.units import UnitRadioFlux
 
 
 def token(text, segment_id=0):

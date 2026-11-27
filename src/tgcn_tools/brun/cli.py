@@ -5,8 +5,8 @@ import sys
 import click
 from pydantic import ValidationError
 
-from gcn_circular_parser import Parser
-from gcn_circular_parser.config import MissingAPIKeyError
+from tgcn import Parser
+from tgcn.config import MissingAPIKeyError
 
 from . import claims as claims_module
 from . import DEFAULT_BATCH_SIZE
@@ -32,7 +32,7 @@ def main() -> None:
 
     Each output record contains `meta` and `data`. The `meta` field records
     execution times, token usage, and error details for model calls made
-    during this run (see `gcn_circular_parser.llm.Meta`). The `data` field
+    during this run (see `tgcn.llm.Meta`). The `data` field
     contains the circular ID and results specific to the subcommand.
 
     Results are written to standard output unless --output is provided.

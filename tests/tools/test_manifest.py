@@ -5,7 +5,7 @@ import json
 from click.testing import CliRunner
 import pytest
 
-from gcn_circular_tools import manifest
+from tgcn_tools import manifest
 
 
 def test_manifest_record_round_trip():

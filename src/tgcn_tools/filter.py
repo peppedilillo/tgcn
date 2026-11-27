@@ -9,7 +9,7 @@ from typing import TextIO
 
 import click
 
-from gcn_circular_parser import Circular
+from tgcn import Circular
 
 from ._jsonl import read_jsonl
 

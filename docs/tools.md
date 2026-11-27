@@ -1,6 +1,6 @@
 # Tools and benchmarks
 
-This package is accompanied by the `gcn_circular_tools` subpackage, a collection of tools for downloading circulars and running parsing stages in bulk.
+This package is accompanied by the `tgcn_tools` subpackage, a collection of tools for downloading circulars and running parsing stages in bulk.
 These tools are:
 
 1. `collect`: downloads JSON circulars in a range of IDs concurrently.

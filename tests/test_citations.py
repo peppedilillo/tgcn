@@ -2,7 +2,7 @@
 
 import pytest
 
-from gcn_circular_parser.citations import extract_citations
+from tgcn.citations import extract_citations
 
 
 @pytest.mark.parametrize(

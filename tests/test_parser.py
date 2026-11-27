@@ -14,20 +14,20 @@ from _reported_samples import event_time
 from _reported_samples import magnitude
 import pytest
 
-from gcn_circular_parser import __version__, __version_parser__
-from gcn_circular_parser import circulars
-from gcn_circular_parser import claims
-from gcn_circular_parser import llm
-from gcn_circular_parser import normalized
-from gcn_circular_parser import parser as parser_module
-from gcn_circular_parser import reported
-from gcn_circular_parser.config import Configuration
-from gcn_circular_parser.config import RequestSettings
-from gcn_circular_parser.instruments import Instrument
-from gcn_circular_parser import Output
-from gcn_circular_parser.parser import Parser
-from gcn_circular_parser.segmenter import AnnotatedLine
-from gcn_circular_parser.segmenter import Segment
+from tgcn import __version__, __version_parser__
+from tgcn import circulars
+from tgcn import claims
+from tgcn import llm
+from tgcn import normalized
+from tgcn import parser as parser_module
+from tgcn import reported
+from tgcn.config import Configuration
+from tgcn.config import RequestSettings
+from tgcn.instruments import Instrument
+from tgcn import Output
+from tgcn.parser import Parser
+from tgcn.segmenter import AnnotatedLine
+from tgcn.segmenter import Segment
 
 
 def test_creates_parser_from_configuration_fixture(configuration_json):

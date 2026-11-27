@@ -3,9 +3,9 @@ requires = ["hatchling >= 1.26"]
 build-backend = "hatchling.build"
 
 [project]
-name = "gcn-circular-parser"
+name = "tgcn"
 version = "0.0.1"
-description = "LLM parser for NASA GCN circulars."
+description = "Typed parser for NASA GCN Circular."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -42,19 +42,19 @@ docs = [
 
 [tool.hatch.build.targets.wheel]
 packages = [
-    "src/gcn_circular_parser",
-    "src/gcn_circular_tools",
+    "src/tgcn",
+    "src/tgcn_tools",
 ]
 
 [tool.hatch.build.targets.sdist]
 exclude = ["/benchmarks"]
 
 [project.scripts]
-collect = "gcn_circular_tools.collect:main"
-filter = "gcn_circular_tools.filter:main"
-manifest = "gcn_circular_tools.manifest:main"
-reference = "gcn_circular_tools.reference:main"
-brun = "gcn_circular_tools.brun.cli:main"
+collect = "tgcn_tools.collect:main"
+filter = "tgcn_tools.filter:main"
+manifest = "tgcn_tools.manifest:main"
+reference = "tgcn_tools.reference:main"
+brun = "tgcn_tools.brun.cli:main"
 
 [tool.pytest.ini_options]
 pythonpath = ["tests"]

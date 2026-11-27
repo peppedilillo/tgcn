@@ -3,13 +3,13 @@ from pathlib import Path
 from openai import APIError
 from pydantic import BaseModel
 
-from gcn_circular_parser import Circular
-from gcn_circular_parser import Parser
-from gcn_circular_parser import reported
-from gcn_circular_parser import segmenter
-from gcn_circular_parser.llm import ModelOutputError
-from gcn_circular_parser.segmenter import Segment
-from gcn_circular_parser.segmenter import SegmenterError
+from tgcn import Circular
+from tgcn import Parser
+from tgcn import reported
+from tgcn import segmenter
+from tgcn.llm import ModelOutputError
+from tgcn.segmenter import Segment
+from tgcn.segmenter import SegmenterError
 
 from . import logger
 from . import Output

@@ -13,11 +13,11 @@ from _reported_samples import radio_flux
 from _reported_samples import redshift
 import pytest
 
-from gcn_circular_parser import claims
-from gcn_circular_parser import normalized
-from gcn_circular_parser.instruments import Instrument
-from gcn_circular_parser.parser import View
-from gcn_circular_parser.segmenter import Segment
+from tgcn import claims
+from tgcn import normalized
+from tgcn.instruments import Instrument
+from tgcn.parser import View
+from tgcn.segmenter import Segment
 
 DIRECTED_VIEWS = {
     "counterparts": claims.RelationKind.COUNTERPART,

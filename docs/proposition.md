@@ -8,59 +8,59 @@ counterpart to..."*). The `Proposition` model captures this kind of
 information.
 
 Like [quantities](quantities.md), propositions are attached to 
-[subjects](claims.md#gcn_circular_parser.claims.Subject) inside a 
-[claim](claims.md#gcn_circular_parser.claims.Claim). Because authors are not 
+[subjects](claims.md#tgcn.claims.Subject) inside a
+[claim](claims.md#tgcn.claims.Claim). Because authors are not
 always certain about their conclusions, each proposition is qualified as either
 `asserted` or `uncertain`.
 
 Together, propositions form a small domain-specific language (DSL) that is 
 useful for exploring complex circulars or searching across a
 large circular corpus. To make this easy, the 
-[View](output.md#gcn_circular_parser.View) interface provides a few helper 
+[View](output.md#tgcn.View) interface provides a few helper
 methods for navigating and filtering them.
 
-::: gcn_circular_parser.claims.Proposition
+::: tgcn.claims.Proposition
     options:
       show_root_heading: true
       heading_level: 3
       unwrap_annotated: true
 
-::: gcn_circular_parser.claims.Qualifier
+::: tgcn.claims.Qualifier
     options:
       show_bases: true
       show_root_heading: true
       heading_level: 3
 
-::: gcn_circular_parser.claims.Statement
+::: tgcn.claims.Statement
     options:
       show_root_heading: true
       heading_level: 3
 
-::: gcn_circular_parser.claims.Not
-    options:
-      show_root_heading: true
-      heading_level: 3
-      unwrap_annotated: true
-
-::: gcn_circular_parser.claims.Relation
+::: tgcn.claims.Not
     options:
       show_root_heading: true
       heading_level: 3
       unwrap_annotated: true
 
-::: gcn_circular_parser.claims.RelationKind
+::: tgcn.claims.Relation
+    options:
+      show_root_heading: true
+      heading_level: 3
+      unwrap_annotated: true
+
+::: tgcn.claims.RelationKind
     options:
       show_bases: true
       show_root_heading: true
       heading_level: 3
 
-::: gcn_circular_parser.claims.Classification
+::: tgcn.claims.Classification
     options:
       show_root_heading: true
       heading_level: 3
       unwrap_annotated: true
 
-::: gcn_circular_parser.classifications.SciClass
+::: tgcn.classifications.SciClass
     options:
       show_source: true
       show_bases: true

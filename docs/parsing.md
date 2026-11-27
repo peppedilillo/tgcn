@@ -1,9 +1,9 @@
 # Parsing from scratch
 
-[`Parser`](parsing.md#gcn_circular_parser.Parser) turns a 
-[`Circular`](circulars.md#gcn_circular_parser.Circular) into structured data 
+[`Parser`](parsing.md#tgcn.Parser) turns a
+[`Circular`](circulars.md#tgcn.Circular) into structured data
 according to an optional `Configuration`. Its `parse` method returns an 
-[`Output`](output.md#gcn_circular_parser.Output) object wrapping the extracted 
+[`Output`](output.md#tgcn.Output) object wrapping the extracted
 [claims](claims.md) and providing methods to import and export parsed data.
 
 Running the parser requires either setting the `LLM_API_KEY` environment 
@@ -12,9 +12,7 @@ In this example, we assume `LLM_API_KEY` is already set and run the parsing
 pipeline:
 
 ```python
-# For REPL pretty-printing, install with the `pretty` extra and run:
-# from rich.pretty import install; install()
-from gcn_circular_parser import Circular, Configuration, Parser
+from tgcn import Circular, Configuration, Parser
 
 debug = []
 configuration = Configuration.load("config.json")
@@ -24,12 +22,12 @@ output = parser.parse(circular, on_call=debug.append)
 output
 ```
 
-::: gcn_circular_parser.Parser
+::: tgcn.Parser
     options:
       show_root_heading: true
       heading_level: 2
 
-::: gcn_circular_parser.llm.Meta
+::: tgcn.llm.Meta
     options:
       show_root_heading: true
       heading_level: 2
@@ -117,13 +115,13 @@ model's output and `reasoning.effort` sets its reasoning effort. Supported
 options depend on the provider and model.
 
 
-::: gcn_circular_parser.config.Api
+::: tgcn.config.Api
     options:
       show_root_heading: true
       heading_level: 2
 
 
-::: gcn_circular_parser.Configuration
+::: tgcn.Configuration
     options:
       show_root_heading: true
       heading_level: 2

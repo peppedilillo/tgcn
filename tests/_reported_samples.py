@@ -1,7 +1,7 @@
 """Small source-preserving factories shared by tests."""
 
-from gcn_circular_parser import reported
-from gcn_circular_parser import units
+from tgcn import reported
+from tgcn import units
 
 
 def event_time(segment_id: int, day: str = "02") -> reported.DetectionTime:

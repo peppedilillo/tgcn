@@ -7,8 +7,8 @@ from _reported_samples import magnitude
 from _reported_samples import radio_flux
 import pytest
 
-from gcn_circular_parser import normalized
-from gcn_circular_parser import reported
+from tgcn import normalized
+from tgcn import reported
 
 
 @pytest.fixture(scope="module")

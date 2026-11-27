@@ -2,8 +2,8 @@
 
 import pytest
 
-from gcn_circular_parser.llm import _error_message
-from gcn_circular_parser.llm import ModelOutputError
+from tgcn.llm import _error_message
+from tgcn.llm import ModelOutputError
 
 
 @pytest.mark.parametrize(

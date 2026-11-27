@@ -8,7 +8,7 @@ easier to write code around them or store them in a database.
 You can inspect the `Quantity` type itself to see all kind of measurements 
 currently supported:
 
-::: gcn_circular_parser.Quantity
+::: tgcn.Quantity
     options:
       show_root_heading: true
       heading_level: 3
@@ -30,61 +30,61 @@ values were found in the original circular text.
 ## Core quantity types
 
 
-::: gcn_circular_parser.normalized.Localization
+::: tgcn.normalized.Localization
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
 
-::: gcn_circular_parser.normalized.DetectionTime
+::: tgcn.normalized.DetectionTime
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
 
-::: gcn_circular_parser.normalized.T90
+::: tgcn.normalized.T90
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
 
-::: gcn_circular_parser.normalized.T50
+::: tgcn.normalized.T50
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
 
-::: gcn_circular_parser.normalized.Magnitude
+::: tgcn.normalized.Magnitude
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
 
-::: gcn_circular_parser.normalized.Redshift
+::: tgcn.normalized.Redshift
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
 
-::: gcn_circular_parser.normalized.HEFlux
+::: tgcn.normalized.HEFlux
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
 
-::: gcn_circular_parser.normalized.HEFluence
+::: tgcn.normalized.HEFluence
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
 
-::: gcn_circular_parser.normalized.RadioFlux
+::: tgcn.normalized.RadioFlux
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
 
-::: gcn_circular_parser.normalized.UpperLimit
+::: tgcn.normalized.UpperLimit
     options:
       show_root_heading: true
       heading_level: 3
@@ -94,41 +94,41 @@ values were found in the original circular text.
 
 ## Geometry Primitives
 
-::: gcn_circular_parser.normalized.Geometry
+::: tgcn.normalized.Geometry
     options:
       show_root_heading: true
       heading_level: 3
 
-::: gcn_circular_parser.normalized.Point
-    options:
-      show_root_heading: true
-      heading_level: 3
-      inherited_members: true
-
-::: gcn_circular_parser.normalized.Circle
+::: tgcn.normalized.Point
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
 
-::: gcn_circular_parser.normalized.Rectangle
+::: tgcn.normalized.Circle
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
 
-::: gcn_circular_parser.normalized.Ellipse
+::: tgcn.normalized.Rectangle
     options:
       show_root_heading: true
       heading_level: 3
       inherited_members: true
 
-::: gcn_circular_parser.normalized.Polygon
+::: tgcn.normalized.Ellipse
+    options:
+      show_root_heading: true
+      heading_level: 3
+      inherited_members: true
+
+::: tgcn.normalized.Polygon
     options:
       show_root_heading: true
       heading_level: 3
 
-::: gcn_circular_parser.normalized.Annulus
+::: tgcn.normalized.Annulus
     options:
       show_root_heading: true
       heading_level: 3
@@ -138,31 +138,31 @@ values were found in the original circular text.
 
 ## Time Primitives
 
-::: gcn_circular_parser.normalized.Time
+::: tgcn.normalized.Time
     options:
       show_root_heading: true
       heading_level: 3
       show_source: true
 
-::: gcn_circular_parser.normalized.TimePoint
+::: tgcn.normalized.TimePoint
     options:
       show_root_heading: true
       heading_level: 3
       show_source: true
 
-::: gcn_circular_parser.normalized.TimeRelative
+::: tgcn.normalized.TimeRelative
     options:
       show_root_heading: true
       heading_level: 3
       show_source: true
 
-::: gcn_circular_parser.normalized.TimeDuration
+::: tgcn.normalized.TimeDuration
     options:
       show_root_heading: true
       heading_level: 3
       show_source: true
 
-::: gcn_circular_parser.normalized.TimeInterval
+::: tgcn.normalized.TimeInterval
     options:
       show_root_heading: true
       heading_level: 3
@@ -172,19 +172,19 @@ values were found in the original circular text.
 
 ## Energy and frequency
 
-::: gcn_circular_parser.normalized.EnergyBand
+::: tgcn.normalized.EnergyBand
     options:
       show_root_heading: true
       heading_level: 3
       show_source: true
 
-::: gcn_circular_parser.normalized.Frequency
+::: tgcn.normalized.Frequency
     options:
       show_root_heading: true
       heading_level: 3
       show_source: true
 
-::: gcn_circular_parser.normalized.FrequencyRange
+::: tgcn.normalized.FrequencyRange
     options:
       show_root_heading: true
       heading_level: 3
@@ -194,37 +194,37 @@ values were found in the original circular text.
 
 ## Errors and statistics
 
-::: gcn_circular_parser.normalized.Confidence
+::: tgcn.normalized.Confidence
     options:
       show_root_heading: true
       heading_level: 3
       show_source: true
 
-::: gcn_circular_parser.normalized.Systematics
+::: tgcn.normalized.Systematics
     options:
       show_root_heading: true
       heading_level: 3
       show_source: true
 
-::: gcn_circular_parser.normalized.RadialSystematic
+::: tgcn.normalized.RadialSystematic
     options:
       show_root_heading: true
       heading_level: 3
       show_source: true
 
-::: gcn_circular_parser.normalized.SystematicMixture
+::: tgcn.normalized.SystematicMixture
     options:
       show_root_heading: true
       heading_level: 3
       show_source: true
 
-::: gcn_circular_parser.normalized.SystematicMixtureComponent
+::: tgcn.normalized.SystematicMixtureComponent
     options:
       show_root_heading: true
       heading_level: 3
       show_source: true
 
-::: gcn_circular_parser.normalized.ImageRMS
+::: tgcn.normalized.ImageRMS
     options:
       show_root_heading: true
       heading_level: 3
@@ -234,7 +234,7 @@ values were found in the original circular text.
 
 ## Instruments
 
-::: gcn_circular_parser.Instrument
+::: tgcn.Instrument
     options:
       show_source: true
       show_bases: true

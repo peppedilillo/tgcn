@@ -8,12 +8,12 @@ from openai import APIConnectionError
 from openai import OpenAI
 import pytest
 
-from gcn_circular_parser import llm
-from gcn_circular_parser.circulars import Circular
-from gcn_circular_parser.config import Configuration
-from gcn_circular_parser.config import RequestSettings
-from gcn_circular_parser.parser import Parser
-from gcn_circular_parser.segmenter import Line
+from tgcn import llm
+from tgcn.circulars import Circular
+from tgcn.config import Configuration
+from tgcn.config import RequestSettings
+from tgcn.parser import Parser
+from tgcn.segmenter import Line
 
 
 @pytest.fixture

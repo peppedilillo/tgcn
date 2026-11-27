@@ -2,7 +2,7 @@
 
 import pytest
 
-from gcn_circular_parser import link
+from tgcn import link
 
 
 @pytest.mark.parametrize(

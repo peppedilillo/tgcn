@@ -724,7 +724,7 @@ wheels = [
 ]
 
 [[package]]
-name = "gcn-circular-parser"
+name = "tgcn"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [

@@ -4,10 +4,10 @@ import click
 from openai import APIError
 from pydantic import BaseModel
 
-from gcn_circular_parser import Circular
-from gcn_circular_parser import Parser
-from gcn_circular_parser.llm import ModelOutputError
-from gcn_circular_parser.segmenter import AnnotatedLine
+from tgcn import Circular
+from tgcn import Parser
+from tgcn.llm import ModelOutputError
+from tgcn.segmenter import AnnotatedLine
 
 from . import logger
 from . import Output

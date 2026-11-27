@@ -6,11 +6,11 @@ from _llm_samples import COMPLETED_AT
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser.config import RequestSettings
-from gcn_circular_parser.llm import CallPhase
-from gcn_circular_parser.llm import ErrorInfo
-from gcn_circular_parser.llm import Meta
-from gcn_circular_parser.llm import TokenUsage
+from tgcn.config import RequestSettings
+from tgcn.llm import CallPhase
+from tgcn.llm import ErrorInfo
+from tgcn.llm import Meta
+from tgcn.llm import TokenUsage
 
 
 @pytest.fixture

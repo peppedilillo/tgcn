@@ -15,11 +15,11 @@ from _reported_samples import event_time
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser import circulars
-from gcn_circular_parser import claims
-from gcn_circular_parser import segmenter
-from gcn_circular_parser.circulars import Circular
-from gcn_circular_parser.config import RequestSettings
+from tgcn import circulars
+from tgcn import claims
+from tgcn import segmenter
+from tgcn.circulars import Circular
+from tgcn.config import RequestSettings
 
 
 def circular_data(**overrides):

@@ -1,5 +1,5 @@
 [project]
-site_name = "GCN Circular Parser"
+site_name = "tgcn"
 site_description = "Parse GCN circulars into typed quantities."
 docs_dir = "docs"
 site_dir = "site"

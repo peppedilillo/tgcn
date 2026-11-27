@@ -19,14 +19,14 @@ from _reported_samples import redshift
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser import claims
-from gcn_circular_parser import normalized
-from gcn_circular_parser.instruments import Instrument
-from gcn_circular_parser import Output
-from gcn_circular_parser.parser import Info
-from gcn_circular_parser.parser import InfoCall
-from gcn_circular_parser.segmenter import Segment
-from gcn_circular_parser.units import UnitRadioFlux
+from tgcn import claims
+from tgcn import normalized
+from tgcn.instruments import Instrument
+from tgcn import Output
+from tgcn.parser import Info
+from tgcn.parser import InfoCall
+from tgcn.segmenter import Segment
+from tgcn.units import UnitRadioFlux
 
 
 def make_output(claims, *, calls=()):

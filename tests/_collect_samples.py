@@ -2,7 +2,7 @@
 
 import json
 
-from gcn_circular_parser import Circular
+from tgcn import Circular
 
 
 def circular_record(identifier: int, **overrides) -> dict:

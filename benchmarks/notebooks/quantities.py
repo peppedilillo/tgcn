@@ -128,8 +128,8 @@ predictions = [*filter(lambda l: l["circularId"] not in predictions_missing_ids,
 # %%
 from pydantic import TypeAdapter
 
-from gcn_circular_parser import normalized
-from gcn_circular_parser import reported
+from tgcn import normalized
+from tgcn import reported
 
 
 class Quantity(NamedTuple):

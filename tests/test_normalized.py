@@ -13,11 +13,11 @@ from _reported_samples import redshift
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser import instruments
-from gcn_circular_parser import normalized
-from gcn_circular_parser import reported
-from gcn_circular_parser import units
-from gcn_circular_parser.segmenter import Segment
+from tgcn import instruments
+from tgcn import normalized
+from tgcn import reported
+from tgcn import units
+from tgcn.segmenter import Segment
 
 
 def test_all_top_level_quantities_expose_empty_reference_without_segments():

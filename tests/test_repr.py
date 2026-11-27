@@ -6,11 +6,11 @@ from _reported_samples import event_time
 from _reported_samples import flux
 from _reported_samples import magnitude
 
-from gcn_circular_parser import claims
-from gcn_circular_parser import normalized
-from gcn_circular_parser.instruments import Instrument
-from gcn_circular_parser.parser import Info, Output, View
-from gcn_circular_parser.units import UnitFlux
+from tgcn import claims
+from tgcn import normalized
+from tgcn.instruments import Instrument
+from tgcn.parser import Info, Output, View
+from tgcn.units import UnitFlux
 
 
 def test_coordinates_display_full_precision_without_mutation():

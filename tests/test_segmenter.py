@@ -3,10 +3,10 @@
 from pysbd.utils import TextSpan
 import pytest
 
-from gcn_circular_parser import segmenter
-from gcn_circular_parser.segmenter import AnnotatedLine
-from gcn_circular_parser.segmenter import segment_lines
-from gcn_circular_parser.segmenter import SegmenterError
+from tgcn import segmenter
+from tgcn.segmenter import AnnotatedLine
+from tgcn.segmenter import segment_lines
+from tgcn.segmenter import SegmenterError
 
 
 def split_sentences(text):

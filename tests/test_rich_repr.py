@@ -7,10 +7,10 @@ import pytest
 pytest.importorskip("rich")
 from rich.pretty import pretty_repr
 
-from gcn_circular_parser import claims
-from gcn_circular_parser import normalized
-from gcn_circular_parser.instruments import Instrument
-from gcn_circular_parser.parser import View
+from tgcn import claims
+from tgcn import normalized
+from tgcn.instruments import Instrument
+from tgcn.parser import View
 
 
 def test_rich_preserves_exact_values_and_expands_sequences():

@@ -18,18 +18,18 @@ from _reported_samples import redshift
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser import claims
-from gcn_circular_parser import llm
-from gcn_circular_parser import reported
-from gcn_circular_parser.config import RequestSettings
-from gcn_circular_parser.llm import _LineAnnotation
-from gcn_circular_parser.llm import _LineAnnotations
-from gcn_circular_parser.llm import _Quantities
-from gcn_circular_parser.llm import annotate_lines_responses
-from gcn_circular_parser.llm import extract_quantities
-from gcn_circular_parser.segmenter import AnnotatedLine
-from gcn_circular_parser.segmenter import Line
-from gcn_circular_parser.segmenter import Segment
+from tgcn import claims
+from tgcn import llm
+from tgcn import reported
+from tgcn.config import RequestSettings
+from tgcn.llm import _LineAnnotation
+from tgcn.llm import _LineAnnotations
+from tgcn.llm import _Quantities
+from tgcn.llm import annotate_lines_responses
+from tgcn.llm import extract_quantities
+from tgcn.segmenter import AnnotatedLine
+from tgcn.segmenter import Line
+from tgcn.segmenter import Segment
 
 QUANTITY_CONTEXT = {
     "circularId": 12345,
@@ -133,7 +133,7 @@ def radio_observation():
     """A radio measurement whose supporting metadata spans four segments."""
     from _reported_samples import radio_flux
 
-    from gcn_circular_parser.instruments import Instrument
+    from tgcn.instruments import Instrument
 
     def token(text, segment_id):
         return reported.UnsignedNumericToken(text=text, segment_id=segment_id)
@@ -174,12 +174,12 @@ def test_radio_extraction_reaches_parsed_claim_with_all_source_spans(monkeypatch
 
     from _llm_samples import configuration_data
 
-    from gcn_circular_parser import Circular
-    from gcn_circular_parser import Configuration
-    from gcn_circular_parser import normalized
-    from gcn_circular_parser import parser as parser_module
-    from gcn_circular_parser import Parser
-    from gcn_circular_parser.instruments import Instrument
+    from tgcn import Circular
+    from tgcn import Configuration
+    from tgcn import normalized
+    from tgcn import parser as parser_module
+    from tgcn import Parser
+    from tgcn.instruments import Instrument
 
     segments, quantity = radio_observation
     quantity.kind = kind

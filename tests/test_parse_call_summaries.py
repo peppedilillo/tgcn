@@ -10,10 +10,10 @@ from _llm_samples import configuration_data
 from pydantic import ValidationError
 import pytest
 
-from gcn_circular_parser import __version__
-from gcn_circular_parser import __version_parser__
-from gcn_circular_parser import llm
-from gcn_circular_parser import Circular, Configuration, Output, Parser
+from tgcn import __version__
+from tgcn import __version_parser__
+from tgcn import llm
+from tgcn import Circular, Configuration, Output, Parser
 
 
 def response(response_id, output):
