@@ -201,8 +201,7 @@
           "enum": [
             "counterpart",
             "host",
-            "localization_compatible",
-            "other"
+            "localization_compatible"
           ],
           "title": "RelationKind",
           "type": "string"
@@ -225,8 +224,7 @@
       "enum": [
         "counterpart",
         "host",
-        "localization_compatible",
-        "other"
+        "localization_compatible"
       ],
       "title": "RelationKind",
       "type": "string"

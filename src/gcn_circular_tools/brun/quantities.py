@@ -60,7 +60,7 @@ def _segments_from_lines(circular: Circular, line_output: LinesOutput) -> list[S
     try:
         return segmenter.segment_lines(circular.body, line_output.data.lines)
     except SegmenterError as error:
-        logger.error("Failed circular %s [segmentation]: %s", circular.circularId, error)
+        logger.error(f"Failed circular {circular.circularId} [segmentation]: {error!s}")
         return None
 
 
@@ -102,7 +102,7 @@ def _extract_quantities(
     try:
         quantities = parser._extract_quantities(circular, segments=segments, on_call=meta.append)
     except (APIError, ModelOutputError) as error:
-        logger.error("Failed circular %s [quantities]: %s", circular.circularId, error)
+        logger.error(f"Failed circular {circular.circularId} [quantities]: {error!s}")
         quantities = None
 
     return QuantitiesOutput(

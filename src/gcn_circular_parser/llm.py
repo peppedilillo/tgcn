@@ -29,12 +29,12 @@ from .claims import connected_subject_ids
 from .config import RequestSettings
 from .prompts import ANNOTATE_LINES_PROMPT
 from .prompts import CLAIMS_PROMPT
-from .prompts import LINE_BLANK_QUESTION
 from .prompts import LINE_BLANK_RULES
 from .prompts import LINE_EXAMPLES
-from .prompts import LINE_QUESTION
 from .prompts import LINE_RULES
 from .prompts import QUANTITIES_PROMPT
+from .prompts import _line_blank_question
+from .prompts import _line_question
 from .segmenter import AnnotatedLine
 from .segmenter import Line
 from .segmenter import LineKind
@@ -570,11 +570,12 @@ def _line_decision_request(lines: list[Line]) -> dict:
     """Build one question per original line, including blank lines."""
     questions = {}
     for position, line in enumerate(lines):
-        instructions = LINE_QUESTION.format(id=line.id)
         if not line.value.strip():
             before = next((f"L{x.id}" for x in reversed(lines[:position]) if x.value.strip()), "none")
             after = next((f"L{x.id}" for x in lines[position + 1 :] if x.value.strip()), "none")
-            instructions = LINE_BLANK_QUESTION.format(id=line.id, before=before, after=after)
+            instructions = _line_blank_question(line.id, before=before, after=after)
+        else:
+            instructions = _line_question(line.id)
         questions[f"line_{line.id}"] = {
             "type": "choice",
             "instructions": instructions,
@@ -882,7 +883,7 @@ class _Claims(BaseModel):
 
 
 def _process_claims(
-    source: _ClaimInput, parsed: _Claims
+    source: _ClaimInput, parsed: _Claims, circularId: int,
 ) -> tuple[list[Claim[reported.Quantity]], list[Claim[str]]]:
     """Validate references, retain eligible subjects, and resolve measurements."""
     # Validate every reference before pruning can hide an invalid claim.
@@ -891,27 +892,35 @@ def _process_claims(
         raise ModelOutputError("The claims model returned duplicate subject IDs.")
 
     allowed_citations = set(source.citations)
+    validated_claims: list[Claim[str]] = []
     for claim in parsed.claims:
         for reference in claim.quantities:
             if reference not in source.quantities:
                 raise ModelOutputError(f"The claims model referenced an unknown quantity: {reference!r}")
         unknown = set(claim.subject.citations) - allowed_citations
         if unknown:
-            raise ModelOutputError(f"The claims model referenced unknown circular citations: {sorted(unknown)}")
+            logger.warning(
+                f"Circular {circularId}: the claims model referenced a circular "
+                f"{sorted(unknown)} not in those parsed by `Circular.citations()`.",
+            )
+            citations = tuple(citation for citation in claim.subject.citations if citation in allowed_citations)
+            subject = claim.subject.model_copy(update={"citations": citations})
+            claim = claim.model_copy(update={"subject": subject})
+        validated_claims.append(claim)
 
-    edges = as_graph(parsed.claims)
+    edges = as_graph(validated_claims)
     for edge in edges:
         if edge.target not in subjects:
             raise ModelOutputError(f"The claims model referenced an unknown subject: {edge.target!r}")
 
     # Keep subjects with quantities or citations, plus every subject connected to them.
-    roots = {claim.subject.id for claim in parsed.claims if claim.quantities or claim.subject.citations}
+    roots = {claim.subject.id for claim in validated_claims if claim.quantities or claim.subject.citations}
     retained = connected_subject_ids(edges, roots)
 
     # Preserve extraction order in both the results and the pruning logs.
     resolved: list[Claim[reported.Quantity]] = []
     pruned: list[Claim[str]] = []
-    for claim in parsed.claims:
+    for claim in validated_claims:
         if claim.subject.id not in retained:
             pruned.append(claim)
             continue
@@ -954,15 +963,16 @@ def extract_claims(
             the callback propagate.
 
     Returns:
-        Claims with quantities or citations, plus any claims connected to
-        them. Quantity references are replaced with the supplied quantities.
+        Claims with quantities or allowed citations, plus any claims
+        connected to them. Unlisted citations are discarded. Quantity
+        references are replaced with the supplied quantities.
 
     Raises:
         pydantic.ValidationError: The input is invalid, such as when segment
             IDs repeat.
         openai.APIError: The API request fails.
         ModelOutputError: The response is incomplete or invalid, or it
-            refers to an unknown subject, quantity, or GCN circular ID.
+            refers to an unknown subject or quantity.
     """
     if not segments:
         return []
@@ -983,13 +993,12 @@ def extract_claims(
         output_type=_Claims,
         client=client,
         settings=settings,
-        process_output=lambda parsed: _process_claims(source, parsed),
+        process_output=lambda parsed: _process_claims(source, parsed, circularId),
         on_call=on_call,
     )
     for claim in pruned:
         logger.debug(
-            "Circular %s: pruned claim %s with no connection to " "a subject with quantities or citations.",
-            circularId,
-            claim.subject.id,
+            f"Circular {circularId}: pruned claim {claim.subject.id} with no"
+            f"connection to a subject with quantities or citations.",
         )
     return resolved

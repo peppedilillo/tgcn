@@ -93,6 +93,6 @@ def _extract_claims(
             for claim in extracted
         ]
     except (APIError, ModelOutputError) as error:
-        logger.error("Failed circular %s [claims]: %s", circular.circularId, error)
+        logger.error(f"Failed circular {circular.circularId} [claims]: {error!s}")
 
     return ClaimsOutput(meta=meta, data=data)

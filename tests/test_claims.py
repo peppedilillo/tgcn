@@ -185,10 +185,10 @@ def test_claims_keep_reported_quantities_mutable():
     assert claim.quantities[0].value.text == "21"
 
 
-@pytest.mark.parametrize("kind", [claims.RelationKind.OTHER, claims.RelationKind.LOCALIZATION_COMPATIBLE])
 @pytest.mark.parametrize("reciprocal", [False, True])
-def test_as_graph_has_one_edge_in_each_direction(kind, reciprocal):
+def test_as_graph_has_one_edge_in_each_direction(reciprocal):
     """Storing the reverse proposition gives the same two navigation edges."""
+    kind = claims.RelationKind.LOCALIZATION_COMPATIBLE
 
     def subject(identifier, targets):
         return claims.Claim[str](

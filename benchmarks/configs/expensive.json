@@ -61,6 +61,16 @@
           "verbosity": "low"
         }
       }
+    },
+    {
+      "api": "responses",
+      "model": "openai/gpt-6.2-sol",
+      "parameters": {
+        "max_output_tokens": 16384,
+        "reasoning": {
+          "effort": "high"
+        }
+      }
     }
   ]
 }

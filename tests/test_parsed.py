@@ -431,7 +431,7 @@ def test_parsed_with_claims_is_truthy_without_quantities():
 def test_role_navigation_stops_at_direct_neighbors(view, kind):
     """A connection between bursts does not mix their direct neighbors."""
     second = claim("second")
-    first = claim("first", propositions=(claims.Proposition(statement=claims.Relation(kind="other", to="second")),))
+    first = claim("first", propositions=(claims.Proposition(statement=claims.Relation(kind="localization_compatible", to="second")),))
     first_related, second_related = (
         claim(identifier, propositions=[claims.Proposition(statement=claims.Relation(kind=kind, to=burst.subject.id))])
         for identifier, burst in (("first_related", first), ("second_related", second))
@@ -455,26 +455,16 @@ def test_localization_compatible_round_trip(reciprocal):
     assert first_hop.localization_compatible().selected == (a,)
 
 
-def test_related_by_other_follows_a_single_stored_relation_from_either_endpoint():
-    link = claims.Proposition(statement=claims.Relation(kind="other", to="star"))
-    trigger = claim("trigger", propositions=[link])
-    star = claim("star")
-    parsed = make_view([trigger, star, claim("counterpart", "trigger")])
-
-    assert parsed.subject("trigger").related_by("other").selected == (star,)
-    assert parsed.subject("star").related_by(claims.RelationKind.OTHER).selected == (trigger,)
-
-
-def test_related_by_other_filters_uncertainty_and_negation_independently():
-    relation = claims.Relation(kind="other", to="burst")
+def test_related_by_filters_uncertainty_and_negation_independently():
+    relation = claims.Relation(kind="counterpart", to="burst")
     candidate = claim("candidate", propositions=[claims.Proposition(statement=relation, qualifier="uncertain")])
     rejected = claim("rejected", propositions=[claims.Proposition(statement=claims.Not(statement=relation))])
     burst = make_view([candidate, rejected, claim("burst")]).subject("burst")
 
-    assert burst.related_by("other").selected == (candidate,)
-    assert burst.related_by("other", include_uncertain=False).selected == ()
-    assert burst.related_by("other", include_negated=True).selected == (candidate, rejected)
-    assert burst.related_by("other", include_uncertain=False, include_negated=True).selected == (rejected,)
+    assert burst.related_by("counterpart").selected == (candidate,)
+    assert burst.related_by("counterpart", include_uncertain=False).selected == ()
+    assert burst.related_by("counterpart", include_negated=True).selected == (candidate, rejected)
+    assert burst.related_by("counterpart", include_uncertain=False, include_negated=True).selected == (rejected,)
 
 
 def test_related_by_rejects_unknown_kind():

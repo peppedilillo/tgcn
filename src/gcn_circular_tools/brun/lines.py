@@ -56,7 +56,7 @@ def _annotate_lines(
     try:
         lines = parser._annotate_lines(circular, on_call=meta.append)
     except (APIError, ModelOutputError) as error:
-        logger.error("Failed circular %s [lines]: %s", circular.circularId, error)
+        logger.error(f"Failed circular {circular.circularId} [lines]: {error!s}")
         lines = None
     return LinesOutput(
         meta=meta,

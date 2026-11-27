@@ -60,9 +60,6 @@ class RelationKind(StrEnum):
     LOCALIZATION_COMPATIBLE = "localization_compatible"
     """The subject's position is consistent with the target's localization."""
 
-    OTHER = "other"
-    """The subject is related to the target in a way not covered by the other cases."""
-
 
 class Relation(_Model):
     """A directed relation from one subject to another."""
@@ -187,9 +184,8 @@ class Edge(NamedTuple):
 def as_graph[T](claims: Iterable[Claim[T]]) -> set[Edge]:
     """Return relation edges.
 
-    We consider relations with kind `counterpart` or `host` to be
-    one-directional. Relations with kind `other` and `localization_compatible`
-    as bi-directional.
+    Counterpart and host relations produce one directed edge. Localization
+    compatibility produces an edge in both direction.
 
     Args:
         claims: Claims containing the relation propositions.
@@ -210,7 +206,7 @@ def as_graph[T](claims: Iterable[Claim[T]]) -> set[Edge]:
 
             edge = Edge(claim.subject.id, relation.to, relation.kind, proposition.qualifier, negated)
             edges.add(edge)
-            if edge.kind in (RelationKind.LOCALIZATION_COMPATIBLE, RelationKind.OTHER):
+            if edge.kind == RelationKind.LOCALIZATION_COMPATIBLE:
                 edges.add(edge._replace(source=edge.target, target=edge.source))
     return edges
 

@@ -260,9 +260,11 @@ def test_omitted_tables_log_warnings_in_order(monkeypatch, caplog):
     assert [segment.id for segment in model_inputs] == [8, 13]
     records = [record for record in caplog.records if record.name == circulars.__name__]
     assert [record.levelno for record in records] == [logging.WARNING, logging.WARNING]
-    assert [record.args for record in records] == [
-        (circular.circularId, first.id, limit + 1, limit),
-        (circular.circularId, second.id, limit + 2, limit),
+    assert [record.getMessage() for record in records] == [
+        f"Circular {circular.circularId}: skipping quantity extraction "
+        f"from table {first.id} with {limit + 1} lines (limit: {limit}).",
+        f"Circular {circular.circularId}: skipping quantity extraction "
+        f"from table {second.id} with {limit + 2} lines (limit: {limit}).",
     ]
     assert [segment.model_dump() for segment in segments] == original
 

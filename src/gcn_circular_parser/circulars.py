@@ -228,11 +228,9 @@ def extract_quantities(
     for segment in segments:
         if segment.kind == "table" and len(segment.value.splitlines()) > MAX_QUANTITY_TABLE_LINES:
             logger.warning(
-                "Circular %s: skipping quantity extraction from table %s with %s lines (limit: %s).",
-                circular.circularId,
-                segment.id,
-                len(segment.value.splitlines()),
-                MAX_QUANTITY_TABLE_LINES,
+                f"Circular {circular.circularId}: skipping quantity extraction "
+                f"from table {segment.id} with {len(segment.value.splitlines())} "
+                f"lines (limit: {MAX_QUANTITY_TABLE_LINES})."
             )
         else:
             model_segments.append(segment)

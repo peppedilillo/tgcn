@@ -235,8 +235,7 @@ class View:
         """Navigate one hop to subjects linked by the given relation kind.
 
         Host and counterpart queries return the subjects in those roles.
-        Localization compatibility and other relations can be followed in
-        either direction.
+        Localization compatibility can be followed in either direction.
 
         Args:
             kind: Relation kind or its string value.

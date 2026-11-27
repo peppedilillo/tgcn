@@ -316,21 +316,17 @@ def test_claim_response_rejects_unknown_quantity_identifier(monkeypatch, claim_s
         claims.Relation(kind="counterpart", to="s.id-1"),
         claims.Relation(kind="host", to="s.id-1"),
         claims.Relation(kind="localization_compatible", to="s.id-1"),
-        claims.Relation(kind="other", to="s.id-1"),
         claims.Not(statement=claims.Relation(kind="counterpart", to="s.id-1")),
         claims.Not(statement=claims.Relation(kind="host", to="s.id-1")),
         claims.Not(statement=claims.Relation(kind="localization_compatible", to="s.id-1")),
-        claims.Not(statement=claims.Relation(kind="other", to="s.id-1")),
     ],
     ids=[
         "counterpart",
         "host",
         "localization-compatible",
-        "other",
         "negated-counterpart",
         "negated-host",
         "negated-localization-compatible",
-        "negated-other",
     ],
 )
 def subject_statement(request):
@@ -390,7 +386,7 @@ def test_claim_reference_failures_appear_in_callback_metadata(monkeypatch, claim
     if reference == "quantity":
         parsed = model_claim(quantities=["{q.magnitude_0}"])
     else:
-        parsed = model_claim(propositions=[claims.Proposition(statement=claims.Relation(kind="other", to="missing"))])
+        parsed = model_claim(propositions=[claims.Proposition(statement=claims.Relation(kind="counterpart", to="missing"))])
     install_openai(monkeypatch, llm._Claims(claims=[parsed]))
     summaries = []
 
@@ -1365,11 +1361,30 @@ def test_duplicate_subject_ids_are_rejected_before_filtering(monkeypatch, claim_
         extract_test_claims(claim_segments, [])
 
 
-def test_unknown_citations_are_rejected(monkeypatch, claim_segments):
+def test_unlisted_citations_are_removed_from_retained_claims(monkeypatch, claim_segments):
+    install_openai(monkeypatch, llm._Claims(claims=[model_claim(citations=[999, 123])]))
+
+    (claim,) = extract_test_claims(claim_segments, [], citations=[123])
+
+    assert claim.subject.citations == (123,)
+
+
+def test_unlisted_citations_do_not_keep_an_isolated_claim(monkeypatch, claim_segments):
     install_openai(monkeypatch, llm._Claims(claims=[model_claim(citations=[999])]))
 
-    with pytest.raises(llm.ModelOutputError, match="unknown circular citations"):
-        extract_test_claims(claim_segments, [], citations=[123])
+    assert extract_test_claims(claim_segments, [], citations=[123]) == []
+
+
+def test_unlisted_citations_emit_a_warning(monkeypatch, claim_segments, caplog):
+    install_openai(monkeypatch, llm._Claims(claims=[model_claim(citations=[999, 123])]))
+    caplog.set_level(logging.WARNING, logger=llm.__name__)
+
+    extract_test_claims(claim_segments, [], citations=[123])
+
+    (record,) = [record for record in caplog.records if record.name == llm.__name__]
+    assert record.levelno == logging.WARNING
+    assert f"Circular {QUANTITY_CONTEXT['circularId']}:" in record.getMessage()
+    assert "[999]" in record.getMessage()
 
 
 @pytest.mark.parametrize("root_kind", ["measurement", "citation"])
@@ -1401,7 +1416,7 @@ def test_connected_subjects_follow_multiple_edges_in_both_directions(monkeypatch
 def test_extraction_retains_uncertain_negated_relation_by_default(monkeypatch, claim_segments):
     """Extraction keeps the subject of a referenced rejected relation."""
     relation = claims.Proposition(
-        statement=claims.Not(statement=claims.Relation(kind="other", to="s.target")),
+        statement=claims.Not(statement=claims.Relation(kind="counterpart", to="s.target")),
         qualifier=claims.Qualifier.UNCERTAIN,
     )
     root = model_claim("s.root", propositions=[relation], citations=[123])
@@ -1416,8 +1431,8 @@ def test_extraction_retains_uncertain_negated_relation_by_default(monkeypatch, c
 
 def test_rootless_relation_cycle_is_removed(monkeypatch, claim_segments):
     extracted = [
-        model_claim("s.a", propositions=[claims.Proposition(statement=claims.Relation(kind="other", to="s.b"))]),
-        model_claim("s.b", propositions=[claims.Proposition(statement=claims.Relation(kind="other", to="s.a"))]),
+        model_claim("s.a", propositions=[claims.Proposition(statement=claims.Relation(kind="counterpart", to="s.b"))]),
+        model_claim("s.b", propositions=[claims.Proposition(statement=claims.Relation(kind="counterpart", to="s.a"))]),
     ]
     install_openai(monkeypatch, llm._Claims(claims=extracted))
 
@@ -1426,7 +1441,7 @@ def test_rootless_relation_cycle_is_removed(monkeypatch, claim_segments):
 
 def test_pruned_claims_log_debug_messages_in_order(monkeypatch, claim_segments, caplog):
     """Pruning logs circular and subject IDs in model order."""
-    relation = claims.Proposition(statement=claims.Relation(kind="other", to="s.second"))
+    relation = claims.Proposition(statement=claims.Relation(kind="counterpart", to="s.second"))
     first = model_claim("s.first", propositions=[relation])
     root = model_claim("s.root", citations=[123])
     second = model_claim("s.second")
@@ -1438,15 +1453,14 @@ def test_pruned_claims_log_debug_messages_in_order(monkeypatch, claim_segments, 
     assert [claim.subject.id for claim in result] == ["s.root"]
     records = [record for record in caplog.records if record.name == llm.__name__]
     assert [record.levelno for record in records] == [logging.DEBUG, logging.DEBUG]
-    assert [record.args for record in records] == [
-        (QUANTITY_CONTEXT["circularId"], first.subject.id),
-        (QUANTITY_CONTEXT["circularId"], second.subject.id),
-    ]
+    circular_id = QUANTITY_CONTEXT["circularId"]
+    for record, claim in zip(records, (first, second), strict=True):
+        assert record.getMessage().startswith(f"Circular {circular_id}: pruned claim {claim.subject.id} ")
 
 
 def test_connected_and_root_claims_emit_no_pruning_logs(monkeypatch, claim_segments, caplog):
     """Measured and related subjects are retained without notifications."""
-    relation = claims.Proposition(statement=claims.Relation(kind="other", to="s.root"))
+    relation = claims.Proposition(statement=claims.Relation(kind="counterpart", to="s.root"))
     connected = model_claim("s.connected", propositions=[relation])
     root = model_claim("s.root", quantities=["{q.magnitude_0}"])
     install_openai(monkeypatch, llm._Claims(claims=[connected, root]))
@@ -1473,25 +1487,3 @@ def test_invalid_claim_reference_raises_before_pruning_logs(monkeypatch, claim_s
     assert not [record for record in caplog.records if record.name == llm.__name__]
     assert len(summaries) == 1
     assert not summaries[0].success
-
-
-def test_other_relations_connect_participants_through_shared_source(monkeypatch, claim_segments):
-    origin = model_claim("s.origin")
-    relation = claims.Proposition(
-        statement=claims.Relation(kind="other", to="s.origin"),
-        qualifier=claims.Qualifier.UNCERTAIN,
-    )
-    install_openai(
-        monkeypatch,
-        llm._Claims(
-            claims=[
-                origin,
-                model_claim("s.first", citations=[123], propositions=[relation]),
-                model_claim("s.second", propositions=[relation]),
-            ]
-        ),
-    )
-
-    result = extract_test_claims(claim_segments, [], citations=[123])
-
-    assert [claim.subject.id for claim in result] == ["s.origin", "s.first", "s.second"]
