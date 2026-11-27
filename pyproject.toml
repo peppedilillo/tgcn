@@ -1,21 +1,22 @@
 [build-system]
-requires = ["hatchling >= 1.26"]
+requires = ["hatchling>=1.26"]
 build-backend = "hatchling.build"
 
 [project]
 name = "tgcn"
 version = "0.0.1"
-description = "Typed parser for NASA GCN Circular."
+description = "Parse NASA GCN Circulars into typed Python models."
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.13"
 dependencies = [
     "astropy>=8.0.1",
     "click>=8.5.0",
-    "linkify-it-py>=2.1.0",
-    "openai>=2.53.0",
+    "linkify-it-py>=2.0",
+    "openai>=2.0",
     "pydantic>=2.13.4",
     "pysbd>=0.3.4",
-    "rich>=15.0.0",
+    "rich>=13.9",
 ]
 
 [project.optional-dependencies]
@@ -47,7 +48,7 @@ packages = [
 ]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["/benchmarks"]
+exclude = ["/.cache", "/benchmarks"]
 
 [project.scripts]
 collect = "tgcn_tools.collect:main"
