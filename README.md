@@ -116,3 +116,8 @@ jq '.' -
 ```
 
 For real use, avoid typing the key directly into a command saved in shell history.
+
+
+## Documentation
+
+For everything else, refer to our [documentation](https://peppedilillo.github.io/tgcn/).
