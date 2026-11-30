@@ -105,6 +105,12 @@ uv sync --extra benchmark
 # python -m pip install -e ".[benchmark]" --group dev
 ```
 
+Or get it from PyPI with:
+
+```sh
+pip install tgcn
+```
+
 ## Quick start
 
 The following command should be enough to check everything is working:
