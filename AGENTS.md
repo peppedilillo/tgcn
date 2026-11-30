@@ -26,9 +26,5 @@ Guidelines:
   jupytext notebook to avoid this.
 * The main subpackage is `tgcn`. It should not import from any
   other subpackage.
-* Subpackage names should be considered unstable. We should make thing easy to
-  to a future rename: use relative imports to import internally to a package.
 * Instructions for a LLM belong to the prompt. Schema descriptions are docs: 
   they should not be used for instructions.
-* We have not yet released. The only saved artifacts we should be concerned 
-  preserving compatibility with are the one under the `benchmarks` directory.

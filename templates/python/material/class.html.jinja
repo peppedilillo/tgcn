@@ -1,9 +1,0 @@
-{% extends "_base/class.html.jinja" %}
-
-{% block contents scoped %}
-  {% if config.extra.get("enum_source") %}
-    {{ class.source | highlight(language="python") }}
-  {% else %}
-    {{ super() }}
-  {% endif %}
-{% endblock contents %}

@@ -28,9 +28,6 @@ scheme = "slate"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to light mode"
 
-[project.plugins.mkdocstrings]
-custom_templates = "templates"
-
 [project.plugins.mkdocstrings.handlers.python]
 paths = ["src"]
 
