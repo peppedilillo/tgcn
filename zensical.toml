@@ -1,6 +1,8 @@
 [project]
 site_name = "tgcn"
 site_description = "Parse GCN circulars into typed quantities."
+repo_url = "https://github.com/peppedilillo/tgcn/"
+repo_name = "peppedilillo/tgcn"
 docs_dir = "docs"
 site_dir = "site"
 nav = [
@@ -15,6 +17,9 @@ nav = [
     { "For developers" = "develop.md" },
 ]
 watch = ["README.md", "src/"]
+
+[project.theme.icon]
+repo = "fontawesome/brands/github"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
