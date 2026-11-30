@@ -3,14 +3,18 @@
 from dataclasses import dataclass
 from dataclasses import field
 from dataclasses import replace
+from datetime import datetime
+from datetime import UTC
 from functools import partial
 from typing import Annotated, Callable, Self
+from uuid import uuid4
 
 from pydantic import AwareDatetime
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import StrictInt
+from pydantic import UUID4
 
 from . import claims
 from . import normalized
@@ -338,8 +342,17 @@ class Info(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
+    id: UUID4
+    """A unique identifier for the parser output."""
+
     circularId: Annotated[StrictInt, Field(ge=0)]
     """GCN circular number."""
+
+    circular_version: Annotated[StrictInt, Field(ge=0)] | None = None
+    """GCN circular version."""
+
+    completed_at: AwareDatetime
+    """A datetime ISO 8601 timestamp for when the parser completed."""
 
     version: str
     """Package version that produced the output."""
@@ -627,14 +640,18 @@ class Parser:
             segments=segments,
             on_call=record_call,
         )
+        normalized_claims = normalized.normalize_claims(
+            extracted,
+            reference_year=circular.date.year,
+            segments=segments,
+        )
         return Output(
-            claims=normalized.normalize_claims(
-                extracted,
-                reference_year=circular.date.year,
-                segments=segments,
-            ),
+            claims=normalized_claims,
             info=Info(
+                id=uuid4(),
                 circularId=circular.circularId,
+                circular_version=circular.extras.get("version"),
+                completed_at=datetime.now(UTC),
                 version=__version__,
                 version_parser=__version_parser__,
                 calls=tuple(calls),

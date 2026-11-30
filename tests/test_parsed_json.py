@@ -6,6 +6,7 @@ from datetime import tzinfo
 from datetime import UTC
 from decimal import Decimal
 import json
+from uuid import UUID
 
 from _llm_samples import COMPLETED_AT
 from _reported_samples import event_duration
@@ -29,8 +30,19 @@ from tgcn.segmenter import Segment
 from tgcn.units import UnitRadioFlux
 
 
-def make_output(claims, *, calls=()):
-    return Output(info=Info(circularId=123, version="0.0.1", version_parser="accordion", calls=calls), claims=claims)
+def make_output(claims, *, calls=(), circular_version=None):
+    return Output(
+        info=Info(
+            id=UUID("00000000-0000-4000-8000-000000000001"),
+            circularId=123,
+            circular_version=circular_version,
+            completed_at=COMPLETED_AT,
+            version="0.0.1",
+            version_parser="accordion",
+            calls=calls,
+        ),
+        claims=claims,
+    )
 
 
 def parsed_with(*quantities):
@@ -280,7 +292,7 @@ def test_saved_output_restores_provenance_and_navigation():
         success=True,
         model="test",
     )
-    original = make_output((source, host), calls=(call,))
+    original = make_output((source, host), calls=(call,), circular_version=2)
 
     restored = Output.from_json(original.to_json())
 
@@ -294,6 +306,41 @@ def test_import_rejects_invalid_or_legacy_payloads(payload):
     """A complete output requires both claims and run information."""
     with pytest.raises(ValidationError):
         Output.from_json(payload)
+
+
+@pytest.mark.parametrize("field", ["id", "completed_at"])
+def test_import_requires_original_provenance(field):
+    """Importing incomplete output cannot generate replacement provenance."""
+    payload = json.loads(make_output(()).to_json())
+    del payload["info"][field]
+
+    with pytest.raises(ValidationError) as caught:
+        Output.from_json(json.dumps(payload))
+
+    assert caught.value.errors()[0]["loc"] == ("info", field)
+    assert caught.value.errors()[0]["type"] == "missing"
+
+
+def test_import_rejects_output_id_with_wrong_uuid_version():
+    """Output identifiers must be version 4 UUIDs."""
+    payload = json.loads(make_output(()).to_json())
+    payload["info"]["id"] = "00000000-0000-1000-8000-000000000001"
+
+    with pytest.raises(ValidationError) as caught:
+        Output.from_json(json.dumps(payload))
+
+    assert caught.value.errors()[0]["type"] == "uuid_version"
+
+
+def test_import_rejects_completion_without_timezone():
+    """An output completion time must identify its timezone."""
+    payload = json.loads(make_output(()).to_json())
+    payload["info"]["completed_at"] = "2026-01-01T00:00:00"
+
+    with pytest.raises(ValidationError) as caught:
+        Output.from_json(json.dumps(payload))
+
+    assert caught.value.errors()[0]["type"] == "timezone_aware"
 
 
 def test_import_rejects_extra_output_fields():
@@ -352,7 +399,7 @@ def test_import_rejects_reversed_spectral_endpoints(source, field, unit, error):
 def test_import_accepts_omitted_redshift_method():
     quantity = {"type": "Redshift", "value": "0.3", "instruments": []}
     payload = {
-        "info": make_output(()).info.model_dump(),
+        "info": make_output(()).info.model_dump(mode="json"),
         "claims": [{"subject": {"id": "source"}, "propositions": [], "quantities": [quantity]}],
     }
 

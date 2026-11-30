@@ -1,7 +1,9 @@
 """Nested representations expose fields without changing scientific data."""
 
 from decimal import Decimal
+from uuid import UUID
 
+from _llm_samples import COMPLETED_AT
 from _reported_samples import event_time
 from _reported_samples import flux
 from _reported_samples import magnitude
@@ -146,7 +148,14 @@ def test_parsed_displays_claims():
 
 def test_output_displays_claims_and_hides_info():
     claim = claims.Claim[normalized.Quantity](subject=claims.Subject(id="s.grb"), propositions=[])
-    info = Info(circularId=1, version="test", version_parser="test", calls=())
+    info = Info(
+        id=UUID("00000000-0000-4000-8000-000000000001"),
+        circularId=1,
+        completed_at=COMPLETED_AT,
+        version="test",
+        version_parser="test",
+        calls=(),
+    )
     output = Output(claims=(claim,), info=info)
 
     rendered = repr(output)

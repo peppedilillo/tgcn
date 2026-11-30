@@ -1,6 +1,7 @@
 """Parser construction and fallback attempts."""
 
 from datetime import datetime
+from datetime import timedelta
 from datetime import UTC
 from decimal import Decimal
 import json
@@ -720,6 +721,54 @@ def test_parse_stamps_product_versions(claims_pipeline):
     assert product["info"]["circularId"] == circular.circularId
     assert product["info"]["version"] == __version__
     assert product["info"]["version_parser"] == __version_parser__
+
+
+def test_parse_assigns_a_fresh_uuid4(claims_pipeline):
+    """Parsing the same circular twice creates distinct output identities."""
+    parser, circular, _ = claims_pipeline
+
+    first = parser.parse(circular).info.id
+    second = parser.parse(circular).info.id
+
+    assert first.version == second.version == 4
+    assert first != second
+
+
+def test_parse_records_completion_after_normalization(claims_pipeline, monkeypatch):
+    """The completion timestamp includes the time spent normalizing claims."""
+    parser, circular, _ = claims_pipeline
+    clock = Mock()
+    clock.now.return_value = COMPLETED_AT - timedelta(seconds=1)
+    normalize_claims = normalized.normalize_claims
+
+    def finish_normalization(*args, **kwargs):
+        result = normalize_claims(*args, **kwargs)
+        clock.now.return_value = COMPLETED_AT
+        return result
+
+    monkeypatch.setattr(parser_module, "datetime", clock)
+    monkeypatch.setattr(normalized, "normalize_claims", finish_normalization)
+
+    parsed = parser.parse(circular)
+
+    assert parsed.info.completed_at == COMPLETED_AT
+    clock.now.assert_called_once_with(UTC)
+
+
+@pytest.mark.parametrize("version", [0, 2, None])
+def test_parse_preserves_circular_version(claims_pipeline, version):
+    """Output provenance retains the source circular's revision when supplied."""
+    parser, circular, _ = claims_pipeline
+    circular = circular.model_copy(update={"version": version})
+
+    assert parser.parse(circular).info.circular_version == version
+
+
+def test_parse_leaves_missing_circular_version_unknown(claims_pipeline):
+    """A circular without a revision produces no inferred version."""
+    parser, circular, _ = claims_pipeline
+
+    assert parser.parse(circular).info.circular_version is None
 
 
 def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
