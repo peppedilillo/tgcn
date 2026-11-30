@@ -19,6 +19,11 @@ dependencies = [
     "rich>=13.9",
 ]
 
+[project.urls]
+Documentation = "https://peppedilillo.github.io/tgcn/"
+Source = "https://github.com/peppedilillo/tgcn/"
+Issues = "https://github.com/peppedilillo/tgcn/issues"
+
 [project.optional-dependencies]
 benchmark = [
     "jupyterlab>=4.6.3",

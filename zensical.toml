@@ -1,5 +1,6 @@
 [project]
 site_name = "tgcn"
+site_url = "https://peppedilillo.github.io/tgcn/"
 site_description = "Parse GCN circulars into typed quantities."
 repo_url = "https://github.com/peppedilillo/tgcn/"
 repo_name = "peppedilillo/tgcn"

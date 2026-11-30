@@ -105,7 +105,7 @@ uv sync --extra benchmark
 # python -m pip install -e ".[benchmark]" --group dev
 ```
 
-Or get it from PyPI with:
+Or get it from [PyPI](https://pypi.org/project/tgcn/) with:
 
 ```sh
 pip install tgcn
