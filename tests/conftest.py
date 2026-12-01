@@ -6,6 +6,22 @@ from pathlib import Path
 import pytest
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    """Register the flag for smoke tests against live services."""
+    parser.addoption("--smoke", action="store_true", help="Run smoke tests against live services")
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Skip smoke tests unless explicitly enabled."""
+    if config.getoption("--smoke"):
+        return
+
+    skip_smoke = pytest.mark.skip(reason="Requires --smoke")
+    for item in items:
+        if item.get_closest_marker("smoke") is not None:
+            item.add_marker(skip_smoke)
+
+
 @pytest.fixture
 def config_path(tmp_path, monkeypatch):
     """Provide a JSON configuration and credentials for model commands."""

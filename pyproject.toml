@@ -64,6 +64,7 @@ brun = "tgcn_tools.brun.cli:main"
 
 [tool.pytest.ini_options]
 pythonpath = ["tests"]
+markers = ["smoke: test against a live service"]
 
 [tool.isort]
 profile = "black"

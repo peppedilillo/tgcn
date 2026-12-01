@@ -16,6 +16,12 @@ Assuming you synced the whole dependency tree:
 uv run pytest
 ```
 
+Smoke tests require internet access. Use `--smoke` to enable them.
+
+```shell
+uv run pytest --smoke tests/test_smoke.py
+```
+
 ## Versioning
 
 The parser and package versions are decoupled. A dedicated test checks if 

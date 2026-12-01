@@ -7,6 +7,8 @@ from io import BytesIO
 import json
 import logging
 from unittest.mock import Mock
+from unittest.mock import call
+from urllib.error import HTTPError
 
 from _llm_samples import CLIENT
 from _llm_samples import COMPLETED_AT
@@ -383,6 +385,132 @@ def test_downloads_circular_from_web(circular_json, monkeypatch):
 
     assert Circular.from_web(45423) == Circular.from_json(circular_json)
     assert requests == [("https://gcn.nasa.gov/circulars/45423.json", 10)]
+
+
+@pytest.mark.parametrize("metadata, version", [({}, 1), ({"version": 2}, 2)])
+def test_downloads_current_revision(monkeypatch, metadata, version):
+    """A numbered 404 falls back to the matching current revision."""
+    archive_url = f"https://gcn.nasa.gov/circulars/1/{version}.json"
+    latest_url = "https://gcn.nasa.gov/circulars/1.json"
+    archive_response = BytesIO()
+    missing = HTTPError(archive_url, 404, "Not Found", {}, archive_response)
+    source = circular_data(**metadata)
+    download = Mock(side_effect=[missing, BytesIO(json.dumps(source).encode())])
+    monkeypatch.setattr(circulars, "urlopen", download)
+
+    assert Circular.from_web(1, version=version).model_dump() == source
+    assert download.call_args_list == [call(archive_url, timeout=10), call(latest_url, timeout=10)]
+    assert archive_response.closed
+
+
+def test_downloads_archived_revision(monkeypatch):
+    """An archived revision takes one request."""
+    archived = circular_data(body="Archived text", version=2)
+    download = Mock(return_value=BytesIO(json.dumps(archived).encode()))
+    monkeypatch.setattr(circulars, "urlopen", download)
+
+    assert Circular.from_web(1, 2.5, version=2).model_dump() == archived
+    download.assert_called_once_with("https://gcn.nasa.gov/circulars/1/2.json", timeout=2.5)
+
+
+def test_retries_archive_after_correction(monkeypatch):
+    """A correction between requests can move the requested revision into history."""
+    archive_url = "https://gcn.nasa.gov/circulars/1/2.json"
+    latest_url = "https://gcn.nasa.gov/circulars/1.json"
+    missing = HTTPError(archive_url, 404, "Not Found", {}, None)
+    latest = BytesIO(json.dumps(circular_data(body="Current text", version=3)).encode())
+    archived = circular_data(body="Archived text", version=2)
+    download = Mock(side_effect=[missing, latest, BytesIO(json.dumps(archived).encode())])
+    monkeypatch.setattr(circulars, "urlopen", download)
+
+    assert Circular.from_web(1, version=2).model_dump() == archived
+    assert download.call_args_list == [
+        call(archive_url, timeout=10),
+        call(latest_url, timeout=10),
+        call(archive_url, timeout=10),
+    ]
+
+
+@pytest.mark.parametrize("latest_status", [200, 404])
+def test_missing_revision_raises_archive_404(monkeypatch, latest_status):
+    """An unavailable revision raises the numbered endpoint's 404."""
+    archive_url = "https://gcn.nasa.gov/circulars/1/2.json"
+    latest_url = "https://gcn.nasa.gov/circulars/1.json"
+    error = HTTPError(archive_url, 404, "Not Found", {}, None)
+    latest = BytesIO(json.dumps(circular_data()).encode())
+    if latest_status == 404:
+        latest = HTTPError(latest_url, 404, "Not Found", {}, latest)
+    download = Mock(side_effect=[error, latest])
+    monkeypatch.setattr(circulars, "urlopen", download)
+
+    with pytest.raises(HTTPError) as caught:
+        Circular.from_web(1, version=2)
+
+    assert caught.value is error
+    assert download.call_args_list == [call(archive_url, timeout=10), call(latest_url, timeout=10)]
+
+
+def test_rejects_wrong_current_circular(monkeypatch):
+    archive_url = "https://gcn.nasa.gov/circulars/1/1.json"
+    missing = HTTPError(archive_url, 404, "Not Found", {}, None)
+    latest = BytesIO(json.dumps(circular_data(circularId=2)).encode())
+    download = Mock(side_effect=[missing, latest])
+    monkeypatch.setattr(circulars, "urlopen", download)
+
+    with pytest.raises(ValueError, match="Expected GCN circular 1, got 2"):
+        Circular.from_web(1, version=1)
+
+
+@pytest.mark.parametrize("metadata", [{}, {"version": 3}, {"version": 2.0}, {"circularId": 2, "version": 2}])
+def test_rejects_wrong_archived_revision(monkeypatch, metadata):
+    archived = BytesIO(json.dumps(circular_data(**metadata)).encode())
+    download = Mock(return_value=archived)
+    monkeypatch.setattr(circulars, "urlopen", download)
+
+    with pytest.raises(ValueError, match="Expected GCN circular 1"):
+        Circular.from_web(1, version=2)
+
+    download.assert_called_once_with("https://gcn.nasa.gov/circulars/1/2.json", timeout=10)
+
+
+@pytest.mark.parametrize("version", [0, -1, True, 1.0, "1"])
+def test_rejects_invalid_revision_number(monkeypatch, version):
+    download = Mock()
+    monkeypatch.setattr(circulars, "urlopen", download)
+
+    with pytest.raises(ValueError, match="version must be a positive integer"):
+        Circular.from_web(1, version=version)
+
+    download.assert_not_called()
+
+
+def test_propagates_archive_endpoint_error(monkeypatch):
+    archive_url = "https://gcn.nasa.gov/circulars/1/2.json"
+    error = HTTPError(archive_url, 503, "Service Unavailable", {}, None)
+    download = Mock(side_effect=error)
+    monkeypatch.setattr(circulars, "urlopen", download)
+
+    with pytest.raises(HTTPError) as caught:
+        Circular.from_web(1, version=2)
+
+    assert caught.value is error
+    download.assert_called_once_with(archive_url, timeout=10)
+
+
+def test_propagates_current_endpoint_error(monkeypatch):
+    archive_url = "https://gcn.nasa.gov/circulars/1/2.json"
+    latest_url = "https://gcn.nasa.gov/circulars/1.json"
+    archive_response = BytesIO()
+    missing = HTTPError(archive_url, 404, "Not Found", {}, archive_response)
+    error = HTTPError(latest_url, 503, "Service Unavailable", {}, None)
+    download = Mock(side_effect=[missing, error])
+    monkeypatch.setattr(circulars, "urlopen", download)
+
+    with pytest.raises(HTTPError) as caught:
+        Circular.from_web(1, version=2)
+
+    assert caught.value is error
+    assert archive_response.closed
 
 
 def test_annotates_circular_fixture(circular_json, monkeypatch):

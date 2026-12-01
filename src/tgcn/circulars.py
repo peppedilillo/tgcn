@@ -5,6 +5,7 @@ from datetime import timedelta
 from datetime import UTC
 import logging
 from typing import Annotated, Any, Callable, Self
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from pydantic import BaseModel
@@ -103,26 +104,87 @@ class Circular(BaseModel):
         return self.model_dump_json()
 
     @classmethod
-    def from_web(cls, circular_id: int, timeout: float = GCN_DOWNLOAD_TIMEOUT) -> Self:
-        """Download and parse the GCN circular identified by `circular_id`.
+    def from_web(
+        cls, circular_id: int, timeout: float = GCN_DOWNLOAD_TIMEOUT, *, version: int | None = None,
+    ) -> Self:
+        """Download and parse a GCN circular revision.
 
         Args:
             circular_id: The GCN number of the circular to download.
             timeout: Timeout in seconds for blocking network operations.
+            version: Positive revision number. Use `None` for the latest
+                revision or `1` for the original, including unedited circulars.
 
         Returns:
             The parsed circular with its source metadata.
 
         Raises:
             OSError: The download fails or times out, including HTTP status
-                errors reported by `urllib`.
+                errors reported by `urllib` such as 404 for a missing revision.
             http.client.HTTPException: The HTTP response is malformed or
                 incomplete.
             pydantic.ValidationError: The response is invalid JSON or fails
                 circular validation.
+            ValueError: The version argument is invalid, or the response to a
+                revision lookup identifies a different circular or archived
+                revision.
         """
-        with urlopen(f"{GCN_CIRCULARS_URL}/{circular_id}.json", timeout=timeout) as response:
-            return cls.from_json(response.read())
+        if version is not None and (type(version) is not int or version < 1):
+            raise ValueError("version must be a positive integer or None")
+
+        circular_url = f"{GCN_CIRCULARS_URL}/{circular_id}"
+
+        def download(url: str) -> Self:
+            with urlopen(url, timeout=timeout) as response:
+                circular = cls.from_json(response.read())
+            if version is not None and circular.circularId != circular_id:
+                raise ValueError(f"Expected GCN circular {circular_id}, got {circular.circularId}")
+            return circular
+
+        latest_url = f"{circular_url}.json"
+        if version is None:
+            return download(latest_url)
+
+        # NASA serves only superseded revisions at numbered URLs. Unedited
+        # 123.json has no version field, and 123/1.json returns 404.
+        # For edited circular 46336, 46336.json serves version 2 and
+        # 46336/1.json serves the original. 46336/2.json returns 404
+        # while version 2 is current.
+        archive_url = f"{circular_url}/{version}.json"
+        try:
+            archived = download(archive_url)
+        except HTTPError as archive_error:
+            if archive_error.code != 404:
+                raise
+
+            try:
+                latest = download(latest_url)
+            except Exception as latest_error:
+                if isinstance(latest_error, HTTPError) and latest_error.code == 404:
+                    latest_error.close()
+                    raise archive_error from None
+                archive_error.close()
+                raise
+
+            latest_version = latest.extras.get("version", 1)
+            if type(latest_version) is not int or latest_version < version:
+                raise
+
+            archive_error.close()
+            if latest_version == version:
+                return latest
+
+            # A correction may have moved this revision into the archive
+            # between the two requests.
+            archived = download(archive_url)
+
+        archived_version = archived.extras.get("version")
+        if type(archived_version) is not int or archived_version != version:
+            raise ValueError(
+                f"Expected GCN circular {circular_id} version {version}, "
+                f"got version {archived_version!r}"
+            )
+        return archived
 
     def citations(self) -> list[int]:
         """Return unique cited GCN IDs from subject then body, in mention order."""
