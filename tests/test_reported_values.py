@@ -1,5 +1,7 @@
 """Tests for foundational source-quantity value models."""
 
+from decimal import Decimal
+
 from pydantic import ValidationError
 import pytest
 
@@ -48,7 +50,7 @@ def test_tokens_reject_empty_text(token_type, fields):
 
 
 @pytest.mark.parametrize(
-    "text", ["2.", "23.", "1.E+3", "23.e3", "23", "23.0", ".5", "-23", "+23", "-.5", "1.2e-13", "1.20E+03"]
+    "text", ["2.", "23.", "1.E+3", "23.e3", "23", "23.0", ".5", "-23", "+23", "-.5", "1.2e-13", "1.20E+03", "\u221223", "1.2e\u221213"]
 )
 def test_numeric_token_preserves_valid_source_text(text):
     """A numeric token keeps decimal and scientific spelling exactly."""
@@ -76,17 +78,35 @@ def test_numeric_tokens_reject_incomplete_source_text(token_type, text):
         token_type(text=text, segment_id=0)
 
 
-@pytest.mark.parametrize("text", ["-23", "+23", "-.5"])
+@pytest.mark.parametrize("text", ["-23", "+23", "-.5", "\u221223"])
 def test_unsigned_numeric_token_rejects_a_sign(text):
     """An unsigned token cannot hide direction or relation in its text."""
     with pytest.raises(ValidationError, match="text"):
         token(text)
 
 
-@pytest.mark.parametrize("text", ["0", "+12", "-04"])
+@pytest.mark.parametrize("text", ["0", "+12", "-04", "\u221204"])
 def test_integer_token_accepts_signed_integers(text):
     """A scale token may retain its explicitly written integer sign."""
     assert reported.IntegerToken(text=text, segment_id=0).text == text
+
+
+@pytest.mark.parametrize(
+    ("token", "expected"),
+    [
+        (reported.NumericToken(text="\u221225.9045", segment_id=0), Decimal("-25.9045")),
+        (reported.UnsignedNumericToken(text="1.2e\u221213", segment_id=0), Decimal("1.2e-13")),
+        (reported.IntegerToken(text="\u221210", segment_id=0), Decimal("-10")),
+    ],
+)
+def test_number_tokens_read_a_unicode_minus_as_negative(token, expected):
+    """A Unicode minus sign stays in the token text but reads like `-`."""
+    assert token.as_decimal() == expected
+
+
+def test_integer_token_reads_as_an_int():
+    """Integer tokens also read as Python integers, keeping their sign."""
+    assert reported.IntegerToken(text="\u221207", segment_id=0).as_int() == -7
 
 
 def test_calendar_date_rejects_days_outside_the_calendar_range():

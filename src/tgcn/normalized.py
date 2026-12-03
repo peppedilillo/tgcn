@@ -720,10 +720,10 @@ def _normalize_uncertainty(uncertainty: reported.Uncertainty) -> tuple[Decimal, 
     """Return the lower and upper error magnitudes as reported."""
     match uncertainty:
         case reported.SymmetricUncertainty():
-            magnitude = Decimal(uncertainty.magnitude.text)
+            magnitude = uncertainty.magnitude.as_decimal()
             return magnitude, magnitude
         case reported.AsymmetricUncertainty():
-            return Decimal(uncertainty.lower.text), Decimal(uncertainty.upper.text)
+            return uncertainty.lower.as_decimal(), uncertainty.upper.as_decimal()
         case _:
             raise ValueError("Value is neither a symmetric or asymmetric uncertainty.")
 
@@ -734,11 +734,11 @@ def _normalize_energy_band(eb: reported.EnergyBand) -> EnergyBand:
 
     if eb.start is not None:
         assert eb.start_unit is not None
-        start = energy_to_kev(Decimal(eb.start.text), eb.start_unit)
+        start = energy_to_kev(eb.start.as_decimal(), eb.start_unit)
 
     if eb.end is not None:
         assert eb.end_unit is not None
-        end = energy_to_kev(Decimal(eb.end.text), eb.end_unit)
+        end = energy_to_kev(eb.end.as_decimal(), eb.end_unit)
 
     return EnergyBand(start=start, end=end)
 
@@ -759,7 +759,7 @@ def _normalize_confidence_level(level: reported.ConfidenceLevel) -> Confidence:
     if isinstance(value, str):
         normalized_value = _SPELLED_SIGMA_VALUES[value]
     else:
-        normalized_value = Decimal(value.text)
+        normalized_value = value.as_decimal()
     return Confidence(
         kind=level.kind,
         value=normalized_value,
@@ -768,7 +768,7 @@ def _normalize_confidence_level(level: reported.ConfidenceLevel) -> Confidence:
 
 def _last_written_digit_step(token: reported.NumericToken) -> Decimal:
     """Return the last digit's place value, such as `0.01` for `1.20`."""
-    return Decimal(1).scaleb(Decimal(token.text).as_tuple().exponent)
+    return Decimal(1).scaleb(token.as_decimal().as_tuple().exponent)
 
 
 def _coordinate_pair_step(pair: reported.CoordinatePair) -> Decimal:
@@ -805,18 +805,20 @@ def _select_position_representation(position: reported.SkyPosition) -> reported.
 def _convert_position(pair: reported.CoordinatePair) -> Point:
     """Convert one coordinate pair."""
     if isinstance(pair, reported.DecimalCoordinatePair):
-        return Point(ra=Decimal(pair.ra.text), dec=Decimal(pair.dec.text))
+        return Point(ra=pair.ra.as_decimal(), dec=pair.dec.as_decimal())
 
-    ra = Decimal(pair.ra_hour.text) * 15
-    ra += angle_to_degree(Decimal(pair.ra_minute.text), reported.UnitAngle.SEXAGESIMAL_MINUTE)
+    ra = pair.ra_hour.as_decimal() * 15
+    ra += angle_to_degree(pair.ra_minute.as_decimal(), reported.UnitAngle.SEXAGESIMAL_MINUTE)
     if pair.ra_second is not None:
-        ra += angle_to_degree(Decimal(pair.ra_second.text), reported.UnitAngle.SEXAGESIMAL_SECOND)
+        ra += angle_to_degree(pair.ra_second.as_decimal(), reported.UnitAngle.SEXAGESIMAL_SECOND)
 
-    dec = abs(Decimal(pair.dec_degree.text))
-    dec += angle_to_degree(Decimal(pair.dec_arcminute.text), reported.UnitAngle.ARCMINUTE)
+    degree = pair.dec_degree.as_decimal()
+    dec = abs(degree)
+    dec += angle_to_degree(pair.dec_arcminute.as_decimal(), reported.UnitAngle.ARCMINUTE)
     if pair.dec_arcsecond is not None:
-        dec += angle_to_degree(Decimal(pair.dec_arcsecond.text), reported.UnitAngle.ARCSECOND)
-    if pair.dec_degree.text.startswith("-"):
+        dec += angle_to_degree(pair.dec_arcsecond.as_decimal(), reported.UnitAngle.ARCSECOND)
+    # A decimal keeps the sign of `-00`, so southern declinations under one degree stay south.
+    if degree.is_signed():
         dec = -dec
     return Point(ra=ra, dec=dec)
 
@@ -871,7 +873,7 @@ def _normalize_calendar_date(
     return (
         _mopt(date.year, partial(_normalize_year, reference_year=reference_year)),
         int(date.month.value),
-        int(date.day.text),
+        date.day.as_int(),
     )
 
 
@@ -888,9 +890,9 @@ def _normalize_clock_time(
         year=year,
         month=month,
         day=day,
-        hour=int(clock.hour.text),
-        minute=int(clock.minute.text),
-        second=None if clock.second is None else Decimal(clock.second.text),
+        hour=clock.hour.as_int(),
+        minute=clock.minute.as_int(),
+        second=None if clock.second is None else clock.second.as_decimal(),
         timezone=_mopt(clock.tz, _resolve_timezone),
     )
 
@@ -904,7 +906,7 @@ def _normalize_mjd(mjd: reported.MJD, reference_year: int | None) -> TimePoint:
     With a `reference_year`, an MJD after the end of the following year raises
     `ValueError`.
     """
-    value = Decimal(mjd.value.text)
+    value = mjd.value.as_decimal()
     if reference_year is not None:
         # Models sometimes report a date, like `251203` from a GRB name, as an MJD,
         # which lands decades or centuries ahead. The extra year leaves room for
@@ -930,7 +932,7 @@ def _normalize_seconds_of_day(
     reference_year: int | None,
 ) -> TimePoint:
     """Split seconds since midnight into hours, minutes, and seconds."""
-    total = Decimal(seconds_of_day.value.text)
+    total = seconds_of_day.value.as_decimal()
     hours, remainder = divmod(total, Decimal(3600))
     minutes, seconds = divmod(remainder, Decimal(60))
     year = month = day = None
@@ -1022,7 +1024,7 @@ def _normalize_observation_time(
         offset = Decimal(0)
         if value.offset is not None:
             assert value.offset_unit is not None
-            offset = time_to_second(Decimal(value.offset.text), value.offset_unit)
+            offset = time_to_second(value.offset.as_decimal(), value.offset_unit)
             if value.direction == "before":
                 offset = -offset
         t0 = _mopt(value.t0, partial(_normalize_time, reference_year=reference_year))
@@ -1047,7 +1049,7 @@ def _normalize_integration(
         assert window.duration_unit is not None
         duration = TimeDuration(
             value=time_to_second(
-                Decimal(window.duration.text),
+                window.duration.as_decimal(),
                 window.duration_unit,
             )
         )
@@ -1080,7 +1082,7 @@ def _normalize_duration(quantity: reported.Duration) -> T90 | T50:
     lower, upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
 
     return duration_type(
-        value=to_seconds(Decimal(quantity.value.text)),
+        value=to_seconds(quantity.value.as_decimal()),
         energy_band=_mopt(quantity.energy_band, _normalize_energy_band),
         err_lower=_mopt(lower, to_seconds),
         err_upper=_mopt(upper, to_seconds),
@@ -1096,7 +1098,7 @@ def _normalize_magnitude(
     """Convert a reported magnitude, including its uncertainty and time."""
     err_lower, err_upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
     return Magnitude(
-        value=Decimal(quantity.value.text),
+        value=quantity.value.as_decimal(),
         err_lower=err_lower,
         err_upper=err_upper,
         band=quantity.band,
@@ -1115,7 +1117,7 @@ def _normalize_redshift(quantity: reported.Redshift) -> Redshift:
     """Convert a redshift and its errors to `Decimal` values."""
     err_lower, err_upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
     return Redshift(
-        value=Decimal(quantity.value.text),
+        value=quantity.value.as_decimal(),
         err_lower=err_lower,
         err_upper=err_upper,
         method=quantity.method,
@@ -1125,14 +1127,14 @@ def _normalize_redshift(quantity: reported.Redshift) -> Redshift:
 
 def _normalize_frequency(frequency: reported.Frequency) -> Frequency:
     """Convert the reported frequency to GHz."""
-    return Frequency(value=frequency_to_ghz(Decimal(frequency.value.text), frequency.unit))
+    return Frequency(value=frequency_to_ghz(frequency.value.as_decimal(), frequency.unit))
 
 
 def _normalize_radio_flux(quantity: reported.RadioFlux, reference_year: int | None) -> RadioFlux:
     """Convert radio flux density and its errors to Jy or Jy per beam."""
     factor, unit = radio_flux_to_jy(Decimal(1), quantity.unit)
     if quantity.scale is not None:
-        factor *= Decimal(10) ** int(quantity.scale.text)
+        factor *= Decimal(10) ** quantity.scale.as_int()
     lower, upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
     frequency = quantity.frequency
     if isinstance(frequency, reported.FrequencyRange):
@@ -1144,10 +1146,10 @@ def _normalize_radio_flux(quantity: reported.RadioFlux, reference_year: int | No
         frequency = _mopt(frequency, _normalize_frequency)
     rms = quantity.rms
     if rms is not None:
-        rms_value, rms_unit = radio_flux_to_jy(Decimal(rms.value.text), rms.unit)
+        rms_value, rms_unit = radio_flux_to_jy(rms.value.as_decimal(), rms.unit)
         rms = ImageRMS(value=rms_value, unit=rms_unit)
     return RadioFlux(
-        value=Decimal(quantity.value.text) * factor,
+        value=quantity.value.as_decimal() * factor,
         unit=unit,
         err_lower=_mopt(lower, lambda error: error * factor),
         err_upper=_mopt(upper, lambda error: error * factor),
@@ -1166,13 +1168,13 @@ def _normalize_he_flux(
     reference_year: int | None,
 ) -> HEFlux:
     """Apply the power-of-ten scale to the flux and its errors."""
-    factor = Decimal(1) if quantity.scale is None else Decimal(10) ** int(quantity.scale.text)
+    factor = Decimal(1) if quantity.scale is None else Decimal(10) ** quantity.scale.as_int()
     lower, upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
     duration = bounds = None
     if quantity.integration_window is not None:
         duration, bounds = _normalize_integration(quantity.integration_window, reference_year)
     return HEFlux(
-        value=Decimal(quantity.value.text) * factor,
+        value=quantity.value.as_decimal() * factor,
         unit=quantity.unit,
         is_peak=quantity.kind == "peak",
         absorption=quantity.absorption,
@@ -1191,13 +1193,13 @@ def _normalize_he_fluence(
     reference_year: int | None,
 ) -> HEFluence:
     """Apply the power-of-ten scale to the fluence and its errors."""
-    factor = Decimal(1) if quantity.scale is None else Decimal(10) ** int(quantity.scale.text)
+    factor = Decimal(1) if quantity.scale is None else Decimal(10) ** quantity.scale.as_int()
     lower, upper = _uzopt(_mopt(quantity.uncertainty, _normalize_uncertainty))
     duration = bounds = None
     if quantity.integration_window is not None:
         duration, bounds = _normalize_integration(quantity.integration_window, reference_year)
     return HEFluence(
-        value=Decimal(quantity.value.text) * factor,
+        value=quantity.value.as_decimal() * factor,
         err_lower=_mopt(lower, lambda error: error * factor),
         err_upper=_mopt(upper, lambda error: error * factor),
         energy_band=_mopt(quantity.energy_band, _normalize_energy_band),
@@ -1210,7 +1212,7 @@ def _normalize_he_fluence(
 
 def _normalize_rotation(rotation: reported.RotationAngle) -> Decimal:
     """Return the angle east of north in `[0, 180)` degrees."""
-    orientation = Decimal(rotation.angle.text)
+    orientation = rotation.angle.as_decimal()
     if rotation.rotation == "clockwise":
         orientation = -orientation
     orientation %= 180
@@ -1230,15 +1232,15 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
             systematics = SystematicMixture(
                 components=tuple(
                     SystematicMixtureComponent(
-                        error=angle_to_degree(Decimal(component.systematic_error.text), component.systematic_unit),
-                        weight=Decimal(component.weight.value.text) / Decimal("100"),
+                        error=angle_to_degree(component.systematic_error.as_decimal(), component.systematic_unit),
+                        weight=component.weight.value.as_decimal() / Decimal("100"),
                     )
                     for component in value.systematics
                 )
             )
         case reported.CircleWithRadialSystematic() | reported.EllipseWithRadialSystematic():
             systematics = RadialSystematic(
-                error=angle_to_degree(Decimal(value.systematic_error.text), value.systematic_unit),
+                error=angle_to_degree(value.systematic_error.as_decimal(), value.systematic_unit),
                 confidence=(
                     _mopt(value.systematic_level, _normalize_confidence_level)
                     if isinstance(value, reported.EllipseWithRadialSystematic)
@@ -1254,7 +1256,7 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
             geometry = Circle(
                 ra=center.ra,
                 dec=center.dec,
-                radius=angle_to_degree(Decimal(value.radius.text), value.radius_unit),
+                radius=angle_to_degree(value.radius.as_decimal(), value.radius_unit),
             )
             confidence = _mopt(value.level, _normalize_confidence_level)
             error_role = value.error_role
@@ -1277,8 +1279,8 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
             geometry = Ellipse(
                 ra=center.ra,
                 dec=center.dec,
-                semi_major=angle_to_degree(Decimal(value.semi_major.text), value.semi_major_unit),
-                semi_minor=angle_to_degree(Decimal(value.semi_minor.text), value.semi_minor_unit),
+                semi_major=angle_to_degree(value.semi_major.as_decimal(), value.semi_major_unit),
+                semi_minor=angle_to_degree(value.semi_minor.as_decimal(), value.semi_minor_unit),
                 orientation=_mopt(value.rotation, _normalize_rotation),
             )
             confidence = _mopt(value.level, _normalize_confidence_level)
@@ -1294,7 +1296,7 @@ def _normalize_localization(quantity: reported.Localization) -> Localization:
             confidence = _mopt(value.level, _normalize_confidence_level)
         case reported.LocalizationAnnulus():
             center = _normalize_sky_position(value.center)
-            radius = angle_to_degree(Decimal(value.radius.text), value.radius_unit)
+            radius = angle_to_degree(value.radius.as_decimal(), value.radius_unit)
             lower, upper = _normalize_uncertainty(value.radius_uncertainty)
             geometry = Annulus(
                 ra=center.ra,

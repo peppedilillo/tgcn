@@ -726,7 +726,8 @@ _NUMERIC_TYPES = (
     *_UNSIGNED_NUMERIC_TYPES,
 )
 
-_SOURCE_NUMBERS = re.compile(rf"(?:(?<!\d)[+-])?{reported._NUMBER}")
+_SOURCE_NUMBERS = re.compile(rf"(?:(?<!\d){reported._SIGN})?{reported._NUMBER}")
+_LEADING_SIGN = re.compile(rf"^{reported._SIGN}")
 
 
 # Rescanning source text for each token keeps validation simple. This remains
@@ -745,7 +746,7 @@ def _source_numeric_tokens(source: str) -> frozenset[str]:
 
 def _unsigned_source_numbers(source: str) -> frozenset[str]:
     """Return numeric spellings without their leading signs."""
-    return frozenset(text.removeprefix("+").removeprefix("-") for text in _source_numeric_tokens(source))
+    return frozenset(_LEADING_SIGN.sub("", text) for text in _source_numeric_tokens(source))
 
 
 def _token_is_in_source(

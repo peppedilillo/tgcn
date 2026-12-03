@@ -523,6 +523,7 @@ def compact_calendar_datetime(segment_id: int) -> reported.CalendarDatetime:
         ("+9/-5", reported.UnsignedNumericToken, "5", True),
         ("+9/-5", reported.UnsignedIntegerToken, "9", True),
         ("+9/-5", reported.UnsignedIntegerToken, "5", True),
+        ("+9/\u22125", reported.UnsignedNumericToken, "5", True),
         ("+/-0.02", reported.UnsignedNumericToken, "0.02", True),
         ("-23.2", reported.NumericToken, "-23.2", True),
         ("-23.2", reported.NumericToken, "23.2", False),
@@ -582,6 +583,27 @@ def test_matches_relative_offset_regardless_of_sign_spacing(source):
 
     for token, parents in reported.iter_quantity_token(offset):
         assert llm._token_is_in_source(token, parents, source)
+
+
+@pytest.mark.parametrize(
+    ("source", "token", "parent"),
+    [
+        ("DEC = \u221225.9045 deg", reported.NumericToken(text="\u221225.9045", segment_id=0), reported.DecimalCoordinatePair),
+        ("Dec (J2000) = \u221255d17m13.2s", reported.IntegerToken(text="\u221255", segment_id=0), reported.SexagesimalCoordinatePair),
+        ("2.71 x 10^\u221210 erg s^\u22121 cm^\u22122", reported.IntegerToken(text="\u221210", segment_id=0), reported.HEFlux),
+    ],
+)
+def test_matches_tokens_copied_with_a_unicode_minus(source, token, parent):
+    """Tokens may copy the Unicode minus sign that some circulars use."""
+    assert llm._token_is_in_source(token, (parent,), source)
+
+
+@pytest.mark.parametrize("candidate", ["-25.9045", "25.9045"])
+def test_rejects_tokens_that_replace_or_drop_a_unicode_minus(candidate):
+    """A Unicode minus sign must be copied as written."""
+    token = reported.NumericToken(text=candidate, segment_id=0)
+
+    assert not llm._token_is_in_source(token, (reported.DecimalCoordinatePair,), "DEC = \u221225.9045 deg")
 
 
 def test_matches_sexagesimal_coordinates_with_a_positive_ra_hour():

@@ -1,0 +1,100 @@
+{
+  "rules": {
+    "authors": "Opening contributor names and their institutional affiliation or membership lines. Personal names count even beside team names or on behalf of. Reporting-team-only lines are other, including wrapped team-name continuations. Namesakes in observatory/team titles are not contributors. Later contacts, duty scientists, acknowledgments and citations are other.",
+    "table": "Rows of cells aligned under a separate column-heading line, plus that table's headings, separators and internal section labels. A one-row table counts. A prose sentence or a single RA,Dec pair is other, even when it contains several numbers. A blank line is table only when the nearest nonblank lines before and after are both inside the same table; outer blanks are other.",
+    "other": "All remaining text, including prose, team-only attribution, and standalone numeric statements."
+  },
+  "examples": [
+    {
+      "context": "opening byline",
+      "authors": [
+        "P. Alder (Fictional Observatory) reports for the Comet team:",
+        "Comet team: J. Thistle (Imaginary Institute)",
+        "R. Linden and S. Vale on behalf of",
+        "Member of: Imaginary Astronomical Association."
+      ],
+      "other": [
+        "on behalf of the Comet team:",
+        "and",
+        "The Comet collaboration reports:",
+        "Eleanor Finch Observatory Team:"
+      ]
+    },
+    {
+      "context": "later prose",
+      "other": [
+        "We thank P. Alder for telescope support.",
+        "The observation agrees with Thistle et al.",
+        "The duty scientist is Y. Rowan (Imaginary Observatory): rowan@example.invalid"
+      ]
+    },
+    {
+      "context": "standalone measurements",
+      "other": [
+        "RA = 07:18:29.3",
+        "Dec = +16:24:31.8",
+        "g = 18.37 +/- 0.09",
+        "r = 17.62 +/- 0.06",
+        "RA, Dec 109.622, +16.409",
+        "The source position is RA, Dec 109.622, +16.409 degrees."
+      ]
+    },
+    {
+      "context": "one table in line order",
+      "table": [
+        "RA(deg)  Dec(deg)",
+        "Center:",
+        "109.622  16.409",
+        "Corners:",
+        "109.581  16.372",
+        "109.663  16.446"
+      ]
+    },
+    {
+      "context": "classify the blank target between these neighbors",
+      "cases": [
+        {
+          "before": "We report photometry below:",
+          "target": "",
+          "after": "Band  Flux(mJy)",
+          "label": "other"
+        },
+        {
+          "before": "H     0.73",
+          "target": "",
+          "after": "J     0.58",
+          "label": "table"
+        },
+        {
+          "before": "J     0.58",
+          "target": "",
+          "after": "Calibration is preliminary.",
+          "label": "other"
+        }
+      ]
+    },
+    {
+      "context": "wrapped attribution, in line order",
+      "annotated_lines": [
+        [
+          "authors",
+          "D. Cress (Invented University) reports on behalf of the Aurora"
+        ],
+        [
+          "other",
+          "Transient Monitor Team."
+        ]
+      ]
+    }
+  ],
+  "lines": {
+    "L0": "Observer reports:",
+    "L1": "",
+    "L2": "We detected a source."
+  },
+  "blank_rules": {
+    "authors": "An author byline; a blank has no author.",
+    "table": "Blank separating two parts of the SAME table. Both nearest nonblank neighbors are table lines.",
+    "other": "Blank before a table begins, after a table ends, or among narrative/bylines."
+  }
+}

@@ -36,16 +36,39 @@ class _Token(_Model):
 
 
 _INTEGER = r"\d+"
-_NUMBER = r"(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?"
+# Some circulars write negative numbers with a Unicode minus sign (U+2212).
+# The hyphen comes last so the class doesn't read as a character range.
+_SIGN = "[+\u2212-]"
+_NUMBER = rf"(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee]{_SIGN}?\d+)?"
 
 
-class IntegerToken(_Token):
+class _NumberToken(_Token):
+    """A token that spells a number."""
+
+    def as_decimal(self) -> Decimal:
+        """Return the number spelled by the token.
+
+        Returns:
+            The token value, reading a Unicode minus sign as `-`.
+        """
+        return Decimal(self.text.replace("\u2212", "-"))
+
+
+class IntegerToken(_NumberToken):
     """One integer numeric token, as written in text."""
 
     text: Annotated[
         str,
-        Field(pattern=rf"^[+-]?{_INTEGER}$"),
+        Field(pattern=rf"^{_SIGN}?{_INTEGER}$"),
     ]
+
+    def as_int(self) -> int:
+        """Return the integer spelled by the token.
+
+        Returns:
+            The token value, reading a Unicode minus sign as `-`.
+        """
+        return int(self.as_decimal())
 
 
 class UnsignedIntegerToken(IntegerToken):
@@ -57,13 +80,13 @@ class UnsignedIntegerToken(IntegerToken):
     ]
 
 
-class NumericToken(_Token):
+class NumericToken(_NumberToken):
     """One numeric token with an optional leading sign, in decimal or scientific
     notation, as written in text."""
 
     text: Annotated[
         str,
-        Field(pattern=rf"^[+-]?{_NUMBER}$"),
+        Field(pattern=rf"^{_SIGN}?{_NUMBER}$"),
     ]
 
 
@@ -99,8 +122,8 @@ class EnergyBand(_Model):
             raise ValueError("energy band start and end cannot be both null")
         if self.start is not None and self.end is not None:
             assert self.start_unit is not None and self.end_unit is not None
-            start = energy_to_kev(Decimal(self.start.text), self.start_unit)
-            end = energy_to_kev(Decimal(self.end.text), self.end_unit)
+            start = energy_to_kev(self.start.as_decimal(), self.start_unit)
+            end = energy_to_kev(self.end.as_decimal(), self.end_unit)
             if start > end:
                 raise ValueError("Energy band start must not exceed end.")
         return self
@@ -176,7 +199,7 @@ class CalendarDate(_Model):
     @field_validator("day")
     @classmethod
     def validate_day(cls, day: UnsignedIntegerToken) -> UnsignedIntegerToken:
-        if not 1 <= int(day.text) <= 31:
+        if not 1 <= day.as_int() <= 31:
             raise ValueError("calendar day must be between 1 and 31")
         return day
 
@@ -215,14 +238,14 @@ class ClockTime(_Model):
     @field_validator("hour")
     @classmethod
     def validate_hour(cls, hour: UnsignedIntegerToken) -> UnsignedIntegerToken:
-        if not 0 <= int(hour.text) < 24:
+        if not 0 <= hour.as_int() < 24:
             raise ValueError("clock hour must be between 0 and 23")
         return hour
 
     @field_validator("minute")
     @classmethod
     def validate_minute(cls, minute: UnsignedIntegerToken) -> UnsignedIntegerToken:
-        if not 0 <= int(minute.text) < 60:
+        if not 0 <= minute.as_int() < 60:
             raise ValueError("clock minute must be between 0 and 59")
         return minute
 
@@ -231,7 +254,7 @@ class ClockTime(_Model):
     def validate_second(cls, second: UnsignedNumericToken | None) -> UnsignedNumericToken | None:
         if second is None:
             return None
-        if not 0 <= Decimal(second.text) < 60:
+        if not 0 <= second.as_decimal() < 60:
             raise ValueError("clock second must be greater than or equal to 0 and less than 60")
         return second
 
@@ -264,7 +287,7 @@ class SecondsOfDay(_Model):
     @field_validator("value")
     @classmethod
     def validate_value(cls, value: UnsignedNumericToken) -> UnsignedNumericToken:
-        if not 0 <= Decimal(value.text) < 86400:
+        if not 0 <= value.as_decimal() < 86400:
             raise ValueError("seconds of day must be greater than or equal to 0 and less than 86400")
         return value
 
@@ -330,7 +353,7 @@ class Percent(_Model):
     @field_validator("value")
     @classmethod
     def validate_value(cls, value: UnsignedNumericToken) -> UnsignedNumericToken:
-        if not 0 < Decimal(value.text) <= 100:
+        if not 0 < value.as_decimal() <= 100:
             raise ValueError("percentage must be greater than 0 and at most 100")
         return value
 
@@ -349,7 +372,7 @@ class SigmaLevel(_Model):
     @field_validator("value")
     @classmethod
     def validate_value(cls, value: SigmaValue) -> SigmaValue:
-        if isinstance(value, UnsignedNumericToken) and Decimal(value.text) <= 0:
+        if isinstance(value, UnsignedNumericToken) and value.as_decimal() <= 0:
             raise ValueError("sigma level must be greater than 0")
         return value
 
@@ -378,14 +401,14 @@ class DecimalCoordinatePair(_Model):
     @field_validator("ra")
     @classmethod
     def validate_ra(cls, ra: NumericToken) -> NumericToken:
-        if not 0 <= Decimal(ra.text) < 360:
+        if not 0 <= ra.as_decimal() < 360:
             raise ValueError("right ascension must be greater than or equal to 0 and less than 360")
         return ra
 
     @field_validator("dec")
     @classmethod
     def validate_dec(cls, dec: NumericToken) -> NumericToken:
-        if not -90 <= Decimal(dec.text) <= 90:
+        if not -90 <= dec.as_decimal() <= 90:
             raise ValueError("declination must be between -90 and 90")
         return dec
 
@@ -415,43 +438,43 @@ class SexagesimalCoordinatePair(_Model):
     @field_validator("ra_hour")
     @classmethod
     def validate_ra_hour(cls, hour: UnsignedIntegerToken) -> UnsignedIntegerToken:
-        if not 0 <= int(hour.text) < 24:
+        if not 0 <= hour.as_int() < 24:
             raise ValueError("right ascension hour must be between 0 and 23")
         return hour
 
     @field_validator("ra_minute", "dec_arcminute")
     @classmethod
     def validate_minute(cls, minute: UnsignedNumericToken) -> UnsignedNumericToken:
-        if not 0 <= Decimal(minute.text) < 60:
+        if not 0 <= minute.as_decimal() < 60:
             raise ValueError("sexagesimal minute must be greater than or equal to 0 and less than 60")
         return minute
 
     @field_validator("ra_second", "dec_arcsecond")
     @classmethod
     def validate_second(cls, second: UnsignedNumericToken | None) -> UnsignedNumericToken | None:
-        if second is not None and not 0 <= Decimal(second.text) < 60:
+        if second is not None and not 0 <= second.as_decimal() < 60:
             raise ValueError("sexagesimal second must be greater than or equal to 0 and less than 60")
         return second
 
     @field_validator("dec_degree")
     @classmethod
     def validate_dec_degree(cls, degree: IntegerToken) -> IntegerToken:
-        if not -90 <= int(degree.text) <= 90:
+        if not -90 <= degree.as_int() <= 90:
             raise ValueError("declination degree must be between -90 and 90")
         return degree
 
     @model_validator(mode="after")
     def validate_component_precision(self):
-        if self.ra_second is not None and Decimal(self.ra_minute.text) % 1:
+        if self.ra_second is not None and self.ra_minute.as_decimal() % 1:
             raise ValueError("right ascension minute must be integral when seconds are present")
-        if self.dec_arcsecond is not None and Decimal(self.dec_arcminute.text) % 1:
+        if self.dec_arcsecond is not None and self.dec_arcminute.as_decimal() % 1:
             raise ValueError("declination arcminute must be integral when arcseconds are present")
         return self
 
     @model_validator(mode="after")
     def validate_declination_pole(self):
-        arcsecond = Decimal(self.dec_arcsecond.text) if self.dec_arcsecond is not None else Decimal(0)
-        if abs(int(self.dec_degree.text)) == 90 and (Decimal(self.dec_arcminute.text) != 0 or arcsecond != 0):
+        arcsecond = self.dec_arcsecond.as_decimal() if self.dec_arcsecond is not None else Decimal(0)
+        if abs(self.dec_degree.as_int()) == 90 and (self.dec_arcminute.as_decimal() != 0 or arcsecond != 0):
             raise ValueError("declination at 90 degrees cannot have nonzero arcminutes or arcseconds")
         return self
 
@@ -585,7 +608,7 @@ class LocalizationEllipse(_Model):
     @field_validator("semi_major", "semi_minor")
     @classmethod
     def validate_axis(cls, axis: UnsignedNumericToken) -> UnsignedNumericToken:
-        if Decimal(axis.text) <= 0:
+        if axis.as_decimal() <= 0:
             raise ValueError("ellipse axes must be greater than 0")
         return axis
 
@@ -763,8 +786,8 @@ class FrequencyRange(_Model):
 
     @model_validator(mode="after")
     def validate_boundaries(self):
-        start = frequency_to_ghz(Decimal(self.start.value.text), self.start.unit)
-        end = frequency_to_ghz(Decimal(self.end.value.text), self.end.unit)
+        start = frequency_to_ghz(self.start.value.as_decimal(), self.start.unit)
+        end = frequency_to_ghz(self.end.value.as_decimal(), self.end.unit)
         if start > end:
             raise ValueError("Frequency range start must not exceed end.")
         return self

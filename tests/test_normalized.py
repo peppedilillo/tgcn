@@ -1200,9 +1200,11 @@ def test_position_selector_retains_source_order_after_other_ties():
     assert normalized._select_position_representation(sky_position(first, second)) is first
 
 
-def test_convert_position_supports_fractional_minutes_and_negative_zero_declination():
+@pytest.mark.parametrize("degree", ["-00", "\u221200"])
+def test_convert_position_supports_fractional_minutes_and_negative_zero_declination(degree):
     """Terminal fractional minutes convert without losing a negative-zero sign."""
     pair = sexagesimal_pair(
+        dec_degree=reported.IntegerToken(text=degree, segment_id=0),
         ra_minute=token("34.5"),
         ra_second=None,
         dec_arcminute=token("6.25"),
