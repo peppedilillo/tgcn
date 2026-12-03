@@ -19,7 +19,7 @@ Guidelines:
 * Ask before writing any prose in README or other docs files.
 * Commit only when asked to, with meaningful subject-body messages.
   Commit messages should stay small (up to one short paragraph).
-* When you commit yourself, commit as codex.
+* When you commit yourself, commit with your agent identity.
 * Documents in the `benchmarks/references` directory are references and
   implementation details are out of their scope.
 * Do not waste tokens on .ipynb notebooks. We are working with paired .py
