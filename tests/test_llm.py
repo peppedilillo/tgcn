@@ -844,6 +844,18 @@ def test_rejects_a_token_copied_from_the_header(monkeypatch):
         extract_test_quantities([Segment(reference=(0, 0), id=0, value="No redshift is reported", kind="other")])
 
 
+def test_rejects_a_quantity_that_cannot_be_normalized(monkeypatch):
+    """Quantities that fail normalization are invalid model output, reported
+    with a short reason."""
+    quantity = event_time(0, day="30")
+    quantity.value.date.month = reported.MonthToken(text="02", value=reported.Month.FEBRUARY, segment_id=0)
+    install_openai(monkeypatch, _Quantities(quantities=[quantity]))
+
+    segment = Segment(reference=(0, 0), id=0, value="The event triggered at 2026-02-30T03:04:05Z.", kind="other")
+    with pytest.raises(llm.ModelOutputError, match="cannot be normalized: Value error, day is out of range for month$"):
+        extract_test_quantities([segment])
+
+
 def test_discards_exact_duplicate_quantities(monkeypatch):
     """Repeated identical model output becomes one quantity."""
     quantity = event_time(0)
@@ -909,7 +921,7 @@ def test_accepts_a_calendar_year_that_is_part_of_a_source_number(monkeypatch):
     """Calendar components use substring validation within their source segment."""
     quantity = event_time(0)
     assert quantity.value.date.year is not None
-    quantity.value.date.year.text = "202"
+    quantity.value.date.year.text = "26"
     install_openai(monkeypatch, _Quantities(quantities=[quantity]))
 
     result = extract_test_quantities([Segment(reference=(0, 0), id=0, value="2026-01-02T03:04:05Z", kind="other")])

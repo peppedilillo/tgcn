@@ -993,6 +993,33 @@ def test_normalize_mjd_converts_fractional_day_to_calendar_time():
     assert result.value.timezone is timezone.utc
 
 
+def mjd_detection(text: str) -> reported.DetectionTime:
+    """Return a detection time reported as an MJD."""
+    return reported.DetectionTime(instruments=[], value=reported.MJD(kind="mjd", value=token(text)))
+
+
+def test_normalize_mjd_rejects_a_date_mistaken_for_an_mjd():
+    """`251203`, from a name like GRB 251203A, is not a plausible MJD."""
+    with pytest.raises(ValueError, match="after the end of 2027"):
+        normalized.normalize(mjd_detection("251203"), reference_year=2026)
+
+
+def test_normalize_mjd_accepts_times_until_the_end_of_the_following_year():
+    """MJD 61770.999 is the last minutes of 2027-12-31, MJD 61771 is 2028."""
+    result = normalized.normalize(mjd_detection("61770.999"), reference_year=2026)
+
+    assert (result.value.year, result.value.month, result.value.day) == (2027, 12, 31)
+    with pytest.raises(ValueError, match="after the end of 2027"):
+        normalized.normalize(mjd_detection("61771"), reference_year=2026)
+
+
+def test_normalize_mjd_has_no_limit_without_a_reference_year():
+    """Without a reference year, there is nothing to judge an MJD against."""
+    result = normalized.normalize(mjd_detection("61771"))
+
+    assert (result.value.year, result.value.month, result.value.day) == (2028, 1, 1)
+
+
 def test_normalize_seconds_of_day_keeps_date_and_instruments():
     """Seconds of day retain their date and associated instruments."""
     date = event_time(0).value.date

@@ -27,6 +27,7 @@ from .claims import as_graph
 from .claims import Claim
 from .claims import connected_subject_ids
 from .config import RequestSettings
+from .normalized import normalize
 from .prompts import _line_blank_question
 from .prompts import _line_question
 from .prompts import ANNOTATE_LINES_PROMPT
@@ -787,7 +788,8 @@ def _process_quantities(
     source: _QuantityInput,
     parsed: _Quantities,
 ) -> list[reported.Quantity]:
-    """Validate token sources and remove exact duplicate quantities."""
+    """Validate token sources and normalization, and remove exact duplicate
+    quantities."""
     sources = {segment.id: segment.value for segment in source.segments}
     quantities: list[reported.Quantity] = []
     seen: set[str] = set()
@@ -805,6 +807,14 @@ def _process_quantities(
                     f"The quantity model returned a token absent from its source segment: "
                     f"{token.text!r} is not in segment {token.segment_id}"
                 )
+        try:
+            normalize(quantity, reference_year=source.date.year)
+        except ValueError as error:
+            # Pydantic errors are verbose, so we keep just the first message.
+            reason = error.errors()[0]["msg"] if isinstance(error, ValidationError) else str(error)
+            raise ModelOutputError(
+                f"The quantity model returned a {type(quantity).__name__} that cannot be normalized: {reason}"
+            ) from error
         key = quantity.model_dump_json()
         if key not in seen:
             quantities.append(quantity)
@@ -843,8 +853,9 @@ def extract_quantities(
         pydantic.ValidationError: The input is invalid, such as when segment
             IDs repeat.
         openai.APIError: The API request fails.
-        ModelOutputError: The response is incomplete or invalid, or a
-            returned token fails to match its source segment.
+        ModelOutputError: The response is incomplete or invalid, a returned
+            token fails to match its source segment, or a quantity cannot be
+            normalized.
     """
     if not segments:
         return []

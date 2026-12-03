@@ -895,10 +895,25 @@ def _normalize_clock_time(
     )
 
 
-def _normalize_mjd(mjd: reported.MJD) -> TimePoint:
-    """Convert a Modified Julian Date to a UTC time point."""
+_MJD_EPOCH = calendar_date(1858, 11, 17)
+
+
+def _normalize_mjd(mjd: reported.MJD, reference_year: int | None) -> TimePoint:
+    """Convert a Modified Julian Date to a UTC time point.
+
+    With a `reference_year`, an MJD after the end of the following year raises
+    `ValueError`.
+    """
+    value = Decimal(mjd.value.text)
+    if reference_year is not None:
+        # Models sometimes report a date, like `251203` from a GRB name, as an MJD,
+        # which lands decades or centuries ahead. The extra year leaves room for
+        # planned observations.
+        limit = (calendar_date(reference_year + 2, 1, 1) - _MJD_EPOCH).days
+        if value >= limit:
+            raise ValueError(f"MJD {mjd.value.text} falls after the end of {reference_year + 1}.")
     # An MJD without an explicit time zone is interpreted in the UTC scale.
-    ymdhms = AstroTime(Decimal(mjd.value.text), format="mjd", scale="utc").ymdhms
+    ymdhms = AstroTime(value, format="mjd", scale="utc").ymdhms
     return TimePoint(
         year=int(ymdhms.year),
         month=int(ymdhms.month),
@@ -956,7 +971,7 @@ def _normalize_time(
         case reported.ClockTime():
             return _normalize_clock_time(value, None, reference_year)
         case reported.MJD():
-            return _normalize_mjd(value)
+            return _normalize_mjd(value, reference_year)
         case _:
             raise ValueError("Unsupported time representation.")
 
