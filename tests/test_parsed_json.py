@@ -301,6 +301,14 @@ def test_saved_output_restores_provenance_and_navigation():
     assert restored.view().subject("source").hosts().selected == (host,)
 
 
+def test_import_accepts_output_without_event_id():
+    """Outputs saved before event IDs were recorded still load."""
+    payload = json.loads(make_output(()).to_json())
+    del payload["info"]["eventId"]
+
+    assert Output.from_json(json.dumps(payload)).info.eventId is None
+
+
 @pytest.mark.parametrize("payload", ["bad json", "[]", "{}", '{"claims":[]}', '{"claims":[],"version":"old"}'])
 def test_import_rejects_invalid_or_legacy_payloads(payload):
     """A complete output requires both claims and run information."""

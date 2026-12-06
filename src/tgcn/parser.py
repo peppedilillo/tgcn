@@ -351,6 +351,9 @@ class Info(BaseModel):
     circular_version: Annotated[StrictInt, Field(ge=0)] | None = None
     """GCN circular version."""
 
+    eventId: str | None = None
+    """GCN event ID, such as `GRB 260101A`, or `None` if the circular has none."""
+
     completed_at: AwareDatetime
     """A datetime ISO 8601 timestamp for when the parser completed."""
 
@@ -651,6 +654,7 @@ class Parser:
                 id=uuid4(),
                 circularId=circular.circularId,
                 circular_version=circular.extras.get("version"),
+                eventId=circular.eventId,
                 completed_at=datetime.now(UTC),
                 version=__version__,
                 version_parser=__version_parser__,

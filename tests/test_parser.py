@@ -771,6 +771,21 @@ def test_parse_leaves_missing_circular_version_unknown(claims_pipeline):
     assert parser.parse(circular).info.circular_version is None
 
 
+def test_parse_records_event_id(claims_pipeline):
+    """Output provenance names the event the source circular is about."""
+    parser, circular, _ = claims_pipeline
+    circular = circular.model_copy(update={"eventId": "GRB 260101A"})
+
+    assert parser.parse(circular).info.eventId == "GRB 260101A"
+
+
+def test_parse_leaves_missing_event_id_unknown(claims_pipeline):
+    """A circular without an event ID produces no event ID."""
+    parser, circular, _ = claims_pipeline
+
+    assert parser.parse(circular).info.eventId is None
+
+
 def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     """Parsing runs each stage and returns normalized upper limits."""
     parser, circular, stages = claims_pipeline
