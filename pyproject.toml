@@ -53,7 +53,7 @@ packages = [
 ]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["/.cache", "/benchmarks"]
+include = ["/src", "/tests", "/docs", "/README.md", "/LICENSE", "/pyproject.toml"]
 
 [project.scripts]
 collect = "tgcn_tools.collect:main"

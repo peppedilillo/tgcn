@@ -22,7 +22,7 @@ site/
 
 # IDE & LLM
 .idea
-prompt.md
+.claude
 
 # Secrets and env vars
 .secrets
