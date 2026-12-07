@@ -37,6 +37,8 @@ class Circular(BaseModel):
 
     model_config = ConfigDict(extra="allow")
 
+    # there is a reason for the camelCase here: this is how the GCN itself annotates
+    # circulars and why we are taking an exception on Python snake_case.
     circularId: Annotated[StrictInt, Field(ge=0)]
     """The circular's GCN number."""
 
