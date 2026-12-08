@@ -302,7 +302,7 @@ def test_saved_tcircular_restores_provenance_and_navigation():
 
 
 def test_import_accepts_tcircular_without_event_id():
-    """Outputs saved before event IDs were recorded still load."""
+    """Typed circulars saved before event IDs were recorded still load."""
     payload = json.loads(make_tcircular(()).to_json())
     del payload["info"]["eventId"]
 
@@ -311,14 +311,14 @@ def test_import_accepts_tcircular_without_event_id():
 
 @pytest.mark.parametrize("payload", ["bad json", "[]", "{}", '{"claims":[]}', '{"claims":[],"version":"old"}'])
 def test_import_rejects_invalid_or_legacy_payloads(payload):
-    """A complete output requires both claims and run information."""
+    """A complete typed circular requires both claims and run information."""
     with pytest.raises(ValidationError):
         TypedCircular.from_json(payload)
 
 
 @pytest.mark.parametrize("field", ["id", "completed_at"])
 def test_import_requires_original_provenance(field):
-    """Importing incomplete output cannot generate replacement provenance."""
+    """Importing an incomplete typed circular cannot generate replacement provenance."""
     payload = json.loads(make_tcircular(()).to_json())
     del payload["info"][field]
 
@@ -330,7 +330,7 @@ def test_import_requires_original_provenance(field):
 
 
 def test_import_rejects_tcircular_id_with_wrong_uuid_version():
-    """Output identifiers must be version 4 UUIDs."""
+    """Typed circular identifiers must be version 4 UUIDs."""
     payload = json.loads(make_tcircular(()).to_json())
     payload["info"]["id"] = "00000000-0000-1000-8000-000000000001"
 
@@ -341,7 +341,7 @@ def test_import_rejects_tcircular_id_with_wrong_uuid_version():
 
 
 def test_import_rejects_completion_without_timezone():
-    """An output completion time must identify its timezone."""
+    """A typed circular's completion time must identify its timezone."""
     payload = json.loads(make_tcircular(()).to_json())
     payload["info"]["completed_at"] = "2026-01-01T00:00:00"
 

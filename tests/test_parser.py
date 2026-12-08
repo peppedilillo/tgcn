@@ -724,7 +724,7 @@ def test_parse_stamps_product_versions(claims_pipeline):
 
 
 def test_parse_assigns_a_fresh_uuid4(claims_pipeline):
-    """Parsing the same circular twice creates distinct output identities."""
+    """Parsing the same circular twice creates typed circulars with distinct IDs."""
     parser, circular, _ = claims_pipeline
 
     first = parser.parse(circular).info.id
@@ -757,7 +757,7 @@ def test_parse_records_completion_after_normalization(claims_pipeline, monkeypat
 
 @pytest.mark.parametrize("version", [0, 2, None])
 def test_parse_preserves_circular_version(claims_pipeline, version):
-    """Output provenance retains the source circular's revision when supplied."""
+    """A typed circular's provenance retains the source circular's revision when supplied."""
     parser, circular, _ = claims_pipeline
     circular = circular.model_copy(update={"version": version})
 
@@ -772,7 +772,7 @@ def test_parse_leaves_missing_circular_version_unknown(claims_pipeline):
 
 
 def test_parse_records_event_id(claims_pipeline):
-    """Output provenance names the event the source circular is about."""
+    """A typed circular's provenance names the event the source circular is about."""
     parser, circular, _ = claims_pipeline
     circular = circular.model_copy(update={"eventId": "GRB 260101A"})
 
@@ -947,7 +947,7 @@ def test_parse_returns_empty_view_without_claims(claims_pipeline):
 
 @pytest.mark.parametrize("changed_field", ["instruments", "value", "uncertainty", "time"])
 def test_parse_does_not_retain_mutable_reported_values(claims_pipeline, changed_field):
-    """Reported lists and nested tokens can change without altering output."""
+    """Reported lists and nested tokens can change without altering the typed circular."""
     parser, circular, stages = claims_pipeline
     quantity = magnitude(0, is_upper_limit=True)
     quantity.instruments = [Instrument.SWIFT_BAT]

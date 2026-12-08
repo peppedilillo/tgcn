@@ -2,7 +2,7 @@
 
 This is a package for
 parsing [NASA GCN Circulars](https://gcn.nasa.gov/circulars/) into
-structured output.
+structured data.
 
 For example, `tgcn` turns this circular:
 

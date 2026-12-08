@@ -1,4 +1,4 @@
-"""Shell representations for parsed results and their nested models."""
+"""Shell representations for typed circulars, views and their nested models."""
 
 from enum import Enum
 

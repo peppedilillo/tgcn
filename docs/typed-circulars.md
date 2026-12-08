@@ -1,17 +1,18 @@
 # Typed circulars
 
-[`Parser`](parsing.md) turns a circular into `TypedCircular`, an object containing 
-extracted [claims](claims.md) along with metadata about the circular and the 
-parser run. You can serialize `TypedCircular` with `to_json()` and restore it later 
-with `TypedCircular.from_json()`. `TypedCircular.info.calls` records every model call in 
-execution order—including any failed attempts—along with details such as the 
-parsing stage, model, and timestamps.
+[`Parser`](parsing.md) turns a circular into a `TypedCircular`. A typed
+circular holds the [claims](claims.md) extracted from the circular, not the
+circular itself, along with metadata about the circular and the parser run.
+You can serialize it with `to_json()` and restore it later with
+`TypedCircular.from_json()`. `TypedCircular.info.calls` records every model
+call in execution order—including any failed attempts—along with details such
+as the parsing stage, model, and timestamps.
 
-Starting from `TypedCircular`, you can obtain a `View`, an object useful for 
-exploring a parsed circular's content:
+Starting from a typed circular, you can obtain a `View`, an object useful for
+exploring its content:
 
 ```python
-from tgcn.parser import TypedCircular
+from tgcn import TypedCircular
 
 tcircular = TypedCircular.from_json(...)
 view = tcircular.view()
@@ -45,7 +46,7 @@ counterparts = view.classified(SciClass.GRB).counterparts()
     second selects claims about subjects that are counterparts of any subject 
     and are themselves classified as a GRB.
 
-The `View` interface makes it easy to explore a parsed circular with a fluent, 
+The `View` interface makes it easy to explore a typed circular with a fluent, 
 readable syntax. The next snippet extracts localization quantities, if any, 
 for all of the GRB's counterparts:
 

@@ -1,4 +1,4 @@
-"""Parser pipeline and parsed output interface."""
+"""Parser pipeline and typed circular interface."""
 
 from dataclasses import dataclass
 from dataclasses import field
@@ -51,7 +51,7 @@ type Claim = claims.Claim[normalized.Quantity]
 # should we compare what's actually in view? then completely different circulars
 # may resolve as equal, and still reveal differences upon navigations.
 # should we compare only the context? then two very different views of the same
-# parsed circular would resolve equality.
+# typed circular would resolve equality.
 # should we compare the view and its context? maybe, but the user could be working with
 # these and simultaneously be completely unaware of `context`, as we are actively
 # choosing not to `repr` it to keep displays short.
@@ -67,7 +67,7 @@ class View:
         context: Claims available for navigation.
 
     Examples:
-        Extract all X-ray and gamma fluxes, if any, from a parsed circular:
+        Extract all X-ray and gamma fluxes, if any, from a typed circular:
         ```python
         view.he_fluxes
         ```
@@ -338,12 +338,12 @@ class InfoCall(BaseModel):
 
 
 class Info(BaseModel):
-    """Provenance of a parsed circular."""
+    """Provenance of a typed circular."""
 
     model_config = ConfigDict(frozen=True)
 
     id: UUID4
-    """A unique identifier for the parser output."""
+    """A unique identifier for the typed circular."""
 
     circularId: Annotated[StrictInt, Field(ge=0)]
     """GCN circular number."""
@@ -358,17 +358,17 @@ class Info(BaseModel):
     """A datetime ISO 8601 timestamp for when the parser completed."""
 
     version: str
-    """Package version that produced the output."""
+    """Package version that produced the typed circular."""
 
     version_parser: str
-    """Parser version that produced the output."""
+    """Parser version that produced the typed circular."""
 
     calls: tuple[InfoCall, ...]
     """Model call records in attempt order, including failed attempts."""
 
 
 class TypedCircular(BaseModel):
-    """A parsed circular, with info on parser and model calls.
+    """Claims extracted from a circular, with info on parser and model calls.
 
     Provide methods for importing and exporting in JSON format, and to opt-in a view.
 
@@ -386,7 +386,7 @@ class TypedCircular(BaseModel):
     claims: tuple[Claim, ...]
 
     def to_json(self) -> str:
-        """Serialize the output to JSON.
+        """Serialize the typed circular to JSON.
 
         Returns:
             A JSON string containing the claims and their provenance.
@@ -395,13 +395,13 @@ class TypedCircular(BaseModel):
 
     @classmethod
     def from_json(cls, payload: str | bytes) -> Self:
-        """Loads a parsed circular from JSON.
+        """Loads a typed circular from JSON.
 
         Args:
             payload: JSON produced by `to_json`, as text or bytes.
 
         Returns:
-            A parsed circular with the input claims and info.
+            A typed circular with the input claims and info.
 
         Raises:
             pydantic.ValidationError: The payload is invalid JSON or does not
@@ -410,7 +410,7 @@ class TypedCircular(BaseModel):
         return cls.model_validate_json(payload)
 
     def view(self) -> View:
-        """Returns a view interface for exploring the parsed circular content.
+        """Returns a view interface for exploring the typed circular's content.
 
         Returns:
             A `View` object.
@@ -605,7 +605,8 @@ class Parser:
                 attempt. When it raises, exceptions propagates.
 
         Returns:
-            The normalized claims, circular identity, versions, and call history.
+            A typed circular with the normalized claims, circular identity,
+            versions, and call history.
 
         Raises:
             ValueError: A required stage has no configured attempts, or a

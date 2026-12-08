@@ -83,7 +83,7 @@ class Circular(BaseModel):
             payload: Raw JSON bytes for one GCN circular.
 
         Returns:
-            The parsed circular with its source metadata.
+            The circular with its source metadata.
 
         Raises:
             pydantic.ValidationError: The payload is invalid JSON or fails
@@ -118,7 +118,7 @@ class Circular(BaseModel):
                 revision or `1` for the original, including unedited circulars.
 
         Returns:
-            The parsed circular with its source metadata.
+            The circular with its source metadata.
 
         Raises:
             OSError: The download fails or times out, including HTTP status
