@@ -1,7 +1,7 @@
 # tgcn
 
-This is a package for 
-parsing [NASA GCN Circulars](https://gcn.nasa.gov/circulars/) into 
+This is a package for
+parsing [NASA GCN Circulars](https://gcn.nasa.gov/circulars/) into
 structured output.
 
 For example, `tgcn` turns this circular:
@@ -113,7 +113,7 @@ pip install tgcn
 
 ## Quick start
 
-The following command should be enough to check everything is working:
+Running the next command, you will pay for model calls.
 
 ```sh
 LLM_API_KEY=your-openrouter-api-key-here \
@@ -121,9 +121,16 @@ uv run python -c "from tgcn import *; print(Parser().parse(Circular.from_web(444
 jq '.' -
 ```
 
-For real use, avoid typing the key directly into a command saved in shell history.
+It should be enough to check everything is working.
+For real use, avoid typing the key directly into a command saved in shell
+history.
 
+We are parsing circulars and distributing results in real time through our
+[REST/SSE API](https://tgcn.eu/redoc). You can use that to avoid model calls
+and their cost.
 
 ## Documentation
 
-For everything else, refer to our [documentation](https://peppedilillo.github.io/tgcn/).
+For everything else, refer to
+our [documentation](https://peppedilillo.github.io/tgcn/) and
+[homepage](https://tgcn.eu).

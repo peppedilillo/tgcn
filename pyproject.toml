@@ -20,6 +20,7 @@ dependencies = [
 ]
 
 [project.urls]
+Homepage = "https://tgcn.eu/"
 Documentation = "https://peppedilillo.github.io/tgcn/"
 Source = "https://github.com/peppedilillo/tgcn/"
 Issues = "https://github.com/peppedilillo/tgcn/issues"
