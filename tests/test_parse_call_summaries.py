@@ -14,8 +14,8 @@ from tgcn import __version_parser__
 from tgcn import Circular
 from tgcn import Configuration
 from tgcn import llm
-from tgcn import Output
 from tgcn import Parser
+from tgcn import TypedCircular
 
 
 def response(response_id, output):

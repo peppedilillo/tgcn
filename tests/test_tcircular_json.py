@@ -22,7 +22,7 @@ import pytest
 
 from tgcn import claims
 from tgcn import normalized
-from tgcn import Output
+from tgcn import TypedCircular
 from tgcn.instruments import Instrument
 from tgcn.parser import Info
 from tgcn.parser import InfoCall
@@ -30,8 +30,8 @@ from tgcn.segmenter import Segment
 from tgcn.units import UnitRadioFlux
 
 
-def make_output(claims, *, calls=(), circular_version=None):
-    return Output(
+def make_tcircular(claims, *, calls=(), circular_version=None):
+    return TypedCircular(
         info=Info(
             id=UUID("00000000-0000-4000-8000-000000000001"),
             circularId=123,
@@ -45,9 +45,9 @@ def make_output(claims, *, calls=(), circular_version=None):
     )
 
 
-def parsed_with(*quantities):
+def tcircular_with(*quantities):
     """Wrap quantities in a claim with source identity and classification."""
-    return make_output(
+    return make_tcircular(
         [
             claims.Claim[normalized.Quantity](
                 subject=claims.Subject(id="source", aliases=["GRB α"], citations=[123]),
@@ -84,9 +84,9 @@ def test_every_quantity_roundtrips_with_its_type_and_provenance(source):
     """Import preserves each quantity's identity, values, and supporting spans."""
     source = source.model_copy(update={"instruments": [Instrument.SWIFT_BAT]})
     quantity = normalized.normalize(source, segments=[Segment(id=0, value="source", kind="other", reference=(4, 10))])
-    original = parsed_with(quantity)
+    original = tcircular_with(quantity)
 
-    restored = Output.from_json(original.to_json())
+    restored = TypedCircular.from_json(original.to_json())
     (result,) = restored.claims[0].quantities
 
     assert restored.claims == original.claims
@@ -243,7 +243,7 @@ def test_localization_roundtrip_preserves_geometry_and_systematics(geometry, sys
         systematics=systematics,
     )
 
-    restored = Output.from_json(parsed_with(quantity).to_json()).claims[0].quantities[0]
+    restored = TypedCircular.from_json(tcircular_with(quantity).to_json()).claims[0].quantities[0]
 
     assert restored == quantity
     assert type(restored.geometry) is type(geometry)
@@ -253,10 +253,10 @@ def test_localization_roundtrip_preserves_geometry_and_systematics(geometry, sys
 def test_json_preserves_decimal_precision_and_scale():
     """Export never converts scientific values through binary floats."""
     text = "0.1234567890123456789012345678900"
-    original = parsed_with(normalized.normalize(redshift(0, text=text)))
+    original = tcircular_with(normalized.normalize(redshift(0, text=text)))
 
     payload = original.to_json()
-    restored = Output.from_json(payload).claims[0].quantities[0]
+    restored = TypedCircular.from_json(payload).claims[0].quantities[0]
 
     assert json.loads(payload)["claims"][0]["quantities"][0]["value"] == text
     assert restored.value.as_tuple() == Decimal(text).as_tuple()
@@ -265,7 +265,7 @@ def test_json_preserves_decimal_precision_and_scale():
 @pytest.mark.parametrize("encode", [str, str.encode], ids=["text", "bytes"])
 def test_empty_results_roundtrip(encode):
     """Both JSON input forms restore a successful empty result."""
-    restored = Output.from_json(encode(make_output([]).to_json()))
+    restored = TypedCircular.from_json(encode(make_tcircular([]).to_json()))
 
     assert restored.claims == ()
     assert restored.info.calls == ()
@@ -273,15 +273,15 @@ def test_empty_results_roundtrip(encode):
 
 def test_json_preserves_claim_order_and_duplicates():
     """Persistence preserves every claim in source order."""
-    first = parsed_with(normalized.normalize(redshift(0))).claims[0]
+    first = tcircular_with(normalized.normalize(redshift(0))).claims[0]
     second = first.model_copy(update={"subject": claims.Subject(id="other")})
-    original = make_output([second, first, second])
+    original = make_tcircular([second, first, second])
 
-    assert Output.from_json(original.to_json()).claims == original.claims
+    assert TypedCircular.from_json(original.to_json()).claims == original.claims
 
 
 def test_saved_output_restores_provenance_and_navigation():
-    source = parsed_with(normalized.normalize(magnitude(0))).claims[0]
+    source = tcircular_with(normalized.normalize(magnitude(0))).claims[0]
     host = claims.Claim[normalized.Quantity](
         subject=claims.Subject(id="host"),
         propositions=[claims.Proposition(statement=claims.Relation(kind="host", to="source"))],
@@ -292,9 +292,9 @@ def test_saved_output_restores_provenance_and_navigation():
         success=True,
         model="test",
     )
-    original = make_output((source, host), calls=(call,), circular_version=2)
+    original = make_tcircular((source, host), calls=(call,), circular_version=2)
 
-    restored = Output.from_json(original.to_json())
+    restored = TypedCircular.from_json(original.to_json())
 
     assert restored.info == original.info
     assert restored.claims == original.claims
@@ -303,27 +303,27 @@ def test_saved_output_restores_provenance_and_navigation():
 
 def test_import_accepts_output_without_event_id():
     """Outputs saved before event IDs were recorded still load."""
-    payload = json.loads(make_output(()).to_json())
+    payload = json.loads(make_tcircular(()).to_json())
     del payload["info"]["eventId"]
 
-    assert Output.from_json(json.dumps(payload)).info.eventId is None
+    assert TypedCircular.from_json(json.dumps(payload)).info.eventId is None
 
 
 @pytest.mark.parametrize("payload", ["bad json", "[]", "{}", '{"claims":[]}', '{"claims":[],"version":"old"}'])
 def test_import_rejects_invalid_or_legacy_payloads(payload):
     """A complete output requires both claims and run information."""
     with pytest.raises(ValidationError):
-        Output.from_json(payload)
+        TypedCircular.from_json(payload)
 
 
 @pytest.mark.parametrize("field", ["id", "completed_at"])
 def test_import_requires_original_provenance(field):
     """Importing incomplete output cannot generate replacement provenance."""
-    payload = json.loads(make_output(()).to_json())
+    payload = json.loads(make_tcircular(()).to_json())
     del payload["info"][field]
 
     with pytest.raises(ValidationError) as caught:
-        Output.from_json(json.dumps(payload))
+        TypedCircular.from_json(json.dumps(payload))
 
     assert caught.value.errors()[0]["loc"] == ("info", field)
     assert caught.value.errors()[0]["type"] == "missing"
@@ -331,37 +331,37 @@ def test_import_requires_original_provenance(field):
 
 def test_import_rejects_output_id_with_wrong_uuid_version():
     """Output identifiers must be version 4 UUIDs."""
-    payload = json.loads(make_output(()).to_json())
+    payload = json.loads(make_tcircular(()).to_json())
     payload["info"]["id"] = "00000000-0000-1000-8000-000000000001"
 
     with pytest.raises(ValidationError) as caught:
-        Output.from_json(json.dumps(payload))
+        TypedCircular.from_json(json.dumps(payload))
 
     assert caught.value.errors()[0]["type"] == "uuid_version"
 
 
 def test_import_rejects_completion_without_timezone():
     """An output completion time must identify its timezone."""
-    payload = json.loads(make_output(()).to_json())
+    payload = json.loads(make_tcircular(()).to_json())
     payload["info"]["completed_at"] = "2026-01-01T00:00:00"
 
     with pytest.raises(ValidationError) as caught:
-        Output.from_json(json.dumps(payload))
+        TypedCircular.from_json(json.dumps(payload))
 
     assert caught.value.errors()[0]["type"] == "timezone_aware"
 
 
 def test_import_rejects_extra_output_fields():
-    payload = json.loads(make_output(()).to_json())
+    payload = json.loads(make_tcircular(()).to_json())
     payload["context"] = []
     with pytest.raises(ValidationError, match="context"):
-        Output.from_json(json.dumps(payload))
+        TypedCircular.from_json(json.dumps(payload))
 
 
 @pytest.mark.parametrize("tag", [None, "Unknown", "T50"])
 def test_import_rejects_missing_unknown_or_incompatible_quantity_tags(tag):
     """A quantity must identify its type and provide that type's fields."""
-    payload = json.loads(parsed_with(normalized.normalize(magnitude(0))).to_json())
+    payload = json.loads(tcircular_with(normalized.normalize(magnitude(0))).to_json())
     quantity = payload["claims"][0]["quantities"][0]
     if tag is None:
         del quantity["type"]
@@ -369,12 +369,12 @@ def test_import_rejects_missing_unknown_or_incompatible_quantity_tags(tag):
         quantity["type"] = tag
 
     with pytest.raises(ValidationError):
-        Output.from_json(json.dumps(payload))
+        TypedCircular.from_json(json.dumps(payload))
 
 
 def test_import_runs_scientific_validation():
     """A known type tag cannot bypass geometry validation."""
-    original = parsed_with(
+    original = tcircular_with(
         normalized.Localization(
             geometry=normalized.Circle(ra=RA, dec=DEC, radius=Decimal("1")),
             confidence=None,
@@ -386,7 +386,7 @@ def test_import_runs_scientific_validation():
     payload["claims"][0]["quantities"][0]["geometry"]["radius"] = "0"
 
     with pytest.raises(ValidationError, match="Circle radius"):
-        Output.from_json(json.dumps(payload))
+        TypedCircular.from_json(json.dumps(payload))
 
 
 @pytest.mark.parametrize(
@@ -397,23 +397,23 @@ def test_import_runs_scientific_validation():
     ],
 )
 def test_import_rejects_reversed_spectral_endpoints(source, field, unit, error):
-    payload = json.loads(parsed_with(normalized.normalize(source(0))).to_json())
+    payload = json.loads(tcircular_with(normalized.normalize(source(0))).to_json())
     payload["claims"][0]["quantities"][0][field] = {"start": "2", "end": "1", "unit": unit}
 
     with pytest.raises(ValidationError, match=error):
-        Output.from_json(json.dumps(payload))
+        TypedCircular.from_json(json.dumps(payload))
 
 
 def test_import_accepts_omitted_redshift_method():
     quantity = {"type": "Redshift", "value": "0.3", "instruments": []}
     payload = {
-        "info": make_output(()).info.model_dump(mode="json"),
+        "info": make_tcircular(()).info.model_dump(mode="json"),
         "claims": [{"subject": {"id": "source"}, "propositions": [], "quantities": [quantity]}],
     }
 
-    omitted = Output.from_json(json.dumps(payload))
+    omitted = TypedCircular.from_json(json.dumps(payload))
     quantity["method"] = None
-    explicit_null = Output.from_json(json.dumps(payload))
+    explicit_null = TypedCircular.from_json(json.dumps(payload))
 
     assert omitted.claims == explicit_null.claims
     assert omitted.to_json() == explicit_null.to_json()
@@ -421,11 +421,11 @@ def test_import_accepts_omitted_redshift_method():
 
 def test_import_rejects_extra_quantity_fields():
     """Unknown fields inside a quantity are not silently discarded."""
-    payload = json.loads(parsed_with(normalized.normalize(redshift(0))).to_json())
+    payload = json.loads(tcircular_with(normalized.normalize(redshift(0))).to_json())
     payload["claims"][0]["quantities"][0]["unexpected"] = "value"
 
     with pytest.raises(ValidationError, match="unexpected"):
-        Output.from_json(json.dumps(payload))
+        TypedCircular.from_json(json.dumps(payload))
 
 
 def test_normalized_models_validate_python_input():

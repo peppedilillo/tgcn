@@ -3,7 +3,7 @@
 [`Parser`](parsing.md#tgcn.Parser) turns a
 [`Circular`](circulars.md#tgcn.Circular) into structured data
 according to an optional `Configuration`. Its `parse` method returns an 
-[`Output`](output.md#tgcn.Output) object wrapping the extracted
+[`TypedCircular`](typed-circulars.md#tgcn.TypedCircular) object wrapping the extracted
 [claims](claims.md) and providing methods to import and export parsed data.
 
 Running the parser requires either setting the `LLM_API_KEY` environment 

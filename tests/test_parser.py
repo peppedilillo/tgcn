@@ -21,9 +21,9 @@ from tgcn import circulars
 from tgcn import claims
 from tgcn import llm
 from tgcn import normalized
-from tgcn import Output
 from tgcn import parser as parser_module
 from tgcn import reported
+from tgcn import TypedCircular
 from tgcn.config import Configuration
 from tgcn.config import RequestSettings
 from tgcn.instruments import Instrument
@@ -795,7 +795,7 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
         claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), propositions=[], quantities=[quantity])
     ]
     parsed = parser.parse(circular)
-    assert isinstance(parsed, Output)
+    assert isinstance(parsed, TypedCircular)
     (result,) = parsed.claims
     assert parsed.view().subject("s.burst").magnitudes == list(result.quantities)
 
@@ -940,7 +940,7 @@ def test_parse_returns_empty_view_without_claims(claims_pipeline):
 
     parsed = parser.parse(circular)
 
-    assert isinstance(parsed, Output)
+    assert isinstance(parsed, TypedCircular)
     assert parsed.claims == ()
     assert parsed.view().subject("missing").quantities == []
 

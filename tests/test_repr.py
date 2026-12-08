@@ -12,7 +12,7 @@ from tgcn import claims
 from tgcn import normalized
 from tgcn.instruments import Instrument
 from tgcn.parser import Info
-from tgcn.parser import Output
+from tgcn.parser import TypedCircular
 from tgcn.parser import View
 from tgcn.units import UnitFlux
 
@@ -156,7 +156,7 @@ def test_output_displays_claims_and_hides_info():
         version_parser="test",
         calls=(),
     )
-    output = Output(claims=(claim,), info=info)
+    output = TypedCircular(claims=(claim,), info=info)
 
     rendered = repr(output)
 

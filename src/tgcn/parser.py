@@ -367,7 +367,7 @@ class Info(BaseModel):
     """Model call records in attempt order, including failed attempts."""
 
 
-class Output(BaseModel):
+class TypedCircular(BaseModel):
     """A parsed circular, with info on parser and model calls.
 
     Provide methods for importing and exporting in JSON format, and to opt-in a view.
@@ -593,7 +593,7 @@ class Parser:
         circular: Circular,
         *,
         on_call: Callable[[Meta], None] | None = None,
-    ) -> Output:
+    ) -> TypedCircular:
         """Parse a circular into claims with normalized quantities.
 
         If a stage exhausts its configured retries, the last error propagates
@@ -648,7 +648,7 @@ class Parser:
             reference_year=circular.date.year,
             segments=segments,
         )
-        return Output(
+        return TypedCircular(
             claims=normalized_claims,
             info=Info(
                 id=uuid4(),

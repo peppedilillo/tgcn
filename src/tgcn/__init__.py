@@ -5,16 +5,16 @@ from .classifications import SciClass
 from .config import Configuration
 from .instruments import Instrument
 from .normalized import Quantity
-from .parser import Output
 from .parser import Parser
+from .parser import TypedCircular
 from .parser import View
 
 __all__ = [
     "Circular",
     "Configuration",
     "Instrument",
-    "Output",
     "Parser",
+    "TypedCircular",
     "View",
     "Quantity",
     "SciClass",

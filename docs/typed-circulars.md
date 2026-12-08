@@ -1,19 +1,19 @@
-# Output
+# Typed circulars
 
-[`Parser`](parsing.md) turns a circular into `Output`, an object containing 
+[`Parser`](parsing.md) turns a circular into `TypedCircular`, an object containing 
 extracted [claims](claims.md) along with metadata about the circular and the 
-parser run. You can serialize `Output` with `to_json()` and restore it later 
-with `Output.from_json()`. `Output.info.calls` records every model call in 
+parser run. You can serialize `TypedCircular` with `to_json()` and restore it later 
+with `TypedCircular.from_json()`. `TypedCircular.info.calls` records every model call in 
 execution order—including any failed attempts—along with details such as the 
 parsing stage, model, and timestamps.
 
-Starting from `Output`, you can obtain a `View`, an object useful for 
+Starting from `TypedCircular`, you can obtain a `View`, an object useful for 
 exploring a parsed circular's content:
 
 ```python
-from tgcn.parser import Output
+from tgcn.parser import TypedCircular
 
-output = Output.from_json(...)
+output = TypedCircular.from_json(...)
 view = output.view()
 ```
 
@@ -55,7 +55,7 @@ from tgcn import SciClass
 locs = view.classified(SciClass.GRB).counterparts().localizations
 ```
 
-::: tgcn.Output
+::: tgcn.TypedCircular
     options:
       show_root_heading: true
       heading_level: 2

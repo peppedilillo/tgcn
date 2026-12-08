@@ -34,7 +34,7 @@ We acknowledge excellent support from the LBTO and LBT-INAF staff.
 Into this:
 
 ```python
-Output(
+TypedCircular(
     claims=(
         Claim[Quantity](
             subject=Subject(
