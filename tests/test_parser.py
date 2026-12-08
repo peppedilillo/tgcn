@@ -749,9 +749,9 @@ def test_parse_records_completion_after_normalization(claims_pipeline, monkeypat
     monkeypatch.setattr(parser_module, "datetime", clock)
     monkeypatch.setattr(normalized, "normalize_claims", finish_normalization)
 
-    parsed = parser.parse(circular)
+    tcircular = parser.parse(circular)
 
-    assert parsed.info.completed_at == COMPLETED_AT
+    assert tcircular.info.completed_at == COMPLETED_AT
     clock.now.assert_called_once_with(UTC)
 
 
@@ -794,10 +794,10 @@ def test_parse_runs_pipeline_and_normalizes_measurements(claims_pipeline):
     stages.claims.return_value = [
         claims.Claim[reported.Quantity](subject=claims.Subject(id="s.burst"), propositions=[], quantities=[quantity])
     ]
-    parsed = parser.parse(circular)
-    assert isinstance(parsed, TypedCircular)
-    (result,) = parsed.claims
-    assert parsed.view().subject("s.burst").magnitudes == list(result.quantities)
+    tcircular = parser.parse(circular)
+    assert isinstance(tcircular, TypedCircular)
+    (result,) = tcircular.claims
+    assert tcircular.view().subject("s.burst").magnitudes == list(result.quantities)
 
     for operation in (stages.annotate, stages.segment, stages.quantities, stages.claims):
         operation.assert_called_once()
@@ -880,9 +880,9 @@ def test_parse_omits_tables_and_prunes_claims(monkeypatch):
     monkeypatch.setattr(llm, "extract_quantities", extract_quantities)
     monkeypatch.setattr(llm, "_call_responses", call_responses)
 
-    parsed = parser.parse(circular, on_call=summaries.append)
+    tcircular = parser.parse(circular, on_call=summaries.append)
 
-    assert [claim.subject.id for claim in parsed.claims] == ["s.root"]
+    assert [claim.subject.id for claim in tcircular.claims] == ["s.root"]
     assert [summary.success for summary in summaries] == [True, True]
 
 
@@ -938,11 +938,11 @@ def test_parse_returns_empty_view_without_claims(claims_pipeline):
     parser, circular, stages = claims_pipeline
     stages.claims.return_value = []
 
-    parsed = parser.parse(circular)
+    tcircular = parser.parse(circular)
 
-    assert isinstance(parsed, TypedCircular)
-    assert parsed.claims == ()
-    assert parsed.view().subject("missing").quantities == []
+    assert isinstance(tcircular, TypedCircular)
+    assert tcircular.claims == ()
+    assert tcircular.view().subject("missing").quantities == []
 
 
 @pytest.mark.parametrize("changed_field", ["instruments", "value", "uncertainty", "time"])
@@ -960,7 +960,7 @@ def test_parse_does_not_retain_mutable_reported_values(claims_pipeline, changed_
     )
     stages.claims.return_value = [original]
 
-    parsed = parser.parse(circular)
+    tcircular = parser.parse(circular)
 
     if changed_field == "instruments":
         quantity.instruments.clear()
@@ -971,13 +971,13 @@ def test_parse_does_not_retain_mutable_reported_values(claims_pipeline, changed_
     else:
         quantity.time.clock.minute.text = "59"
 
-    result = parsed.view().quantities[0].quantity
+    result = tcircular.view().quantities[0].quantity
     assert result.instruments == (Instrument.SWIFT_BAT,)
     assert result.value == Decimal("20.1")
     assert (result.err_lower, result.err_upper) == (Decimal("0.2"), Decimal("0.2"))
     assert result.time.minute == 4
     assert result.time.timezone is UTC
-    assert parsed.claims[0].subject is original.subject
+    assert tcircular.claims[0].subject is original.subject
 
 
 @pytest.mark.parametrize("arguments", [{}, {"api_key": None}, {"api_key": ""}, {"api_key": "  "}])

@@ -280,7 +280,7 @@ def test_json_preserves_claim_order_and_duplicates():
     assert TypedCircular.from_json(original.to_json()).claims == original.claims
 
 
-def test_saved_output_restores_provenance_and_navigation():
+def test_saved_tcircular_restores_provenance_and_navigation():
     source = tcircular_with(normalized.normalize(magnitude(0))).claims[0]
     host = claims.Claim[normalized.Quantity](
         subject=claims.Subject(id="host"),
@@ -301,7 +301,7 @@ def test_saved_output_restores_provenance_and_navigation():
     assert restored.view().subject("source").hosts().selected == (host,)
 
 
-def test_import_accepts_output_without_event_id():
+def test_import_accepts_tcircular_without_event_id():
     """Outputs saved before event IDs were recorded still load."""
     payload = json.loads(make_tcircular(()).to_json())
     del payload["info"]["eventId"]
@@ -329,7 +329,7 @@ def test_import_requires_original_provenance(field):
     assert caught.value.errors()[0]["type"] == "missing"
 
 
-def test_import_rejects_output_id_with_wrong_uuid_version():
+def test_import_rejects_tcircular_id_with_wrong_uuid_version():
     """Output identifiers must be version 4 UUIDs."""
     payload = json.loads(make_tcircular(()).to_json())
     payload["info"]["id"] = "00000000-0000-1000-8000-000000000001"
@@ -351,7 +351,7 @@ def test_import_rejects_completion_without_timezone():
     assert caught.value.errors()[0]["type"] == "timezone_aware"
 
 
-def test_import_rejects_extra_output_fields():
+def test_import_rejects_extra_tcircular_fields():
     payload = json.loads(make_tcircular(()).to_json())
     payload["context"] = []
     with pytest.raises(ValidationError, match="context"):

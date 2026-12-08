@@ -13,8 +13,8 @@ exploring a parsed circular's content:
 ```python
 from tgcn.parser import TypedCircular
 
-output = TypedCircular.from_json(...)
-view = output.view()
+tcircular = TypedCircular.from_json(...)
+view = tcircular.view()
 ```
 
 Each `View` holds two collections: `context`, which contains every claim

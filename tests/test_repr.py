@@ -146,7 +146,7 @@ def test_parsed_displays_claims():
     assert repr(View((), context=())) == "View(selected=())"
 
 
-def test_output_displays_claims_and_hides_info():
+def test_tcircular_displays_claims_and_hides_info():
     claim = claims.Claim[normalized.Quantity](subject=claims.Subject(id="s.grb"), propositions=[])
     info = Info(
         id=UUID("00000000-0000-4000-8000-000000000001"),
@@ -156,9 +156,9 @@ def test_output_displays_claims_and_hides_info():
         version_parser="test",
         calls=(),
     )
-    output = TypedCircular(claims=(claim,), info=info)
+    tcircular = TypedCircular(claims=(claim,), info=info)
 
-    rendered = repr(output)
+    rendered = repr(tcircular)
 
     assert "\n    claims=(\n        Claim" in rendered
     assert "info=" not in rendered

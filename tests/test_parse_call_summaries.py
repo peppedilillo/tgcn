@@ -85,27 +85,27 @@ def test_parse_reports_each_completed_stage(call, monkeypatch):
 
 
 @pytest.mark.parametrize("observe", [False, True], ids=["no-callback", "callback"])
-def test_output_retains_failed_and_successful_attempts(call, observe):
+def test_tcircular_retains_failed_and_successful_attempts(call, observe):
     (primary,) = call.configuration.quantities
     primary = primary.model_copy(update={"parameters": {"provider": {"order": ["internal-route"]}}})
     fallback = primary.model_copy(update={"model": "fallback"})
     call.configuration.quantities = [primary, fallback]
     call.request.side_effect = [call.lines, RuntimeError("Request failed"), call.quantities, call.claims]
 
-    output = call.invoke(on_call=call.summaries.append if observe else None)
+    tcircular = call.invoke(on_call=call.summaries.append if observe else None)
 
-    assert [(record.stage, record.success) for record in output.info.calls] == [
+    assert [(record.stage, record.success) for record in tcircular.info.calls] == [
         ("lines", True),
         ("quantities", False),
         ("quantities", True),
         ("claims", True),
     ]
-    assert output.info.calls[1].model == primary.model
-    assert output.info.calls[2].model == fallback.model
+    assert tcircular.info.calls[1].model == primary.model
+    assert tcircular.info.calls[2].model == fallback.model
     if observe:
         assert call.summaries[1].settings.parameters == primary.parameters
         assert "Request failed" in call.summaries[1].error.message
-        exported = json.loads(output.to_json())["info"]["calls"]
+        exported = json.loads(tcircular.to_json())["info"]["calls"]
         for record, summary in zip(exported, call.summaries, strict=True):
             expected = summary.model_dump(mode="json", include={"stage", "success", "completed_at"})
             assert record == {**expected, "model": summary.settings.model}

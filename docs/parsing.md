@@ -18,8 +18,8 @@ debug = []
 configuration = Configuration.load("config.json")
 circular = Circular.from_web(44430)
 parser = Parser(configuration=configuration)
-output = parser.parse(circular, on_call=debug.append)
-output
+tcircular = parser.parse(circular, on_call=debug.append)
+tcircular
 ```
 
 ::: tgcn.Parser
