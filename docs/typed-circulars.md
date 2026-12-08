@@ -1,8 +1,8 @@
 # Typed circulars
 
 [`Parser`](parsing.md) turns a circular into a `TypedCircular`. A typed
-circular holds the [claims](claims.md) extracted from the circular, not the
-circular itself, along with metadata about the circular and the parser run.
+circular holds the [claims](claims.md) extracted from the circular, along 
+with metadata about the input and the parser run.
 You can serialize it with `to_json()` and restore it later with
 `TypedCircular.from_json()`. `TypedCircular.info.calls` records every model
 call in execution order—including any failed attempts—along with details such

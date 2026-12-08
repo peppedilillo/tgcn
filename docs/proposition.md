@@ -13,10 +13,9 @@ Like [quantities](quantities.md), propositions are attached to
 always certain about their conclusions, each proposition is qualified as either
 `asserted` or `uncertain`.
 
-Together, propositions form a small domain-specific language (DSL) that is 
-useful for exploring complex circulars or searching across a
-large circular corpus. To make this easy, the 
-[View](typed-circulars.md#tgcn.View) interface provides a few helper
+Together, propositions form a small grammar that is useful for exploring 
+complex circulars or searching across a large circular corpus. To make this 
+easy, the [View](typed-circulars.md#tgcn.View) interface provides a few helper
 methods for navigating and filtering them.
 
 ::: tgcn.claims.Proposition
