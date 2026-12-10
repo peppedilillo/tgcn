@@ -63,5 +63,5 @@ def test_rich_keeps_proposition_qualifiers_and_negation():
 def test_rich_preserves_empty_subject_aliases():
     subject = claims.Subject(id="s.unnamed")
 
-    assert pretty_repr(subject) == repr(subject)
+    assert pretty_repr(subject) == str(subject)
     assert pretty_repr(View((), context=())) == "View(selected=())"

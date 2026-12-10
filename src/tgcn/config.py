@@ -12,6 +12,8 @@ from pydantic import HttpUrl
 from pydantic import JsonValue
 from pydantic import model_validator
 
+from ._repr import Pretty
+
 type Api = Literal["responses", "decisions"]
 """APIs supported by the parser."""
 
@@ -20,7 +22,7 @@ class MissingAPIKeyError(ValueError):
     """No API key was supplied to the parser or set in the environment."""
 
 
-class RequestSettings(BaseModel):
+class RequestSettings(Pretty, BaseModel):
     """Settings for one attempt to call a model."""
 
     model_config = ConfigDict(extra="forbid")
@@ -35,7 +37,7 @@ class RequestSettings(BaseModel):
     """Extra request parameters for the provider."""
 
 
-class Configuration(BaseModel):
+class Configuration(Pretty, BaseModel):
     """Provider connections and model settings for parsing circulars.
 
     The parser tries each stage's settings in order. Use `None` for an

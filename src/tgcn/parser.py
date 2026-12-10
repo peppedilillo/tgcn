@@ -19,8 +19,7 @@ from pydantic import UUID4
 from . import claims
 from . import normalized
 from . import reported
-from ._repr import model_repr
-from ._repr import model_rich_repr
+from ._repr import Pretty
 from ._repr import view_rich_repr
 from ._version import __version__
 from ._version import __version_parser__
@@ -57,7 +56,7 @@ type Claim = claims.Claim[normalized.Quantity]
 # choosing not to `repr` it to keep displays short.
 # the curious user can, and should, still compare .selected or .context.
 @dataclass(frozen=True, eq=False)
-class View:
+class View(Pretty):
     """An immutable view of claims parsed from a circular.
 
     Read quantities from the current selection or navigate to related subjects.
@@ -86,7 +85,8 @@ class View:
     """
 
     __rich_repr__ = view_rich_repr
-    __repr__ = model_repr
+    # IPython prefers the dataclass `__repr__` to an inherited hook, so restate it here.
+    _repr_pretty_ = Pretty._repr_pretty_
 
     selected: tuple[Claim, ...]
     context: tuple[Claim, ...] = field(repr=False, kw_only=True)
@@ -319,7 +319,7 @@ class View:
         )
 
 
-class InfoCall(BaseModel):
+class InfoCall(Pretty, BaseModel):
     """Safe for export metadata for one model call."""
 
     model_config = ConfigDict(frozen=True)
@@ -337,7 +337,7 @@ class InfoCall(BaseModel):
     """Request settings used for the call."""
 
 
-class Info(BaseModel):
+class Info(Pretty, BaseModel):
     """Provenance of a typed circular."""
 
     model_config = ConfigDict(frozen=True)
@@ -367,7 +367,7 @@ class Info(BaseModel):
     """Model call records in attempt order, including failed attempts."""
 
 
-class TypedCircular(BaseModel):
+class TypedCircular(Pretty, BaseModel):
     """Claims extracted from a circular, with info on parser and model calls.
 
     Provide methods for importing and exporting in JSON format, and to opt-in a view.
@@ -378,9 +378,6 @@ class TypedCircular(BaseModel):
     """
 
     model_config = ConfigDict(extra="forbid")
-
-    __rich_repr__ = model_rich_repr
-    __repr__ = model_repr
 
     info: Info = Field(repr=False, kw_only=True)
     claims: tuple[Claim, ...]

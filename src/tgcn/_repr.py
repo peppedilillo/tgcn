@@ -11,11 +11,6 @@ def enum_repr(value: Enum) -> str:
     return f"{type(value).__name__}.{value.name}"
 
 
-def model_repr(value: object) -> str:
-    """Lay out nested fields with indentation when they exceed one line."""
-    return pretty_repr(value)
-
-
 def model_rich_repr(value: BaseModel):
     """Show populated fields and hide the type discriminator."""
     for name, item in value.__repr_args__():
@@ -35,6 +30,20 @@ _QUANTITY_FIELD_ORDER = {
 def quantity_rich_repr(value: BaseModel):
     """Show the measurement first and its provenance last."""
     yield from sorted(model_rich_repr(value), key=lambda field: _QUANTITY_FIELD_ORDER.get(field[0], 2))
+
+
+class Pretty:
+    """Indented display for print, rich and Jupyter. `repr` stays on one line and
+    shows missing field."""
+
+    __rich_repr__ = model_rich_repr
+
+    def __str__(self) -> str:
+        return pretty_repr(self)
+
+    def _repr_pretty_(self, p, cycle) -> None:
+        """Let IPython and Jupyter show the indented layout."""
+        p.text(str(self))
 
 
 def view_rich_repr(value):

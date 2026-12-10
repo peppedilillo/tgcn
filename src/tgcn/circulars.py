@@ -15,6 +15,7 @@ from pydantic import StrictInt
 
 from . import llm
 from . import reported
+from ._repr import Pretty
 from .citations import extract_citations
 from .claims import Claim
 from .config import RequestSettings
@@ -32,7 +33,7 @@ GCN_CIRCULARS_URL = "https://gcn.nasa.gov/circulars"
 GCN_DOWNLOAD_TIMEOUT = 10
 
 
-class Circular(BaseModel):
+class Circular(Pretty, BaseModel):
     """Data from a NASA GCN circular and methods to access it."""
 
     model_config = ConfigDict(extra="allow")

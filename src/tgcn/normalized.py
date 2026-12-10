@@ -21,8 +21,7 @@ from pydantic import PlainSerializer
 
 from . import claims
 from . import reported
-from ._repr import model_repr
-from ._repr import model_rich_repr
+from ._repr import Pretty
 from ._repr import quantity_rich_repr
 from .instruments import Instrument
 from .segmenter import Segment
@@ -41,14 +40,10 @@ from .units import UnitRadioFlux
 from .units import UnitTime
 
 
-class _Model(BaseModel):
+class _Model(Pretty, BaseModel):
     """An immutable normalized value with standard Pydantic interfaces."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
-
-    __repr__ = model_repr
-    __str__ = model_repr
-    __rich_repr__ = model_rich_repr
 
 
 def _require_finite(value: Decimal, name: str) -> None:
