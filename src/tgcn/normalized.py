@@ -2,10 +2,14 @@
 
 from collections.abc import Iterable
 from datetime import date as calendar_date
+from datetime import datetime
 from datetime import timedelta
 from datetime import timezone
 from datetime import tzinfo
+from decimal import Context
 from decimal import Decimal
+from decimal import localcontext
+from decimal import ROUND_DOWN
 from decimal import ROUND_FLOOR
 from functools import partial
 from typing import Annotated, Callable, Literal, Self
@@ -291,6 +295,29 @@ class TimePoint(_Model):
         if self.second is not None and (not self.second.is_finite() or not 0 <= self.second < 60):
             raise ValueError("Seconds must be finite and between 0 inclusive and 60 exclusive.")
         return self
+
+    def datetime(self) -> datetime:
+        """Return this timestamp as a Python `datetime`.
+
+        Fractional seconds are truncated to microseconds. The result uses the
+        stored timezone, or is naive if the timezone is unknown.
+
+        Raises:
+            ValueError: A date or clock field is missing.
+        """
+        year, month, day = self.year, self.month, self.day
+        hour, minute, second = self.hour, self.minute, self.second
+        if year is None or month is None or day is None or hour is None or minute is None or second is None:
+            fields = ("year", "month", "day", "hour", "minute", "second")
+            missing = ", ".join(field for field in fields if getattr(self, field) is None)
+            raise ValueError(f"Cannot convert TimePoint to datetime. Missing fields: {missing}.")
+
+        # Seconds have at most two whole digits and six microsecond digits.
+        with localcontext(Context(prec=8, rounding=ROUND_DOWN)):
+            truncated = second.quantize(Decimal("0.000001"))
+            total_microseconds = int(truncated.scaleb(6))
+        seconds, microseconds = divmod(total_microseconds, 1_000_000)
+        return datetime(year, month, day, hour, minute, seconds, microseconds, tzinfo=self.timezone)
 
 
 class TimeDuration(_Model):

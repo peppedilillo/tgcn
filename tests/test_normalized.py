@@ -1,7 +1,11 @@
 """Tests for normalized scientific quantities."""
 
+from datetime import datetime
+from datetime import timedelta
 from datetime import timezone
 from decimal import Decimal
+from decimal import Inexact
+from decimal import localcontext
 
 from _reported_samples import event_duration
 from _reported_samples import event_time
@@ -382,6 +386,51 @@ def test_normalize_magnitude_calendar_representations(kind):
     result = normalized.normalize(make_magnitude(time=values[kind]))
 
     assert result.time == expected[kind]
+
+
+@pytest.mark.parametrize(("second", "microseconds"), [("5", 0), ("5.123456", 123456)])
+def test_timepoint_datetime_converts_seconds(second, microseconds):
+    """Convert whole and fractional seconds to a naive datetime."""
+    point = normalized.TimePoint(year=2026, month=1, day=2, hour=3, minute=4, second=Decimal(second))
+
+    assert point.datetime() == datetime(2026, 1, 2, 3, 4, 5, microseconds)
+
+
+def test_timepoint_datetime_truncates_fractional_seconds():
+    """Truncate near midnight even under a strict decimal context."""
+    point = normalized.TimePoint(year=9999, month=12, day=31, hour=23, minute=59, second=Decimal("59.999999999"))
+
+    with localcontext(prec=2) as context:
+        context.traps[Inexact] = True
+        assert point.datetime() == datetime.max
+
+
+@pytest.mark.parametrize("zone", [timezone.utc, timezone(timedelta(seconds=19801))])
+def test_timepoint_datetime_preserves_timezone(zone):
+    """Keep the stored timezone and the original wall-clock time."""
+    point = normalized.TimePoint(year=2026, month=1, day=2, hour=3, minute=4, second=Decimal(0), timezone=zone)
+
+    result = point.datetime()
+
+    assert result == datetime(2026, 1, 2, 3, 4, tzinfo=zone)
+    assert result.tzinfo is zone
+
+
+@pytest.mark.parametrize(
+    ("fields", "missing"),
+    [
+        (dict(year=2026, month=1, day=2), "hour, minute, second"),
+        (dict(hour=3, minute=4, second=Decimal(0)), "year, month, day"),
+        (dict(month=2, day=29, hour=3, minute=4, second=Decimal(0)), "year"),
+        (dict(year=2026, month=1, day=2, hour=3, minute=4), "second"),
+    ],
+)
+def test_timepoint_datetime_requires_all_calendar_and_clock_fields(fields, missing):
+    """Report which date and clock fields are missing."""
+    point = normalized.TimePoint(**fields)
+
+    with pytest.raises(ValueError, match=rf"Missing fields: {missing}\.$"):
+        point.datetime()
 
 
 @pytest.mark.parametrize(("year", "expected"), [(None, None), ("26", 2026)])
