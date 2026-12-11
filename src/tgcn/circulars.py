@@ -197,7 +197,9 @@ class Circular(Pretty, BaseModel):
         return list(dict.fromkeys(match.value for text in (self.subject, self.body) for match in extract_urls(text)))
 
     def emails(self) -> list[str]:
-        """Return unique email addresses from subject then body, in mention order."""
+        """Return unique email addresses from subject then body, in mention order.
+        These are not the submitter emails: for that, check the `submitter`
+        attribute."""
         return list(dict.fromkeys(match.value for text in (self.subject, self.body) for match in extract_emails(text)))
 
 
