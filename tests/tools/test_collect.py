@@ -104,11 +104,11 @@ def test_cli_passes_batch_size_to_downloader(monkeypatch, options, expected):
     """The CLI supplies the default or requested download concurrency."""
     batches = []
 
-    def download(start, end, batch_size):
+    def download(start, end, batch_size, read, *, on_result):
         batches.append(batch_size)
         return []
 
-    monkeypatch.setattr(collect, "download_circulars", download)
+    monkeypatch.setattr(collect, "_download_circulars", download)
 
     result = CliRunner().invoke(collect.main, ["1", "3", *options])
 
@@ -155,7 +155,6 @@ def test_download_failure_emits_no_partial_corpus(monkeypatch, error):
         b"bad json",
         b"[]",
         b'{"circularId":1}',
-        json.dumps(circular_record(2, body="wrong ID")).encode(),
     ],
 )
 def test_rejects_malformed_circulars(monkeypatch, payload):
@@ -166,6 +165,18 @@ def test_rejects_malformed_circulars(monkeypatch, payload):
     assert result.exit_code != 0
     assert not result.stdout
     assert "Could not read circular 1" in result.stderr
+
+
+def test_cli_rejects_mismatched_circular_id(monkeypatch):
+    """The CLI reports the mismatch without emitting a circular."""
+    payload = json.dumps(circular_record(2, body="wrong ID")).encode()
+    monkeypatch.setattr(circulars, "urlopen", lambda *args, **kwargs: BytesIO(payload))
+
+    result = CliRunner().invoke(collect.main, ["1", "2"])
+
+    assert result.exit_code != 0
+    assert not result.stdout
+    assert "Could not read circular 1: Expected GCN circular 1, got 2" in result.stderr
 
 
 @pytest.mark.parametrize(
@@ -184,3 +195,30 @@ def test_rejects_invalid_options_before_downloading(monkeypatch, arguments):
     monkeypatch.setattr(collect, "read_circular_from_web", lambda *args, **kwargs: pytest.fail("Unexpected download"))
 
     assert CliRunner().invoke(collect.main, arguments).exit_code != 0
+
+
+def test_library_skips_missing_ids_silently(monkeypatch, capsys):
+    def missing(url, timeout):
+        raise HTTPError(url, 404, "Not Found", None, None)
+
+    monkeypatch.setattr(circulars, "urlopen", missing)
+    assert collect.download_circulars(1, 2) == []
+    assert capsys.readouterr() == ("", "")
+
+
+def test_library_propagates_network_errors(monkeypatch):
+    def offline(url, timeout):
+        raise URLError("offline")
+
+    monkeypatch.setattr(circulars, "urlopen", offline)
+    with pytest.raises(URLError, match="offline"):
+        collect.download_circulars(1, 2)
+
+
+def test_library_rejects_mismatched_circular_id(monkeypatch):
+    """The library raises a value error when the response has the wrong ID."""
+    payload = json.dumps(circular_record(2, body="wrong ID")).encode()
+    monkeypatch.setattr(circulars, "urlopen", lambda *args, **kwargs: BytesIO(payload))
+
+    with pytest.raises(ValueError, match="Expected GCN circular 1, got 2"):
+        collect.download_circulars(1, 2)

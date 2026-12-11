@@ -21,11 +21,15 @@ BATCH_SIZE_DEFAULT = 8
 def read_circular_from_web(circular_id: int, *, missing_ok: bool = False) -> Circular | None:
     """Read a web circular, optionally returning None for a missing ID."""
     try:
-        return Circular.from_web(circular_id)
+        circular = Circular.from_web(circular_id)
     except HTTPError as error:
         if missing_ok and error.code == 404:
             return None
         raise
+    # much defensive but costs very little so.. why not?
+    if circular.circularId != circular_id:
+        raise ValueError(f"Expected GCN circular {circular_id}, got {circular.circularId}")
+    return circular
 
 
 def _read_for_cli(circular_id: int) -> Circular | None:
