@@ -643,7 +643,7 @@ class Parser:
         )
         normalized_claims = normalized.normalize_claims(
             extracted,
-            reference_year=circular.date.year,
+            reference_year=circular.datetime().year,
             segments=segments,
         )
         return TypedCircular(

@@ -42,7 +42,7 @@ def test_accepts_a_valid_circular():
     circular = Circular(**circular_data())
 
     assert circular.circularId == 1
-    assert circular.date == datetime(2026, 1, 1, tzinfo=timezone.utc)
+    assert circular.datetime() == datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
 def test_extra_contains_only_additional_source_fields():
@@ -152,7 +152,7 @@ def test_converts_millisecond_timestamps_without_losing_precision():
     """The derived date preserves the source timestamp's milliseconds."""
     circular = Circular(**circular_data(createdOn=1767225600001))
 
-    assert circular.date == datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=1)
+    assert circular.datetime() == datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=1)
 
 
 def test_segments_from_annotated_lines_preserve_prose_blocks():
@@ -234,7 +234,7 @@ def test_quantity_extraction_drops_only_tables_longer_than_twenty_five_lines(mon
     assert captured_context == {
         "circularId": circular.circularId,
         "subject": circular.subject,
-        "date": circular.date,
+        "date": circular.datetime(),
         "submitter": circular.submitter,
         "client": CLIENT,
         "settings": SETTINGS,
@@ -353,8 +353,8 @@ def test_preserves_extra_gcn_fields_when_round_tripping_json(circular_json):
     assert json.loads(circular._to_json()) == source
 
 
-def test_preserves_extra_fields_named_number_and_date():
-    """Source extras retain names used by former and derived fields."""
+def test_preserves_extra_fields_named_number_date_and_datetime():
+    """Source extras retain names used by former and current accessors."""
     source = {
         "circularId": 1,
         "createdOn": 1767225600001,
@@ -363,13 +363,18 @@ def test_preserves_extra_fields_named_number_and_date():
         "body": "A body",
         "number": "source number",
         "date": {"source": "date"},
+        "datetime": {"source": "datetime"},
     }
     circular = Circular.from_json(json.dumps(source).encode())
 
     assert circular.circularId == 1
     assert circular.number == "source number"
-    assert circular.date == datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=1)
-    assert circular.model_extra == {"number": "source number", "date": {"source": "date"}}
+    assert circular.datetime() == datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=1)
+    assert circular.model_extra == {
+        "number": "source number",
+        "date": {"source": "date"},
+        "datetime": {"source": "datetime"},
+    }
     assert json.loads(circular._to_json()) == source
 
 
@@ -621,7 +626,7 @@ def test_claim_extraction_forwards_header_inputs_and_call_configuration(monkeypa
         citations=expected_citations,
         circularId=circular.circularId,
         subject=circular.subject,
-        date=circular.date,
+        date=circular.datetime(),
         submitter=circular.submitter,
         client=CLIENT,
         settings=SETTINGS,

@@ -55,8 +55,7 @@ class Circular(Pretty, BaseModel):
     body: str
     """The full body text of the circular."""
 
-    @property
-    def date(self) -> datetime:
+    def datetime(self) -> datetime:
         """Return the publication time as a UTC datetime.
 
         Raises:
@@ -303,7 +302,7 @@ def extract_quantities(
         model_segments,
         circularId=circular.circularId,
         subject=circular.subject,
-        date=circular.date,
+        date=circular.datetime(),
         submitter=circular.submitter,
         client=client,
         settings=settings,
@@ -351,7 +350,7 @@ def extract_claims(
         citations=circular.citations(),
         circularId=circular.circularId,
         subject=circular.subject,
-        date=circular.date,
+        date=circular.datetime(),
         submitter=circular.submitter,
         client=client,
         settings=settings,
