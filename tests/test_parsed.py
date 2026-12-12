@@ -102,12 +102,52 @@ def test_classified_rejects_unknown_values_even_on_empty_views():
         make_view([]).classified("GRB")
 
 
+def test_classified_validates_additional_classes_even_on_empty_views():
+    with pytest.raises(ValueError):
+        make_view([]).classified("grb", "unknown")
+
+
+def test_classified_matches_any_class_or_subtype_in_claim_order():
+    burst = claim("burst", propositions=(claims.Proposition(statement=claims.Classification(name="long_grb")),))
+    nova = claim("sn", propositions=(claims.Proposition(statement=claims.Classification(name="supernova")),))
+    parsed = make_view([burst, claim("other"), nova])
+
+    assert parsed.classified(claims.SciClass.SN, "grb").selected == (burst, nova)
+
+
+def test_classified_overlapping_and_repeated_classes_keep_one_match():
+    long_grb = claims.Proposition(statement=claims.Classification(name="long_grb"))
+    burst = claim("burst", propositions=(long_grb,))
+
+    assert make_view([burst]).classified("grb", "long_grb", "grb").selected == (burst,)
+
+
+def test_chained_classified_requires_both_classes_on_the_same_claim():
+    grb = claims.Proposition(statement=claims.Classification(name="grb"))
+    transient = claims.Proposition(statement=claims.Classification(name="xray_transient"))
+    both = claim("both", propositions=(grb, transient))
+    parsed = make_view([claim("a", propositions=(grb,)), both, claim("b", propositions=(transient,))])
+
+    assert parsed.classified("grb").classified("xray_transient").selected == (both,)
+
+
+def test_classified_excludes_uncertain_matches_for_all_requested_classes():
+    burst = claims.Proposition(statement=claims.Classification(name="grb"), qualifier="uncertain")
+    star = claims.Proposition(statement=claims.Classification(name="star"), qualifier="uncertain")
+    parsed = make_view([claim("a", propositions=(burst,)), claim("b", propositions=(star,))])
+
+    assert not parsed.classified("grb", "star", include_uncertain=False)
+
+
 def test_classified_negated_subtype_does_not_match_superclass():
     """Rejecting a subtype leaves the superclass open."""
     rejected = claims.Not(statement=claims.Classification(name=claims.SciClass.LONG_GRB))
     source = claim("source", propositions=(claims.Proposition(statement=rejected),))
 
-    assert not make_view([source]).classified(claims.SciClass.GRB, include_negated=True)
+    parsed = make_view([source])
+    assert not parsed.classified(claims.SciClass.GRB, include_negated=True)
+    assert not parsed.classified("star", "grb", include_negated=True)
+    assert parsed.classified("grb", "long_grb", include_negated=True).selected == (source,)
 
 
 def test_classified_superclass_navigates_to_matching_counterpart():
@@ -930,7 +970,7 @@ def test_subject_and_classified_preserve_instrument_selection():
     source = claim("burst", propositions=(classification,), quantities=(uvot, photometry(Instrument.TELESCOPE_ZTF)))
     parsed = make_view([source])
 
-    assert parsed.by("SWIFT_UVOT").subject("burst").classified("grb").magnitudes == [uvot]
+    assert parsed.by("SWIFT_UVOT").subject("burst").classified("star", "grb").magnitudes == [uvot]
 
 
 def test_by_before_navigation_filters_roots_and_after_navigation_filters_destinations():

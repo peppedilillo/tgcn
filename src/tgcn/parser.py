@@ -207,12 +207,19 @@ class View(Pretty):
         return replace(self, selected=tuple(selected))
 
     def classified(
-        self, classification: SciClass | str, *, include_uncertain: bool = True, include_negated: bool = False
+        self,
+        classification: SciClass | str,
+        *others: SciClass | str,
+        include_uncertain: bool = True,
+        include_negated: bool = False,
     ) -> Self:
-        """Select this class and its subtypes. Negated classes match exactly.
+        """Select claims matching any requested class or its subtypes.
+
+        Negated classifications match only explicitly requested classes.
 
         Args:
             classification: Scientific class or its string value.
+            *others: Additional scientific classes or their string values.
             include_uncertain: Whether to match uncertain classifications.
             include_negated: Whether to match negated classifications.
 
@@ -220,9 +227,15 @@ class View(Pretty):
             A view containing matching claims from the current selection.
 
         Raises:
-            ValueError: The classification value is unknown.
+            ValueError: A classification value is unknown.
+
+        Examples:
+            ```python
+            view.classified("grb", "xray_transient")  # Either class
+            view.classified("grb").classified("xray_transient")  # Both on one claim
+            ```
         """
-        classification = SciClass(classification)
+        classifications = {SciClass(value) for value in (classification, *others)}
 
         def matches(proposition: claims.Proposition) -> bool:
             if not include_uncertain and proposition.qualifier != claims.Qualifier.ASSERTED:
@@ -230,12 +243,10 @@ class View(Pretty):
 
             match proposition.statement:
                 case claims.Classification(name=name):
-                    return name == classification or is_classification_subtype(name, classification)
+                    return name in classifications or any(is_classification_subtype(name, c) for c in classifications)
                 case claims.Not(statement=claims.Classification(name=name)):
-                    # this prevents `Not(SciClass.LONG_GRB)` from matching with
-                    # `classified(SciClass.GRB, include_negated=true)`, the event
-                    # could still be a short GRB, hence in the GRB superclass
-                    return include_negated and name == classification
+                    # Ruling out a long GRB still leaves a short GRB possible.
+                    return include_negated and name in classifications
                 case _:
                     return False
 
