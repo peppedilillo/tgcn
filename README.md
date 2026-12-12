@@ -1,5 +1,11 @@
 # tgcn
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25138113.svg)](https://doi.org/10.5281/zenodo.25138113)
+
+[Documentation](https://peppedilillo.github.io/tgcn/) ·
+[Homepage](https://tgcn.eu) ·
+[API](https://tgcn.eu/redoc)
+
 This is a package for
 parsing [NASA GCN Circulars](https://gcn.nasa.gov/circulars/) into
 structured data with LLMs.
@@ -121,14 +127,12 @@ We are parsing circulars and distributing results in real time through our
 [REST/SSE API](https://tgcn.eu/redoc). You can use that to avoid model calls
 and their cost.
 
-## Documentation
-
-For everything else, refer to
-our [documentation](https://peppedilillo.github.io/tgcn/) and
-[homepage](https://tgcn.eu).
+For everything else, refer to our
+[documentation](https://peppedilillo.github.io/tgcn/).
 
 ## Citing tgcn
 
 If tgcn or its data helped your work, please cite us and spread the word!
-Our paper is still in preparation. Until it is out, we would appreciate a
-link to our homepage, [tgcn.eu](https://tgcn.eu).
+Our paper is still in preparation. Until it is out, please cite the software
+as [doi:10.5281/zenodo.25138113](https://doi.org/10.5281/zenodo.25138113).
+We would also appreciate a link to our homepage, [tgcn.eu](https://tgcn.eu).
