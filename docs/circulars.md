@@ -9,3 +9,9 @@ addresses or URL reported in its body.
     options:
       show_root_heading: true
       heading_level: 2
+
+::: tgcn_tools.collect.download_circulars
+    options:
+      force_inspection: true
+      show_root_heading: true
+      heading_level: 2

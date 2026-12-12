@@ -1,0 +1,332 @@
+{
+  "$defs": {
+    "Claim_str_": {
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "description": "The subject this claim is about.",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "description": "A unique identifier for the subject within the circular.",
+              "title": "Id",
+              "type": "string"
+            },
+            "aliases": {
+              "description": "Names and identifiers used in the circular for the subject. Empty when the \nsubject is unnamed.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Aliases",
+              "type": "array"
+            },
+            "citations": {
+              "description": "GCN Circular IDs cited in the circular as reporting or discussing the subject.",
+              "items": {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              "title": "Citations",
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "aliases",
+            "citations"
+          ],
+          "title": "Subject",
+          "type": "object"
+        },
+        "propositions": {
+          "description": "Propositions about what the subject is or how it relates to other subjects.",
+          "items": {
+            "$ref": "#/$defs/Proposition"
+          },
+          "title": "Propositions",
+          "type": "array"
+        },
+        "quantities": {
+          "description": "Measurements or measurement references for the subject.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Quantities",
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "propositions",
+        "quantities"
+      ],
+      "title": "Claim[str]",
+      "type": "object"
+    },
+    "Classification": {
+      "additionalProperties": false,
+      "description": "A statement classifying an astrophysical subject or event.",
+      "properties": {
+        "kind": {
+          "const": "class",
+          "default": "class",
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "description": "The scientific class assigned to the subject.",
+          "enum": [
+            "grb",
+            "short_grb",
+            "long_grb",
+            "ultralong_grb",
+            "type_i_grb",
+            "type_ii_grb",
+            "xray_transient",
+            "orphan_afterglow",
+            "neutrino_event",
+            "astrophysical_neutrino",
+            "gravitational_wave_event",
+            "supernova",
+            "supernova_type_ia",
+            "supernova_type_ibc",
+            "supernova_type_ii",
+            "tidal_disruption_event",
+            "luminous_fast_blue_optical_transient",
+            "solar_system_object",
+            "star",
+            "cataclysmic_variables",
+            "galaxy",
+            "active_galactic_nucleus",
+            "magnetar",
+            "gamma_ray_source",
+            "radio_source",
+            "solar_flare",
+            "stellar_flare",
+            "particle",
+            "spurious"
+          ],
+          "title": "SciClass",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "title": "Classification",
+      "type": "object"
+    },
+    "Not": {
+      "additionalProperties": false,
+      "description": "Negates a statement about an astrophysical subject or event. A negation\nexpresses rejection, rather than an absence of evidence.",
+      "properties": {
+        "kind": {
+          "const": "not",
+          "default": "not",
+          "title": "Kind",
+          "type": "string"
+        },
+        "statement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Classification"
+            },
+            {
+              "$ref": "#/$defs/Relation"
+            }
+          ],
+          "description": "The classification or relation being negated.",
+          "title": "Statement"
+        }
+      },
+      "required": [
+        "kind",
+        "statement"
+      ],
+      "title": "Not",
+      "type": "object"
+    },
+    "Proposition": {
+      "additionalProperties": false,
+      "description": "A statement on an astrophysical subject or event, qualified by a degree of\ncertainty.",
+      "properties": {
+        "statement": {
+          "description": "A classification, relation, or negation statement concerning a subject.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Classification"
+            },
+            {
+              "$ref": "#/$defs/Relation"
+            },
+            {
+              "$ref": "#/$defs/Not"
+            }
+          ]
+        },
+        "qualifier": {
+          "default": "asserted",
+          "description": "Whether the source asserts the statement or presents it as uncertain.",
+          "enum": [
+            "asserted",
+            "uncertain"
+          ],
+          "title": "Qualifier",
+          "type": "string"
+        }
+      },
+      "required": [
+        "statement",
+        "qualifier"
+      ],
+      "title": "Proposition",
+      "type": "object"
+    },
+    "Qualifier": {
+      "description": "Whether a statement is asserted or uncertain.",
+      "enum": [
+        "asserted",
+        "uncertain"
+      ],
+      "title": "Qualifier",
+      "type": "string"
+    },
+    "Relation": {
+      "additionalProperties": false,
+      "description": "A directed relation from one subject to another.",
+      "properties": {
+        "kind": {
+          "description": "The type of the relation.",
+          "enum": [
+            "counterpart",
+            "host",
+            "localization_compatible"
+          ],
+          "title": "RelationKind",
+          "type": "string"
+        },
+        "to": {
+          "description": "The relation target subject `id`.",
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "to"
+      ],
+      "title": "Relation",
+      "type": "object"
+    },
+    "RelationKind": {
+      "description": "The relationship between two astrophysical subjects.",
+      "enum": [
+        "counterpart",
+        "host",
+        "localization_compatible"
+      ],
+      "title": "RelationKind",
+      "type": "string"
+    },
+    "SciClass": {
+      "description": "Scientific classifications of events, sources and their origin.",
+      "enum": [
+        "grb",
+        "short_grb",
+        "long_grb",
+        "ultralong_grb",
+        "type_i_grb",
+        "type_ii_grb",
+        "xray_transient",
+        "orphan_afterglow",
+        "neutrino_event",
+        "astrophysical_neutrino",
+        "gravitational_wave_event",
+        "supernova",
+        "supernova_type_ia",
+        "supernova_type_ibc",
+        "supernova_type_ii",
+        "tidal_disruption_event",
+        "luminous_fast_blue_optical_transient",
+        "solar_system_object",
+        "star",
+        "cataclysmic_variables",
+        "galaxy",
+        "active_galactic_nucleus",
+        "magnetar",
+        "gamma_ray_source",
+        "radio_source",
+        "solar_flare",
+        "stellar_flare",
+        "particle",
+        "spurious"
+      ],
+      "title": "SciClass",
+      "type": "string"
+    },
+    "Statement": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Classification"
+        },
+        {
+          "$ref": "#/$defs/Relation"
+        },
+        {
+          "$ref": "#/$defs/Not"
+        }
+      ]
+    },
+    "Subject": {
+      "additionalProperties": false,
+      "description": "An astrophysical source or event identified in a circular.",
+      "properties": {
+        "id": {
+          "description": "A unique identifier for the subject within the circular.",
+          "title": "Id",
+          "type": "string"
+        },
+        "aliases": {
+          "description": "Names and identifiers used in the circular for the subject. Empty when the \nsubject is unnamed.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "citations": {
+          "description": "GCN Circular IDs cited in the circular as reporting or discussing the subject.",
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Citations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "aliases",
+        "citations"
+      ],
+      "title": "Subject",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "claims": {
+      "items": {
+        "$ref": "#/$defs/Claim_str_"
+      },
+      "title": "Claims",
+      "type": "array"
+    }
+  },
+  "required": [
+    "claims"
+  ],
+  "title": "_Claims",
+  "type": "object",
+  "additionalProperties": false
+}

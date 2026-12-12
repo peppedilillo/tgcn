@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If tgcn or its data helped your work, please cite it as below."
+title: tgcn
+abstract: "Parse NASA GCN Circulars into typed Python models."
+type: software
+authors:
+  - given-names: Giuseppe
+    family-names: Dilillo
+    orcid: "https://orcid.org/0000-0002-5132-9821"
+version: 0.0.5
+license: MIT
+repository-code: "https://github.com/peppedilillo/tgcn"
+url: "https://tgcn.eu"

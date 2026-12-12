@@ -8,14 +8,22 @@ docs_dir = "docs"
 site_dir = "site"
 nav = [
     { "Home" = "index.md" },
-    { "Circulars" = "circulars.md" },
-    { "Quantities" = "quantities.md" },
-    { "Propositions" = "proposition.md" },
-    { "Claims" = "claims.md" },
-    { "Typed circulars" = "typed-circulars.md" },
-    { "Parsing from scratch" = "parsing.md" },
-    { "Tools and benchmarks" = "tools.md" },
-    { "For developers" = "develop.md" },
+    { "Install tgcn" = "install.md" },
+    { "Getting Started" = "getting-started.md" },
+    { "Examples" = "examples.md" },
+    { "API reference" = [
+        { "Circulars" = "circulars.md" },
+        { "Quantities" = "quantities.md" },
+        { "Propositions" = "proposition.md" },
+        { "Claims" = "claims.md" },
+        { "Typed circulars" = "typed-circulars.md" },
+    ] },
+    { "Advanced" = [
+        { "Parsing from scratch" = "parsing.md" },
+        { "Tools and benchmarks" = "tools.md" },
+        { "For developers" = "develop.md" },
+    ] },
+
 ]
 watch = ["README.md", "src/"]
 

@@ -236,7 +236,11 @@ values were found in the original circular text.
 
 ::: tgcn.Instrument
     options:
-      show_source: true
-      show_bases: true
       show_root_heading: true
       heading_level: 3
+      show_bases: true
+      show_if_no_docstring: true
+      filters: ["!^_"]
+      members_order: source
+      show_attribute_values: true
+      separate_signature: false

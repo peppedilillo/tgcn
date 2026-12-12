@@ -48,6 +48,8 @@ uv run brun claims --config config.json \
     benchmark.jsonl curated.jsonl > claims.jsonl
 ```
 
+To run the notebooks, install the benchmark dependencies first
+(see [Installing benchmarks](install.md#installing-benchmarks)).
 In `benchmarks/notebooks` you will find notebooks for performance evaluation.
 Configurations used in the paper are collected in `benchmarks/configs/quantities`.
 

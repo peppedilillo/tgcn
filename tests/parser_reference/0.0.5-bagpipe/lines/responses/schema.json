@@ -1,0 +1,44 @@
+{
+  "$defs": {
+    "_LineAnnotation": {
+      "properties": {
+        "id": {
+          "minimum": 0,
+          "title": "Id",
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "authors",
+            "table",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind"
+      ],
+      "title": "_LineAnnotation",
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "body": {
+      "items": {
+        "$ref": "#/$defs/_LineAnnotation"
+      },
+      "title": "Body",
+      "type": "array"
+    }
+  },
+  "required": [
+    "body"
+  ],
+  "title": "_LineAnnotations",
+  "type": "object",
+  "additionalProperties": false
+}

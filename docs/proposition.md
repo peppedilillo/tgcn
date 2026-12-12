@@ -15,7 +15,7 @@ always certain about their conclusions, each proposition is qualified as either
 
 Together, propositions form a small grammar that is useful for exploring 
 complex circulars or searching across a large circular corpus. To make this 
-easy, the [View](typed-circulars.md#tgcn.View) interface provides a few helper
+easy, the [`View`](typed-circulars.md#tgcn.View) interface provides a few helper
 methods for navigating and filtering them.
 
 ::: tgcn.claims.Proposition
@@ -61,8 +61,12 @@ methods for navigating and filtering them.
 
 ::: tgcn.classifications.SciClass
     options:
-      show_source: true
-      show_bases: true
       show_root_heading: true
       heading_level: 3
+      show_bases: true
+      show_if_no_docstring: true
+      filters: ["!^_"]
+      members_order: source
+      show_attribute_values: true
+      separate_signature: false
 

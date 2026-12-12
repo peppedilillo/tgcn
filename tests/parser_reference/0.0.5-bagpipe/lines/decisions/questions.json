@@ -1,0 +1,29 @@
+{
+  "line_0": {
+    "type": "choice",
+    "instructions": "Using rules and examples, classify lines.L0.",
+    "criteria": {
+      "authors": null,
+      "table": null,
+      "other": null
+    }
+  },
+  "line_1": {
+    "type": "choice",
+    "instructions": "Using blank_rules and examples, classify lines.L1. Blank; nearest nonblank lines: before L0, after L2.",
+    "criteria": {
+      "authors": null,
+      "table": null,
+      "other": null
+    }
+  },
+  "line_2": {
+    "type": "choice",
+    "instructions": "Using rules and examples, classify lines.L2.",
+    "criteria": {
+      "authors": null,
+      "table": null,
+      "other": null
+    }
+  }
+}

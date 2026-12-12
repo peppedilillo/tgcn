@@ -2,20 +2,11 @@
 
 This is a package for
 parsing [NASA GCN Circulars](https://gcn.nasa.gov/circulars/) into
-structured data.
+structured data with LLMs.
 
 For example, `tgcn` turns this circular:
 
 ```text
-TITLE:   GCN CIRCULAR
-NUMBER:  44104
-SUBJECT: GRB 260310A: LBT optical observations
-DATE:    26/03/24 14:51:33 GMT
-FROM:    N. Passaleva at Sapienza University of Rome <niccolo.passaleva@uniroma1.it>
-
-Niccolo’ Passaleva, Yu-Han Yang, Narges Shahamt, Eleonora Troja (U Rome) report 
-on behalf of the ERC BHianca team:
-
 Following the detection of GRB 260310A by Fermi/GBM and AstroSat CZTI (Fermi 
 GBM team, GCN 43951,43975; AstroSat CZTI collaboration, GCN 43958), we observed 
 the likely counterpart AT2026fgk (discovered by GOTO; O’Neill et al. 2026, TNS 
@@ -26,7 +17,7 @@ Discovery Report 294132) in r and z filters with the Large Binocular Camera
 We detect the source with a preliminary magnitude of r~18.7 AB mag, calibrated 
 using nearby stars from the Legacy Survey DR10 (Dey et al. 2019) catalogue, 
 uncorrected for Galactic extinction. 
-Our measurement in consistent with those at the same observing time reported by 
+Our measurement is consistent with those at the same observing time reported by 
 Perley et al. (GCN 44096), Volnova et al. (GCN 44060).
 We acknowledge excellent support from the LBTO and LBT-INAF staff.
 ```
@@ -91,25 +82,26 @@ TypedCircular(
 
 ## Setup
 
-Clone the repository and run one of these commands from its root.
+Python 3.13 or newer is required.
+Install from [PyPI](https://pypi.org/project/tgcn/) into a new virtual 
+environment with:
 
 ```sh
-# Include development dependencies to run the tests.
-uv sync
-# Install the package and its five CLI tools.
-uv sync --no-dev
-# Include development dependencies and the benchmark notebooks' dependencies.
-uv sync --extra benchmark
-
-# Equivalent pip install
-# python -m pip install -e ".[benchmark]" --group dev
+python3.13 -m venv .venv
+source .venv/bin/activate  # on Windows: .venv\Scripts\activate
+python -m pip install tgcn
 ```
 
-Or get it from [PyPI](https://pypi.org/project/tgcn/) with:
+If you are using uv, then create a project and add tgcn:
 
 ```sh
-pip install tgcn
+uv init my-project --bare --python 3.13
+cd my-project
+uv add tgcn
 ```
+
+See the [installation documentation](https://peppedilillo.github.io/tgcn/install/)
+for details and alternative installation methods.
 
 ## Quick start
 
@@ -117,7 +109,7 @@ Running the next command, you will pay for model calls.
 
 ```sh
 LLM_API_KEY=your-openrouter-api-key-here \
-uv run python -c "from tgcn import *; print(Parser().parse(Circular.from_web(44430)).to_json())" | \
+python -c "from tgcn import *; print(Parser().parse(Circular.from_web(44430)).to_json())" | \
 jq '.' -
 ```
 
@@ -134,3 +126,9 @@ and their cost.
 For everything else, refer to
 our [documentation](https://peppedilillo.github.io/tgcn/) and
 [homepage](https://tgcn.eu).
+
+## Citing tgcn
+
+If tgcn or its data helped your work, please cite us and spread the word!
+Our paper is still in preparation. Until it is out, we would appreciate a
+link to our homepage, [tgcn.eu](https://tgcn.eu).
