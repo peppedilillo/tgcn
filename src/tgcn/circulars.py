@@ -30,7 +30,6 @@ logger = logging.getLogger(__name__)
 
 MAX_QUANTITY_TABLE_LINES = 25
 GCN_CIRCULARS_URL = "https://gcn.nasa.gov/circulars"
-GCN_DOWNLOAD_TIMEOUT = 10
 
 
 class Circular(Pretty, BaseModel):
@@ -107,7 +106,7 @@ class Circular(Pretty, BaseModel):
 
     @classmethod
     def from_web(
-        cls, circular_id: int, timeout: float = GCN_DOWNLOAD_TIMEOUT, *, version: int | None = None,
+        cls, circular_id: int, timeout: float = 10.0, *, version: int | None = None,
     ) -> Self:
         """Download and parse a GCN circular revision.
 

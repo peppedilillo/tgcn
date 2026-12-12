@@ -7,7 +7,6 @@ import pytest
 
 from tgcn import Circular
 from tgcn.circulars import GCN_CIRCULARS_URL
-from tgcn.circulars import GCN_DOWNLOAD_TIMEOUT
 
 pytestmark = pytest.mark.smoke
 
@@ -16,7 +15,7 @@ def _assert_numbered_url_returns_404(circular_id: int, version: int) -> None:
     """Check that NASA has no archived record at the numbered URL."""
     url = f"{GCN_CIRCULARS_URL}/{circular_id}/{version}.json"
     with pytest.raises(HTTPError) as caught:
-        with urlopen(url, timeout=GCN_DOWNLOAD_TIMEOUT):
+        with urlopen(url, timeout=10):
             pass
     with caught.value as response:
         assert response.code == 404
