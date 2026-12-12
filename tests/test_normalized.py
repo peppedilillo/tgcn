@@ -388,6 +388,27 @@ def test_normalize_magnitude_calendar_representations(kind):
     assert result.time == expected[kind]
 
 
+def test_timepoint_is_complete_without_timezone():
+    """Midnight is a complete timestamp even without a timezone."""
+    point = normalized.TimePoint(year=2026, month=1, day=2, hour=0, minute=0, second=Decimal(0))
+
+    assert point.is_complete
+
+
+def test_timepoint_is_incomplete_without_date():
+    """A clock time alone lacks a date."""
+    point = normalized.TimePoint(hour=3, minute=4, second=Decimal(0))
+
+    assert not point.is_complete
+
+
+def test_timepoint_is_incomplete_without_seconds():
+    """Unstated seconds leave a timestamp incomplete."""
+    point = normalized.TimePoint(year=2026, month=1, day=2, hour=3, minute=4)
+
+    assert not point.is_complete
+
+
 @pytest.mark.parametrize(("second", "microseconds"), [("5", 0), ("5.123456", 123456)])
 def test_timepoint_datetime_converts_seconds(second, microseconds):
     """Convert whole and fractional seconds to a naive datetime."""
@@ -414,6 +435,24 @@ def test_timepoint_datetime_preserves_timezone(zone):
 
     assert result == datetime(2026, 1, 2, 3, 4, tzinfo=zone)
     assert result.tzinfo is zone
+
+
+def test_timepoint_datetime_uses_default_timezone():
+    """Apply the default timezone without changing the wall-clock time."""
+    point = normalized.TimePoint(year=2026, month=1, day=2, hour=3, minute=4, second=Decimal(0))
+    zone = timezone(timedelta(hours=2))
+
+    result = point.datetime(default_tz=zone)
+
+    assert result.tzinfo is zone
+    assert result == datetime(2026, 1, 2, 3, 4, tzinfo=zone)
+
+
+def test_timepoint_datetime_prefers_stored_timezone():
+    """Keep the stored timezone when a different default is supplied."""
+    point = normalized.TimePoint(year=2026, month=1, day=2, hour=3, minute=4, second=Decimal(0), timezone=timezone.utc)
+
+    assert point.datetime(default_tz=timezone(timedelta(hours=2))).tzinfo is timezone.utc
 
 
 @pytest.mark.parametrize(

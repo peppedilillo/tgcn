@@ -254,6 +254,9 @@ _TimeZone = Annotated[
 ]
 
 
+_DATETIME_FIELDS = ("year", "month", "day", "hour", "minute", "second")
+
+
 class TimePoint(_Model):
     """A date, a clock time or a complete timestamp, with optional timezone and
     preserving unstated components as `None`. A date may omit its year, and a clock
@@ -296,28 +299,39 @@ class TimePoint(_Model):
             raise ValueError("Seconds must be finite and between 0 inclusive and 60 exclusive.")
         return self
 
-    def datetime(self) -> datetime:
+    @property
+    def is_complete(self) -> bool:
+        """Whether all date and clock fields are set, regardless of timezone."""
+        return all(getattr(self, field) is not None for field in _DATETIME_FIELDS)
+
+    def datetime(self, default_tz: tzinfo | None = None) -> datetime:
         """Return this timestamp as a Python `datetime`.
 
-        Fractional seconds are truncated to microseconds. The result uses the
-        stored timezone, or is naive if the timezone is unknown.
+        Fractional seconds are truncated to microseconds.
+
+        Args:
+            default_tz: Timezone to use when no timezone is stored. If both
+                are absent, the result is naive.
 
         Raises:
             ValueError: A date or clock field is missing.
         """
+        if not self.is_complete:
+            missing = ", ".join(field for field in _DATETIME_FIELDS if getattr(self, field) is None)
+            raise ValueError(f"Cannot convert TimePoint to datetime. Missing fields: {missing}.")
+
         year, month, day = self.year, self.month, self.day
         hour, minute, second = self.hour, self.minute, self.second
-        if year is None or month is None or day is None or hour is None or minute is None or second is None:
-            fields = ("year", "month", "day", "hour", "minute", "second")
-            missing = ", ".join(field for field in fields if getattr(self, field) is None)
-            raise ValueError(f"Cannot convert TimePoint to datetime. Missing fields: {missing}.")
+        assert year is not None and month is not None and day is not None
+        assert hour is not None and minute is not None and second is not None
 
         # Seconds have at most two whole digits and six microsecond digits.
         with localcontext(Context(prec=8, rounding=ROUND_DOWN)):
             truncated = second.quantize(Decimal("0.000001"))
             total_microseconds = int(truncated.scaleb(6))
         seconds, microseconds = divmod(total_microseconds, 1_000_000)
-        return datetime(year, month, day, hour, minute, seconds, microseconds, tzinfo=self.timezone)
+        zone = self.timezone if self.timezone is not None else default_tz
+        return datetime(year, month, day, hour, minute, seconds, microseconds, tzinfo=zone)
 
 
 class TimeDuration(_Model):
