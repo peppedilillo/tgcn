@@ -92,7 +92,14 @@ def test_classified_selects_subtypes(subtype, superclass):
     proposition = claims.Proposition(statement=claims.Classification(name=subtype))
     source = claim("source", propositions=(proposition,))
 
-    assert make_view([source]).classified(claims.SciClass(superclass)).selected == (source,)
+    parsed = make_view([source])
+    assert parsed.classified(superclass).selected == (source,)
+    assert parsed.classified(claims.SciClass(superclass)).selected == (source,)
+
+
+def test_classified_rejects_unknown_values_even_on_empty_views():
+    with pytest.raises(ValueError):
+        make_view([]).classified("GRB")
 
 
 def test_classified_negated_subtype_does_not_match_superclass():
@@ -864,6 +871,80 @@ def test_quantities_flattens_only_visible_claims_with_duplicates(mixed_quantitie
 
     assert len(parsed.quantities) == len(expected)
     assert all(actual is original for actual, original in zip(parsed.quantities, expected))
+
+
+def test_by_preserves_claim_metadata_and_original_context():
+    kept = photometry(Instrument.SWIFT_UVOT)
+    other = photometry(Instrument.TELESCOPE_ZTF)
+    source = claim("source", "burst", quantities=(kept, other))
+    parsed = make_view([source])
+
+    filtered = parsed.by("SWIFT_UVOT")
+
+    (partial,) = filtered.selected
+    assert partial.subject is source.subject
+    assert partial.propositions == source.propositions
+    assert partial.quantities == (kept,)
+    assert partial.quantities[0] is source.quantities[0]
+    assert filtered.context is parsed.context
+    assert parsed.magnitudes == [kept, other]
+
+
+def test_by_matches_any_instrument_in_measurement_order():
+    uvot = photometry(Instrument.SWIFT_UVOT)
+    limit = photometry(Instrument.TELESCOPE_ZTF, upper_limit=True)
+    first = claim("first", quantities=(limit, photometry(), uvot, uvot))
+    second = claim("second", quantities=(limit,))
+    parsed = make_view([first, claim("empty"), second])
+
+    filtered = parsed.by(Instrument.SWIFT_UVOT, "TELESCOPE_ZTF", Instrument.SWIFT_UVOT)
+
+    assert [c.subject.id for c in filtered.selected] == ["first", "second"]
+    assert filtered.magnitudes == [limit, uvot, uvot, limit]
+
+
+def test_chained_by_selects_only_joint_measurements_and_keeps_all_tags():
+    a, b = Instrument.SWIFT_UVOT, Instrument.TELESCOPE_ZTF
+    joint = photometry(a, b)
+    parsed = make_view([claim("source", quantities=(photometry(a), photometry(b), joint))])
+
+    filtered = parsed.by(a)
+
+    assert filtered.instruments == [a, b]
+    assert filtered.by(b).magnitudes == [joint]
+
+
+def test_by_without_matches_leaves_an_empty_view():
+    source = claim("source", quantities=(photometry(), photometry(Instrument.TELESCOPE_ZTF)))
+    parsed = make_view([source, claim("empty")])
+
+    filtered = parsed.by(Instrument.SWIFT_UVOT)
+
+    assert not filtered
+    assert filtered.context is parsed.context
+
+
+def test_subject_and_classified_preserve_instrument_selection():
+    classification = claims.Proposition(statement=claims.Classification(name="long_grb"))
+    uvot = photometry(Instrument.SWIFT_UVOT)
+    source = claim("burst", propositions=(classification,), quantities=(uvot, photometry(Instrument.TELESCOPE_ZTF)))
+    parsed = make_view([source])
+
+    assert parsed.by("SWIFT_UVOT").subject("burst").classified("grb").magnitudes == [uvot]
+
+
+def test_by_before_navigation_filters_roots_and_after_navigation_filters_destinations():
+    burst = claim("burst", quantities=(photometry(Instrument.SWIFT_UVOT),))
+    counterpart = claim("counterpart", "burst", quantities=(photometry(Instrument.TELESCOPE_ZTF),))
+    parsed = make_view([burst, counterpart])
+
+    assert parsed.by("SWIFT_UVOT").counterparts().selected == (counterpart,)
+    assert not parsed.counterparts().by("SWIFT_UVOT")
+
+
+def test_by_rejects_unknown_instruments_even_on_empty_views():
+    with pytest.raises(ValueError):
+        make_view([]).by(Instrument.SWIFT_UVOT, "unknown")
 
 
 def test_instruments_deduplicates_across_quantities_and_claims():

@@ -60,6 +60,8 @@ class View(Pretty):
     """An immutable view of claims parsed from a circular.
 
     Read quantities from the current selection or navigate to related subjects.
+    Filtering by instrument can leave claims with only some of their quantities.
+    Navigation retrieves complete destination claims from the original context.
 
     Attributes:
         selected: Claims in the current selection.
@@ -116,11 +118,7 @@ class View(Pretty):
     @property
     def instruments(self) -> list[Instrument]:
         """Return unique instruments in first-seen order, including limits."""
-        instruments = []
-        for quantity in self.quantities:
-            value = quantity.quantity if isinstance(quantity, UpperLimit) else quantity
-            instruments.extend(value.instruments)
-        return list(dict.fromkeys(instruments))
+        return list(dict.fromkeys(instrument for q in self.quantities for instrument in q.instruments))
 
     @property
     def localizations(self) -> list[normalized.Localization]:
@@ -180,19 +178,51 @@ class View(Pretty):
         """Return claims T90 and T50 durations."""
         return [q for q in self.quantities if isinstance(q, (normalized.T90, normalized.T50))]
 
+    def by(self, instrument: Instrument | str, *others: Instrument | str) -> Self:
+        """Select measurements attributed to any of the given instruments.
+
+        Args:
+            instrument: An instrument or its string value.
+            *others: Additional instruments or their string values.
+
+        Returns:
+            A view of claims with matching measurements. Each claim keeps its
+            subject, propositions and only the matching measurements.
+
+        Raises:
+            ValueError: An instrument value is unknown.
+
+        Examples:
+            ```python
+            view.by("SWIFT_XRT", "SWIFT_UVOT")  # Either instrument
+            view.by("SWIFT_XRT").by("SWIFT_UVOT")  # Both on the same measurement
+            ```
+        """
+        instruments = {Instrument(value) for value in (instrument, *others)}
+        selected = []
+        for claim in self.selected:
+            quantities = tuple(q for q in claim.quantities if not instruments.isdisjoint(q.instruments))
+            if quantities:
+                selected.append(claim.model_copy(update={"quantities": quantities}))
+        return replace(self, selected=tuple(selected))
+
     def classified(
-        self, classification: SciClass, *, include_uncertain: bool = True, include_negated: bool = False
+        self, classification: SciClass | str, *, include_uncertain: bool = True, include_negated: bool = False
     ) -> Self:
         """Select this class and its subtypes. Negated classes match exactly.
 
         Args:
-            classification: Scientific class to match.
+            classification: Scientific class or its string value.
             include_uncertain: Whether to match uncertain classifications.
             include_negated: Whether to match negated classifications.
 
         Returns:
             A view containing matching claims from the current selection.
+
+        Raises:
+            ValueError: The classification value is unknown.
         """
+        classification = SciClass(classification)
 
         def matches(proposition: claims.Proposition) -> bool:
             if not include_uncertain and proposition.qualifier != claims.Qualifier.ASSERTED:
