@@ -132,7 +132,5 @@ For everything else, refer to our
 
 ## Citing tgcn
 
-If tgcn or its data helped your work, please cite us and spread the word!
-Our paper is still in preparation. Until it is out, please cite the software
-as [doi:10.5281/zenodo.25138113](https://doi.org/10.5281/zenodo.25138113).
-We would also appreciate a link to our homepage, [tgcn.eu](https://tgcn.eu).
+If tgcn or its data helped your work, cite the software as 
+[doi:10.5281/zenodo.25138113](https://doi.org/10.5281/zenodo.25138113).
