@@ -1,11 +1,11 @@
 # Quantities
 
-Quantities are physical measurements extracted from GCN Circulars. Each 
-quantity type has its own schema—so a redshift, for example, always has the 
-same fields regardless of how the circular reports it. This makes it much 
+Quantities are physical measurements extracted from GCN Circulars. Each
+quantity type has its own schema—so a redshift, for example, always has the
+same fields regardless of how the circular reports it. This makes it much
 easier to write code around them or store them in a database.
 
-You can inspect the `Quantity` type itself to see all kind of measurements 
+You can inspect the `Quantity` type itself to see all kinds of measurements
 currently supported:
 
 ::: tgcn.Quantity
@@ -15,20 +15,21 @@ currently supported:
       show_docstring_description: false
 
 Each quantity is composed of smaller, reusable building blocks called
-primitives. For example, a `Circle` and a `ConfidenceLevel` primitive may 
-combine into a `Localization` quantity describing where an event occurred on 
-the sky. Each primitive has its own schema, with types for geometry, time, 
+primitives. For example, a `Circle` and a `ConfidenceLevel` primitive may
+combine into a `Localization` quantity describing where an event occurred on
+the sky. Each primitive has its own schema, with types for geometry, time,
 statistics, and more.
 
-To avoid floating-point rounding artifacts and preserve the exact precision 
+To avoid floating-point rounding artifacts and preserve the exact precision
 reported in the circular, all numeric values use Python's `Decimal` type.
-Every quantity also includes an `instruments` and a `references`field: 
-`instruments` identifies the instruments or observatories behind that 
-measurement, while `references` records the character spans where those 
-values were found in the original circular text.
+The `references` field records the character spans in the circular body
+where the reported values were found.
+Before normalizing a quantity, the parser validates every numerical value
+extracted by the model against the specific passage it cites. If even one
+value is missing from its cited passage, the parser rejects the model's
+response.
 
 ## Core quantity types
-
 
 ::: tgcn.normalized.Localization
     options:

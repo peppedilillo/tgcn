@@ -16,7 +16,8 @@ import tgcn
 circular = tgcn.Circular.from_web(44104)
 ```
 
-Now we have a [`Circular`](circulars.md) object. Take a look at its subject and body:
+Now we have a [`Circular`](circulars.md) object. Take a look at its subject and
+body:
 
 ```python
 import tgcn
@@ -53,8 +54,8 @@ We acknowledge excellent support from the LBTO and LBT-INAF staff.
 
 ## What is a typed circular?
 
-Using our REST API, download the data we parsed for circular 44104 and load it into
-a `TypedCircular` object:
+Using our REST API, download the data we parsed for circular 44104 and load it
+into a `TypedCircular` object:
 
 ```python
 from urllib.request import urlopen
@@ -136,20 +137,20 @@ the circular. In this typed circular, we find a
 subject for a gamma-ray burst, and another for its optical counterpart.
 Every subject is linked to collections of aliases and citations. Aliases are
 the names the authors use for that subject, copied verbatim.
-Circular authors often refer to a subject discussed in earlier circulars by 
+Circular authors often refer to a subject discussed in earlier circulars by
 citing those circulars' IDs; these are collected under the `citations` field.
 
 Subjects have unique IDs, which are used to put subjects in
 [relation](proposition.md#tgcn.claims.Relation) with each other. In this
 circular for example, we see that the subject with ID `s.optical_candidate`
 is called a [counterpart](proposition.md#tgcn.claims.RelationKind) to the
-subject with ID `s.grb`. Relations are one kind of qualitative statement we 
+subject with ID `s.grb`. Relations are one kind of qualitative statement we
 capture from what the authors write.
-[Classifications](proposition.md#tgcn.claims.Classification) are another. 
+[Classifications](proposition.md#tgcn.claims.Classification) are another.
 Statements are wrapped in [proposition](proposition.md) objects, together with
-a confidence [qualifier](proposition.md#tgcn.claims.Qualifier). Look back at 
-the output: the GRB classification is qualified as asserted, while the 
-counterpart relation is qualified as uncertain, since the authors wrote "...we 
+a confidence [qualifier](proposition.md#tgcn.claims.Qualifier). Look back at
+the output: the GRB classification is qualified as asserted, while the
+counterpart relation is qualified as uncertain, since the authors wrote "...we
 observed the _likely_ counterpart AT2026fgk".
 
 The most important information reported by a claim is a list of measurements
@@ -157,9 +158,13 @@ or, as we call them, [quantities](quantities.md). There are quantity types for
 localizations, detection times, magnitudes, fluxes, redshifts and more. Each
 comes with context: the magnitude above, for example, also records its band,
 photometric system, time and observing instrument. Quantities follow a clearly
-defined schema, so your code always knows exactly what to expect from one. They
-also carry references, character spans in the circular body where the numbers 
-come from. Try printing the text behind the magnitude's references:
+defined schema, so your code always knows exactly what to expect from one.
+
+Each quantity also carries references to the passages it comes from. To
+catch hallucinations, tgcn checks every number the model extracts
+against the passage it cites. In our example, that means checking the
+magnitude of `18.7` and each part of the timestamp.
+Try printing the two references to see for yourself:
 
 ```python
 from urllib.request import urlopen
@@ -177,14 +182,6 @@ tcircular = download_tcircular(44104)
 m, *_ = tcircular.view().magnitudes
 for start, end in m.references:
     print(f"* ref {start}-{end}: {circular.body[start:end]}\n")
-```
-
-It prints:
-
-```txt
-* ref 482-589: Observations started at 2026-03-18T09:25:06 (~ 8.2 d after the GBM trigger) with an average airmass of 1.3.
-
-* ref 592-783: We detect the source with a preliminary magnitude of r~18.7 AB mag, calibrated using nearby stars from the Legacy Survey DR10 (Dey et al. 2019) catalogue, uncorrected for Galactic extinction.
 ```
 
 ## Parsing a circular yourself
