@@ -444,6 +444,14 @@ class TypedCircular(Pretty, BaseModel):
         Raises:
             pydantic.ValidationError: The payload is invalid JSON or does not
                 match the serialized claims schema.
+
+        Examples:
+            ```python
+            from pathlib import Path
+            from tgcn import TypedCircular
+
+            circular = TypedCircular.from_json(Path("typed_circular.json").read_bytes())
+            ```
         """
         return cls.model_validate_json(payload)
 

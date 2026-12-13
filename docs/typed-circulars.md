@@ -12,9 +12,12 @@ Starting from a typed circular, you can obtain a `View`, an object useful for
 exploring its content:
 
 ```python
+from pathlib import Path
+
 from tgcn import TypedCircular
 
-tcircular = TypedCircular.from_json(...)
+path = Path("typed_circular.json")
+tcircular = TypedCircular.from_json(path.read_bytes())
 view = tcircular.view()
 ```
 
