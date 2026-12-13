@@ -6,6 +6,8 @@
 [Homepage](https://tgcn.eu) ·
 [API](https://tgcn.eu/redoc)
 
+<!-- --8<-- [start:overview] -->
+
 This is a package for
 parsing [NASA GCN Circulars](https://gcn.nasa.gov/circulars/) into
 structured data with LLMs.
@@ -134,3 +136,5 @@ For everything else, refer to our
 
 If tgcn or its data helped your work, cite the software as 
 [doi:10.5281/zenodo.25138113](https://doi.org/10.5281/zenodo.25138113).
+
+<!-- --8<-- [end:overview] -->

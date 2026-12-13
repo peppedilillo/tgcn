@@ -1,1 +1,3 @@
-{% include-markdown "../README.md" %}
+# tgcn
+
+--8<-- "README.md:overview"

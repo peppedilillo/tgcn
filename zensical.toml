@@ -57,5 +57,7 @@ show_source = false
 [project.markdown_extensions.toc]
 toc_depth = 3
 
-[project.plugins.include-markdown]
+[project.markdown_extensions.pymdownx.snippets]
+check_paths = true
+
 [project.markdown_extensions.admonition]
