@@ -1,15 +1,5 @@
 # Examples
 
-!!! warning
-    Both tgcn and tgcn-web (our REST/SSE API) are currently in beta. Among other 
-    things, this means we are reprocessing data far more frequently than we 
-    would like, which gets expensive. Because of that, and because this 
-    sideshow is run by one broke researcher, typed circulars available from the 
-    API are currently restricted to a subset of the NASA GCN Circular archive 
-    and computed with less capable models. As the project matures (and we find 
-    proper funding), we will release and maintain more and better data. Stay 
-    tuned and tread lightly!
-
 In the following examples, we will use what we learned in our 
 ["Getting started"](getting-started.md) guide to answer a few questions about a 
 sample of 1000 typed circulars drawn from our API.
